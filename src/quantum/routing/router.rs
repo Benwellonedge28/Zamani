@@ -178,9 +178,7 @@ use crate::quantum::routing::config::{
 };
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::mapping::QubitMapping;
-use crate::quantum::routing::result::{
-    ReproducibilityMetadata, RoutingInput, RoutingResult, VerificationStatus, VerificationSummary,
-};
+use crate::quantum::routing::result::{RoutingInput, RoutingResult, VerificationStatus};
 use crate::quantum::routing::topology::Topology;
 
 // =============================================================================
@@ -281,7 +279,7 @@ impl QuantumRouter {
     /// hidden global registries and makes dependency/integration failures
     /// visible at construction time.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             algorithms: BTreeMap::new(),
             max_registered_algorithms: DEFAULT_MAX_REGISTERED_ALGORITHMS,
@@ -351,7 +349,7 @@ impl QuantumRouter {
         if self.algorithms.contains_key(name) {
             return Err(RoutingError::invalid_configuration(
                 "router",
-                format!("routing algorithm '{}' is already registered", name),
+                format!("routing algorithm '{name}' is already registered"),
             ));
         }
 
@@ -367,6 +365,10 @@ impl QuantumRouter {
     ///
     /// This is useful for applications that intentionally replace a built-in
     /// implementation with a patched or provider-specific implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the replacement is rejected.
     pub fn replace_algorithm(
         &mut self,
         algorithm: Arc<dyn RoutingAlgorithmTrait + Send + Sync>,
@@ -392,11 +394,15 @@ impl QuantumRouter {
     ///
     /// Built-in semantics are not special here: if a caller removes an
     /// algorithm and subsequently requests it, routing fails explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn unregister_algorithm(&mut self, name: &str) -> Result<(), RoutingError> {
         if self.algorithms.remove(name).is_none() {
             return Err(RoutingError::invalid_configuration(
                 "router",
-                format!("routing algorithm '{}' is not registered", name),
+                format!("routing algorithm '{name}' is not registered"),
             ));
         }
 
@@ -441,6 +447,10 @@ impl QuantumRouter {
     /// contract. Compiler-specific IR conversion belongs in `transpiler.rs`.
     ///
     /// The caller's input is never mutated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_configuration`, `validate_input`, `enforce_timeout` or `resolve_algorithm_name` fails.
     pub fn route(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
         let started = Instant::now();
 
@@ -454,30 +464,24 @@ impl QuantumRouter {
 
         let algorithm_name = self.resolve_algorithm_name(input.config)?;
 
-        let algorithm = self.algorithms.get(&algorithm_name).ok_or_else(|| {
-            RoutingError::unsupported_algorithm((algorithm_name.clone()).to_string())
-        })?;
+        let algorithm = self
+            .algorithms
+            .get(&algorithm_name)
+            .ok_or_else(|| RoutingError::unsupported_algorithm(algorithm_name.clone()))?;
 
         if !algorithm.algorithm.supports(input.config) {
             return Err(RoutingError::unsupported_algorithm(format!(
-                "{} does not support the supplied routing configuration",
-                algorithm_name
+                "{algorithm_name} does not support the supplied routing configuration"
             )));
         }
 
         self.validate_algorithm_configuration(algorithm.algorithm.as_ref(), input.config)?;
 
-        let mut result = algorithm.algorithm.route(input, input.config)?;
+        let result = algorithm.algorithm.route(input, input.config)?;
 
         self.enforce_timeout(started, input.config.limits.timeout, "routing")?;
 
-        self.finalize_result(
-            input,
-            &algorithm_name,
-            algorithm.version,
-            started,
-            &mut result,
-        )?;
+        self.finalize_result(input, &algorithm_name, algorithm.version, started, &result)?;
 
         Ok(result)
     }
@@ -486,6 +490,10 @@ impl QuantumRouter {
     ///
     /// This bypasses `Auto` selection but still performs all global validation,
     /// limits and result finalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_configuration`, `validate_input`, `validate_algorithm_configuration` or `route` fails.
     pub fn route_with_algorithm(
         &self,
         algorithm_name: &str,
@@ -513,18 +521,17 @@ impl QuantumRouter {
 
         if !entry.algorithm.supports(input.config) {
             return Err(RoutingError::unsupported_algorithm(format!(
-                "{} does not support the supplied routing configuration",
-                algorithm_name
+                "{algorithm_name} does not support the supplied routing configuration"
             )));
         }
 
         self.validate_algorithm_configuration(entry.algorithm.as_ref(), input.config)?;
 
-        let mut result = entry.algorithm.route(input, input.config)?;
+        let result = entry.algorithm.route(input, input.config)?;
 
         self.enforce_timeout(started, input.config.limits.timeout, "routing")?;
 
-        self.finalize_result(input, algorithm_name, entry.version, started, &mut result)?;
+        self.finalize_result(input, algorithm_name, entry.version, started, &result)?;
 
         Ok(result)
     }
@@ -533,6 +540,10 @@ impl QuantumRouter {
     ///
     /// This method is useful for one-shot research/plugin algorithms without
     /// mutating the router's registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_configuration`, `validate_input`, `validate_algorithm_configuration` or `route` fails.
     pub fn route_with(
         &self,
         algorithm: &dyn RoutingAlgorithmTrait,
@@ -554,7 +565,7 @@ impl QuantumRouter {
 
         self.validate_algorithm_configuration(algorithm, input.config)?;
 
-        let mut result = algorithm.route(input, input.config)?;
+        let result = algorithm.route(input, input.config)?;
 
         self.enforce_timeout(started, input.config.limits.timeout, "routing")?;
 
@@ -563,7 +574,7 @@ impl QuantumRouter {
             algorithm.name(),
             algorithm.version(),
             started,
-            &mut result,
+            &result,
         )?;
 
         Ok(result)
@@ -577,6 +588,10 @@ impl QuantumRouter {
     ///
     /// The returned result remains a normal immutable `RoutingResult`; callers
     /// should use its metrics rather than expecting an approximate guess.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn estimate(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
         self.route(input)
     }
@@ -587,6 +602,10 @@ impl QuantumRouter {
 // =============================================================================
 
 impl QuantumRouter {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_configuration(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
         input
             .config
@@ -630,13 +649,14 @@ impl QuantumRouter {
             ));
         }
 
-        if config.deterministic {
-            if !config.algorithm.has_known_determinism() && config.seed.is_none() {
-                return Err(RoutingError::invalid_configuration(
-                    "router",
-                    "deterministic custom routing requires an explicit seed".to_string(),
-                ));
-            }
+        if config.deterministic
+            && !config.algorithm.has_known_determinism()
+            && config.seed.is_none()
+        {
+            return Err(RoutingError::invalid_configuration(
+                "router",
+                "deterministic custom routing requires an explicit seed".to_string(),
+            ));
         }
 
         if config.layout == LayoutStrategy::Fixed && input.initial_mapping.is_empty() {
@@ -663,6 +683,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_algorithm_configuration(
         &self,
         algorithm: &dyn RoutingAlgorithmTrait,
@@ -701,6 +725,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_mapping_capacity(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
         let physical_count = input.topology.qubit_count();
 
@@ -716,11 +744,15 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_logical_qubit_requirements(
         &self,
         input: &RoutingInput<'_>,
     ) -> Result<(), RoutingError> {
-        for operation in input.operations.iter() {
+        for operation in input.operations {
             for logical in operation.logical_operands() {
                 // An operand is never idle, so an unmapped operand is an error
                 // even when idle logical qubits may stay unmapped.
@@ -733,7 +765,18 @@ impl QuantumRouter {
         Ok(())
     }
 
-    fn validate_operation_limits(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    const fn validate_operation_limits(
+        &self,
+        input: &RoutingInput<'_>,
+    ) -> Result<(), RoutingError> {
         // The routing configuration owns search limits. Circuit-size limits
         // must not be duplicated here unless a future RoutingLimits field
         // explicitly introduces them.
@@ -746,8 +789,16 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn validate_multi_qubit_policy(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
-        for operation in input.operations.iter() {
+        for operation in input.operations {
             if operation.arity() <= 2 {
                 continue;
             }
@@ -879,7 +930,7 @@ impl QuantumRouter {
         algorithm_name: &str,
         algorithm_version: &'static str,
         started: Instant,
-        result: &mut RoutingResult,
+        result: &RoutingResult,
     ) -> Result<(), RoutingError> {
         if !result.is_internally_consistent() {
             return Err(RoutingError::internal_invariant(
@@ -904,6 +955,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_result_mapping(
         &self,
         input: &RoutingInput<'_>,
@@ -924,6 +979,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_result_operations(
         &self,
         input: &RoutingInput<'_>,
@@ -945,6 +1004,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_result_algorithm(
         &self,
         result: &RoutingResult,
@@ -959,6 +1022,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_result_verification(
         &self,
         input: &RoutingInput<'_>,
@@ -985,6 +1052,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_result_reproducibility(
         &self,
         input: &RoutingInput<'_>,
@@ -1006,6 +1077,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_result_limits(
         &self,
         input: &RoutingInput<'_>,
@@ -1026,6 +1101,10 @@ impl QuantumRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_result_duration(
         &self,
         input: &RoutingInput<'_>,
@@ -1046,6 +1125,10 @@ impl QuantumRouter {
 // =============================================================================
 
 impl QuantumRouter {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn enforce_timeout(
         &self,
         started: Instant,
@@ -1108,6 +1191,10 @@ impl QuantumRouterBuilder {
     }
 
     /// Sets the maximum registry size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the value is rejected.
     pub fn with_registry_capacity(mut self, capacity: usize) -> Result<Self, RoutingError> {
         if capacity == 0 {
             return Err(RoutingError::invalid_configuration(
@@ -1135,6 +1222,10 @@ impl QuantumRouterBuilder {
     ///
     /// Duplicate names are rejected rather than silently replacing an
     /// implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `with_registry_capacity` or `register_algorithm` fails.
     pub fn build(self) -> Result<QuantumRouter, RoutingError> {
         let mut router = QuantumRouter::with_registry_capacity(self.max_registered_algorithms)?;
 

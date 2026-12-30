@@ -682,10 +682,7 @@ pub mod verification;
 ///
 /// This is intentionally the only routing child that is permitted to depend
 /// directly on compiler IR implementation details.
-// The adapter consumes the legacy compiler IR (`crate::ir_gen`), which is no
-// longer part of the crate. It stays behind `full` until it is retargeted to
-// the canonical `quantum::ir` program model.
-#[cfg(feature = "full")]
+// It routes a canonical `quantum::ir::QuantumCircuit` onto a topology.
 pub mod transpiler;
 
 // =============================================================================

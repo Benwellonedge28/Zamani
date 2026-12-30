@@ -229,12 +229,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::quantum::routing::config::RoutingAlgorithm;
-use crate::quantum::routing::config::{LayoutStrategy, RoutingConfig};
+use crate::quantum::routing::config::RoutingConfig;
 use crate::quantum::routing::errors::{RoutingError, RoutingResult};
-use crate::quantum::routing::mapping::{MappingError, QubitMapping, QubitMappingSnapshot};
+use crate::quantum::routing::mapping::{MappingError, QubitMapping};
 use crate::quantum::routing::path::{PathFinder, PathSearchConfig};
 use crate::quantum::routing::result::{
     ReproducibilityMetadata, RoutingMetrics, RoutingResult as CompletedRoutingResult,
@@ -299,6 +299,10 @@ impl ShortestPathRouter {
     ///
     /// This is useful when the caller needs a stricter path-length or visited
     /// vertex limit than the global routing configuration provides.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `with_config` fails.
     pub fn with_path_config(config: PathSearchConfig) -> RoutingResult<Self> {
         Ok(Self {
             path_finder: PathFinder::with_config(config)?,
@@ -347,6 +351,14 @@ impl ShortestPathRouter {
     /// - the caller's mapping is untouched;
     /// - no partial `RoutingResult` is returned;
     /// - the error identifies the routing failure through `RoutingError`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_configuration`, `validate_workload`, `check_iteration_limit` or `route_interaction` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn route_workload(
         &self,
         topology: &PhysicalTopology,
@@ -521,6 +533,14 @@ impl ShortestPathRouter {
     ///
     /// The supplied mapping is mutated only after a valid movement has been
     /// selected and validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_interaction` or `emit_single_qubit_interaction` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn route_interaction(
         &self,
         topology: &PhysicalTopology,
@@ -582,6 +602,10 @@ impl ShortestPathRouter {
     // Validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_configuration(&self, config: &RoutingConfig) -> RoutingResult<()> {
         config.validate().map_err(|error| {
             RoutingError::invalid_configuration("shortest_path", error.to_string())
@@ -610,6 +634,10 @@ impl ShortestPathRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_workload(
         &self,
         topology: &PhysicalTopology,
@@ -652,6 +680,10 @@ impl ShortestPathRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_interaction(
         &self,
         topology: &PhysicalTopology,
@@ -720,6 +752,10 @@ impl ShortestPathRouter {
     // Single-qubit interaction
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn emit_single_qubit_interaction(
         &self,
         topology: &PhysicalTopology,
@@ -823,14 +859,11 @@ impl ShortestPathRouter {
         let selected =
             self.select_candidate(candidate_forward, candidate_reverse, candidate_rejections)?;
 
-        let candidate = match selected {
-            Some(candidate) => candidate,
-            None => {
-                return Err(RoutingError::no_routing_path(
-                    usize::from(initial_a),
-                    usize::from(initial_b),
-                ));
-            }
+        let Some(candidate) = selected else {
+            return Err(RoutingError::no_routing_path(
+                usize::from(initial_a),
+                usize::from(initial_b),
+            ));
         };
 
         for movement in candidate.moves {
@@ -892,6 +925,14 @@ impl ShortestPathRouter {
         Ok(true)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn emit_two_qubit_gate(
         &self,
         gate: &GateIdentity,
@@ -946,6 +987,10 @@ impl ShortestPathRouter {
     // Candidate construction
     // =========================================================================
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn build_path_candidate(
         &self,
         topology: &PhysicalTopology,
@@ -1069,6 +1114,14 @@ impl ShortestPathRouter {
         }))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn select_candidate(
         &self,
         forward: Option<PathCandidate>,
@@ -1118,6 +1171,10 @@ impl ShortestPathRouter {
     // SWAP handling
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_swap_candidate(
         &self,
         topology: &PhysicalTopology,
@@ -1189,6 +1246,14 @@ impl ShortestPathRouter {
         Ok(RoutingMove::Swap { a, b })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn apply_simulated_swap(
         &self,
         mapping: &mut QubitMapping,
@@ -1207,6 +1272,14 @@ impl ShortestPathRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn commit_swap(
         &self,
         topology: &PhysicalTopology,
@@ -1258,6 +1331,10 @@ impl ShortestPathRouter {
     // Limits
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_iteration_limit(
         &self,
         iterations: usize,
@@ -1279,6 +1356,10 @@ impl ShortestPathRouter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_swap_limit(&self, inserted_swaps: usize, config: &RoutingConfig) -> RoutingResult<()> {
         if let Some(max_swaps) = config.limits.max_swaps {
             if inserted_swaps > max_swaps {
@@ -1332,10 +1413,6 @@ fn map_error(error: MappingError) -> RoutingError {
 mod tests {
     use super::*;
     use crate::quantum::routing::errors::{OperationError, RoutingErrorKind};
-
-    use std::collections::BTreeMap;
-
-    use crate::quantum::routing::topology::{PhysicalQubitProperties, TopologyMetadata};
 
     fn mapping_for_line(count: usize) -> (PhysicalTopology, QubitMapping) {
         let topology = PhysicalTopology::line(count).expect("line topology");
@@ -1595,38 +1672,47 @@ mod tests {
     #[test]
     fn explicit_unsupported_swap_is_rejected() {
         let topology = {
-            let mut builder = PhysicalTopology::builder();
+            let mut topology = PhysicalTopology::line(3).expect("line");
 
-            builder = builder
-                .qubit(PhysicalQubitId::new(0), PhysicalQubitProperties::default())
-                .expect("qubit");
-
-            builder = builder
-                .qubit(PhysicalQubitId::new(1), PhysicalQubitProperties::default())
-                .expect("qubit");
-
-            builder = builder
-                .undirected_edge(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
-                .expect("edge");
-
-            let mut topology = builder.build().expect("topology");
-
-            topology
-                .set_gate_properties(
-                    "swap",
-                    PhysicalQubitId::new(0),
-                    PhysicalQubitId::new(1),
-                    crate::quantum::routing::topology::GateProperties::unsupported(),
-                )
-                .expect_err(
-                    "the current topology API should reject \
-                     incomplete gate-registration paths",
-                );
+            // Ban SWAP in both directions on every link, so no qubit can move.
+            for (a, b) in [(0, 1), (1, 0), (1, 2), (2, 1)] {
+                topology
+                    .set_gate_properties(
+                        "swap",
+                        PhysicalQubitId::new(a),
+                        PhysicalQubitId::new(b),
+                        crate::quantum::routing::topology::GateProperties::unsupported(),
+                    )
+                    .expect("adjacent gate registration must succeed");
+            }
 
             topology
         };
 
-        assert_eq!(topology.qubit_count(), 2);
+        assert!(!topology.supports_gate("swap", PhysicalQubitId::new(0), PhysicalQubitId::new(1)));
+
+        let mut mapping = QubitMapping::new();
+
+        mapping
+            .assign(LogicalQubitId::new(0), PhysicalQubitId::new(0))
+            .expect("mapping");
+
+        mapping
+            .assign(LogicalQubitId::new(1), PhysicalQubitId::new(2))
+            .expect("mapping");
+
+        let workload = RoutingWorkload::new(
+            vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
+            vec![interaction(GateIdentity::Cx, 0, 1)],
+        );
+
+        let result =
+            ShortestPathRouter::new().route_workload(&topology, &mapping, &workload, &config());
+
+        assert!(
+            result.is_err(),
+            "routing must not insert a SWAP the topology declares unsupported"
+        );
     }
 
     #[test]

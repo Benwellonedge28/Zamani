@@ -68,7 +68,7 @@
 //! - layout selection;
 //! - hardware-provider APIs;
 //! - compiler IR mutation;
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - gate decomposition;
 //! - scheduling;
 //! - pulse generation;
@@ -87,7 +87,7 @@
 //!
 //! # Determinism
 //!
-//! No test relies on HashMap iteration order.
+//! No test relies on `HashMap` iteration order.
 //!
 //! Equal-length paths must have deterministic tie-breaking.
 //!
@@ -197,6 +197,10 @@ fn diamond_topology() -> PhysicalTopology {
         .expect("diamond topology must be valid")
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn assert_disconnected<T>(result: Result<T, RoutingError>) {
     assert!(
         result.is_err(),
@@ -649,6 +653,10 @@ fn shortest_path_handles_single_qubit_topology() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn shortest_path_handles_many_queries_without_state_leakage() {
     let topology = line_topology(32);
     let finder = PathFinder::new();

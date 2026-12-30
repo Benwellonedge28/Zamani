@@ -1,4 +1,4 @@
-//! Zamani Quantum Routing — SABRE / LightSABRE Tests
+//! Zamani Quantum Routing — SABRE / `LightSABRE` Tests
 //!
 //! `src/quantum/routing/tests/sabre.rs`
 //!
@@ -87,7 +87,7 @@
 //!
 //! SABRE does NOT own:
 //!
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - compiler IR parsing;
 //! - gate decomposition;
 //! - basis translation;
@@ -217,6 +217,10 @@ fn three_qubit(gate: GateIdentity, first: usize, second: usize, third: usize) ->
 ///
 /// The values intentionally remain conservative enough for CI while still
 /// exercising the actual SABRE search rather than a trivial one-step path.
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn production_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
 
@@ -931,8 +935,7 @@ fn all_public_heuristics_preserve_gate_count() {
         assert_eq!(
             gate_operations(&result).len(),
             operations.len(),
-            "heuristic {:?} must preserve all logical gates",
-            heuristic
+            "heuristic {heuristic:?} must preserve all logical gates"
         );
 
         assert_common_result_invariants(&result);
@@ -1459,8 +1462,7 @@ fn verification_is_not_disabled_by_heuristic_selection() {
 
         assert!(
             result.verification().is_success(),
-            "heuristic {:?} must integrate with verification",
-            heuristic
+            "heuristic {heuristic:?} must integrate with verification"
         );
     }
 }
@@ -1545,8 +1547,6 @@ fn repeated_seeded_runs_have_identical_reproducibility_metadata() {
 
 #[test]
 fn insufficient_physical_resources_are_rejected() {
-    let topology = line_topology(2);
-
     let mapping = QubitMapping::from_assignments([(q(0), p(0)), (q(1), p(1)), (q(2), p(0))]);
 
     assert!(
@@ -1943,8 +1943,7 @@ fn all_routing_outputs_have_a_valid_final_mapping() {
 
         assert!(
             result.final_mapping().validate().is_ok(),
-            "heuristic {:?} produced an invalid final mapping",
-            heuristic
+            "heuristic {heuristic:?} produced an invalid final mapping"
         );
     }
 }

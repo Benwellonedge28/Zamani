@@ -199,7 +199,6 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::time::Duration;
 
 use crate::quantum::routing::config::RoutingConfig;
 use crate::quantum::routing::errors::{RoutingError, RoutingErrorContext, RoutingStage};
@@ -332,7 +331,7 @@ impl MovementRequest {
 
     /// Returns the number of physical endpoints touched by this request.
     #[must_use]
-    pub fn endpoint_count(&self) -> usize {
+    pub const fn endpoint_count(&self) -> usize {
         match self {
             Self::Swap { .. } => 2,
             Self::Bridge { .. } => 3,
@@ -439,7 +438,7 @@ pub struct MovementRecord {
 impl MovementRecord {
     /// Creates a movement record.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         index: usize,
         kind: MovementKind,
         operation: RoutingOperation,
@@ -555,13 +554,17 @@ pub struct MovementTransaction<'t, 'a> {
 
 impl MovementTransaction<'_, '_> {
     /// Applies a movement inside this transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the change cannot be applied.
     pub fn apply(&mut self, request: MovementRequest) -> Result<(), RoutingError> {
         self.router.apply_internal(request)
     }
 
     /// Returns the number of movements applied during this transaction.
     #[must_use]
-    pub fn movement_count(&self) -> usize {
+    pub const fn movement_count(&self) -> usize {
         self.router
             .statistics
             .total_movements
@@ -577,13 +580,16 @@ impl MovementTransaction<'_, '_> {
     /// Commits the transaction.
     ///
     /// Once committed, the transaction no longer owns rollback responsibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_with` fails.
     pub fn commit(mut self) -> Result<(), RoutingError> {
         self.router
             .mapping
             .validate_with(|physical| self.router.topology.contains(physical))
-            .map_err(|error| {
+            .inspect_err(|_| {
                 self.router.record_rejection();
-                error
             })?;
 
         self.router.statistics.committed_transactions = self
@@ -603,6 +609,10 @@ impl MovementTransaction<'_, '_> {
     }
 
     /// Explicitly rolls back the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `rollback_internal` fails.
     pub fn rollback(mut self) -> Result<(), RoutingError> {
         self.rollback_internal()?;
         self.committed = true;
@@ -705,6 +715,10 @@ impl<'a> MovementRouter<'a> {
     ///
     /// The supplied mapping is cloned. The caller's mapping is therefore never
     /// mutated by this object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `validate_with` fails.
     pub fn new(
         topology: &'a Topology,
         mapping: &QubitMapping,
@@ -732,6 +746,10 @@ impl<'a> MovementRouter<'a> {
     }
 
     /// Creates a movement router with explicit diagnostic-history limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the value is rejected.
     pub fn with_limits(
         topology: &'a Topology,
         mapping: &QubitMapping,
@@ -768,7 +786,7 @@ impl<'a> MovementRouter<'a> {
 
     /// Returns the current working mapping.
     #[must_use]
-    pub fn mapping(&self) -> &QubitMapping {
+    pub const fn mapping(&self) -> &QubitMapping {
         &self.mapping
     }
 
@@ -804,7 +822,7 @@ impl<'a> MovementRouter<'a> {
 
     /// Returns the number of committed movement operations.
     #[must_use]
-    pub fn movement_count(&self) -> usize {
+    pub const fn movement_count(&self) -> usize {
         self.statistics.total_movements
     }
 
@@ -826,6 +844,10 @@ impl<'a> MovementRouter<'a> {
     /// It is useful for dynamic routing where a physical resource becomes
     /// temporarily unavailable without requiring reconstruction of the entire
     /// topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `ensure_physical_exists` fails.
     pub fn set_physical_blocked(
         &mut self,
         physical: PhysicalQubitId,
@@ -873,6 +895,10 @@ impl<'a> MovementRouter<'a> {
     ///
     /// This is the normal API for algorithms that already know the selected
     /// movement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the change cannot be applied.
     pub fn apply(&mut self, request: MovementRequest) -> Result<(), RoutingError> {
         let snapshot = self.mapping.snapshot();
         let operations_len = self.operations.len();
@@ -910,6 +936,10 @@ impl<'a> MovementRouter<'a> {
     ///
     /// If any movement fails, all earlier movements in the batch are rolled
     /// back.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the change cannot be applied.
     pub fn apply_batch(&mut self, requests: &[MovementRequest]) -> Result<(), RoutingError> {
         if requests.len() > self.max_transaction_operations {
             return Err(RoutingError::invalid_configuration(
@@ -950,15 +980,14 @@ impl<'a> MovementRouter<'a> {
         }
 
         self.statistics.committed_transactions =
-            match self.statistics.committed_transactions.checked_add(1) {
-                Some(value) => value,
-                None => {
-                    let _ = self.restore_state(&snapshot, operations_len, history_len, statistics);
+            if let Some(value) = self.statistics.committed_transactions.checked_add(1) {
+                value
+            } else {
+                let _ = self.restore_state(&snapshot, operations_len, history_len, statistics);
 
-                    return Err(RoutingError::internal_invariant(
-                        "movement transaction counter overflow".to_string(),
-                    ));
-                }
+                return Err(RoutingError::internal_invariant(
+                    "movement transaction counter overflow".to_string(),
+                ));
             };
 
         Ok(())
@@ -976,11 +1005,19 @@ impl<'a> MovementRouter<'a> {
     /// - the physical edge is usable;
     /// - neither endpoint is blocked;
     /// - the mapping remains valid after the swap.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn swap(&mut self, a: PhysicalQubitId, b: PhysicalQubitId) -> Result<(), RoutingError> {
         self.apply(MovementRequest::Swap { a, b })
     }
 
     /// Applies a sequence of adjacent physical SWAPs atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn swap_path(&mut self, path: &[PhysicalQubitId]) -> Result<(), RoutingError> {
         if path.len() < 2 {
             return Ok(());
@@ -1017,6 +1054,10 @@ impl<'a> MovementRouter<'a> {
     ///
     /// The movement layer validates the physical geometry but does not invent
     /// a backend decomposition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn bridge(
         &mut self,
         a: PhysicalQubitId,
@@ -1048,6 +1089,10 @@ impl<'a> MovementRouter<'a> {
     /// state(p1) -> p2
     /// state(p2) -> p0
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn permutation(
         &mut self,
         mapping: &[(PhysicalQubitId, PhysicalQubitId)],
@@ -1415,7 +1460,7 @@ impl<'a> MovementRouter<'a> {
         Ok(())
     }
 
-    fn record_rejection(&mut self) {
+    const fn record_rejection(&mut self) {
         self.statistics.rejected = self.statistics.rejected.saturating_add(1);
     }
 
@@ -1489,6 +1534,10 @@ impl<'a> MovementRouter<'a> {
     // Rollback
     // =========================================================================
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn restore_state(
         &mut self,
         mapping: &QubitMappingSnapshot,
@@ -1509,6 +1558,10 @@ impl<'a> MovementRouter<'a> {
     // Diagnostics
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn movement_error(
         &self,
         detail: &str,
@@ -1548,7 +1601,7 @@ mod tests {
     fn topology_line() -> Topology {
         Topology::from_edges(
             3,
-            &[
+            [
                 (PhysicalQubitId::new(0), PhysicalQubitId::new(1)),
                 (PhysicalQubitId::new(1), PhysicalQubitId::new(2)),
             ],

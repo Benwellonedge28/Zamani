@@ -52,7 +52,7 @@
 //!
 //! These tests must not:
 //!
-//! - test OpenQASM parsing;
+//! - test `OpenQASM` parsing;
 //! - test compiler IR;
 //! - test hardware providers;
 //! - test gate decomposition;
@@ -132,6 +132,10 @@ fn q(index: usize) -> LogicalQubitId {
 }
 
 /// Creates a physical qubit identifier.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn p(index: usize) -> PhysicalQubitId {
     PhysicalQubitId::new(index)
 }
@@ -170,6 +174,10 @@ fn three_qubit(gate: GateIdentity, first: usize, second: usize, third: usize) ->
 }
 
 /// Creates a production routing configuration with verification enabled.
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn production_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
 
@@ -502,6 +510,10 @@ fn default_router_has_stable_production_parameters() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn explicit_parameters_are_retained() {
     let router = LookaheadRouter::with_parameters(0.75, 16);
 
@@ -1031,6 +1043,10 @@ fn invalid_runtime_parameters_do_not_panic() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::assertions_on_constants,
+    reason = "checks configuration constants when the tests run"
+)]
 fn safety_constants_are_sane() {
     assert!(MAX_BEAM_WIDTH > 0, "beam safety ceiling must be non-zero");
 

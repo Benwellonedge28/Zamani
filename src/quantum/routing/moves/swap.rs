@@ -155,12 +155,14 @@ impl SwapMove {
 
     /// Returns the first physical endpoint.
     #[inline]
+    #[must_use]
     pub const fn a(self) -> PhysicalQubitId {
         self.a
     }
 
     /// Returns the second physical endpoint.
     #[inline]
+    #[must_use]
     pub const fn b(self) -> PhysicalQubitId {
         self.b
     }
@@ -169,6 +171,7 @@ impl SwapMove {
     ///
     /// The ordering is stable and deterministic.
     #[inline]
+    #[must_use]
     pub const fn endpoints(self) -> (PhysicalQubitId, PhysicalQubitId) {
         (self.a, self.b)
     }
@@ -182,6 +185,7 @@ impl SwapMove {
     /// - producing deterministic reports;
     /// - comparing candidate moves.
     #[inline]
+    #[must_use]
     pub fn canonical(self) -> Self {
         if self.a <= self.b {
             self
@@ -197,6 +201,7 @@ impl SwapMove {
     ///
     /// Endpoint order does not matter because SWAP is symmetric.
     #[inline]
+    #[must_use]
     pub fn equivalent(self, other: Self) -> bool {
         self.canonical() == other.canonical()
     }
@@ -207,6 +212,10 @@ impl SwapMove {
     /// physical qubits exist.
     ///
     /// A routing SWAP requires a direct physical connectivity edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(&self, topology: &Topology) -> Result<(), RoutingError> {
         if self.a == self.b {
             return Err(RoutingError::invalid_movement(
@@ -239,6 +248,10 @@ impl SwapMove {
     /// This is the preferred entry point for routing algorithms.
     ///
     /// Validation occurs completely before the mapping is changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validate_mapping(
         &self,
         topology: &Topology,
@@ -281,6 +294,10 @@ impl SwapMove {
     /// - if validation fails, the mapping is unchanged;
     /// - the mapping mutation is delegated to `QubitMapping`;
     /// - this module never directly manipulates mapping internals.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_mapping` or `swap_physical` fails.
     pub fn apply(
         &self,
         topology: &Topology,
@@ -302,6 +319,7 @@ impl SwapMove {
     ///
     /// SWAP is self-inverse, so this method returns the same semantic move.
     #[inline]
+    #[must_use]
     pub const fn inverse(self) -> Self {
         self
     }
@@ -312,6 +330,7 @@ impl SwapMove {
     /// This is always one and exists primarily to make cost/metrics code
     /// generic over movement primitives.
     #[inline]
+    #[must_use]
     pub const fn operation_count(self) -> usize {
         1
     }
@@ -321,6 +340,7 @@ impl SwapMove {
     /// A valid SWAP always connects adjacent physical qubits, therefore the
     /// graph distance is exactly one.
     #[inline]
+    #[must_use]
     pub const fn physical_distance(self) -> usize {
         1
     }
@@ -389,6 +409,7 @@ pub struct SwapApplication {
 impl SwapApplication {
     /// Creates a successful SWAP application result.
     #[inline]
+    #[must_use]
     pub const fn new(move_: SwapMove) -> Self {
         Self {
             move_,
@@ -398,6 +419,7 @@ impl SwapApplication {
 
     /// Returns the applied SWAP move.
     #[inline]
+    #[must_use]
     pub const fn swap(self) -> SwapMove {
         self.move_
     }
@@ -411,6 +433,10 @@ impl SwapApplication {
 ///
 /// This helper is intentionally thin. The authoritative semantics remain on
 /// [`SwapMove`].
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when `apply` fails.
 pub fn apply_swap(
     swap: SwapMove,
     topology: &Topology,
@@ -430,6 +456,10 @@ pub fn apply_swap(
 /// This helper is useful to routing algorithms that generate candidate moves.
 ///
 /// It deliberately does not apply the move.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn candidate(a: PhysicalQubitId, b: PhysicalQubitId) -> Result<SwapMove, RoutingError> {
     SwapMove::new(a, b)
 }
@@ -437,6 +467,10 @@ pub fn candidate(a: PhysicalQubitId, b: PhysicalQubitId) -> Result<SwapMove, Rou
 /// Constructs a SWAP only when the target topology permits it.
 ///
 /// This is useful when generating candidate moves directly from a topology.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn candidate_if_adjacent(
     topology: &Topology,
     a: PhysicalQubitId,

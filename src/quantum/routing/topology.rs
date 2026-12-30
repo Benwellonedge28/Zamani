@@ -132,7 +132,7 @@ use std::fmt;
 use std::time::Duration;
 
 use crate::quantum::routing::errors::RoutingError;
-use crate::quantum::routing::types::{EdgeDirection, PhysicalEdge, PhysicalQubitId};
+use crate::quantum::routing::types::{PhysicalEdge, PhysicalQubitId};
 
 // =============================================================================
 // Constants
@@ -188,7 +188,8 @@ impl TopologyMetadata {
     }
 
     /// Returns whether no metadata has been supplied.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.name.is_empty()
             && self.provider.is_none()
             && self.device.is_none()
@@ -246,6 +247,10 @@ impl Default for PhysicalQubitProperties {
 
 impl PhysicalQubitProperties {
     /// Validates the physical properties.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_probability` or `validate_non_negative_finite` fails.
     pub fn validate(&self) -> Result<(), RoutingError> {
         validate_probability(self.readout_error, "physical qubit readout error")?;
 
@@ -306,6 +311,10 @@ impl Default for TwoQubitProperties {
 
 impl TwoQubitProperties {
     /// Validates edge properties.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_probability` fails.
     pub fn validate(&self) -> Result<(), RoutingError> {
         validate_probability(self.error_rate, "two-qubit error rate")?;
         validate_probability(self.fidelity, "two-qubit fidelity")?;
@@ -366,11 +375,13 @@ impl Default for GateProperties {
 
 impl GateProperties {
     /// Creates an explicitly supported gate entry.
+    #[must_use]
     pub fn supported() -> Self {
         Self::default()
     }
 
     /// Creates an explicitly unsupported gate entry.
+    #[must_use]
     pub fn unsupported() -> Self {
         Self {
             supported: false,
@@ -379,6 +390,10 @@ impl GateProperties {
     }
 
     /// Validates gate properties.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_probability` fails.
     pub fn validate(&self) -> Result<(), RoutingError> {
         validate_probability(self.error_rate, "gate error rate")?;
 
@@ -433,7 +448,7 @@ struct EdgeRecord {
 }
 
 impl EdgeRecord {
-    fn new(edge: PhysicalEdge, properties: TwoQubitProperties) -> Self {
+    const fn new(edge: PhysicalEdge, properties: TwoQubitProperties) -> Self {
         Self { edge, properties }
     }
 }
@@ -503,6 +518,7 @@ impl PhysicalTopology {
     /// This constructor itself does not create a usable routing topology.
     /// Callers must register at least one physical qubit before calling
     /// `validate()`.
+    #[must_use]
     pub fn builder() -> TopologyBuilder {
         TopologyBuilder::new()
     }
@@ -511,6 +527,10 @@ impl PhysicalTopology {
     ///
     /// This is the primary programmatic constructor for already-normalized
     /// topology data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `insert_edge_internal` fails.
     pub fn new(
         metadata: TopologyMetadata,
         qubits: BTreeMap<PhysicalQubitId, PhysicalQubitProperties>,
@@ -545,6 +565,10 @@ impl PhysicalTopology {
     /// This is useful for tests and for topology construction before edges are
     /// added. Such a topology is valid as a graph but is not useful for
     /// multi-qubit routing unless the relevant edges are added.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn isolated(count: usize) -> Result<Self, RoutingError> {
         if count == 0 {
             return Err(RoutingError::empty_topology());
@@ -567,6 +591,10 @@ impl PhysicalTopology {
     /// ```text
     /// p0 -- p1 -- p2 -- ... -- p(n-1)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `check_generated_size`, `qubit` or `undirected_edge` fails.
     pub fn line(count: usize) -> Result<Self, RoutingError> {
         if count == 0 {
             return Err(RoutingError::empty_topology());
@@ -592,12 +620,20 @@ impl PhysicalTopology {
     }
 
     /// Creates a linear topology; same as [`PhysicalTopology::line`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn linear(count: usize) -> Result<Self, RoutingError> {
         Self::line(count)
     }
 
     /// Creates a topology with physical qubits `0..qubit_count` and the given
     /// undirected couplings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `check_generated_size`, `add_qubit` or `undirected_edge` fails.
     pub fn from_edges<I>(qubit_count: usize, edges: I) -> Result<Self, RoutingError>
     where
         I: IntoIterator,
@@ -628,6 +664,10 @@ impl PhysicalTopology {
     /// Creates a ring topology.
     ///
     /// A one-qubit ring has no self-loop and therefore contains no edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `check_generated_size`, `qubit` or `undirected_edge` fails.
     pub fn ring(count: usize) -> Result<Self, RoutingError> {
         if count == 0 {
             return Err(RoutingError::empty_topology());
@@ -668,6 +708,10 @@ impl PhysicalTopology {
     /// ```text
     /// id = row * columns + column
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `check_generated_size`, `qubit` or `undirected_edge` fails.
     pub fn grid(rows: usize, columns: usize) -> Result<Self, RoutingError> {
         if rows == 0 || columns == 0 {
             return Err(RoutingError::empty_topology());
@@ -735,21 +779,25 @@ impl PhysicalTopology {
     // =========================================================================
 
     /// Returns topology metadata.
-    pub fn metadata(&self) -> &TopologyMetadata {
+    #[must_use]
+    pub const fn metadata(&self) -> &TopologyMetadata {
         &self.metadata
     }
 
     /// Returns the topology name.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.metadata.name
     }
 
     /// Returns the provider name when present.
+    #[must_use]
     pub fn provider(&self) -> Option<&str> {
         self.metadata.provider.as_deref()
     }
 
     /// Returns the backend/device name when present.
+    #[must_use]
     pub fn device(&self) -> Option<&str> {
         self.metadata.device.as_deref()
     }
@@ -759,6 +807,7 @@ impl PhysicalTopology {
     // =========================================================================
 
     /// Returns the number of registered physical qubits.
+    #[must_use]
     pub fn qubit_count(&self) -> usize {
         self.qubits.len()
     }
@@ -766,26 +815,29 @@ impl PhysicalTopology {
     /// Returns the number of physical edges.
     ///
     /// An undirected connection is counted once.
+    #[must_use]
     pub fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
     /// Returns whether a physical qubit is registered.
+    #[must_use]
     pub fn contains(&self, qubit: PhysicalQubitId) -> bool {
         self.qubits.contains_key(&qubit)
     }
 
     /// Returns physical-qubit properties.
+    #[must_use]
     pub fn qubit_properties(&self, qubit: PhysicalQubitId) -> Option<&PhysicalQubitProperties> {
         self.qubits.get(&qubit)
     }
 
     /// Returns whether a physical qubit is currently available.
+    #[must_use]
     pub fn is_available(&self, qubit: PhysicalQubitId) -> bool {
         self.qubits
             .get(&qubit)
-            .map(|properties| properties.available)
-            .unwrap_or(false)
+            .is_some_and(|properties| properties.available)
     }
 
     /// Returns all registered physical qubits in deterministic order.
@@ -807,10 +859,10 @@ impl PhysicalTopology {
     /// Returns all unavailable physical qubits.
     pub fn unavailable_qubits(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
         self.qubits.iter().filter_map(|(qubit, properties)| {
-            if !properties.available {
-                Some(*qubit)
-            } else {
+            if properties.available {
                 None
+            } else {
+                Some(*qubit)
             }
         })
     }
@@ -825,6 +877,7 @@ impl PhysicalTopology {
     }
 
     /// Returns a physical edge between two qubits, regardless of direction.
+    #[must_use]
     pub fn edge(&self, a: PhysicalQubitId, b: PhysicalQubitId) -> Option<&PhysicalEdge> {
         let key = canonical_pair(a, b);
 
@@ -832,6 +885,7 @@ impl PhysicalTopology {
     }
 
     /// Returns physical properties associated with an edge.
+    #[must_use]
     pub fn edge_properties(
         &self,
         a: PhysicalQubitId,
@@ -850,6 +904,11 @@ impl PhysicalTopology {
     /// - a directed edge only makes its declared direction adjacent.
     ///
     /// Use `is_bidirectionally_adjacent()` when both directions are required.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn is_adjacent(&self, source: PhysicalQubitId, target: PhysicalQubitId) -> bool {
         if source == target {
             return false;
@@ -862,12 +921,14 @@ impl PhysicalTopology {
     }
 
     /// Returns whether two physical qubits are connected in both directions.
+    #[must_use]
     pub fn is_bidirectionally_adjacent(&self, a: PhysicalQubitId, b: PhysicalQubitId) -> bool {
         self.is_adjacent(a, b) && self.is_adjacent(b, a)
     }
 
     /// Returns whether two physical qubits are connected structurally in at
     /// least one direction.
+    #[must_use]
     pub fn has_connection(&self, a: PhysicalQubitId, b: PhysicalQubitId) -> bool {
         self.edge(a, b).is_some()
     }
@@ -876,6 +937,7 @@ impl PhysicalTopology {
     ///
     /// The result is deterministic and contains only qubits reachable from
     /// `source` by one legal structural edge.
+    #[must_use]
     pub fn neighbors(&self, source: PhysicalQubitId) -> Vec<PhysicalQubitId> {
         if !self.contains(source) {
             return Vec::new();
@@ -898,6 +960,7 @@ impl PhysicalTopology {
     ///
     /// This is useful for graph-analysis/layout algorithms that need the
     /// physical graph rather than operation-direction legality.
+    #[must_use]
     pub fn undirected_neighbors(&self, source: PhysicalQubitId) -> Vec<PhysicalQubitId> {
         if !self.contains(source) {
             return Vec::new();
@@ -922,6 +985,10 @@ impl PhysicalTopology {
     ///
     /// For an undirected edge, callers should register both directions if the
     /// gate is intended to be executable in both directions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_physical_pair` or `validate` fails.
     pub fn set_gate_properties(
         &mut self,
         gate: impl Into<String>,
@@ -949,6 +1016,7 @@ impl PhysicalTopology {
     }
 
     /// Returns explicit gate properties for a physical operation.
+    #[must_use]
     pub fn gate_properties(
         &self,
         gate: &str,
@@ -975,6 +1043,7 @@ impl PhysicalTopology {
     /// The final fallback preserves useful behavior for generic topology
     /// descriptions while still allowing hardware targets to override support
     /// precisely.
+    #[must_use]
     pub fn supports_gate(
         &self,
         gate: &str,
@@ -994,11 +1063,11 @@ impl PhysicalTopology {
         }
 
         self.edge_properties(source, target)
-            .map(|properties| properties.available)
-            .unwrap_or(false)
+            .is_some_and(|properties| properties.available)
     }
 
     /// Returns whether a gate has an explicitly registered support entry.
+    #[must_use]
     pub fn has_explicit_gate_support(
         &self,
         gate: &str,
@@ -1029,6 +1098,10 @@ impl PhysicalTopology {
     /// Making a qubit unavailable does not remove it from the topology.
     /// This is important because calibration/runtime availability can change
     /// without changing the underlying physical graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the new value is rejected.
     pub fn set_qubit_available(
         &mut self,
         qubit: PhysicalQubitId,
@@ -1037,7 +1110,7 @@ impl PhysicalTopology {
         let properties = self
             .qubits
             .get_mut(&qubit)
-            .ok_or(RoutingError::unknown_physical_qubit(usize::from(qubit)))?;
+            .ok_or_else(|| RoutingError::unknown_physical_qubit(usize::from(qubit)))?;
 
         properties.available = available;
 
@@ -1045,6 +1118,10 @@ impl PhysicalTopology {
     }
 
     /// Sets the availability of a physical edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the new value is rejected.
     pub fn set_edge_available(
         &mut self,
         source: PhysicalQubitId,
@@ -1055,15 +1132,13 @@ impl PhysicalTopology {
 
         let record = self.edges.get_mut(&key).ok_or_else(|| {
             RoutingError::invalid_topology(format!(
-                "cannot modify missing edge {} <-> {}",
-                source, target
+                "cannot modify missing edge {source} <-> {target}"
             ))
         })?;
 
         if !record.edge.allows(source, target) && !record.edge.allows(target, source) {
             return Err(RoutingError::invalid_topology(format!(
-                "edge {} <-> {} does not contain requested direction",
-                source, target
+                "edge {source} <-> {target} does not contain requested direction"
             )));
         }
 
@@ -1081,6 +1156,7 @@ impl PhysicalTopology {
     ///
     /// Direction is intentionally ignored here because this method answers a
     /// graph-connectivity question, not a gate-executability question.
+    #[must_use]
     pub fn is_connected(&self) -> bool {
         if self.qubits.is_empty() {
             return false;
@@ -1092,6 +1168,7 @@ impl PhysicalTopology {
     /// Returns connected components using the undirected physical graph.
     ///
     /// Components are deterministic and sorted.
+    #[must_use]
     pub fn connected_components(&self) -> Vec<Vec<PhysicalQubitId>> {
         let mut remaining: BTreeSet<PhysicalQubitId> = self.qubits.keys().copied().collect();
 
@@ -1122,16 +1199,19 @@ impl PhysicalTopology {
     }
 
     /// Returns the undirected degree of a physical qubit.
+    #[must_use]
     pub fn degree(&self, qubit: PhysicalQubitId) -> usize {
         self.undirected_neighbors(qubit).len()
     }
 
     /// Returns the outgoing structural degree of a physical qubit.
+    #[must_use]
     pub fn outgoing_degree(&self, qubit: PhysicalQubitId) -> usize {
         self.neighbors(qubit).len()
     }
 
     /// Returns the incoming structural degree of a physical qubit.
+    #[must_use]
     pub fn incoming_degree(&self, qubit: PhysicalQubitId) -> usize {
         if !self.contains(qubit) {
             return 0;
@@ -1155,6 +1235,10 @@ impl PhysicalTopology {
     /// - after topology construction;
     /// - before routing;
     /// - in strict CI verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), RoutingError> {
         if self.qubits.is_empty() {
             return Err(RoutingError::empty_topology());
@@ -1170,22 +1254,19 @@ impl PhysicalTopology {
 
             if key_a == key_b {
                 return Err(RoutingError::invalid_topology(format!(
-                    "self-loop detected on physical qubit {}",
-                    key_a
+                    "self-loop detected on physical qubit {key_a}"
                 )));
             }
 
             if !self.contains(key_a) {
                 return Err(RoutingError::invalid_topology(format!(
-                    "edge references missing physical qubit {}",
-                    key_a
+                    "edge references missing physical qubit {key_a}"
                 )));
             }
 
             if !self.contains(key_b) {
                 return Err(RoutingError::invalid_topology(format!(
-                    "edge references missing physical qubit {}",
-                    key_b
+                    "edge references missing physical qubit {key_b}"
                 )));
             }
 
@@ -1234,6 +1315,10 @@ impl PhysicalTopology {
     }
 
     /// Validates that a physical pair can participate in topology operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate_physical_pair(
         &self,
         source: PhysicalQubitId,
@@ -1249,8 +1334,7 @@ impl PhysicalTopology {
 
         if source == target {
             return Err(RoutingError::invalid_topology(format!(
-                "physical operation cannot connect qubit {} to itself",
-                source
+                "physical operation cannot connect qubit {source} to itself"
             )));
         }
 
@@ -1258,6 +1342,10 @@ impl PhysicalTopology {
     }
 
     /// Validates that a gate is executable on a physical pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_physical_pair` fails.
     pub fn validate_gate(
         &self,
         gate: &str,
@@ -1303,8 +1391,7 @@ impl PhysicalTopology {
 
         if self.edges.contains_key(&key) {
             return Err(RoutingError::invalid_topology(format!(
-                "duplicate physical edge between {} and {}",
-                a, b
+                "duplicate physical edge between {a} and {b}"
             )));
         }
 
@@ -1335,9 +1422,8 @@ impl PhysicalTopology {
 
         if !self.is_adjacent(source, target) {
             return Err(RoutingError::invalid_topology(format!(
-                "cannot register gate '{}' on non-adjacent physical \
-                 qubits {} and {}",
-                gate, source, target
+                "cannot register gate '{gate}' on non-adjacent physical \
+                 qubits {source} and {target}"
             )));
         }
 
@@ -1377,6 +1463,7 @@ pub struct TopologyBuilder {
 
 impl TopologyBuilder {
     /// Creates an unnamed topology builder.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             metadata: TopologyMetadata::default(),
@@ -1394,36 +1481,45 @@ impl TopologyBuilder {
     }
 
     /// Replaces all topology metadata.
+    #[must_use]
     pub fn metadata(mut self, metadata: TopologyMetadata) -> Self {
         self.metadata = metadata;
         self
     }
 
     /// Sets the provider name.
+    #[must_use]
     pub fn provider(mut self, provider: impl Into<String>) -> Self {
         self.metadata.provider = Some(provider.into());
         self
     }
 
     /// Sets the device/backend name.
+    #[must_use]
     pub fn device(mut self, device: impl Into<String>) -> Self {
         self.metadata.device = Some(device.into());
         self
     }
 
     /// Sets the device revision.
+    #[must_use]
     pub fn revision(mut self, revision: impl Into<String>) -> Self {
         self.metadata.revision = Some(revision.into());
         self
     }
 
     /// Sets a topology identifier.
+    #[must_use]
     pub fn topology_id(mut self, topology_id: impl Into<String>) -> Self {
         self.metadata.topology_id = Some(topology_id.into());
         self
     }
 
     /// Registers a physical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn qubit(
         mut self,
         qubit: PhysicalQubitId,
@@ -1433,8 +1529,7 @@ impl TopologyBuilder {
 
         if self.qubits.contains_key(&qubit) {
             return Err(RoutingError::invalid_topology(format!(
-                "duplicate physical qubit {}",
-                qubit
+                "duplicate physical qubit {qubit}"
             )));
         }
 
@@ -1444,11 +1539,19 @@ impl TopologyBuilder {
     }
 
     /// Registers an available/default physical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the item cannot be added, for example because it is already present.
     pub fn add_qubit(self, qubit: PhysicalQubitId) -> Result<Self, RoutingError> {
         self.qubit(qubit, PhysicalQubitProperties::default())
     }
 
     /// Adds an undirected physical edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `ensure_qubits` fails.
     pub fn undirected_edge(
         mut self,
         a: PhysicalQubitId,
@@ -1465,6 +1568,10 @@ impl TopologyBuilder {
     }
 
     /// Adds a directed physical edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `ensure_qubits` fails.
     pub fn directed_edge(
         mut self,
         source: PhysicalQubitId,
@@ -1481,6 +1588,10 @@ impl TopologyBuilder {
     }
 
     /// Adds an undirected edge with physical properties.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `ensure_qubits` or `validate` fails.
     pub fn undirected_edge_with_properties(
         mut self,
         a: PhysicalQubitId,
@@ -1497,6 +1608,10 @@ impl TopologyBuilder {
     }
 
     /// Adds a directed edge with physical properties.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `ensure_qubits` or `validate` fails.
     pub fn directed_edge_with_properties(
         mut self,
         source: PhysicalQubitId,
@@ -1513,6 +1628,10 @@ impl TopologyBuilder {
     }
 
     /// Registers support for a gate on a directed physical pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `ensure_qubits` fails.
     pub fn gate(
         mut self,
         gate: impl Into<String>,
@@ -1531,6 +1650,20 @@ impl TopologyBuilder {
         properties.validate()?;
         self.ensure_qubits(source, target)?;
 
+        // Refuse here, not only at build time, so the caller learns which
+        // registration was wrong. Edges must be added before their gates.
+        if source == target
+            || !self
+                .edges
+                .iter()
+                .any(|(edge, _)| edge.allows(source, target))
+        {
+            return Err(RoutingError::invalid_topology(format!(
+                "cannot register gate '{gate}' on non-adjacent physical qubits \
+                 {source} and {target}"
+            )));
+        }
+
         self.gate_properties
             .push((gate, source, target, properties));
 
@@ -1538,6 +1671,10 @@ impl TopologyBuilder {
     }
 
     /// Registers a gate as supported on a directed pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn supported_gate(
         self,
         gate: impl Into<String>,
@@ -1548,6 +1685,10 @@ impl TopologyBuilder {
     }
 
     /// Registers a gate as unsupported on a directed pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn unsupported_gate(
         self,
         gate: impl Into<String>,
@@ -1558,6 +1699,10 @@ impl TopologyBuilder {
     }
 
     /// Builds and fully validates the topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `insert_edge_internal`, `insert_gate_properties_internal` or `validate` fails.
     pub fn build(self) -> Result<PhysicalTopology, RoutingError> {
         if self.qubits.is_empty() {
             return Err(RoutingError::empty_topology());
@@ -1616,11 +1761,19 @@ impl PhysicalTopology {
     ///
     /// This is deliberately a small example graph, not a claim to represent
     /// a complete vendor device.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn heavy_hex() -> Result<Self, RoutingError> {
         Self::heavy_hex_example()
     }
 
     /// Small heavy-hex style example topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `add_qubit` or `undirected_edge` fails.
     pub fn heavy_hex_example() -> Result<Self, RoutingError> {
         let mut builder = TopologyBuilder::named("Heavy-Hex Example");
 
@@ -1656,12 +1809,17 @@ fn canonical_pair(a: PhysicalQubitId, b: PhysicalQubitId) -> (PhysicalQubitId, P
 /// Normalizes gate names at the topology boundary.
 ///
 /// Gate names are compared case-insensitively by canonicalizing them to
-/// uppercase and trimming surrounding whitespace.
+/// lowercase, the spelling `OpenQASM` uses (`cx`, `cz`), and trimming
+/// surrounding whitespace.
 ///
 /// This does NOT attempt to reinterpret aliases. Gate alias resolution belongs
 /// to the gate-set/hardware layer.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn normalize_gate_name(gate: String) -> String {
-    gate.trim().to_ascii_uppercase()
+    gate.trim().to_ascii_lowercase()
 }
 
 /// Validates a probability-like value.
@@ -1744,10 +1902,11 @@ impl fmt::Display for PhysicalTopology {
 // Tests
 // =============================================================================
 
-/// Largest topology the generated constructors (`line`, `ring`, `grid`,
-/// `from_edges`) build: about a million physical qubits, far beyond any
-/// device, small enough that a mistaken size fails fast instead of
-/// exhausting memory.
+/// Largest topology the generated constructors build.
+///
+/// This covers `line`, `ring`, `grid` and `from_edges`: about a million
+/// physical qubits, far beyond any device, yet small enough that a mistaken
+/// size fails fast instead of exhausting memory.
 pub const MAX_GENERATED_TOPOLOGY_QUBITS: usize = 1 << 20;
 
 fn check_generated_size(count: usize) -> Result<(), RoutingError> {

@@ -278,7 +278,7 @@ use crate::quantum::routing::algorithms::sabre::{
 use crate::quantum::routing::config::{RoutingAlgorithm, RoutingConfig, VerificationLevel};
 
 use crate::quantum::routing::errors::RoutingError;
-use crate::quantum::routing::errors::{OperationError, PathError, RoutingErrorKind, TopologyError};
+use crate::quantum::routing::errors::{PathError, RoutingErrorKind, TopologyError};
 
 use crate::quantum::routing::mapping::QubitMapping;
 
@@ -333,6 +333,10 @@ fn three_qubit(gate: GateIdentity, first: usize, second: usize, third: usize) ->
 ///
 /// The configuration deliberately uses deterministic execution and strict
 /// verification so CI exercises the strongest normal routing contract.
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn production_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
 
@@ -558,8 +562,8 @@ fn stable_result_signature(
 ) {
     (
         result.operations().to_vec(),
-        result.initial_mapping().clone(),
-        result.final_mapping().clone(),
+        result.initial_mapping(),
+        result.final_mapping(),
         result.metrics().inserted_swaps,
         result.metrics().final_operations,
     )
@@ -824,7 +828,7 @@ fn routing_updates_final_mapping_without_corrupting_initial_mapping() {
         .expect("final mapping must remain valid");
 
     assert!(
-        &result.final_mapping() != &original_mapping || swap_count(&result) == 0,
+        result.final_mapping() != original_mapping || swap_count(&result) == 0,
         "movement must be reflected in the final mapping"
     );
 }
@@ -1020,7 +1024,10 @@ fn deterministic_routing_preserves_seed_metadata() {
     .expect("seeded route must succeed");
 
     assert_eq!(
-        result.reproducibility().seed.map(|seed| seed.value()),
+        result
+            .reproducibility()
+            .seed
+            .map(super::types::RoutingSeed::value),
         Some(seed),
         "routing result must retain the supplied reproducibility seed"
     );
@@ -1153,14 +1160,6 @@ fn disconnected_topology_fails_without_producing_a_partial_result() {
                     | RoutingErrorKind::Path(PathError::NoPath { .. }),
                 ..
             } | RoutingError {
-                kind: RoutingErrorKind::Topology(TopologyError::Disconnected { .. })
-                    | RoutingErrorKind::Path(PathError::NoPath { .. }),
-                ..
-            } | RoutingError {
-                kind: RoutingErrorKind::Topology(TopologyError::Disconnected { .. })
-                    | RoutingErrorKind::Path(PathError::NoPath { .. }),
-                ..
-            } | RoutingError {
                 kind: RoutingErrorKind::InvalidInput { .. },
                 ..
             }
@@ -1181,8 +1180,6 @@ fn disconnected_topology_fails_without_producing_a_partial_result() {
 
 #[test]
 fn insufficient_physical_resources_fail_explicitly() {
-    let topology = line_topology(2);
-
     let mapping = QubitMapping::from_assignments([(q(0), p(0)), (q(1), p(1)), (q(2), p(0))]);
 
     assert!(
@@ -1259,12 +1256,6 @@ fn unsupported_multi_qubit_operation_is_not_silently_decomposed() {
                 error,
                 RoutingError {
                     kind: RoutingErrorKind::Operation(_),
-                    ..
-                } | RoutingError {
-                    kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity { .. }),
-                    ..
-                } | RoutingError {
-                    kind: RoutingErrorKind::Operation(OperationError::UnsupportedGate { .. }),
                     ..
                 } | RoutingError {
                     kind: RoutingErrorKind::InvalidInput { .. },
@@ -1547,12 +1538,7 @@ fn sabre_explicit_heuristics_remain_valid_in_end_to_end_pipeline() {
         let router = SabreRouter::with_heuristic(heuristic);
 
         let result = route(&router, &operations, &topology, &mapping, &ci_config()).unwrap_or_else(
-            |error| {
-                panic!(
-                    "SABRE heuristic {:?} failed integration routing: {error:?}",
-                    heuristic
-                )
-            },
+            |error| panic!("SABRE heuristic {heuristic:?} failed integration routing: {error:?}"),
         );
 
         assert_common_result_invariants(&result);
@@ -1652,7 +1638,10 @@ fn production_routing_contract_is_satisfied_end_to_end() {
     assert!(result.reproducibility().deterministic);
 
     assert_eq!(
-        result.reproducibility().seed.map(|seed| seed.value()),
+        result
+            .reproducibility()
+            .seed
+            .map(super::types::RoutingSeed::value),
         Some(0x5A4D_0001)
     );
 

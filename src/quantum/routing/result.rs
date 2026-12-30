@@ -140,8 +140,8 @@ use crate::quantum::routing::config::{
 use crate::quantum::routing::mapping::{QubitMapping, QubitMappingSnapshot};
 
 use crate::quantum::routing::types::{
-    GateIdentity, LogicalQubitId, PhysicalQubitId, RouteDisposition, RoutingEvent, RoutingId,
-    RoutingMove, RoutingOperation, RoutingSeed,
+    LogicalQubitId, PhysicalQubitId, RouteDisposition, RoutingEvent, RoutingId, RoutingMove,
+    RoutingOperation, RoutingSeed,
 };
 
 use std::fmt;
@@ -305,7 +305,7 @@ pub struct VerificationSummary {
 impl VerificationSummary {
     /// Creates a summary for a verification pass.
     #[must_use]
-    pub fn passed(level: VerificationLevel) -> Self {
+    pub const fn passed(level: VerificationLevel) -> Self {
         Self {
             level,
             status: VerificationStatus::Passed,
@@ -326,7 +326,7 @@ impl VerificationSummary {
 
     /// Creates a summary indicating that verification was not requested.
     #[must_use]
-    pub fn not_requested() -> Self {
+    pub const fn not_requested() -> Self {
         Self {
             level: VerificationLevel::None,
             status: VerificationStatus::NotRequested,
@@ -656,6 +656,10 @@ impl RoutingMetrics {
     ///
     /// Returns `None` when the original operation count is zero.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn operation_overhead_ratio(&self) -> Option<f64> {
         if self.original_operations == 0 {
             return None;
@@ -666,6 +670,10 @@ impl RoutingMetrics {
 
     /// Returns the fraction of final operations introduced by routing.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn inserted_operation_fraction(&self) -> Option<f64> {
         if self.final_operations == 0 {
             return None;
@@ -697,17 +705,9 @@ impl RoutingMetrics {
     /// Returns whether all present floating-point metrics are finite.
     #[must_use]
     pub fn floating_point_values_are_finite(&self) -> bool {
-        self.estimated_error
-            .map(|value| value.is_finite())
-            .unwrap_or(true)
-            && self
-                .estimated_fidelity
-                .map(|value| value.is_finite())
-                .unwrap_or(true)
-            && self
-                .objective_value
-                .map(|value| value.is_finite())
-                .unwrap_or(true)
+        self.estimated_error.is_none_or(f64::is_finite)
+            && self.estimated_fidelity.is_none_or(f64::is_finite)
+            && self.objective_value.is_none_or(f64::is_finite)
     }
 
     /// Returns the total search work represented by this result.
@@ -718,6 +718,10 @@ impl RoutingMetrics {
 
     /// Returns the number of routing operations per original operation.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn inserted_moves_per_original_operation(&self) -> Option<f64> {
         if self.original_operations == 0 {
             return None;
@@ -884,7 +888,7 @@ impl ReproducibilityMetadata {
     /// This does not mean replay is possible by itself; the actual circuit,
     /// topology, and configuration must also still be available.
     #[must_use]
-    pub fn is_replay_identifiable(&self) -> bool {
+    pub const fn is_replay_identifiable(&self) -> bool {
         self.routing_version.is_some()
             && self.algorithm_version.is_some()
             && self.configuration_hash.is_some()
@@ -982,10 +986,7 @@ impl RouteQuality {
     /// Constructs route quality from metrics.
     #[must_use]
     pub fn from_metrics(objective: RoutingObjective, metrics: &RoutingMetrics) -> Self {
-        let comparable = metrics
-            .objective_value
-            .map(|value| value.is_finite())
-            .unwrap_or(false);
+        let comparable = metrics.objective_value.is_some_and(f64::is_finite);
 
         Self {
             objective,
@@ -1005,7 +1006,7 @@ impl RouteQuality {
     /// This helper is intentionally narrow and does not pretend to compare
     /// arbitrary objectives.
     #[must_use]
-    pub fn fewer_swaps_than(&self, other: &Self) -> bool {
+    pub const fn fewer_swaps_than(&self, other: &Self) -> bool {
         self.swap_count < other.swap_count
     }
 }
@@ -1120,6 +1121,10 @@ impl RoutingResult {
     /// This constructor intentionally performs no routing and no hardware
     /// validation. Those responsibilities belong to the router/verifier.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         disposition: RouteDisposition,
         algorithm: RoutingAlgorithm,
@@ -1155,6 +1160,10 @@ impl RoutingResult {
 
     /// Creates a result for an already executable circuit.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn already_executable(
         algorithm: RoutingAlgorithm,
         layout_strategy: LayoutStrategy,
@@ -1183,6 +1192,10 @@ impl RoutingResult {
 
     /// Creates a result for a route that inserted routing movement.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn routed(
         algorithm: RoutingAlgorithm,
         layout_strategy: LayoutStrategy,
@@ -1212,6 +1225,10 @@ impl RoutingResult {
 
     /// Creates a result representing a deliberately non-routed request.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn not_requested(
         algorithm: RoutingAlgorithm,
         layout_strategy: LayoutStrategy,
@@ -1311,7 +1328,7 @@ impl RoutingResult {
 
     /// Returns the number of recorded events.
     #[must_use]
-    pub fn event_count(&self) -> usize {
+    pub const fn event_count(&self) -> usize {
         self.events.len()
     }
 
@@ -1369,7 +1386,7 @@ impl RoutingResult {
 
     /// Returns the number of operations in the final route.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
@@ -1440,7 +1457,6 @@ impl RoutingResult {
     }
 
     /// Returns all routed gate operations.
-    #[must_use]
     pub fn routed_gates(&self) -> impl Iterator<Item = &RoutingOperation> {
         self.operations
             .iter()
@@ -1448,7 +1464,6 @@ impl RoutingResult {
     }
 
     /// Returns all movement operations.
-    #[must_use]
     pub fn movements(&self) -> impl Iterator<Item = &RoutingOperation> {
         self.operations
             .iter()
@@ -1496,6 +1511,10 @@ impl RoutingResult {
     /// Returns whether this result contains sufficient identifying metadata for
     /// replay tooling.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_replay_identifiable(&self) -> bool {
         self.reproducibility.is_replay_identifiable()
     }
@@ -1761,7 +1780,7 @@ impl fmt::Display for RoutingResultSummary {
 }
 
 impl RoutingResultSummary {
-    fn disposition_name(&self) -> &'static str {
+    const fn disposition_name(&self) -> &'static str {
         match self.disposition {
             RouteDisposition::Routed => "routed",
             RouteDisposition::AlreadyExecutable => "already_executable",
@@ -1771,15 +1790,15 @@ impl RoutingResultSummary {
         }
     }
 
-    fn algorithm_name(&self) -> &str {
+    const fn algorithm_name(&self) -> &str {
         self.algorithm.name()
     }
 
-    fn layout_name(&self) -> &str {
+    const fn layout_name(&self) -> &str {
         self.layout_strategy.name()
     }
 
-    fn objective_name(&self) -> &str {
+    const fn objective_name(&self) -> &str {
         self.objective.name()
     }
 }
@@ -1861,7 +1880,7 @@ impl RoutingResultBuilder {
 
     /// Sets metrics.
     #[must_use]
-    pub fn with_metrics(mut self, metrics: RoutingMetrics) -> Self {
+    pub const fn with_metrics(mut self, metrics: RoutingMetrics) -> Self {
         self.metrics = metrics;
         self
     }
@@ -1898,6 +1917,7 @@ impl RoutingResultBuilder {
     ///
     /// This method does not return `RoutingError` because the missing mappings
     /// are a builder-programming error rather than a routing execution error.
+    #[must_use]
     pub fn build(self) -> Option<RoutingResult> {
         let initial_mapping = self.initial_mapping?;
         let final_mapping = self.final_mapping?;

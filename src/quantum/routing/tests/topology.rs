@@ -175,6 +175,10 @@ fn basic_builder(count: usize) -> TopologyBuilder {
     builder
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn assert_routing_error(result: Result<(), RoutingError>) {
     assert!(
         result.is_err(),

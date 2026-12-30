@@ -56,7 +56,7 @@
 //! - noise-aware routing;
 //! - dynamic routing;
 //! - compiler IR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - hardware providers;
 //! - scheduling;
 //! - pulse generation;
@@ -298,7 +298,7 @@ fn basic_router_can_be_constructed() {
 
 #[test]
 fn basic_router_is_default_constructible() {
-    let router = BasicRouter::default();
+    let router = BasicRouter;
 
     assert_eq!(router.name(), "basic");
 }
@@ -674,7 +674,7 @@ fn final_two_qubit_gates_are_physically_executable() {
         .route_with_mapping(&operations, &topology, &mapping, &basic_config())
         .expect("routing must succeed");
 
-    let mut current_mapping = result.initial_mapping().clone();
+    let mut current_mapping = result.initial_mapping();
 
     for operation in result.operations() {
         match operation {
@@ -711,7 +711,9 @@ fn final_two_qubit_gates_are_physically_executable() {
 
             RoutingOperation::Barrier { .. } => {}
 
-            other => panic!("basic router emitted an unexpected movement: {other:?}"),
+            other @ RoutingOperation::Move(_) => {
+                panic!("basic router emitted an unexpected movement: {other:?}")
+            }
         }
     }
 }
@@ -1154,25 +1156,23 @@ fn inserted_swap_is_a_routing_move_not_a_hardware_gate() {
         .route_with_mapping(&operations, &topology, &mapping, &basic_config())
         .expect("routing must succeed");
 
-    let swaps = result
-        .operations()
-        .iter()
-        .filter_map(|operation| match operation {
-            RoutingOperation::Move(RoutingMove::Swap { a, b }) => Some((*a, *b)),
-
-            RoutingOperation::Gate { gate, .. } if *gate == GateIdentity::Swap => {
-                panic!(
-                    "routing must represent movement as RoutingMove::Swap, \
-                     not as a synthesized hardware gate"
-                );
-            }
-
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-
     assert!(
-        !swaps.is_empty(),
+        result
+            .operations()
+            .iter()
+            .find_map(|operation| match operation {
+                RoutingOperation::Move(RoutingMove::Swap { a, b }) => Some((*a, *b)),
+
+                RoutingOperation::Gate { gate, .. } if *gate == GateIdentity::Swap => {
+                    panic!(
+                        "routing must represent movement as RoutingMove::Swap, \
+                     not as a synthesized hardware gate"
+                    );
+                }
+
+                _ => None,
+            })
+            .is_some(),
         "non-adjacent interaction must contain a semantic SWAP move"
     );
 }

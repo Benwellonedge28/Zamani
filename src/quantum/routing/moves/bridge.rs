@@ -281,6 +281,10 @@ impl BridgeMove {
     ///
     /// This separation allows routing algorithms to construct candidates before
     /// a topology-specific validation step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_distinct` fails.
     pub fn new(
         control: PhysicalQubitId,
         bridge: PhysicalQubitId,
@@ -338,6 +342,10 @@ impl BridgeMove {
     /// Returns the gate's canonical routing-level name.
     #[inline]
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn gate_name(&self) -> &str {
         self.gate.name()
     }
@@ -446,6 +454,10 @@ impl BridgeMove {
     ///
     /// This method does NOT check whether the requested gate has a supported
     /// bridge decomposition. That belongs to hardware lowering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_distinct` fails.
     pub fn validate(&self, topology: &Topology) -> Result<(), RoutingError> {
         validate_distinct(self.control, self.bridge, self.target)?;
 
@@ -491,6 +503,10 @@ impl BridgeMove {
     /// ```text
     /// [control, bridge, target]
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validated_path(
         &self,
         topology: &Topology,
@@ -511,7 +527,7 @@ impl BridgeMove {
     /// This method intentionally recognizes the routing-level gate identity
     /// without asserting that the target hardware can synthesize it.
     #[must_use]
-    pub fn is_two_qubit_gate(&self) -> bool {
+    pub const fn is_two_qubit_gate(&self) -> bool {
         matches!(
             self.gate,
             GateIdentity::Cx
@@ -531,7 +547,7 @@ impl BridgeMove {
     /// Returns whether the operation is a custom gate.
     #[inline]
     #[must_use]
-    pub fn is_custom_gate(&self) -> bool {
+    pub const fn is_custom_gate(&self) -> bool {
         matches!(self.gate, GateIdentity::Custom(_))
     }
 
@@ -545,7 +561,7 @@ impl BridgeMove {
     ///
     /// This method does NOT guarantee hardware support.
     #[must_use]
-    pub fn is_bridge_candidate(&self) -> bool {
+    pub const fn is_bridge_candidate(&self) -> bool {
         matches!(
             self.gate,
             GateIdentity::Cx
@@ -730,6 +746,10 @@ pub struct BridgePath {
 
 impl BridgePath {
     /// Creates a bridge path after checking local vertex distinctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_distinct` fails.
     pub fn new(
         control: PhysicalQubitId,
         bridge: PhysicalQubitId,
@@ -745,6 +765,10 @@ impl BridgePath {
     }
 
     /// Creates and topology-validates a bridge path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validated(
         topology: &Topology,
         control: PhysicalQubitId,
@@ -794,6 +818,10 @@ impl BridgePath {
     }
 
     /// Validates this path against the physical topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(&self, topology: &Topology) -> Result<(), RoutingError> {
         if !topology.contains(self.control) {
             return Err(RoutingError::unknown_physical_qubit(usize::from(
@@ -869,6 +897,10 @@ impl BridgePath {
 /// Constructs a bridge move after local validation.
 ///
 /// Topology validation must be performed by [`BridgeMove::validate`].
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn candidate(
     control: PhysicalQubitId,
     bridge: PhysicalQubitId,
@@ -880,6 +912,10 @@ pub fn candidate(
 
 /// Constructs a bridge move only when the physical topology contains the
 /// required two-edge path.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn candidate_if_valid(
     topology: &Topology,
     control: PhysicalQubitId,
@@ -917,30 +953,21 @@ fn validate_distinct(
     if control == bridge {
         return Err(RoutingError::invalid_movement(
             "bridge",
-            format!(
-                "bridge control {} and intermediate {} must be distinct",
-                control, bridge
-            ),
+            format!("bridge control {control} and intermediate {bridge} must be distinct"),
         ));
     }
 
     if bridge == target {
         return Err(RoutingError::invalid_movement(
             "bridge",
-            format!(
-                "bridge intermediate {} and target {} must be distinct",
-                bridge, target
-            ),
+            format!("bridge intermediate {bridge} and target {target} must be distinct"),
         ));
     }
 
     if control == target {
         return Err(RoutingError::invalid_movement(
             "bridge",
-            format!(
-                "bridge endpoints {} and {} must be distinct",
-                control, target
-            ),
+            format!("bridge endpoints {control} and {target} must be distinct"),
         ));
     }
 

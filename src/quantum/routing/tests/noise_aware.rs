@@ -92,7 +92,7 @@
 //! No test depends on:
 //!
 //! - compiler IR implementation details;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - hardware-provider SDKs;
 //! - filesystem access;
 //! - network access;
@@ -248,12 +248,20 @@ fn identity_mapping(count: usize) -> QubitMapping {
     mapping
 }
 
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn test_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
     config.algorithm = RoutingAlgorithm::NoiseAware;
     config
 }
 
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn auto_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
     config.algorithm = RoutingAlgorithm::Auto;
@@ -281,6 +289,15 @@ fn route_signature(result: &RoutingResult) -> Vec<String> {
         .iter()
         .map(|operation| format!("{operation:?}"))
         .collect()
+}
+
+/// A routed single-qubit X gate on physical qubit `index`, for scoring.
+fn routed_x(index: usize) -> RoutingOperation {
+    RoutingOperation::Gate {
+        gate: GateIdentity::X,
+        operands: vec![pq(index)],
+        logical_operands: vec![lq(index)],
+    }
 }
 
 fn assert_valid_score(score: &RouteNoiseScore) {
@@ -352,6 +369,10 @@ impl CalibratedTestModel {
 }
 
 impl NoiseModel for CalibratedTestModel {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn estimate(&self, operation: &RoutingOperation) -> Result<NoiseEstimate, RoutingError> {
         let (error, duration) = match operation {
             RoutingOperation::Move(RoutingMove::Swap { .. }) => {
@@ -505,6 +526,10 @@ fn noise_aware_router_is_default_constructible() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn noise_aware_router_has_stable_default_parameters() {
     let router = NoiseAwareRouter::new();
 
@@ -555,7 +580,7 @@ fn shared_noise_model_can_be_injected() {
         Duration::from_micros(100),
     ));
 
-    let router = NoiseAwareRouter::new().with_shared_noise_model(model.clone());
+    let router = NoiseAwareRouter::new().with_shared_noise_model(model);
 
     assert_eq!(router.noise_model_name(), "calibrated-test");
 }
@@ -587,6 +612,10 @@ fn injected_noise_model_is_actually_used() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn noise_estimate_accepts_zero_error() {
     let estimate = NoiseEstimate::new(0.0, Duration::ZERO, true).expect("zero error is valid");
 
@@ -598,6 +627,10 @@ fn noise_estimate_accepts_zero_error() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn noise_estimate_accepts_exact_unit_error() {
     let estimate =
         NoiseEstimate::new(1.0, Duration::ZERO, true).expect("unit error is a valid probability");
@@ -612,7 +645,7 @@ fn noise_estimate_rejects_negative_probability() {
 
 #[test]
 fn noise_estimate_rejects_probability_above_one() {
-    assert!(NoiseEstimate::new(1.000001, Duration::ZERO, true,).is_err());
+    assert!(NoiseEstimate::new(1.000_001, Duration::ZERO, true,).is_err());
 }
 
 #[test]
@@ -682,6 +715,10 @@ fn conservative_model_does_not_claim_swap_is_perfect() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn empty_route_has_zero_error_and_unit_fidelity() {
     let router = NoiseAwareRouter::new();
 
@@ -703,6 +740,10 @@ fn empty_route_has_zero_error_and_unit_fidelity() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn zero_error_route_has_unit_fidelity() {
     let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
         0.0,
@@ -727,6 +768,10 @@ fn zero_error_route_has_unit_fidelity() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn certain_failure_produces_zero_fidelity() {
     let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
         1.0,
@@ -735,9 +780,8 @@ fn certain_failure_produces_zero_fidelity() {
         Duration::ZERO,
     ));
 
-    let operations = vec![RoutingOperation::Barrier {
-        operands: Vec::new(),
-    }];
+    // Barriers do nothing and carry no error; score a real gate.
+    let operations = vec![routed_x(0)];
 
     let score = router
         .score_route(&operations)
@@ -759,14 +803,8 @@ fn independent_operation_errors_accumulate_as_failure_probability() {
         Duration::ZERO,
     ));
 
-    let operations = vec![
-        RoutingOperation::Barrier {
-            operands: Vec::new(),
-        },
-        RoutingOperation::Barrier {
-            operands: Vec::new(),
-        },
-    ];
+    // Barriers do nothing and carry no error; score two real gates.
+    let operations = vec![routed_x(0), routed_x(1)];
 
     let score = router
         .score_route(&operations)
@@ -1114,7 +1152,7 @@ fn weighted_score_combines_error_duration_and_swap_count() {
 
     let expected_duration_seconds = 5.0;
 
-    let expected = 2.0 * expected_error + 4.0 * expected_duration_seconds + 5.0;
+    let expected = 4.0f64.mul_add(expected_duration_seconds, 2.0 * expected_error) + 5.0;
 
     assert!(
         (score.weighted_score - expected).abs() < 1.0e-12,
@@ -1125,6 +1163,10 @@ fn weighted_score_combines_error_duration_and_swap_count() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn swap_weight_changes_objective_without_changing_fidelity() {
     let operations = vec![RoutingOperation::Move(RoutingMove::Swap {
         a: pq(0),
@@ -1528,6 +1570,10 @@ fn noise_aware_router_supports_auto_selection() {
 }
 
 #[test]
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn noise_aware_router_rejects_explicitly_incompatible_algorithm() {
     let router = NoiseAwareRouter::new();
 
@@ -1849,6 +1895,10 @@ fn route_failure_does_not_mutate_caller_mapping() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::assertions_on_constants,
+    reason = "checks configuration constants when the tests run"
+)]
 fn production_defaults_are_finite_and_non_negative() {
     assert!(DEFAULT_ERROR_WEIGHT.is_finite());
 

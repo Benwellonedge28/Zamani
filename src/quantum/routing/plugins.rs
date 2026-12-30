@@ -456,6 +456,10 @@ pub struct RoutingPluginName(String);
 
 impl RoutingPluginName {
     /// Creates and validates a plugin name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when `validate_identifier` fails.
     pub fn new(name: impl Into<String>) -> Result<Self, PluginError> {
         let name = name.into();
 
@@ -509,6 +513,10 @@ pub struct RoutingPluginVersion(String);
 
 impl RoutingPluginVersion {
     /// Creates and validates a plugin version string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: plugin implementation version is invalid.
     pub fn new(version: impl Into<String>) -> Result<Self, PluginError> {
         let version = version.into();
 
@@ -523,8 +531,7 @@ impl RoutingPluginVersion {
             return Err(PluginError::InvalidVersion {
                 version,
                 reason: format!(
-                    "version exceeds maximum length of {} bytes",
-                    MAX_PLUGIN_VERSION_LENGTH
+                    "version exceeds maximum length of {MAX_PLUGIN_VERSION_LENGTH} bytes"
                 ),
             });
         }
@@ -536,7 +543,7 @@ impl RoutingPluginVersion {
             });
         }
 
-        if version.chars().any(|character| character.is_control()) {
+        if version.chars().any(char::is_control) {
             return Err(PluginError::InvalidVersion {
                 version,
                 reason: "version must not contain control characters".to_string(),
@@ -593,6 +600,10 @@ pub struct RoutingPluginMetadata {
 
 impl RoutingPluginMetadata {
     /// Creates metadata for the current plugin API version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when the arguments are invalid.
     pub fn new(
         name: impl Into<String>,
         version: impl Into<String>,
@@ -602,6 +613,10 @@ impl RoutingPluginMetadata {
     }
 
     /// Creates metadata with an explicitly declared plugin API version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: plugin API version is not supported.
     pub fn with_api_version(
         name: impl Into<String>,
         version: impl Into<String>,
@@ -611,7 +626,8 @@ impl RoutingPluginMetadata {
         let name = RoutingPluginName::new(name)?;
         let version = RoutingPluginVersion::new(version)?;
 
-        if api_version == 0 {
+        // This registry speaks exactly one plugin API version.
+        if api_version != ROUTING_PLUGIN_API_VERSION {
             return Err(PluginError::UnsupportedApiVersion {
                 requested: api_version,
                 supported: ROUTING_PLUGIN_API_VERSION,
@@ -632,6 +648,10 @@ impl RoutingPluginMetadata {
     ///
     /// This method returns a new metadata value and does not mutate a
     /// previously stored descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when `validate_metadata_string` fails.
     pub fn with_author(mut self, author: impl Into<String>) -> Result<Self, PluginError> {
         let author = author.into();
 
@@ -642,6 +662,10 @@ impl RoutingPluginMetadata {
     }
 
     /// Adds a human-readable description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when `validate_metadata_string` fails.
     pub fn with_description(mut self, description: impl Into<String>) -> Result<Self, PluginError> {
         let description = description.into();
 
@@ -653,13 +677,13 @@ impl RoutingPluginMetadata {
 
     /// Returns the stable plugin name.
     #[must_use]
-    pub fn name(&self) -> &RoutingPluginName {
+    pub const fn name(&self) -> &RoutingPluginName {
         &self.name
     }
 
     /// Returns the implementation version.
     #[must_use]
-    pub fn version(&self) -> &RoutingPluginVersion {
+    pub const fn version(&self) -> &RoutingPluginVersion {
         &self.version
     }
 
@@ -688,6 +712,10 @@ impl RoutingPluginMetadata {
     }
 
     /// Validates this metadata against the current registry API.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: plugin API version is not supported; or when `validate_identifier` or `validate_metadata_string` fails.
     pub fn validate(&self) -> Result<(), PluginError> {
         if self.api_version != ROUTING_PLUGIN_API_VERSION {
             return Err(PluginError::UnsupportedApiVersion {
@@ -747,6 +775,10 @@ pub struct RoutingPluginDescriptor {
 
 impl RoutingPluginDescriptor {
     /// Creates a plugin descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when `validate` fails.
     pub fn new(
         metadata: RoutingPluginMetadata,
         factory: RoutingPluginFactory,
@@ -760,6 +792,10 @@ impl RoutingPluginDescriptor {
     }
 
     /// Convenience constructor for a factory function/closure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when the input is invalid.
     pub fn from_factory<F>(metadata: RoutingPluginMetadata, factory: F) -> Result<Self, PluginError>
     where
         F: Fn() -> RoutingResult<Box<dyn RoutingAlgorithm>> + Send + Sync + 'static,
@@ -770,6 +806,10 @@ impl RoutingPluginDescriptor {
     /// Creates a descriptor from a concrete algorithm constructor.
     ///
     /// The constructor must return a fresh implementation for every call.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when the input is invalid.
     pub fn from_constructor<A, F>(
         metadata: RoutingPluginMetadata,
         constructor: F,
@@ -785,7 +825,7 @@ impl RoutingPluginDescriptor {
 
     /// Returns immutable plugin metadata.
     #[must_use]
-    pub fn metadata(&self) -> &RoutingPluginMetadata {
+    pub const fn metadata(&self) -> &RoutingPluginMetadata {
         &self.metadata
     }
 
@@ -799,10 +839,14 @@ impl RoutingPluginDescriptor {
     ///
     /// Validation intentionally does not execute the factory. Registration must
     /// remain side-effect free with respect to algorithm construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: capability declaration is invalid; or when `validate` fails.
     pub fn validate(&self) -> Result<(), PluginError> {
         self.metadata.validate()?;
 
-        if self.metadata.capabilities.supports_two_qubit == false {
+        if !self.metadata.capabilities.supports_two_qubit {
             return Err(PluginError::InvalidCapabilities {
                 plugin: self.metadata.name().to_string(),
                 reason: "routing plugins must declare two-qubit routing support".to_string(),
@@ -813,6 +857,10 @@ impl RoutingPluginDescriptor {
     }
 
     /// Instantiates a fresh routing algorithm.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: plugin factory failed to create an algorithm; factory returned an invalid implementation.
     pub fn create(&self) -> Result<Box<dyn RoutingAlgorithm>, PluginError> {
         let algorithm = (self.factory)().map_err(|error| PluginError::FactoryFailed {
             plugin: self.metadata.name().to_string(),
@@ -918,13 +966,13 @@ impl RoutingPluginRegistrySnapshot {
 
     /// Returns the number of registered plugins.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.plugins.len()
     }
 
     /// Returns whether no plugins are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.plugins.is_empty()
     }
 
@@ -956,7 +1004,7 @@ pub struct RoutingPluginRegistry {
 impl RoutingPluginRegistry {
     /// Creates an empty registry.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             plugins: BTreeMap::new(),
         }
@@ -978,6 +1026,10 @@ impl RoutingPluginRegistry {
     ///
     /// Duplicate names are rejected. The existing plugin is never replaced
     /// implicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: A plugin with the same name already exists; or when `validate` fails.
     pub fn register(&mut self, descriptor: RoutingPluginDescriptor) -> Result<(), PluginError> {
         descriptor.validate()?;
 
@@ -994,6 +1046,10 @@ impl RoutingPluginRegistry {
     }
 
     /// Registers a plugin from metadata and a factory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when `from_factory` fails.
     pub fn register_factory<F>(
         &mut self,
         metadata: RoutingPluginMetadata,
@@ -1010,6 +1066,10 @@ impl RoutingPluginRegistry {
     /// Registers a concrete algorithm constructor.
     ///
     /// The constructor is called whenever the plugin is instantiated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when `from_constructor` fails.
     pub fn register_constructor<A, F>(
         &mut self,
         metadata: RoutingPluginMetadata,
@@ -1028,6 +1088,10 @@ impl RoutingPluginRegistry {
     ///
     /// Removing a plugin affects only this registry. Existing algorithm
     /// instances remain owned by their callers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: requested plugin is absent.
     pub fn unregister(&mut self, name: &str) -> Result<RoutingPluginDescriptor, PluginError> {
         let name = RoutingPluginName::new(name)?;
 
@@ -1067,6 +1131,10 @@ impl RoutingPluginRegistry {
     /// Creates a fresh algorithm instance from a plugin.
     ///
     /// Configuration compatibility is checked before factory execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: requested plugin is absent; plugin cannot satisfy the requested configuration; or when `descriptor`, `ensure_api_compatible`, `ensure_configuration_compatible` or `create` fails.
     pub fn create(
         &self,
         name: &str,
@@ -1098,6 +1166,10 @@ impl RoutingPluginRegistry {
     ///
     /// This is intended for discovery, testing, and callers that perform their
     /// own compatibility validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: requested plugin is absent; or when `descriptor` or `ensure_api_compatible` fails.
     pub fn create_unchecked_config(
         &self,
         name: &str,
@@ -1134,6 +1206,10 @@ impl RoutingPluginRegistry {
     ///
     /// This is useful immediately before a production compilation context is
     /// activated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), PluginError> {
         for descriptor in self.plugins.values() {
             descriptor.validate()?;
@@ -1150,7 +1226,11 @@ impl RoutingPluginRegistry {
     /// - or no plugin from `other` is registered.
     ///
     /// Existing plugins are never overwritten.
-    pub fn extend(&mut self, other: &RoutingPluginRegistry) -> Result<(), PluginError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PluginError`] in these cases: A plugin with the same name already exists; or when `validate` fails.
+    pub fn extend(&mut self, other: &Self) -> Result<(), PluginError> {
         for descriptor in other.plugins.values() {
             descriptor.validate()?;
 
@@ -1177,7 +1257,7 @@ impl RoutingPluginRegistry {
 // =============================================================================
 
 /// Validates plugin API compatibility.
-fn ensure_api_compatible(metadata: &RoutingPluginMetadata) -> Result<(), PluginError> {
+const fn ensure_api_compatible(metadata: &RoutingPluginMetadata) -> Result<(), PluginError> {
     if metadata.api_version() != ROUTING_PLUGIN_API_VERSION {
         return Err(PluginError::UnsupportedApiVersion {
             requested: metadata.api_version(),
@@ -1210,7 +1290,9 @@ fn ensure_configuration_compatible(
         });
     }
 
-    if config.limits.lookahead_depth > 0 && !capabilities.supports_lookahead {
+    // The depth limit always has a non-zero default, so ask whether the
+    // chosen algorithm will actually use lookahead.
+    if config.requires_lookahead() && !capabilities.supports_lookahead {
         return Err(PluginError::ConfigurationUnsupported {
             plugin: metadata.name().to_string(),
             algorithm: algorithm.to_string(),
@@ -1294,7 +1376,7 @@ fn validate_metadata_string(
         });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(PluginError::InvalidMetadata {
             field: kind.to_string(),
             reason: "value must not contain control characters".to_string(),
@@ -1502,13 +1584,13 @@ impl From<PluginError> for RoutingError {
                 plugin,
                 configuration,
                 ..
-            } => RoutingError::from(AlgorithmError::Incompatible {
+            } => Self::from(AlgorithmError::Incompatible {
                     algorithm: plugin,
                     reason: configuration,
                 }),
 
             PluginError::NotRegistered { name } => {
-                RoutingError::from(AlgorithmError::Unsupported {
+                Self::from(AlgorithmError::Unsupported {
                         algorithm: name,
                     })
             }
@@ -1516,14 +1598,14 @@ impl From<PluginError> for RoutingError {
             PluginError::UnsupportedApiVersion {
                 requested,
                 supported,
-            } => RoutingError::from(AlgorithmError::Incompatible {
+            } => Self::from(AlgorithmError::Incompatible {
                     algorithm: "plugin_api".to_string(),
                     reason: format!(
                         "plugin API version {requested} is unsupported; supported version is {supported}"
                     ),
                 }),
 
-            _ => RoutingError::from(AlgorithmError::SearchFailed {
+            _ => Self::from(AlgorithmError::SearchFailed {
                     algorithm: "plugin_registry".to_string(),
                     detail,
                 }),
@@ -1541,6 +1623,10 @@ impl From<PluginError> for RoutingError {
 /// through the same registry mechanism as custom algorithms.
 ///
 /// The registry does not instantiate the algorithm until `create()` is called.
+///
+/// # Errors
+///
+/// Returns a [`PluginError`] when registration conflicts with an existing entry.
 pub fn register_algorithm<A, F>(
     registry: &mut RoutingPluginRegistry,
     name: impl Into<String>,
@@ -1558,6 +1644,10 @@ where
 }
 
 /// Registers an algorithm with richer metadata.
+///
+/// # Errors
+///
+/// Returns a [`PluginError`] when registration conflicts with an existing entry.
 pub fn register_algorithm_with_metadata<A, F>(
     registry: &mut RoutingPluginRegistry,
     metadata: RoutingPluginMetadata,

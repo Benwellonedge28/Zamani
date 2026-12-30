@@ -99,7 +99,7 @@
 //! - pulse synthesis;
 //! - hardware execution;
 //! - QEC decoding;
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - compiler frontend behavior;
 //! - provider SDKs;
 //! - scheduling;
@@ -122,7 +122,7 @@
 //!
 //! The tests intentionally do not depend on:
 //!
-//! - HashMap layout;
+//! - `HashMap` layout;
 //! - private router fields;
 //! - algorithm implementation internals;
 //! - compiler IR internals;

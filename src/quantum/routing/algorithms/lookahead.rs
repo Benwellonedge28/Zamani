@@ -381,6 +381,14 @@ impl LookaheadRouter {
     ///
     /// A private mapping is used for all routing decisions. The final mapping
     /// is returned in the `RoutingResult`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_configuration`, `validate_input`, `build` or `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn route(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
         self.validate_configuration(input.config)?;
         validate_input(input)?;
@@ -612,6 +620,10 @@ impl LookaheadRouter {
     }
 
     /// Convenience API for callers that already have a mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn route_with_mapping(
         &self,
         operations: &[QuantumOperation],
@@ -678,6 +690,14 @@ impl LookaheadRouter {
     // Bounded beam search
     // =========================================================================
 
+    #[allow(
+        clippy::manual_clamp,
+        reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn search_best_swap_sequence(
         &self,
         input: &RoutingInput<'_>,
@@ -828,7 +848,7 @@ impl LookaheadRouter {
         // The future set is deliberately weighted rather than simply appended
         // so large circuits with many future gates cannot drown out the current
         // routing objective.
-        Ok(front_cost + self.extended_set_weight * extended_cost)
+        Ok(self.extended_set_weight.mul_add(extended_cost, front_cost))
     }
 }
 
@@ -1130,6 +1150,10 @@ impl DistanceMatrix {
 // Heuristic distance
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn interaction_distance(
     operation_indices: &[usize],
     mapping: &QubitMapping,
@@ -1194,6 +1218,10 @@ fn interaction_distance(
 /// Dependencies are based on logical-qubit wire order. This is intentionally
 /// independent of compiler-specific DAG implementations.
 #[derive(Debug, Clone)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct DependencyGraph {
     predecessors: Vec<Vec<usize>>,
     successors: Vec<Vec<usize>>,
@@ -1201,6 +1229,10 @@ struct DependencyGraph {
 }
 
 impl DependencyGraph {
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn build(operations: &[QuantumOperation]) -> Result<Self, RoutingError> {
         let operation_count = operations.len();
 
@@ -1265,6 +1297,10 @@ impl DependencyGraph {
         ready
     }
 
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn extended_operations(&self, completed: &[bool], front: &[usize], depth: usize) -> Vec<usize> {
         if depth == 0 {
             return Vec::new();
@@ -1347,15 +1383,16 @@ fn all_completed(completed: &[bool]) -> bool {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
-    use std::collections::BTreeMap;
-
-    use crate::quantum::routing::config::RoutingConfig;
     use crate::quantum::routing::mapping::QubitMapping;
     use crate::quantum::routing::topology::Topology;
-    use crate::quantum::routing::types::{GateIdentity, LogicalQubitId, QubitInteraction};
+    use crate::quantum::routing::types::LogicalQubitId;
 
     fn logical(index: usize) -> LogicalQubitId {
         LogicalQubitId::new(index)

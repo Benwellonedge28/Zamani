@@ -445,6 +445,10 @@ impl ParallelConfig {
     }
 
     /// Validates the parallel configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), RoutingError> {
         if self.trials == 0 {
             return Err(RoutingError::invalid_configuration(
@@ -515,12 +519,14 @@ impl ParallelConfig {
     }
 
     /// Returns the effective worker count after validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn effective_workers(&self) -> Result<usize, RoutingError> {
         self.validate()?;
 
-        let available = thread::available_parallelism()
-            .map(|value| value.get())
-            .unwrap_or(1);
+        let available = thread::available_parallelism().map_or(1, std::num::NonZero::get);
 
         Ok(self.workers.min(available).min(self.trials))
     }
@@ -583,13 +589,13 @@ pub struct ParallelTrialOutcome {
 impl ParallelTrialOutcome {
     /// Returns whether this trial succeeded.
     #[must_use]
-    pub fn is_success(&self) -> bool {
+    pub const fn is_success(&self) -> bool {
         self.result.is_ok()
     }
 
     /// Returns whether this trial failed.
     #[must_use]
-    pub fn is_failure(&self) -> bool {
+    pub const fn is_failure(&self) -> bool {
         self.result.is_err()
     }
 }
@@ -635,12 +641,11 @@ impl ParallelRoutingReport {
 
     /// Returns the number of outcomes retained.
     #[must_use]
-    pub fn outcome_count(&self) -> usize {
+    pub const fn outcome_count(&self) -> usize {
         self.outcomes.len()
     }
 
     /// Returns successful results without consuming the report.
-    #[must_use]
     pub fn successful_results(&self) -> impl Iterator<Item = &RoutingResult> {
         self.outcomes
             .iter()
@@ -704,7 +709,7 @@ impl fmt::Debug for ParallelRouter {
 impl ParallelRouter {
     /// Creates a parallel executor around an existing routing engine.
     #[must_use]
-    pub fn new(router: Arc<QuantumRouter>, config: ParallelConfig) -> Self {
+    pub const fn new(router: Arc<QuantumRouter>, config: ParallelConfig) -> Self {
         Self { router, config }
     }
 
@@ -731,7 +736,7 @@ impl ParallelRouter {
 
     /// Replaces the parallel configuration.
     #[must_use]
-    pub fn with_config(mut self, config: ParallelConfig) -> Self {
+    pub const fn with_config(mut self, config: ParallelConfig) -> Self {
         self.config = config;
         self
     }
@@ -740,6 +745,10 @@ impl ParallelRouter {
     ///
     /// This is the convenience API for callers that do not need failed-trial
     /// diagnostics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `run_with_report` fails.
     pub fn run<F>(&self, trial: F) -> Result<RoutingResult, RoutingError>
     where
         F: Fn(usize) -> Result<RoutingResult, RoutingError> + Send + Sync + 'static,
@@ -758,6 +767,10 @@ impl ParallelRouter {
     /// Trial execution order is intentionally not used for ranking.
     ///
     /// Every outcome is associated with its stable trial index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `effective_workers` fails.
     pub fn run_with_report<F>(&self, trial: F) -> Result<ParallelRoutingReport, RoutingError>
     where
         F: Fn(usize) -> Result<RoutingResult, RoutingError> + Send + Sync + 'static,
@@ -784,7 +797,7 @@ impl ParallelRouter {
             let trial_count = self.config.trials;
 
             let handle = thread::Builder::new()
-                .name(format!("zamani-routing-{}", worker_index))
+                .name(format!("zamani-routing-{worker_index}"))
                 .spawn(move || {
                     let mut index = worker_index;
 
@@ -1083,7 +1096,7 @@ fn compare_optional_f64_lower_is_better(left: Option<f64>, right: Option<f64>) -
         (None, Some(value)) if value.is_finite() => Ordering::Greater,
 
         // Missing and non-finite values are equally unusable.
-        (None, None) | (Some(_), None) | (None, Some(_)) => Ordering::Equal,
+        (None | Some(_), None) | (None, Some(_)) => Ordering::Equal,
     }
 }
 
@@ -1099,7 +1112,7 @@ fn compare_optional_f64_higher_is_better(left: Option<f64>, right: Option<f64>) 
         (None, Some(value)) if value.is_finite() => Ordering::Greater,
 
         // Missing and non-finite values are equally unusable.
-        (None, None) | (Some(_), None) | (None, Some(_)) => Ordering::Equal,
+        (None | Some(_), None) | (None, Some(_)) => Ordering::Equal,
     }
 }
 
@@ -1191,7 +1204,7 @@ pub fn trial_configuration(
 /// This does not guarantee that the concrete algorithm implementation is
 /// thread-safe. That remains enforced by the caller's `Send + Sync` boundary.
 #[must_use]
-pub fn supports_parallel_trials(config: &RoutingConfig) -> bool {
+pub const fn supports_parallel_trials(config: &RoutingConfig) -> bool {
     config.limits.sabre_trials > 1
         || config.limits.layout_trials > 1
         || matches!(

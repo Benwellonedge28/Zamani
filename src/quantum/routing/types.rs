@@ -280,9 +280,10 @@ impl From<PhysicalQubitId> for QubitRef {
 ///
 /// This allows future QEC-aware routing without redesigning the foundational
 /// routing types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QubitRole {
     /// Ordinary computational/data qubit.
+    #[default]
     Data,
 
     /// Ancillary qubit used by an algorithm or protocol.
@@ -299,12 +300,6 @@ pub enum QubitRole {
 
     /// Qubit cannot currently participate in routing.
     Unavailable,
-}
-
-impl Default for QubitRole {
-    fn default() -> Self {
-        Self::Data
-    }
 }
 
 impl QubitRole {
@@ -372,7 +367,7 @@ impl QubitInteraction {
     /// belong to the Quantum IR/gate layer. Routing only records the
     /// interaction.
     #[must_use]
-    pub fn new(operands: Vec<LogicalQubitId>, gate: GateIdentity) -> Self {
+    pub const fn new(operands: Vec<LogicalQubitId>, gate: GateIdentity) -> Self {
         Self { operands, gate }
     }
 
@@ -399,25 +394,25 @@ impl QubitInteraction {
 
     /// Returns the interaction arity.
     #[must_use]
-    pub fn arity(&self) -> usize {
+    pub const fn arity(&self) -> usize {
         self.operands.len()
     }
 
     /// Returns whether the interaction is single-qubit.
     #[must_use]
-    pub fn is_single_qubit(&self) -> bool {
+    pub const fn is_single_qubit(&self) -> bool {
         self.operands.len() == 1
     }
 
     /// Returns whether the interaction is two-qubit.
     #[must_use]
-    pub fn is_two_qubit(&self) -> bool {
+    pub const fn is_two_qubit(&self) -> bool {
         self.operands.len() == 2
     }
 
     /// Returns whether the interaction is multi-qubit.
     #[must_use]
-    pub fn is_multi_qubit(&self) -> bool {
+    pub const fn is_multi_qubit(&self) -> bool {
         self.operands.len() > 2
     }
 }
@@ -454,6 +449,10 @@ impl QuantumOperation {
 
     /// Returns the gate's name.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn name(&self) -> &str {
         self.gate.name()
     }
@@ -466,31 +465,31 @@ impl QuantumOperation {
 
     /// Returns how many qubits the operation acts on.
     #[must_use]
-    pub fn arity(&self) -> usize {
+    pub const fn arity(&self) -> usize {
         self.logical_operands.len()
     }
 
     /// Returns whether the operation acts on no qubits.
     #[must_use]
-    pub fn is_zero_qubit(&self) -> bool {
+    pub const fn is_zero_qubit(&self) -> bool {
         self.logical_operands.is_empty()
     }
 
     /// Returns whether the operation acts on exactly one qubit.
     #[must_use]
-    pub fn is_single_qubit(&self) -> bool {
+    pub const fn is_single_qubit(&self) -> bool {
         self.logical_operands.len() == 1
     }
 
     /// Returns whether the operation acts on exactly two qubits.
     #[must_use]
-    pub fn is_two_qubit(&self) -> bool {
+    pub const fn is_two_qubit(&self) -> bool {
         self.logical_operands.len() == 2
     }
 
     /// Returns whether the operation acts on more than two qubits.
     #[must_use]
-    pub fn is_multi_qubit(&self) -> bool {
+    pub const fn is_multi_qubit(&self) -> bool {
         self.logical_operands.len() > 2
     }
 
@@ -662,7 +661,7 @@ impl GateIdentity {
     ///
     /// Custom gate names are returned unchanged.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Identity => "id",
             Self::X => "x",
@@ -842,9 +841,10 @@ impl From<String> for GateIdentity {
 /// Importantly, an undirected connectivity edge does not mean that every gate
 /// is executable in both directions. Gate-specific directionality is resolved
 /// by the topology/hardware capability layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EdgeDirection {
     /// Connectivity is usable in both directions.
+    #[default]
     Undirected,
 
     /// Connectivity is directed from `source` to `target`.
@@ -852,12 +852,6 @@ pub enum EdgeDirection {
 
     /// Connectivity is directed from `target` to `source`.
     Reverse,
-}
-
-impl Default for EdgeDirection {
-    fn default() -> Self {
-        Self::Undirected
-    }
 }
 
 impl EdgeDirection {
@@ -1108,6 +1102,10 @@ pub enum RoutingOperation {
 impl RoutingOperation {
     /// Returns the physical qubits touched by this operation.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn physical_qubits(&self) -> Vec<PhysicalQubitId> {
         match self {
             Self::Move(movement) => movement.physical_qubits(),
@@ -1123,6 +1121,10 @@ impl RoutingOperation {
     /// Movement operations have no fixed logical operand sequence because their
     /// logical meaning is derived from the mapping at the time they execute.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn logical_operands(&self) -> &[LogicalQubitId] {
         match self {
             Self::Move(_) => &[],
@@ -1137,7 +1139,11 @@ impl RoutingOperation {
 
     /// Returns the gate identity when this is a gate operation.
     #[must_use]
-    pub fn gate(&self) -> Option<&GateIdentity> {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn gate(&self) -> Option<&GateIdentity> {
         match self {
             Self::Move(_) => None,
 
@@ -1173,9 +1179,10 @@ impl RoutingOperation {
 /// Identifies the routing algorithm requested for a routing invocation.
 ///
 /// The implementations themselves belong to `algorithms/`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum RoutingAlgorithm {
     /// Automatically select an appropriate algorithm.
+    #[default]
     Auto,
 
     /// Do not perform movement routing.
@@ -1206,16 +1213,10 @@ pub enum RoutingAlgorithm {
     Custom(String),
 }
 
-impl Default for RoutingAlgorithm {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 impl RoutingAlgorithm {
     /// Returns a stable human-readable algorithm name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Auto => "auto",
             Self::None => "none",
@@ -1270,9 +1271,10 @@ impl From<&str> for RoutingAlgorithm {
 ///
 /// Routing must not be permanently tied to minimum SWAP count. Different
 /// hardware and workloads require different objectives.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum RoutingObjective {
     /// Minimize the number of inserted SWAP operations.
+    #[default]
     SwapCount,
 
     /// Minimize resulting circuit depth.
@@ -1294,16 +1296,10 @@ pub enum RoutingObjective {
     Custom(String),
 }
 
-impl Default for RoutingObjective {
-    fn default() -> Self {
-        Self::SwapCount
-    }
-}
-
 impl RoutingObjective {
     /// Returns a stable objective name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::SwapCount => "swap_count",
             Self::Depth => "depth",
@@ -1330,10 +1326,11 @@ impl RoutingObjective {
 // =============================================================================
 
 /// Behavioral strictness of a routing invocation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RoutingMode {
     /// Reject any condition that prevents the requested routing contract from
     /// being satisfied exactly.
+    #[default]
     Strict,
 
     /// Prefer a valid route but permit configured fallback behavior.
@@ -1344,18 +1341,12 @@ pub enum RoutingMode {
     Approximate,
 }
 
-impl Default for RoutingMode {
-    fn default() -> Self {
-        Self::Strict
-    }
-}
-
 // =============================================================================
 // Verification level
 // =============================================================================
 
 /// Level of post-routing correctness checking.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationLevel {
     /// Do not perform post-routing verification.
     ///
@@ -1367,17 +1358,12 @@ pub enum VerificationLevel {
     Basic,
 
     /// Validate routing and physical-executability invariants.
+    #[default]
     Standard,
 
     /// Perform the strongest available validation, including preservation
     /// checks and strict invariants.
     Strict,
-}
-
-impl Default for VerificationLevel {
-    fn default() -> Self {
-        Self::Standard
-    }
 }
 
 impl VerificationLevel {
@@ -1401,9 +1387,10 @@ impl VerificationLevel {
 /// Describes how the initial logical-to-physical layout was selected.
 ///
 /// The actual layout implementation belongs to `layout.rs`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum LayoutSource {
     /// No explicit layout source was provided.
+    #[default]
     None,
 
     /// Direct/trivial logical-index-to-physical-index placement.
@@ -1431,16 +1418,10 @@ pub enum LayoutSource {
     Custom(String),
 }
 
-impl Default for LayoutSource {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 impl LayoutSource {
     /// Returns a stable layout-source name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::None => "none",
             Self::Trivial => "trivial",
@@ -1688,7 +1669,7 @@ impl CandidateScore {
     ///
     /// Returns `None` for NaN or infinity.
     #[must_use]
-    pub fn new(value: f64) -> Option<Self> {
+    pub const fn new(value: f64) -> Option<Self> {
         if value.is_finite() {
             Some(Self { value })
         } else {
@@ -1778,9 +1759,10 @@ impl MappingChange {
 ///
 /// The actual transaction implementation belongs to `mapping.rs`/`router.rs`;
 /// this enum provides the stable vocabulary used by those modules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum TransactionState {
     /// Transaction has been created but not committed or rolled back.
+    #[default]
     Active,
 
     /// Candidate changes have been committed.
@@ -1788,12 +1770,6 @@ pub enum TransactionState {
 
     /// Candidate changes have been discarded.
     RolledBack,
-}
-
-impl Default for TransactionState {
-    fn default() -> Self {
-        Self::Active
-    }
 }
 
 impl TransactionState {
@@ -1882,7 +1858,10 @@ pub struct RoutingWorkload {
 impl RoutingWorkload {
     /// Creates a routing workload.
     #[must_use]
-    pub fn new(logical_qubits: Vec<LogicalQubitId>, interactions: Vec<QubitInteraction>) -> Self {
+    pub const fn new(
+        logical_qubits: Vec<LogicalQubitId>,
+        interactions: Vec<QubitInteraction>,
+    ) -> Self {
         Self {
             logical_qubits,
             interactions,
@@ -1926,13 +1905,13 @@ impl RoutingWorkload {
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> usize {
+    pub const fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns the number of interactions.
     #[must_use]
-    pub fn interaction_count(&self) -> usize {
+    pub const fn interaction_count(&self) -> usize {
         self.interactions.len()
     }
 }
@@ -1942,6 +1921,10 @@ impl RoutingWorkload {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -2171,6 +2154,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn verification_levels_have_expected_behavior() {
         assert!(!VerificationLevel::None.enabled());
         assert!(VerificationLevel::Basic.enabled());

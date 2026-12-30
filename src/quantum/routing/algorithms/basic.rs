@@ -172,6 +172,14 @@ impl BasicRouter {
     /// and all routing operations are accumulated into a new result.
     ///
     /// No externally visible state is modified if routing fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_input`, `validate_mapping`, `checked_increment` or `validate_operation` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn route(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
         let started = Instant::now();
 
@@ -349,6 +357,10 @@ impl BasicRouter {
     /// Routes a circuit with an explicitly supplied initial mapping.
     ///
     /// This convenience method does not own or mutate the supplied mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn route_with_mapping(
         &self,
         operations: &[QuantumOperation],
@@ -824,7 +836,7 @@ fn canonical_edge(a: PhysicalQubitId, b: PhysicalQubitId) -> (PhysicalQubitId, P
 ///
 /// A budget of zero is honored literally: only operations that are already
 /// executable can be routed.
-fn effective_iteration_limit(config: &RoutingConfig) -> usize {
+const fn effective_iteration_limit(config: &RoutingConfig) -> usize {
     config.limits.max_iterations
 }
 

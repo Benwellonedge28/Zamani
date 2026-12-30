@@ -211,7 +211,6 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::time::Duration;
 
 use crate::quantum::routing::errors::{RoutingError, RoutingResult};
 use crate::quantum::routing::path::{PathFinder, PathResult, PathSearchConfig, PathWeight};
@@ -316,6 +315,10 @@ impl CacheStatistics {
     ///
     /// Returns `0.0` when no lookup has occurred.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn hit_rate(self) -> f64 {
         let total = self.total_lookups();
 
@@ -401,6 +404,10 @@ impl fmt::Display for WeightCacheKey {
 
 /// Configuration for `PathCache`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PathCacheConfig {
     /// Maximum number of entries held by the cache.
     ///
@@ -453,6 +460,10 @@ impl PathCacheConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(&self) -> RoutingResult<()> {
         if self.capacity > MAX_CACHE_CAPACITY {
             return Err(RoutingError::invalid_configuration(
@@ -559,11 +570,11 @@ enum CacheValue {
 }
 
 impl CacheValue {
-    fn is_path(&self) -> bool {
+    const fn is_path(&self) -> bool {
         matches!(self, Self::Path(_))
     }
 
-    fn is_distance(&self) -> bool {
+    const fn is_distance(&self) -> bool {
         matches!(self, Self::Distance(_))
     }
 }
@@ -624,7 +635,7 @@ pub struct PathCache<'topology> {
     statistics: CacheStatistics,
 }
 
-impl<'topology> fmt::Debug for PathCache<'topology> {
+impl fmt::Debug for PathCache<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("PathCache")
@@ -638,6 +649,10 @@ impl<'topology> fmt::Debug for PathCache<'topology> {
 
 impl<'topology> PathCache<'topology> {
     /// Creates a cache using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the arguments are invalid.
     pub fn new(topology: &'topology PhysicalTopology) -> RoutingResult<Self> {
         Self::with_config(
             topology,
@@ -647,6 +662,10 @@ impl<'topology> PathCache<'topology> {
     }
 
     /// Creates a cache with explicit cache and path-search configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `with_config` fails.
     pub fn with_config(
         topology: &'topology PhysicalTopology,
         config: PathCacheConfig,
@@ -740,6 +759,10 @@ impl<'topology> PathCache<'topology> {
     /// Returns a cached or newly computed unweighted shortest path.
     ///
     /// On a cache miss, the result is computed by `PathFinder`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `shortest_path` fails.
     pub fn shortest_path(
         &mut self,
         source: PhysicalQubitId,
@@ -779,6 +802,10 @@ impl<'topology> PathCache<'topology> {
     /// Returns a cached or newly computed unweighted shortest distance.
     ///
     /// The full path is not reconstructed on a cache miss.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `shortest_distance` fails.
     pub fn shortest_distance(
         &mut self,
         source: PhysicalQubitId,
@@ -821,6 +848,10 @@ impl<'topology> PathCache<'topology> {
     ///
     /// The caller MUST change `weight_key` whenever the effective weighting
     /// semantics change.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `weighted_shortest_path` fails.
     pub fn weighted_shortest_path<W>(
         &mut self,
         weight_key: WeightCacheKey,
@@ -871,6 +902,10 @@ impl<'topology> PathCache<'topology> {
     /// Returns a cached or newly computed weighted shortest distance.
     ///
     /// `weight_key` identifies the semantic weighting domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `weighted_shortest_distance` fails.
     pub fn weighted_shortest_distance<W>(
         &mut self,
         weight_key: WeightCacheKey,
@@ -989,13 +1024,16 @@ impl<'topology> PathCache<'topology> {
     ///
     /// If the new capacity is smaller than the current entry count, the oldest
     /// entries are evicted deterministically until the invariant is restored.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `evict_one` fails.
     pub fn set_capacity(&mut self, capacity: usize) -> RoutingResult<()> {
         if capacity > MAX_CACHE_CAPACITY {
             return Err(RoutingError::invalid_configuration(
                 "cache",
                 format!(
-                    "routing path cache capacity {} exceeds maximum {}",
-                    capacity, MAX_CACHE_CAPACITY
+                    "routing path cache capacity {capacity} exceeds maximum {MAX_CACHE_CAPACITY}"
                 ),
             ));
         }
@@ -1095,6 +1133,10 @@ impl<'topology> PathCache<'topology> {
     // Internal eviction
     // =========================================================================
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn evict_one(&mut self) -> RoutingResult<()> {
         if self.entries.is_empty() {
             return Err(RoutingError::internal_invariant(
@@ -1137,21 +1179,18 @@ impl<'topology> PathCache<'topology> {
     }
 
     fn next_sequence(&mut self) -> u64 {
-        match self.next_access_sequence.checked_add(1) {
-            Some(next) => {
-                self.next_access_sequence = next;
-                next
-            }
-            None => {
-                // Sequence exhaustion is extraordinarily unlikely in practice.
-                //
-                // Resetting the access sequence requires rebuilding ordering
-                // metadata. We do that deterministically instead of allowing
-                // wrapping to corrupt LRU semantics.
-                self.rebase_access_sequences();
-                self.next_access_sequence = 1;
-                1
-            }
+        if let Some(next) = self.next_access_sequence.checked_add(1) {
+            self.next_access_sequence = next;
+            next
+        } else {
+            // Sequence exhaustion is extraordinarily unlikely in practice.
+            //
+            // Resetting the access sequence requires rebuilding ordering
+            // metadata. We do that deterministically instead of allowing
+            // wrapping to corrupt LRU semantics.
+            self.rebase_access_sequences();
+            self.next_access_sequence = 1;
+            1
         }
     }
 
@@ -1185,7 +1224,7 @@ impl<'topology> PathCache<'topology> {
 /// Converts a cache key into a deterministic comparable tuple.
 ///
 /// This exists only for deterministic LRU tie-breaking.
-fn cache_key_order(key: CacheKey) -> (u8, u64, usize, usize) {
+const fn cache_key_order(key: CacheKey) -> (u8, u64, usize, usize) {
     match key {
         CacheKey::Path { source, target } => (0, 0, source.index(), target.index()),
 
@@ -1219,7 +1258,7 @@ fn key_involves_qubit(key: CacheKey, qubit: PhysicalQubitId) -> bool {
 // Cache maintenance helpers
 // =============================================================================
 
-impl<'topology> PathCache<'topology> {
+impl PathCache<'_> {
     /// Returns the number of path entries currently cached.
     #[must_use]
     pub fn path_entry_count(&self) -> usize {
@@ -1295,6 +1334,10 @@ impl<'topology> PathCache<'topology> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1635,6 +1678,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn statistics_hit_rate_is_correct() {
         let mut statistics = CacheStatistics::default();
 
@@ -1703,7 +1750,7 @@ mod tests {
 
         let path_config = PathSearchConfig::default().with_max_path_edges(Some(4));
 
-        let mut cache =
+        let cache =
             PathCache::with_config(&topology, PathCacheConfig::default(), path_config.clone())
                 .expect("cache construction should succeed");
 
