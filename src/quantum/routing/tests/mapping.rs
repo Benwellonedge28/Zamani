@@ -34,7 +34,7 @@
 //! - topology algorithms;
 //! - routing heuristics;
 //! - gate synthesis;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - hardware provider SDKs;
 //! - scheduling;
 //! - pulse generation;
@@ -166,7 +166,7 @@
 //! 1. every public mapping behavior is covered by at least one test;
 //! 2. every mutation that promises atomicity has a rollback test;
 //! 3. every bidirectional operation verifies both directions;
-//! 4. deterministic APIs are tested without relying on HashMap iteration order;
+//! 4. deterministic APIs are tested without relying on `HashMap` iteration order;
 //! 5. invalid operations prove that state is unchanged;
 //! 6. snapshot/transaction semantics are verified;
 //! 7. no test requires unsafe code;
@@ -595,12 +595,7 @@ fn assign_many_checked_commits_when_all_resources_exist() {
                 (logical(1), physical(8)),
                 (logical(2), physical(13)),
             ],
-            |candidate| {
-                matches!(
-                    candidate,
-                    PhysicalQubitId if false
-                )
-            },
+            |_candidate| false,
         )
         .expect_err("this deliberately rejects all physical resources");
 
@@ -1137,7 +1132,7 @@ fn transaction_rolls_back_failed_mutation() {
             .assign(logical(1), physical(20))
             .expect("first mutation should succeed");
 
-        mapping.assign(logical(2), physical(10)).map(|()| ())
+        mapping.assign(logical(2), physical(10))
     });
 
     assert_eq!(
@@ -1730,9 +1725,10 @@ fn mapping_errors_are_displayable_for_diagnostics() {
 fn transaction_error_is_displayable() {
     let operation_error = MappingTransactionError::Operation("failed");
 
-    let invariant_error = MappingTransactionError::Invariant(MappingError::InvariantViolation {
-        message: "invalid".to_string(),
-    });
+    let invariant_error =
+        MappingTransactionError::<&str>::Invariant(MappingError::InvariantViolation {
+            message: "invalid".to_string(),
+        });
 
     assert!(!operation_error.to_string().is_empty());
     assert!(!invariant_error.to_string().is_empty());

@@ -235,42 +235,36 @@
 /// This is the baseline algorithm and should be used as a correctness
 /// reference and fallback for configurations that explicitly request a simple
 /// deterministic strategy.
-#[cfg(feature = "full")]
 pub mod basic;
 
 /// Deterministic shortest-path routing.
 ///
 /// This is the direct production evolution of the shortest-path behavior that
 /// currently exists in `transpiler.rs`.
-#[cfg(feature = "full")]
 pub mod shortest_path;
 
 /// Lookahead routing.
 ///
 /// Evaluates candidate movement against both the current front layer and a
 /// bounded future interaction window.
-#[cfg(feature = "full")]
 pub mod lookahead;
 
 /// SABRE/LightSABRE-style heuristic routing.
 ///
 /// Intended to be the primary general-purpose heuristic implementation for
 /// difficult connectivity-constrained circuits.
-#[cfg(feature = "full")]
 pub mod sabre;
 
 /// Hardware-aware routing.
 ///
 /// Uses hardware topology properties, gate duration, error/fidelity and other
 /// available target metadata through the routing cost abstraction.
-#[cfg(feature = "full")]
 pub mod noise_aware;
 
 /// Dynamic/adaptive routing.
 ///
 /// Intended for targets whose availability, calibration, connectivity, or
 /// execution conditions can change during a routing workflow.
-#[cfg(feature = "full")]
 pub mod dynamic;
 
 // =============================================================================
@@ -279,9 +273,7 @@ pub mod dynamic;
 
 use crate::quantum::routing::config::RoutingConfig;
 use crate::quantum::routing::errors::RoutingError;
-#[cfg(feature = "full")]
 use crate::quantum::routing::result::RoutingResult;
-#[cfg(feature = "full")]
 use crate::quantum::routing::types::RoutingInput;
 
 /// Common behavioral contract implemented by every routing algorithm.
@@ -358,6 +350,10 @@ pub trait RoutingAlgorithm {
     ///
     /// The returned result contains the routed representation, mapping
     /// information and routing metrics defined by `result.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     fn route(
         &self,
         input: &RoutingInput,
@@ -390,6 +386,10 @@ pub trait RoutingAlgorithm {
 /// This metadata allows `router.rs` to select an algorithm without knowing
 /// implementation internals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RoutingAlgorithmCapabilities {
     /// Supports one- and two-qubit routing.
     pub supports_two_qubit: bool,
@@ -543,6 +543,7 @@ pub enum BuiltinRoutingAlgorithm {
 
 impl BuiltinRoutingAlgorithm {
     /// Returns the stable machine-readable identifier.
+    #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Basic => "basic",
@@ -555,6 +556,7 @@ impl BuiltinRoutingAlgorithm {
     }
 
     /// Returns the capabilities expected from this built-in algorithm.
+    #[must_use]
     pub const fn capabilities(self) -> RoutingAlgorithmCapabilities {
         match self {
             Self::Basic => RoutingAlgorithmCapabilities::BASIC,
@@ -584,17 +586,11 @@ impl std::fmt::Display for BuiltinRoutingAlgorithm {
 // The exact concrete type names are part of the integration contract for the
 // subsequent implementation files.
 
-#[cfg(feature = "full")]
 pub use basic::BasicRouter;
-#[cfg(feature = "full")]
 pub use dynamic::DynamicRouter;
-#[cfg(feature = "full")]
 pub use lookahead::LookaheadRouter;
-#[cfg(feature = "full")]
 pub use noise_aware::NoiseAwareRouter;
-#[cfg(feature = "full")]
 pub use sabre::SabreRouter;
-#[cfg(feature = "full")]
 pub use shortest_path::ShortestPathRouter;
 
 // =============================================================================

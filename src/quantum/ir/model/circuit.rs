@@ -1011,9 +1011,19 @@ impl QuantumCircuit {
     pub fn append_operation(&mut self, operation: Operation) -> CircuitResult<()> {
         self.validate_operation_for_circuit(&operation)?;
 
+        // An operation imported with its own identity must move the local
+        // allocator past it, or the next allocated identity could collide.
+        let next_after = operation
+            .id()
+            .value()
+            .checked_add(1)
+            .ok_or(CircuitError::OperationCountOverflow)?;
+
         self.operations
             .push(operation)
             .map_err(CircuitError::from)?;
+
+        self.next_operation_id = self.next_operation_id.max(next_after);
 
         debug_assert!(self.validate().is_ok());
 
@@ -1360,10 +1370,6 @@ impl QuantumCircuit {
     /// # Errors
     ///
     /// Returns a [`CircuitError`] in these cases: an operation sequence index is invalid; an operation identity already exists in the circuit; A circuit-wide invariant failed; or when `operation`, `validate_operation_for_namespace` or `validate` fails.
-    #[allow(
-        clippy::needless_pass_by_value,
-        reason = "public signature kept stable for callers"
-    )]
     pub fn replace_operation(&mut self, index: usize, replacement: Operation) -> CircuitResult<()> {
         let existing = self
             .operation(index)
@@ -1388,26 +1394,22 @@ impl QuantumCircuit {
             });
         }
 
-        /*
-         * OperationSequence intentionally does not expose mutable internals.
-         *
-         * Replacement therefore cannot be implemented safely by mutating the
-         * sequence in-place unless the sequence itself grows an atomic
-         * replacement API.
-         *
-         * The canonical circuit contract consequently treats direct
-         * replacement as unsupported until OperationSequence provides that
-         * operation atomically.
-         *
-         * Returning an explicit error is preferable to exposing an
-         * `operations_mut()` escape hatch.
-         */
-        let _ = replacement;
+        let next_after = replacement
+            .id()
+            .value()
+            .checked_add(1)
+            .ok_or(CircuitError::OperationCountOverflow)?;
 
-        Err(CircuitError::InvalidCircuit {
-            message:
-                "atomic operation replacement requires OperationSequence::replace; mutable sequence access is intentionally not exposed",
-        })
+        self.operations
+            .replace(index, replacement)
+            .map_err(CircuitError::from)?;
+
+        // Keep the local allocator past every identity in use.
+        self.next_operation_id = self.next_operation_id.max(next_after);
+
+        debug_assert!(self.validate().is_ok());
+
+        Ok(())
     }
 
     // =========================================================================

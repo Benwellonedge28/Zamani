@@ -52,7 +52,7 @@
 //!
 //! These tests must not:
 //!
-//! - test OpenQASM parsing;
+//! - test `OpenQASM` parsing;
 //! - test compiler IR;
 //! - test hardware providers;
 //! - test gate decomposition;
@@ -132,6 +132,10 @@ fn q(index: usize) -> LogicalQubitId {
 }
 
 /// Creates a physical qubit identifier.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn p(index: usize) -> PhysicalQubitId {
     PhysicalQubitId::new(index)
 }
@@ -170,17 +174,21 @@ fn three_qubit(gate: GateIdentity, first: usize, second: usize, third: usize) ->
 }
 
 /// Creates a production routing configuration with verification enabled.
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn production_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
 
     config.algorithm = RoutingAlgorithm::Lookahead;
     config.verify_output = true;
-    config.verification_level = VerificationLevel::Standard;
+    config.verification = VerificationLevel::Standard;
     config.deterministic = true;
-    config.lookahead_depth = 4;
-    config.candidate_limit = 64;
-    config.max_iterations = 10_000;
-    config.max_swaps = None;
+    config.limits.lookahead_depth = 4;
+    config.limits.candidate_limit = 64;
+    config.limits.max_iterations = 10_000;
+    config.limits.max_swaps = None;
 
     config
 }
@@ -189,7 +197,7 @@ fn production_config() -> RoutingConfig {
 fn strict_config() -> RoutingConfig {
     let mut config = production_config();
 
-    config.verification_level = VerificationLevel::Strict;
+    config.verification = VerificationLevel::Strict;
     config.verify_output = true;
     config.deterministic = true;
 
@@ -229,7 +237,7 @@ fn contains_only_routing_swaps(result: &crate::quantum::routing::result::Routing
     result.operations().iter().all(|operation| {
         matches!(
             operation,
-            RoutingOperation::Move(RoutingMove::Swap { .. }) | RoutingOperation::Gate(_)
+            RoutingOperation::Move(RoutingMove::Swap { .. }) | RoutingOperation::Gate { .. }
         )
     })
 }
@@ -259,13 +267,13 @@ fn empty_circuit_is_a_valid_noop() {
     );
 
     assert_eq!(
-        result.initial_mapping(),
+        &result.initial_mapping(),
         &mapping,
         "initial mapping must be preserved in the result"
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "empty circuit must not change the mapping"
     );
@@ -298,7 +306,7 @@ fn already_executable_two_qubit_gate_requires_no_swap() {
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "routing an already executable operation must preserve mapping"
     );
@@ -502,6 +510,10 @@ fn default_router_has_stable_production_parameters() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn explicit_parameters_are_retained() {
     let router = LookaheadRouter::with_parameters(0.75, 16);
 
@@ -589,7 +601,7 @@ fn lookahead_depth_is_bounded() {
     let mapping = identity_mapping(6);
 
     let mut config = strict_config();
-    config.lookahead_depth = MAX_SEARCH_DEPTH + 1;
+    config.limits.lookahead_depth = MAX_SEARCH_DEPTH + 1;
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 5)];
 
@@ -609,7 +621,7 @@ fn maximum_swap_limit_is_enforced() {
     let mapping = identity_mapping(6);
 
     let mut config = strict_config();
-    config.max_swaps = Some(0);
+    config.limits.max_swaps = Some(0);
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 5)];
 
@@ -629,7 +641,7 @@ fn maximum_iterations_are_enforced() {
     let mapping = identity_mapping(6);
 
     let mut config = strict_config();
-    config.max_iterations = 1;
+    config.limits.max_iterations = 1;
 
     let operations = vec![
         two_qubit(GateIdentity::Cx, 0, 5),
@@ -748,7 +760,7 @@ fn standard_verification_is_enabled_in_production_configuration() {
         "production configuration must verify routed output"
     );
 
-    assert_eq!(config.verification_level, VerificationLevel::Standard);
+    assert_eq!(config.verification, VerificationLevel::Standard);
 }
 
 #[test]
@@ -802,23 +814,23 @@ fn metrics_match_the_generated_operation_stream() {
     );
 
     assert_eq!(
-        result.metrics().original_operation_count,
+        result.metrics().original_operations,
         operations.len(),
         "original operation metric must match input"
     );
 
     assert_eq!(
-        result.metrics().final_operation_count,
+        result.metrics().final_operations,
         result.operations().len(),
         "final operation metric must match output length"
     );
 
     assert_eq!(
-        result.metrics().routing_overhead,
+        result.metrics().routing_overhead_operations,
         result
             .metrics()
-            .final_operation_count
-            .saturating_sub(result.metrics().original_operation_count),
+            .final_operations
+            .saturating_sub(result.metrics().original_operations),
         "routing overhead must be derived from operation counts"
     );
 }
@@ -837,7 +849,7 @@ fn algorithm_metric_identifies_lookahead() {
         .route_with_mapping(&operations, &topology, &mapping, &config)
         .expect("route must succeed");
 
-    assert_eq!(result.metrics().algorithm, "lookahead");
+    assert_eq!(result.algorithm().name(), "lookahead");
 }
 
 // =============================================================================
@@ -870,20 +882,14 @@ fn inserted_movement_is_semantic_swap_not_hardware_decomposition() {
     );
 
     assert!(
+        // Routed gates carry physical operands by contract
+        // (`RoutingOperation::Gate`); what must not happen is lowering: each
+        // routed CX must still be the semantic CX with its logical operands.
         result.operations().iter().all(|operation| {
             !matches!(
                 operation,
-                RoutingOperation::Gate(gate)
-                    if gate.gate().name() == "cx"
-                    && gate
-                        .operands()
-                        .iter()
-                        .any(|operand| {
-                            matches!(
-                                operand,
-                                crate::quantum::routing::types::QubitRef::Physical(_)
-                            )
-                        })
+                RoutingOperation::Gate { gate, logical_operands, .. }
+                    if gate.name() == "cx" && logical_operands.len() != 2
             )
         }),
         "lookahead must not prematurely lower routing into hardware-specific physical gate syntax"
@@ -944,10 +950,10 @@ fn future_layer_configuration_is_accepted_without_changing_correctness_contract(
     ];
 
     let mut shallow_config = strict_config();
-    shallow_config.lookahead_depth = 1;
+    shallow_config.limits.lookahead_depth = 1;
 
     let mut deep_config = strict_config();
-    deep_config.lookahead_depth = 4;
+    deep_config.limits.lookahead_depth = 4;
 
     let router = LookaheadRouter::with_extended_set_weight(0.75);
 
@@ -968,9 +974,9 @@ fn future_layer_configuration_is_accepted_without_changing_correctness_contract(
         .validate()
         .expect("deep result must remain valid");
 
-    assert_eq!(shallow.metrics().original_operation_count, operations.len());
+    assert_eq!(shallow.metrics().original_operations, operations.len());
 
-    assert_eq!(deep.metrics().original_operation_count, operations.len());
+    assert_eq!(deep.metrics().original_operations, operations.len());
 }
 
 // =============================================================================
@@ -984,7 +990,7 @@ fn failed_route_does_not_expose_partial_result() {
     let original_mapping = mapping.clone();
 
     let mut config = strict_config();
-    config.max_swaps = Some(0);
+    config.limits.max_swaps = Some(0);
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 4)];
 
@@ -1037,6 +1043,10 @@ fn invalid_runtime_parameters_do_not_panic() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::assertions_on_constants,
+    reason = "checks configuration constants when the tests run"
+)]
 fn safety_constants_are_sane() {
     assert!(MAX_BEAM_WIDTH > 0, "beam safety ceiling must be non-zero");
 
@@ -1086,13 +1096,13 @@ fn single_qubit_operations_do_not_trigger_routing_moves() {
     );
 
     assert_eq!(
-        result.metrics().routed_gate_count,
+        result.metrics().final_gate_operations,
         operations.len(),
         "all single-qubit operations must be emitted"
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "single-qubit operations must not change the mapping"
     );
@@ -1122,7 +1132,7 @@ fn repeated_non_adjacent_interactions_remain_routable() {
         .expect("repeated interaction circuit must route");
 
     assert_eq!(
-        result.metrics().routed_gate_count,
+        result.metrics().final_gate_operations,
         operations.len(),
         "all logical gates must eventually be routed"
     );
@@ -1180,9 +1190,9 @@ fn lookahead_uses_backend_independent_routing_contracts() {
         .route_with_mapping(&operations, &topology, &mapping, &config)
         .expect("backend-independent routing route must succeed");
 
-    assert_eq!(result.metrics().algorithm, "lookahead");
+    assert_eq!(result.algorithm().name(), "lookahead");
 
-    assert_eq!(result.initial_mapping(), &mapping);
+    assert_eq!(&result.initial_mapping(), &mapping);
 
     assert!(result.final_mapping().validate().is_ok());
 }

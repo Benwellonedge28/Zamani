@@ -295,18 +295,16 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+use crate::quantum::routing::config::RoutingAlgorithm;
 use crate::quantum::routing::config::RoutingConfig;
 use crate::quantum::routing::errors::{
     AlgorithmError, ResourceError, RoutingError, RoutingErrorKind,
 };
 use crate::quantum::routing::mapping::{QubitMapping, QubitMappingSnapshot};
-use crate::quantum::routing::result::{
-    ReproducibilityMetadata, RoutingMetrics, RoutingResult, VerificationSummary,
-};
+use crate::quantum::routing::result::RoutingResult;
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    GateIdentity, LogicalQubitId, PhysicalQubitId, QuantumOperation, RouteDisposition,
-    RoutingAlgorithm, RoutingEvent, RoutingMove, RoutingOperation, RoutingPhase, RoutingWorkload,
+    LogicalQubitId, PhysicalQubitId, QuantumOperation, RoutingMove, RoutingOperation,
 };
 
 use super::RoutingAlgorithm as RoutingAlgorithmTrait;
@@ -329,7 +327,7 @@ use super::RoutingAlgorithm as RoutingAlgorithmTrait;
 /// It is intentionally supplied by the producer rather than calculated here.
 /// This permits hardware providers to define a stable canonical representation
 /// without coupling routing to a serialization or hashing library.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DynamicTargetSnapshot {
     /// Monotonically increasing provider/router epoch.
     pub epoch: u64,
@@ -357,7 +355,7 @@ pub struct DynamicTargetSnapshot {
 impl DynamicTargetSnapshot {
     /// Creates a target snapshot.
     #[must_use]
-    pub fn new(epoch: u64, fingerprint: u64, topology: Topology) -> Self {
+    pub const fn new(epoch: u64, fingerprint: u64, topology: Topology) -> Self {
         Self {
             epoch,
             fingerprint,
@@ -379,6 +377,7 @@ impl DynamicTargetSnapshot {
     }
 
     /// Sets a diagnostic revision identifier.
+    #[must_use]
     pub fn with_revision(mut self, revision: impl Into<String>) -> Self {
         self.revision = Some(revision.into());
         self
@@ -400,6 +399,10 @@ impl DynamicTargetSnapshot {
     }
 
     /// Validates the complete snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), RoutingError> {
         self.topology.validate()?;
 
@@ -445,7 +448,7 @@ impl DynamicTargetSnapshot {
 // =============================================================================
 
 /// A change in the target between two routing epochs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DynamicTargetUpdate {
     /// Previous target fingerprint.
     pub previous_fingerprint: u64,
@@ -460,7 +463,7 @@ pub struct DynamicTargetUpdate {
 impl DynamicTargetUpdate {
     /// Creates a dynamic target update.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         previous_fingerprint: u64,
         snapshot: DynamicTargetSnapshot,
         reason: DynamicUpdateReason,
@@ -510,7 +513,7 @@ pub enum DynamicUpdateReason {
 impl DynamicUpdateReason {
     /// Stable machine-readable reason.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::QubitUnavailable(_) => "qubit_unavailable",
             Self::QubitRecovered(_) => "qubit_recovered",
@@ -532,7 +535,7 @@ impl DynamicUpdateReason {
 
 /// Policy controlling how aggressively dynamic routing reacts to target
 /// changes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DynamicRepairPolicy {
     /// Preserve the existing mapping whenever it remains valid.
     PreserveMapping,
@@ -544,13 +547,8 @@ pub enum DynamicRepairPolicy {
     GlobalReroute,
 
     /// Automatically choose between local and global repair.
+    #[default]
     Adaptive,
-}
-
-impl Default for DynamicRepairPolicy {
-    fn default() -> Self {
-        Self::Adaptive
-    }
 }
 
 impl DynamicRepairPolicy {
@@ -607,9 +605,13 @@ pub struct DynamicRouteState {
 
 impl DynamicRouteState {
     /// Creates a dynamic state from an initial mapping and target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate`, `validate_with` or `ensure_mapping_resources_available` fails.
     pub fn new(mapping: QubitMapping, target: DynamicTargetSnapshot) -> Result<Self, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         ensure_mapping_resources_available(&mapping, &target)?;
 
@@ -676,6 +678,10 @@ pub struct DynamicRoutingStatistics {
 
 impl DynamicRoutingStatistics {
     /// Merges statistics from another dynamic routing execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the inputs conflict.
     pub fn merge(&mut self, other: &Self) -> Result<(), RoutingError> {
         self.epochs = checked_add(self.epochs, other.epochs, "dynamic epoch count")?;
 
@@ -792,6 +798,10 @@ impl DynamicRouter {
     }
 
     /// Creates dynamic routing state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn initialize_state(
         &self,
         mapping: QubitMapping,
@@ -806,6 +816,14 @@ impl DynamicRouter {
     ///
     /// If the update cannot be safely accepted, the original state remains
     /// unchanged and an error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_dynamic_config`, `validate`, `repair_mapping_for_target` or `validate_with` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn apply_update(
         &self,
         state: &mut DynamicRouteState,
@@ -895,11 +913,9 @@ impl DynamicRouter {
                 checked_add(state.global_reroutes, 1, "dynamic global-reroute count")?;
         }
 
-        if mapping_valid {
-            if disposition == DynamicUpdateDisposition::MappingPreserved {
-                state.local_repairs =
-                    checked_add(state.local_repairs, 1, "dynamic local-repair count")?;
-            }
+        if mapping_valid && disposition == DynamicUpdateDisposition::MappingPreserved {
+            state.local_repairs =
+                checked_add(state.local_repairs, 1, "dynamic local-repair count")?;
         }
 
         state.target = update.snapshot.clone();
@@ -909,7 +925,9 @@ impl DynamicRouter {
         state.committed_epochs =
             checked_add(state.committed_epochs, 1, "dynamic committed epoch count")?;
 
-        state.mapping.validate(&state.target.topology)?;
+        state
+            .mapping
+            .validate_with(|physical| state.target.topology.contains(physical))?;
 
         ensure_mapping_resources_available(&state.mapping, &state.target)?;
 
@@ -918,6 +936,10 @@ impl DynamicRouter {
 
     /// Validates whether the committed mapping can continue operating on a new
     /// target snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn mapping_survives_update(
         &self,
         mapping: &QubitMapping,
@@ -929,6 +951,10 @@ impl DynamicRouter {
     }
 
     /// Validates one pending operation against a dynamic target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `validate_with` fails.
     pub fn operation_survives_update(
         &self,
         operation: &QuantumOperation,
@@ -936,13 +962,17 @@ impl DynamicRouter {
         target: &DynamicTargetSnapshot,
     ) -> Result<bool, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         operation_supported_on_target(operation, mapping, target)
     }
 
     /// Determines whether an entire pending operation window remains
     /// executable without movement under a target update.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate`, `validate_with` or `operation_supported_on_target` fails.
     pub fn pending_window_survives_update(
         &self,
         operations: &[QuantumOperation],
@@ -950,7 +980,7 @@ impl DynamicRouter {
         target: &DynamicTargetSnapshot,
     ) -> Result<bool, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         for operation in operations {
             if !operation_supported_on_target(operation, mapping, target)? {
@@ -962,6 +992,10 @@ impl DynamicRouter {
     }
 
     /// Produces a deterministic dynamic-target compatibility report.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate`, `validate_with` or `operation_supported_on_target` fails.
     pub fn compatibility_report(
         &self,
         operations: &[QuantumOperation],
@@ -969,7 +1003,7 @@ impl DynamicRouter {
         target: &DynamicTargetSnapshot,
     ) -> Result<DynamicCompatibilityReport, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         let mut blocked = Vec::new();
 
@@ -1001,6 +1035,10 @@ impl DynamicRouter {
     ///
     /// The dynamic layer then validates the returned route against the target
     /// before committing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_dynamic_config`, `validate`, `route_epoch` or `validate_route_against_target` fails.
     pub fn commit_epoch<F>(
         &self,
         state: &mut DynamicRouteState,
@@ -1060,9 +1098,8 @@ impl DynamicRouter {
             route,
             committed: true,
         })
-        .map_err(|error| {
+        .inspect_err(|_| {
             *state = original_state;
-            error
         })
     }
 
@@ -1072,6 +1109,10 @@ impl DynamicRouter {
     /// This is intentionally conservative: a `true` result means the current
     /// mapping or the immediate target legality is insufficient; a `false`
     /// result does not promise that a later operation cannot require routing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_dynamic_config`, `validate` or `operation_supported_on_target` fails.
     pub fn requires_global_reroute(
         &self,
         operations: &[QuantumOperation],
@@ -1179,7 +1220,7 @@ pub struct DynamicCompatibilityReport {
 impl DynamicCompatibilityReport {
     /// Returns whether every operation is currently compatible.
     #[must_use]
-    pub fn fully_compatible(&self) -> bool {
+    pub const fn fully_compatible(&self) -> bool {
         self.mapping_valid && self.blocked_operation_indices.is_empty()
     }
 }
@@ -1213,7 +1254,7 @@ pub struct DynamicRouteRequest {
 impl DynamicRouteRequest {
     /// Creates a dynamic route request.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         operations: Vec<QuantumOperation>,
         mapping: QubitMapping,
         initial_target: DynamicTargetSnapshot,
@@ -1234,6 +1275,10 @@ impl DynamicRouteRequest {
     }
 
     /// Validates update ordering and target continuity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_dynamic_config` or `validate` fails.
     pub fn validate(&self) -> Result<(), RoutingError> {
         validate_dynamic_config(&self.config)?;
 
@@ -1283,6 +1328,14 @@ impl DynamicRouter {
     ///
     /// This method guarantees that every target transition is processed in
     /// order and that a failed update does not leak speculative state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate`, `route_epoch`, `validate_route_against_target` or `mapping_from_snapshot` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn route_request<F>(
         &self,
         request: &DynamicRouteRequest,
@@ -1338,54 +1391,40 @@ impl DynamicRouter {
         routes.push(initial_route);
 
         for update in &request.updates {
-            let before = state.clone();
+            {
+                let disposition = self.apply_update(&mut state, update, &request.config)?;
+                statistics.target_changes =
+                    checked_add(statistics.target_changes, 1, "dynamic target-change count")?;
 
-            match self.apply_update(&mut state, update, &request.config) {
-                Ok(disposition) => {
-                    statistics.target_changes =
-                        checked_add(statistics.target_changes, 1, "dynamic target-change count")?;
-
-                    match disposition {
-                        DynamicUpdateDisposition::Unchanged => {
-                            statistics.non_disruptive_changes = checked_add(
-                                statistics.non_disruptive_changes,
-                                1,
-                                "dynamic non-disruptive change count",
-                            )?;
-                        }
-
-                        DynamicUpdateDisposition::MappingPreserved => {
-                            statistics.local_repairs = checked_add(
-                                statistics.local_repairs,
-                                1,
-                                "dynamic local-repair count",
-                            )?;
-                        }
-
-                        DynamicUpdateDisposition::MappingRepairRequired => {
-                            statistics.mapping_repairs = checked_add(
-                                statistics.mapping_repairs,
-                                1,
-                                "dynamic mapping-repair count",
-                            )?;
-                        }
-
-                        DynamicUpdateDisposition::GlobalRerouteRequired => {
-                            statistics.global_reroutes = checked_add(
-                                statistics.global_reroutes,
-                                1,
-                                "dynamic global-reroute count",
-                            )?;
-                        }
+                match disposition {
+                    DynamicUpdateDisposition::Unchanged => {
+                        statistics.non_disruptive_changes = checked_add(
+                            statistics.non_disruptive_changes,
+                            1,
+                            "dynamic non-disruptive change count",
+                        )?;
                     }
-                }
 
-                Err(error) => {
-                    state = before;
-                    statistics.rollbacks =
-                        checked_add(statistics.rollbacks, 1, "dynamic rollback count")?;
+                    DynamicUpdateDisposition::MappingPreserved => {
+                        statistics.local_repairs =
+                            checked_add(statistics.local_repairs, 1, "dynamic local-repair count")?;
+                    }
 
-                    return Err(error);
+                    DynamicUpdateDisposition::MappingRepairRequired => {
+                        statistics.mapping_repairs = checked_add(
+                            statistics.mapping_repairs,
+                            1,
+                            "dynamic mapping-repair count",
+                        )?;
+                    }
+
+                    DynamicUpdateDisposition::GlobalRerouteRequired => {
+                        statistics.global_reroutes = checked_add(
+                            statistics.global_reroutes,
+                            1,
+                            "dynamic global-reroute count",
+                        )?;
+                    }
                 }
             }
 
@@ -1467,13 +1506,13 @@ impl DynamicRouteExecution {
 
     /// Returns the total number of committed epochs.
     #[must_use]
-    pub fn epoch_count(&self) -> usize {
+    pub const fn epoch_count(&self) -> usize {
         self.routes.len()
     }
 
     /// Returns whether at least one target change was processed.
     #[must_use]
-    pub fn experienced_target_change(&self) -> bool {
+    pub const fn experienced_target_change(&self) -> bool {
         self.statistics.target_changes > 0
     }
 }
@@ -1599,7 +1638,7 @@ impl RoutingAlgorithmTrait for DynamicRouter {
 
 /// Validates dynamic-specific configuration.
 fn validate_dynamic_config(config: &RoutingConfig) -> Result<(), RoutingError> {
-    if !config.limits.validate().is_ok() {
+    if config.limits.validate().is_err() {
         return Err(RoutingError::new(RoutingErrorKind::Configuration(
             crate::quantum::routing::errors::ConfigurationError::InvalidValue {
                 field: "routing.limits".to_owned(),
@@ -1637,7 +1676,10 @@ fn validate_dynamic_config(config: &RoutingConfig) -> Result<(), RoutingError> {
 
 /// Determines whether the complete mapping remains valid on a target.
 fn mapping_valid_for_target(mapping: &QubitMapping, target: &DynamicTargetSnapshot) -> bool {
-    if mapping.validate(&target.topology).is_err() {
+    if mapping
+        .validate_with(|physical| target.topology.contains(physical))
+        .is_err()
+    {
         return false;
     }
 
@@ -1655,7 +1697,7 @@ fn ensure_mapping_resources_available(
     mapping: &QubitMapping,
     target: &DynamicTargetSnapshot,
 ) -> Result<(), RoutingError> {
-    mapping.validate(&target.topology)?;
+    mapping.validate_with(|physical| target.topology.contains(physical))?;
 
     for (_, physical) in mapping.logical_to_physical() {
         if !target.is_qubit_available(physical) {
@@ -1712,7 +1754,7 @@ fn repair_mapping_for_target(
 
     let mut free = target
         .topology
-        .physical_qubits()
+        .qubits()
         .filter(|physical| target.is_qubit_available(*physical) && !occupied.contains(physical))
         .collect::<Vec<_>>();
 
@@ -1735,16 +1777,17 @@ fn repair_mapping_for_target(
 
     displaced.sort_unstable();
 
-    for (logical, physical) in displaced.into_iter().zip(free.into_iter()) {
+    for (logical, physical) in displaced.into_iter().zip(free) {
         pairs.push((logical, physical));
     }
 
-    pairs.sort_by(|left, right| left.0.cmp(&right.0));
+    pairs.sort_by_key(|left| left.0);
 
-    let rebuilt = QubitMapping::from_pairs(pairs, &target.topology)?;
+    let rebuilt = QubitMapping::from_assignments(pairs)?;
+    rebuilt.validate_with(|physical| target.topology.contains(physical))?;
 
     if config.validate_mapping_after_move {
-        rebuilt.validate(&target.topology)?;
+        rebuilt.validate_with(|physical| target.topology.contains(physical))?;
     }
 
     *mapping = rebuilt;
@@ -1897,8 +1940,8 @@ fn validate_movement_against_target(
             }
         }
 
-        RoutingMove::Permutation { physical, .. } => {
-            for qubit in physical {
+        RoutingMove::Permutation { mapping } => {
+            for (_, qubit) in mapping {
                 if !target.is_qubit_available(*qubit) {
                     return Err(RoutingError::qubit_unavailable(qubit.index()));
                 }
@@ -1918,9 +1961,13 @@ fn mapping_from_snapshot(
     snapshot: &QubitMappingSnapshot,
     topology: &Topology,
 ) -> Result<QubitMapping, RoutingError> {
-    let pairs = snapshot.logical_to_physical().collect::<Vec<_>>();
+    let pairs = snapshot.logical_to_physical();
 
-    QubitMapping::from_pairs(pairs, topology)
+    let mapping = QubitMapping::from_assignments(pairs)?;
+
+    mapping.validate_with(|physical| topology.contains(physical))?;
+
+    Ok(mapping)
 }
 
 // =============================================================================
@@ -1934,12 +1981,12 @@ fn mapping_from_snapshot(
 ///
 /// The algorithm is deliberately stable for the same canonical topology.
 fn topology_fingerprint(topology: &Topology) -> u64 {
-    let mut hash = 0xcbf29ce484222325u64;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
-    for physical in topology.physical_qubits() {
+    for physical in topology.qubits() {
         hash = fnv1a_step(hash, physical.index() as u64);
 
-        let mut neighbours = topology.neighbors(physical).collect::<Vec<_>>();
+        let mut neighbours = topology.neighbors(physical);
 
         neighbours.sort_unstable();
 
@@ -1959,7 +2006,7 @@ fn fnv1a_step(state: u64, value: u64) -> u64 {
     for byte in value.to_le_bytes() {
         result ^= u64::from(byte);
 
-        result = result.wrapping_mul(0x100000001b3);
+        result = result.wrapping_mul(0x0100_0000_01b3);
     }
 
     result

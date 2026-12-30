@@ -457,6 +457,10 @@ impl LayoutConfig {
     }
 
     /// Validates layout resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A configuration value is invalid.
     pub fn validate(&self) -> Result<(), LayoutError> {
         if self.max_logical_qubits == 0 {
             return Err(LayoutError::InvalidConfiguration {
@@ -573,6 +577,10 @@ pub struct LayoutInput {
 
 impl LayoutInput {
     /// Creates a layout input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the arguments are invalid.
     pub fn new(
         logical_qubits: Vec<LogicalQubitSpec>,
         interactions: Vec<QubitInteraction>,
@@ -581,6 +589,10 @@ impl LayoutInput {
     }
 
     /// Creates a layout input with an optional fixed mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_logical_qubits` or `validate_interactions` fails.
     pub fn with_fixed_mapping(
         logical_qubits: Vec<LogicalQubitSpec>,
         interactions: Vec<QubitInteraction>,
@@ -610,19 +622,19 @@ impl LayoutInput {
 
     /// Returns the caller-supplied mapping, if any.
     #[must_use]
-    pub fn fixed_mapping(&self) -> Option<&QubitMapping> {
+    pub const fn fixed_mapping(&self) -> Option<&QubitMapping> {
         self.fixed_mapping.as_ref()
     }
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> usize {
+    pub const fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns the number of interactions.
     #[must_use]
-    pub fn interaction_count(&self) -> usize {
+    pub const fn interaction_count(&self) -> usize {
         self.interactions.len()
     }
 }
@@ -741,7 +753,7 @@ impl Layout {
 
     /// Returns the initial mapping.
     #[must_use]
-    pub fn mapping(&self) -> &QubitMapping {
+    pub const fn mapping(&self) -> &QubitMapping {
         &self.mapping
     }
 
@@ -753,7 +765,7 @@ impl Layout {
 
     /// Returns the selected strategy.
     #[must_use]
-    pub fn strategy(&self) -> &LayoutStrategy {
+    pub const fn strategy(&self) -> &LayoutStrategy {
         &self.strategy
     }
 
@@ -765,7 +777,7 @@ impl Layout {
 
     /// Returns construction statistics.
     #[must_use]
-    pub fn statistics(&self) -> &LayoutStatistics {
+    pub const fn statistics(&self) -> &LayoutStatistics {
         &self.statistics
     }
 
@@ -804,6 +816,10 @@ pub trait LayoutStrategyEngine: Send + Sync {
     fn strategy(&self) -> LayoutStrategy;
 
     /// Computes an initial logical-to-physical layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the computation fails.
     fn compute(
         &self,
         input: &LayoutInput,
@@ -1190,6 +1206,10 @@ impl LayoutEngine {
     ///
     /// Registration is explicit and deterministic: duplicate names replace the
     /// previous implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A configuration value is invalid.
     pub fn register_custom(
         &mut self,
         name: impl Into<String>,
@@ -1210,6 +1230,10 @@ impl LayoutEngine {
     }
 
     /// Computes an initial layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A custom strategy was requested but no implementation was supplied; or when `validate`, `validate_topology` or `ensure_capacity` fails.
     pub fn compute(
         &self,
         requested_strategy: &LayoutStrategy,
@@ -1242,7 +1266,7 @@ impl LayoutEngine {
             LayoutStrategy::Custom(name) => {
                 let strategy = self
                     .custom_strategies
-                    .get(name)
+                    .get(&name)
                     .ok_or_else(|| LayoutError::CustomStrategyUnavailable { name: name.clone() })?;
 
                 strategy.compute(input, topology, config)
@@ -1258,6 +1282,10 @@ impl LayoutEngine {
     /// error contract.
     ///
     /// This is the integration method intended for `router.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the computation fails.
     pub fn compute_routing(
         &self,
         requested_strategy: &LayoutStrategy,
@@ -1478,7 +1506,8 @@ impl InteractionGraph {
     }
 
     fn build_unchecked(input: &LayoutInput) -> Self {
-        let mut adjacency = BTreeMap::new();
+        let mut adjacency: BTreeMap<LogicalQubitId, BTreeMap<LogicalQubitId, u64>> =
+            BTreeMap::new();
 
         for logical in input.logical_qubits() {
             adjacency.insert(logical.id, BTreeMap::new());
@@ -1515,12 +1544,15 @@ impl InteractionGraph {
     }
 
     fn degree(&self, logical: LogicalQubitId) -> u64 {
-        self.adjacency
-            .get(&logical)
-            .map(|neighbors| neighbors.values().copied().fold(0u64, u64::saturating_add))
-            .unwrap_or(0)
+        self.adjacency.get(&logical).map_or(0, |neighbors| {
+            neighbors.values().copied().fold(0u64, u64::saturating_add)
+        })
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn interaction_weight(&self, a: LogicalQubitId, b: LogicalQubitId) -> u64 {
         self.adjacency
             .get(&a)
@@ -1670,7 +1702,7 @@ fn choose_best_physical_for_logical(
                     .cmp(&topology.neighbors(*b).len())
                     .then_with(|| b.cmp(a))
             })
-            .ok_or(LayoutError::LayoutConstructionFailed {
+            .ok_or_else(|| LayoutError::LayoutConstructionFailed {
                 strategy: "interaction_graph".to_string(),
                 logical,
             });
@@ -1748,7 +1780,7 @@ fn choose_best_physical_for_logical(
     }
 
     best.map(|entry| entry.0)
-        .ok_or(LayoutError::LayoutConstructionFailed {
+        .ok_or_else(|| LayoutError::LayoutConstructionFailed {
             strategy: "interaction_graph".to_string(),
             logical,
         })
@@ -1956,6 +1988,10 @@ fn validate_fixed_mapping(
 // Routing-wide error conversion
 // =============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn layout_error_to_routing_error(error: LayoutError) -> RoutingError {
     /*
      * `errors.rs` deliberately owns the compiler-wide taxonomy while this
@@ -1964,7 +2000,7 @@ fn layout_error_to_routing_error(error: LayoutError) -> RoutingError {
      * We convert at the integration boundary instead of making layout depend
      * on router/transpiler implementation details.
      */
-    RoutingError::InvalidConfiguration(format!("layout: {error}"))
+    RoutingError::invalid_configuration("layout", format!("layout: {error}"))
 }
 
 // =============================================================================
@@ -1976,21 +2012,7 @@ mod tests {
     use super::*;
 
     fn line_topology(count: usize) -> PhysicalTopology {
-        let mut builder = PhysicalTopology::builder();
-
-        for index in 0..count {
-            builder
-                .add_qubit(PhysicalQubitId::new(index))
-                .expect("test qubit");
-        }
-
-        for index in 0..count.saturating_sub(1) {
-            builder
-                .add_undirected_edge(PhysicalQubitId::new(index), PhysicalQubitId::new(index + 1))
-                .expect("test edge");
-        }
-
-        builder.build().expect("valid test topology")
+        PhysicalTopology::line(count).expect("valid test topology")
     }
 
     fn input(count: usize, interactions: Vec<QubitInteraction>) -> LayoutInput {

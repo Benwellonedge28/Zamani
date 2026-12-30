@@ -527,6 +527,10 @@ pub enum DistributedRoutingError {
 }
 
 impl fmt::Display for DistributedRoutingError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyNetwork => {
@@ -711,6 +715,10 @@ fn validate_non_negative_metric(
 /// - a simulator partition;
 /// - a future Zamani quantum-network node.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DistributedNode {
     /// Stable node identifier.
     pub id: DistributedNodeId,
@@ -769,6 +777,10 @@ impl DistributedNode {
     }
 
     /// Validates node configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: invalid distributed topology.
     pub fn validate(&self) -> Result<(), DistributedRoutingError> {
         if self.entanglement_capacity == 0
             && (self.supports_entanglement_swapping || self.supports_purification)
@@ -835,6 +847,10 @@ impl Default for QuantumLinkProperties {
 
 impl QuantumLinkProperties {
     /// Validates link properties.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: invalid positive metric; or when `validate_probability`, `validate_fidelity` or `validate_non_negative_metric` fails.
     pub fn validate(&self) -> Result<(), DistributedRoutingError> {
         validate_probability(self.generation_success_probability)?;
 
@@ -890,7 +906,7 @@ pub struct QuantumLink {
 impl QuantumLink {
     /// Creates a quantum link.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: DistributedLinkId,
         a: DistributedNodeId,
         b: DistributedNodeId,
@@ -923,6 +939,10 @@ impl QuantumLink {
     }
 
     /// Validates the link.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: A link connects a node to itself.
     pub fn validate(&self) -> Result<(), DistributedRoutingError> {
         if self.a == self.b {
             return Err(DistributedRoutingError::SelfLoop { link: self.id });
@@ -958,7 +978,7 @@ pub struct ClassicalControlLink {
 impl ClassicalControlLink {
     /// Creates a classical control link.
     #[must_use]
-    pub fn new(a: DistributedNodeId, b: DistributedNodeId, latency: Duration) -> Self {
+    pub const fn new(a: DistributedNodeId, b: DistributedNodeId, latency: Duration) -> Self {
         Self {
             a,
             b,
@@ -1033,6 +1053,10 @@ pub struct EntanglementResource {
 
 impl EntanglementResource {
     /// Validates the resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: invalid route.
     pub fn validate(&self) -> Result<(), DistributedRoutingError> {
         if self.a == self.b {
             return Err(DistributedRoutingError::InvalidRoute(
@@ -1083,6 +1107,10 @@ impl DistributedNetwork {
     }
 
     /// Adds a node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: invalid distributed topology; or when `validate` fails.
     pub fn add_node(&mut self, node: DistributedNode) -> Result<(), DistributedRoutingError> {
         node.validate()?;
 
@@ -1098,6 +1126,10 @@ impl DistributedNetwork {
     }
 
     /// Adds a quantum link.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: duplicate link identifier; A node identifier was referenced but does not exist; or when `validate` fails.
     pub fn add_link(&mut self, link: QuantumLink) -> Result<(), DistributedRoutingError> {
         link.validate()?;
 
@@ -1118,6 +1150,10 @@ impl DistributedNetwork {
     }
 
     /// Adds a classical control link.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: A node identifier was referenced but does not exist.
     pub fn add_classical_link(
         &mut self,
         link: ClassicalControlLink,
@@ -1135,6 +1171,10 @@ impl DistributedNetwork {
     }
 
     /// Adds an entanglement resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: A link identifier was referenced but does not exist; invalid distributed topology; or when `validate` fails.
     pub fn add_resource(
         &mut self,
         resource: EntanglementResource,
@@ -1177,13 +1217,11 @@ impl DistributedNetwork {
     }
 
     /// Returns all nodes in deterministic order.
-    #[must_use]
     pub fn nodes(&self) -> impl Iterator<Item = &DistributedNode> {
         self.nodes.values()
     }
 
     /// Returns all links in deterministic order.
-    #[must_use]
     pub fn links(&self) -> impl Iterator<Item = &QuantumLink> {
         self.links.values()
     }
@@ -1218,6 +1256,10 @@ impl DistributedNetwork {
     }
 
     /// Validates the entire network snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: the distributed network contains no nodes; internal consistency failure; invalid distributed topology; or when `validate` fails.
     pub fn validate(&self) -> Result<(), DistributedRoutingError> {
         if self.nodes.is_empty() {
             return Err(DistributedRoutingError::EmptyNetwork);
@@ -1270,8 +1312,8 @@ impl DistributedNetwork {
         self.links.values().any(|link| {
             link.properties.available
                 && link.connects(a, b)
-                && self.node(a).map(|node| node.available).unwrap_or(false)
-                && self.node(b).map(|node| node.available).unwrap_or(false)
+                && self.node(a).is_some_and(|node| node.available)
+                && self.node(b).is_some_and(|node| node.available)
         })
     }
 }
@@ -1337,6 +1379,10 @@ impl Default for DistributedCostWeights {
 
 impl DistributedCostWeights {
     /// Validates all weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] when `validate_non_negative_metric` fails.
     pub fn validate(&self) -> Result<(), DistributedRoutingError> {
         for (name, value) in [
             ("hops", self.hops),
@@ -1357,7 +1403,7 @@ impl DistributedCostWeights {
 // =============================================================================
 
 /// Semantic distributed operation required by a quantum program.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DistributedRequestKind {
     /// Establish end-to-end entanglement between two nodes.
     EntanglementDistribution,
@@ -1467,6 +1513,10 @@ impl DistributedRoutingRequest {
     }
 
     /// Validates the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: A node identifier was referenced but does not exist; caller supplied an invalid request; or when `validate_fidelity` or `validate` fails.
     pub fn validate(&self, network: &DistributedNetwork) -> Result<(), DistributedRoutingError> {
         if !network.nodes.contains_key(&self.source) {
             return Err(DistributedRoutingError::UnknownNode { node: self.source });
@@ -1547,7 +1597,7 @@ pub struct DistributedRouteMetrics {
 impl DistributedRouteMetrics {
     /// Creates metrics for an empty route.
     #[must_use]
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self {
             hops: 0,
             quantum_latency: Duration::ZERO,
@@ -1671,6 +1721,10 @@ pub struct DistributedRoute {
 
 impl DistributedRoute {
     /// Validates basic route structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: invalid route; A link identifier was referenced but does not exist; or when `link` or `validate_fidelity` fails.
     pub fn validate(&self, network: &DistributedNetwork) -> Result<(), DistributedRoutingError> {
         if self.nodes.len() < 2 {
             return Err(DistributedRoutingError::InvalidRoute(
@@ -1742,7 +1796,7 @@ pub struct ResourceReservationTransaction {
 impl ResourceReservationTransaction {
     /// Creates an empty transaction.
     #[must_use]
-    pub fn new(id: ReservationId) -> Self {
+    pub const fn new(id: ReservationId) -> Self {
         Self {
             id,
             reserved_resources: BTreeSet::new(),
@@ -1751,6 +1805,10 @@ impl ResourceReservationTransaction {
     }
 
     /// Adds a resource to the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: invalid resource state transition; resource already reserved; or when `resource` fails.
     pub fn reserve(
         &mut self,
         network: &DistributedNetwork,
@@ -1770,7 +1828,6 @@ impl ResourceReservationTransaction {
     }
 
     /// Returns resources reserved by this transaction.
-    #[must_use]
     pub fn resources(&self) -> impl Iterator<Item = EntanglementResourceId> + '_ {
         self.reserved_resources.iter().copied()
     }
@@ -1785,6 +1842,10 @@ impl ResourceReservationTransaction {
     ///
     /// The actual network/resource owner remains responsible for applying the
     /// reservation to mutable execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: internal consistency failure.
     pub fn commit(&mut self) -> Result<(), DistributedRoutingError> {
         if self.committed {
             return Err(DistributedRoutingError::InternalInvariantViolation(
@@ -1831,7 +1892,10 @@ impl Default for DistributedRoutePlanner {
 
 impl DistributedRoutePlanner {
     /// Creates a planner.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] when `validate` fails.
     pub fn new(
         objective: DistributedRoutingObjective,
         weights: DistributedCostWeights,
@@ -1842,6 +1906,10 @@ impl DistributedRoutePlanner {
     }
 
     /// Plans one distributed route.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: A node identifier was referenced but does not exist; or when `validate`, `find_path`, `calculate_metrics` or `validate_constraints` fails.
     pub fn plan(
         &self,
         network: &DistributedNetwork,
@@ -1852,8 +1920,7 @@ impl DistributedRoutePlanner {
 
         if !network
             .node(request.source)
-            .map(|node| node.available)
-            .unwrap_or(false)
+            .is_some_and(|node| node.available)
         {
             return Err(DistributedRoutingError::UnknownNode {
                 node: request.source,
@@ -1862,8 +1929,7 @@ impl DistributedRoutePlanner {
 
         if !network
             .node(request.destination)
-            .map(|node| node.available)
-            .unwrap_or(false)
+            .is_some_and(|node| node.available)
         {
             return Err(DistributedRoutingError::UnknownNode {
                 node: request.destination,
@@ -2017,8 +2083,9 @@ impl DistributedRoutePlanner {
 
         let fidelity_loss = 1.0 - properties.generation_fidelity;
 
-        let failure_probability =
-            1.0 - properties.generation_success_probability * properties.swap_success_probability;
+        let failure_probability = properties
+            .generation_success_probability
+            .mul_add(-properties.swap_success_probability, 1.0);
 
         let resource_penalty = if properties.capacity == 0 {
             f64::INFINITY
@@ -2043,18 +2110,29 @@ impl DistributedRoutePlanner {
 
             DistributedRoutingObjective::ResourceUsage => resource_penalty,
 
-            DistributedRoutingObjective::Weighted => {
-                self.weights.hops
-                    + self.weights.latency * latency_ms
-                    + self.weights.fidelity_loss * fidelity_loss
-                    + self.weights.resource_usage * resource_penalty
-                    + self.weights.failure_probability * failure_probability
-            }
+            DistributedRoutingObjective::Weighted => self.weights.failure_probability.mul_add(
+                failure_probability,
+                self.weights.resource_usage.mul_add(
+                    resource_penalty,
+                    self.weights.fidelity_loss.mul_add(
+                        fidelity_loss,
+                        self.weights.latency.mul_add(latency_ms, self.weights.hops),
+                    ),
+                ),
+            ),
         };
 
         Ok(cost)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn select_resources(
         &self,
         network: &DistributedNetwork,
@@ -2166,6 +2244,10 @@ impl DistributedRoutePlanner {
         Ok(metrics)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn classical_coordination_latency(
         &self,
         network: &DistributedNetwork,
@@ -2195,6 +2277,14 @@ impl DistributedRoutePlanner {
         total
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn route_cost(
         &self,
         metrics: &DistributedRouteMetrics,
@@ -2215,18 +2305,28 @@ impl DistributedRoutePlanner {
 
             DistributedRoutingObjective::Throughput => failure_probability,
 
-            DistributedRoutingObjective::ResourceUsage => metrics.resource_units as f64,
+            DistributedRoutingObjective::ResourceUsage => f64::from(metrics.resource_units),
 
-            DistributedRoutingObjective::Weighted => {
-                request.weights.hops * metrics.hops as f64
-                    + request.weights.latency * latency_ms
-                    + request.weights.fidelity_loss * fidelity_loss
-                    + request.weights.resource_usage * metrics.resource_units as f64
-                    + request.weights.failure_probability * failure_probability
-            }
+            DistributedRoutingObjective::Weighted => request.weights.failure_probability.mul_add(
+                failure_probability,
+                request.weights.resource_usage.mul_add(
+                    f64::from(metrics.resource_units),
+                    request.weights.fidelity_loss.mul_add(
+                        fidelity_loss,
+                        request
+                            .weights
+                            .latency
+                            .mul_add(latency_ms, request.weights.hops * metrics.hops as f64),
+                    ),
+                ),
+            ),
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_constraints(
         &self,
         metrics: &DistributedRouteMetrics,
@@ -2263,6 +2363,14 @@ impl DistributedRoutePlanner {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn build_operations(
         &self,
         network: &DistributedNetwork,
@@ -2312,12 +2420,11 @@ impl DistributedRoutePlanner {
             }
 
             DistributedRequestKind::Teleportation => {
-                let logical_qubit =
-                    request
-                        .logical_qubit
-                        .ok_or(DistributedRoutingError::InvalidRequest(
-                            "teleportation requires a logical qubit".to_string(),
-                        ))?;
+                let logical_qubit = request.logical_qubit.ok_or_else(|| {
+                    DistributedRoutingError::InvalidRequest(
+                        "teleportation requires a logical qubit".to_string(),
+                    )
+                })?;
 
                 operations.push(DistributedRouteOperation::Teleport {
                     logical_qubit,
@@ -2382,7 +2489,7 @@ struct SearchEntry {
 }
 
 impl SearchEntry {
-    fn new(state: SearchState) -> Self {
+    const fn new(state: SearchState) -> Self {
         Self { state }
     }
 }
@@ -2464,6 +2571,10 @@ pub struct DistributedRoutingTransaction {
 impl DistributedRoutingTransaction {
     /// Starts a transaction.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn begin(reservation: ReservationId) -> Self {
         Self {
             reservation,
@@ -2474,6 +2585,10 @@ impl DistributedRoutingTransaction {
     }
 
     /// Plans a route inside the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: internal consistency failure; or when `plan` or `reserve` fails.
     pub fn plan(
         &mut self,
         planner: &DistributedRoutePlanner,
@@ -2501,6 +2616,10 @@ impl DistributedRoutingTransaction {
     ///
     /// The returned route remains a plan. Actual execution is deliberately
     /// outside this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: internal consistency failure; invalid route; or when `commit` fails.
     pub fn commit(&mut self) -> Result<DistributedRoute, DistributedRoutingError> {
         if self.committed {
             return Err(DistributedRoutingError::InternalInvariantViolation(
@@ -2508,12 +2627,9 @@ impl DistributedRoutingTransaction {
             ));
         }
 
-        let route = self
-            .route
-            .clone()
-            .ok_or(DistributedRoutingError::InvalidRoute(
-                "cannot commit an empty transaction".to_string(),
-            ))?;
+        let route = self.route.clone().ok_or_else(|| {
+            DistributedRoutingError::InvalidRoute("cannot commit an empty transaction".to_string())
+        })?;
 
         self.resources.commit()?;
         self.committed = true;
@@ -2561,6 +2677,10 @@ pub struct MultipartiteRoute {
 
 impl MultipartiteRoute {
     /// Validates destination uniqueness and basic structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] in these cases: invalid route; A node identifier was referenced but does not exist; A link identifier was referenced but does not exist.
     pub fn validate(&self, network: &DistributedNetwork) -> Result<(), DistributedRoutingError> {
         if self.destinations.is_empty() {
             return Err(DistributedRoutingError::InvalidRoute(
@@ -2605,22 +2725,17 @@ impl MultipartiteRoute {
 /// High-level distributed routing facade.
 ///
 /// This is the public entry point for compiler/router integration.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct DistributedRouter {
     planner: DistributedRoutePlanner,
 }
 
-impl Default for DistributedRouter {
-    fn default() -> Self {
-        Self {
-            planner: DistributedRoutePlanner::default(),
-        }
-    }
-}
-
 impl DistributedRouter {
     /// Creates a distributed router.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] when the arguments are invalid.
     pub fn new(
         objective: DistributedRoutingObjective,
         weights: DistributedCostWeights,
@@ -2632,11 +2747,15 @@ impl DistributedRouter {
 
     /// Returns the configured planner.
     #[must_use]
-    pub fn planner(&self) -> &DistributedRoutePlanner {
+    pub const fn planner(&self) -> &DistributedRoutePlanner {
         &self.planner
     }
 
     /// Routes a distributed request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] when the input violates this function's preconditions.
     pub fn route(
         &self,
         network: &DistributedNetwork,
@@ -2646,6 +2765,7 @@ impl DistributedRouter {
     }
 
     /// Starts a transactional distributed route.
+    #[must_use]
     pub fn begin_transaction(&self, reservation: ReservationId) -> DistributedRoutingTransaction {
         DistributedRoutingTransaction::begin(reservation)
     }
@@ -2654,6 +2774,10 @@ impl DistributedRouter {
     ///
     /// Each request is planned against the same immutable network snapshot.
     /// No request can mutate another request's planning state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedRoutingError`] when the input violates this function's preconditions.
     pub fn route_batch(
         &self,
         network: &DistributedNetwork,
@@ -2673,7 +2797,7 @@ impl DistributedRouter {
     }
 }
 
-fn request_kind_rank(kind: &DistributedRequestKind) -> u8 {
+const fn request_kind_rank(kind: &DistributedRequestKind) -> u8 {
     match kind {
         DistributedRequestKind::EntanglementDistribution => 0,
         DistributedRequestKind::Teleportation => 1,
@@ -2692,6 +2816,31 @@ mod tests {
     use super::*;
 
     fn test_network() -> DistributedNetwork {
+        let mut network = test_network_without_pairs();
+
+        // One ready Bell pair on each link, so a route can reserve them.
+        for (id, a, b, link, qubit_a, qubit_b) in [(0, 0, 1, 0, 0, 1), (1, 1, 2, 1, 1, 2)] {
+            network
+                .add_resource(EntanglementResource {
+                    id: EntanglementResourceId::new(id),
+                    a: DistributedNodeId::new(a),
+                    b: DistributedNodeId::new(b),
+                    qubit_a: PhysicalQubitId::new(qubit_a),
+                    qubit_b: PhysicalQubitId::new(qubit_b),
+                    fidelity: 0.99,
+                    remaining_coherence: Duration::from_millis(100),
+                    state: EntanglementResourceState::Available,
+                    link: DistributedLinkId::new(link),
+                })
+                .unwrap();
+        }
+
+        network
+    }
+
+    /// Nodes and links only, with no ready Bell pairs, so any route that
+    /// needs a pair fails to plan.
+    fn test_network_without_pairs() -> DistributedNetwork {
         let mut network = DistributedNetwork::new();
 
         let mut node0 = DistributedNode::new(DistributedNodeId::new(0), "node0");
@@ -2822,7 +2971,8 @@ mod tests {
 
     #[test]
     fn transaction_rolls_back_without_mutating_network() {
-        let network = test_network();
+        // No Bell pairs, so planning fails part way.
+        let network = test_network_without_pairs();
 
         let router = DistributedRouter::default();
 

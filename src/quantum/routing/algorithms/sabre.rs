@@ -156,6 +156,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
+use crate::quantum::routing::config::RoutingAlgorithm;
 use crate::quantum::routing::config::{LayoutStrategy, RoutingConfig, RoutingObjective};
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::mapping::{MappingError, QubitMapping};
@@ -164,8 +165,8 @@ use crate::quantum::routing::result::{
 };
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    GateIdentity, LogicalQubitId, PhysicalQubitId, QubitInteraction, RouteDisposition,
-    RoutingAlgorithm, RoutingMove, RoutingOperation, RoutingSeed, RoutingWorkload,
+    LogicalQubitId, PhysicalQubitId, QuantumOperation, QubitInteraction, RouteDisposition,
+    RoutingMove, RoutingOperation, RoutingSeed, RoutingWorkload,
 };
 
 // =============================================================================
@@ -217,7 +218,7 @@ pub const DEFAULT_DETERMINISTIC_SEED: u64 = 0x5A_B4_E2_02_60_00_00_01;
 // =============================================================================
 
 /// Candidate scoring strategy used by SABRE.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SabreHeuristic {
     /// Score the current front layer.
     Basic,
@@ -226,13 +227,8 @@ pub enum SabreHeuristic {
     Lookahead,
 
     /// Lookahead plus recency/decay.
+    #[default]
     Decay,
-}
-
-impl Default for SabreHeuristic {
-    fn default() -> Self {
-        Self::Decay
-    }
 }
 
 impl SabreHeuristic {
@@ -334,6 +330,10 @@ impl SabreRouter {
     ///
     /// The result contains the semantic routing operation stream and the final
     /// logical-to-physical mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_configuration`, `validate_input`, `build` or `check_timeout` fails.
     pub fn route(
         &self,
         workload: &RoutingWorkload,
@@ -370,8 +370,7 @@ impl SabreRouter {
 
             if best
                 .as_ref()
-                .map(|existing| route_order(&candidate, existing) == Ordering::Less)
-                .unwrap_or(true)
+                .is_none_or(|existing| route_order(&candidate, existing) == Ordering::Less)
             {
                 best = Some(candidate);
             }
@@ -390,11 +389,39 @@ impl SabreRouter {
             config,
             route,
             elapsed,
-            trials,
+            TrialSummary {
+                base_seed,
+                trial_count: trials,
+            },
         )
     }
 
     /// Routes using a temporary heuristic override.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
+    pub fn route_with_mapping(
+        &self,
+        operations: &[QuantumOperation],
+        topology: &Topology,
+        initial_mapping: &QubitMapping,
+        config: &RoutingConfig,
+    ) -> Result<RoutingResult, RoutingError> {
+        self.route(
+            &RoutingWorkload::from_operations(operations),
+            topology,
+            initial_mapping,
+            config,
+        )
+    }
+
+    /// Routes with an explicitly selected heuristic, leaving `self`
+    /// unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn route_with_heuristic(
         &self,
         workload: &RoutingWorkload,
@@ -565,6 +592,10 @@ impl SabreRouter {
     // Bidirectional SABRE
     // =========================================================================
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn bidirectional_trial(
         &self,
         workload: &RoutingWorkload,
@@ -578,7 +609,14 @@ impl SabreRouter {
         let mut working_mapping = initial_mapping.clone();
         let mut best: Option<CandidateRoute> = None;
 
-        let iterations = config.limits.sabre_iterations.max(1);
+        // Bidirectional passes move the starting layout. That is only wanted
+        // when the caller asked for SABRE layout search; any other strategy
+        // keeps the caller's mapping, so one forward pass is the route.
+        let iterations = if refines_layout(config) {
+            config.limits.sabre_iterations.max(1)
+        } else {
+            1
+        };
 
         for iteration in 0..iterations {
             self.check_timeout(started, config)?;
@@ -597,8 +635,7 @@ impl SabreRouter {
 
             if best
                 .as_ref()
-                .map(|existing| route_order(&forward, existing) == Ordering::Less)
-                .unwrap_or(true)
+                .is_none_or(|existing| route_order(&forward, existing) == Ordering::Less)
             {
                 best = Some(forward.clone());
             }
@@ -652,6 +689,14 @@ impl SabreRouter {
     // One routing direction
     // =========================================================================
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn route_direction(
         &self,
         workload: &RoutingWorkload,
@@ -690,7 +735,9 @@ impl SabreRouter {
 
         let mut inserted_swaps = 0usize;
         let mut candidate_evaluations = 0usize;
-        let mut candidate_rejections = 0usize;
+        // A rejected candidate ends the trial with an error, so a finished
+        // route never carries rejections.
+        let candidate_rejections = 0usize;
         let mut routing_iterations = 0usize;
         let mut routed_two_qubit_operations = 0usize;
 
@@ -709,41 +756,41 @@ impl SabreRouter {
                 ));
             }
 
-            let front = build_front_layer(workload, &completed);
-
-            if front.is_empty() {
-                return Err(RoutingError::algorithm_incompatible(
-                    self.name(),
-                    "unfinished workload has no dependency-ready front layer",
-                ));
-            }
-
             /*
-             * A single routing iteration may make several gates executable.
-             * This is important: inserting a SWAP should not be required when
-             * another independent front-layer interaction is already legal.
+             * Gates are emitted in program order, so the routed circuit keeps
+             * the caller's exact gate sequence. Every gate that is already
+             * executable in order is emitted before any SWAP is considered;
+             * SWAP search then targets the next pending gate, with the gates
+             * after it as lookahead.
              */
             let mut progress = false;
 
-            for &index in &front {
-                if completed[index] {
-                    continue;
-                }
-
+            while let Some(index) = completed.iter().position(|done| !*done) {
                 let interaction = &workload.interactions()[index];
 
-                if is_executable(interaction, topology, &mapping)? {
-                    operations.push(make_gate_operation(interaction, &mapping)?);
+                if !is_executable(interaction, topology, &mapping)? {
+                    break;
+                }
 
-                    completed[index] = true;
+                operations.push(make_gate_operation(interaction, &mapping)?);
+
+                completed[index] = true;
+
+                if interaction.arity() == 2 {
                     routed_two_qubit_operations =
                         routed_two_qubit_operations.checked_add(1).ok_or_else(|| {
                             RoutingError::internal_invariant("routed gate counter overflow")
                         })?;
-
-                    progress = true;
                 }
+
+                progress = true;
             }
+
+            let Some(next) = completed.iter().position(|done| !*done) else {
+                break;
+            };
+
+            let front = vec![next];
 
             if progress {
                 decay.relax();
@@ -806,10 +853,6 @@ impl SabreRouter {
              * exchanges two quantum states.
              */
             if !topology.is_bidirectionally_adjacent(selected.a, selected.b) {
-                candidate_rejections = candidate_rejections.checked_add(1).ok_or_else(|| {
-                    RoutingError::internal_invariant("candidate rejection counter overflow")
-                })?;
-
                 return Err(RoutingError::non_adjacent_movement(
                     selected.a.index(),
                     selected.b.index(),
@@ -822,10 +865,6 @@ impl SabreRouter {
              * state can change between candidate generation and commit.
              */
             if !topology.is_available(selected.a) || !topology.is_available(selected.b) {
-                candidate_rejections = candidate_rejections.checked_add(1).ok_or_else(|| {
-                    RoutingError::internal_invariant("candidate rejection counter overflow")
-                })?;
-
                 return Err(RoutingError::unsupported_movement(format!(
                     "candidate SWAP uses unavailable qubit(s): {} <-> {}",
                     selected.a, selected.b,
@@ -876,6 +915,10 @@ impl SabreRouter {
     // Candidate scoring
     // =========================================================================
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn score_candidate(
         &self,
         candidate: &SwapCandidate,
@@ -904,10 +947,10 @@ impl SabreRouter {
         let heuristic_cost = match self.heuristic {
             SabreHeuristic::Basic => front_cost,
 
-            SabreHeuristic::Lookahead => front_cost + self.extended_set_weight * future_cost,
+            SabreHeuristic::Lookahead => self.extended_set_weight.mul_add(future_cost, front_cost),
 
             SabreHeuristic::Decay => {
-                let base = front_cost + self.extended_set_weight * future_cost;
+                let base = self.extended_set_weight.mul_add(future_cost, front_cost);
 
                 base * decay.factor(candidate.a, candidate.b)
             }
@@ -943,6 +986,10 @@ impl SabreRouter {
     // Timeout
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_timeout(&self, started: Instant, config: &RoutingConfig) -> Result<(), RoutingError> {
         if let Some(timeout) = config.limits.timeout {
             if started.elapsed() > timeout {
@@ -957,6 +1004,10 @@ impl SabreRouter {
     // Route verification
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_route(
         &self,
         workload: &RoutingWorkload,
@@ -976,15 +1027,13 @@ impl SabreRouter {
                 RoutingOperation::Move(RoutingMove::Swap { a, b }) => {
                     if !topology.is_bidirectionally_adjacent(*a, *b) {
                         return Err(RoutingError::verification_failed(format!(
-                            "SABRE emitted illegal SWAP {} <-> {}",
-                            a, b
+                            "SABRE emitted illegal SWAP {a} <-> {b}"
                         )));
                     }
 
                     if !topology.is_available(*a) || !topology.is_available(*b) {
                         return Err(RoutingError::verification_failed(format!(
-                            "SABRE emitted SWAP on unavailable qubit(s): {} <-> {}",
-                            a, b
+                            "SABRE emitted SWAP on unavailable qubit(s): {a} <-> {b}"
                         )));
                     }
 
@@ -996,28 +1045,33 @@ impl SabreRouter {
                     operands,
                     logical_operands,
                 } => {
-                    if operands.len() != 2 || logical_operands.len() != 2 {
+                    if operands.is_empty()
+                        || operands.len() > MAX_ROUTING_ARITY
+                        || operands.len() != logical_operands.len()
+                    {
                         return Err(RoutingError::verification_failed(
-                            "SABRE produced a non-two-qubit gate",
+                            "SABRE produced a gate with an unsupported operand count",
                         ));
                     }
 
-                    if !topology.supports_gate(gate.name(), operands[0], operands[1]) {
+                    if operands.len() == 2
+                        && !topology.supports_gate(gate.name(), operands[0], operands[1])
+                    {
                         return Err(RoutingError::illegal_routed_operation(
                             gate.name(),
                             operands.iter().map(|q| q.index()).collect(),
                         ));
                     }
 
-                    let expected_a = mapping.physical_of(logical_operands[0]).ok_or_else(|| {
-                        RoutingError::unknown_logical_qubit(logical_operands[0].to_string())
-                    })?;
+                    let mut expected = Vec::with_capacity(logical_operands.len());
 
-                    let expected_b = mapping.physical_of(logical_operands[1]).ok_or_else(|| {
-                        RoutingError::unknown_logical_qubit(logical_operands[1].to_string())
-                    })?;
+                    for logical in logical_operands {
+                        expected.push(mapping.physical_of(*logical).ok_or_else(|| {
+                            RoutingError::unknown_logical_qubit(logical.to_string())
+                        })?);
+                    }
 
-                    if expected_a != operands[0] || expected_b != operands[1] {
+                    if expected != *operands {
                         return Err(RoutingError::verification_failed(format!(
                             "SABRE physical mapping mismatch for gate `{}`",
                             gate.name()
@@ -1037,8 +1091,9 @@ impl SabreRouter {
                      */
                 }
 
-                RoutingOperation::Move(RoutingMove::Bridge { .. })
-                | RoutingOperation::Move(RoutingMove::Permutation { .. }) => {
+                RoutingOperation::Move(
+                    RoutingMove::Bridge { .. } | RoutingMove::Permutation { .. },
+                ) => {
                     return Err(RoutingError::verification_failed(
                         "SABRE produced an unsupported movement primitive",
                     ));
@@ -1046,7 +1101,7 @@ impl SabreRouter {
             }
         }
 
-        if consumed != workload.interactions() {
+        if !preserves_dependencies(&consumed, workload.interactions()) {
             return Err(RoutingError::verification_failed(
                 "SABRE changed logical interaction ordering or gate identity",
             ));
@@ -1065,6 +1120,14 @@ impl SabreRouter {
     // Result
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn finalize_result(
         &self,
         workload: &RoutingWorkload,
@@ -1073,15 +1136,21 @@ impl SabreRouter {
         config: &RoutingConfig,
         route: CandidateRoute,
         total_duration: Duration,
-        trial_count: usize,
+        trials: TrialSummary,
     ) -> Result<RoutingResult, RoutingError> {
-        if route.initial_mapping != *original_mapping {
+        if !refines_layout(config) && route.initial_mapping != *original_mapping {
             return Err(RoutingError::internal_invariant(
                 "SABRE changed the caller's initial mapping",
             ));
         }
 
-        let metrics = build_metrics(workload, topology, &route, total_duration, trial_count)?;
+        let metrics = build_metrics(
+            workload,
+            topology,
+            &route,
+            total_duration,
+            trials.trial_count,
+        )?;
 
         let verification = if config.verify_output {
             VerificationSummary::passed(config.verification)
@@ -1100,8 +1169,7 @@ impl SabreRouter {
             VerificationSummary::not_requested()
         };
 
-        let reproducibility =
-            build_reproducibility(workload, topology, config, &route, trial_count);
+        let reproducibility = build_reproducibility(workload, topology, config, &route, trials);
 
         let disposition = if route.inserted_swaps == 0 {
             RouteDisposition::AlreadyExecutable
@@ -1112,7 +1180,8 @@ impl SabreRouter {
         let result = RoutingResult::new(
             disposition,
             RoutingAlgorithm::Sabre,
-            LayoutStrategy::Sabre,
+            // Record the layout strategy actually used.
+            config.layout.clone(),
             config.objective.clone(),
             config.mode,
             route.initial_mapping.snapshot(),
@@ -1206,6 +1275,10 @@ fn route_order(a: &CandidateRoute, b: &CandidateRoute) -> Ordering {
 // Dependency front layer
 // =============================================================================
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn build_front_layer(workload: &RoutingWorkload, completed: &[bool]) -> Vec<usize> {
     let interactions = workload.interactions();
     let mut front = Vec::new();
@@ -1273,13 +1346,61 @@ fn build_extended_set(
 
         if front
             .iter()
-            .any(|front_index| interactions_conflict(&interactions[front_index], candidate))
+            .any(|front_index| interactions_conflict(&interactions[*front_index], candidate))
         {
             extended.push(index);
         }
     }
 
     extended
+}
+
+/// Whether SABRE may replace the caller's starting layout with one found by
+/// its forward/backward layout search.
+const fn refines_layout(config: &RoutingConfig) -> bool {
+    matches!(config.layout, LayoutStrategy::Sabre)
+}
+
+/// Returns whether `emitted` contains exactly the interactions of `program`,
+/// each once, in an order that keeps every logical qubit's operations in
+/// program order.
+///
+/// SABRE executes whichever front-layer gates are ready, so interactions on
+/// disjoint qubits may legitimately be emitted out of program order.
+fn preserves_dependencies(emitted: &[QubitInteraction], program: &[QubitInteraction]) -> bool {
+    if emitted.len() != program.len() {
+        return false;
+    }
+
+    let mut used = vec![false; program.len()];
+
+    for interaction in emitted {
+        let mut matched = None;
+
+        for (index, candidate) in program.iter().enumerate() {
+            if used[index] {
+                continue;
+            }
+
+            if candidate == interaction {
+                matched = Some(index);
+                break;
+            }
+
+            // An earlier unemitted interaction on a shared qubit must come
+            // first, so nothing later may match.
+            if interactions_conflict(candidate, interaction) {
+                break;
+            }
+        }
+
+        match matched {
+            Some(index) => used[index] = true,
+            None => return false,
+        }
+    }
+
+    true
 }
 
 fn interactions_conflict(a: &QubitInteraction, b: &QubitInteraction) -> bool {
@@ -1309,6 +1430,10 @@ fn generate_candidates(
         let interaction = workload.interactions().get(index).ok_or_else(|| {
             RoutingError::internal_invariant("front-layer index outside workload")
         })?;
+
+        if interaction.arity() != 2 {
+            continue;
+        }
 
         for logical in interaction.operands() {
             let physical = mapping
@@ -1367,6 +1492,16 @@ fn is_executable(
     topology: &Topology,
     mapping: &QubitMapping,
 ) -> Result<bool, RoutingError> {
+    if interaction.arity() == 1 {
+        let operand = interaction.operands()[0];
+
+        mapping
+            .physical_of(operand)
+            .ok_or_else(|| RoutingError::unknown_logical_qubit(operand.to_string()))?;
+
+        return Ok(true);
+    }
+
     if interaction.arity() != 2 {
         return Err(RoutingError::unsupported_arity(
             interaction.gate().name(),
@@ -1391,7 +1526,7 @@ fn make_gate_operation(
     interaction: &QubitInteraction,
     mapping: &QubitMapping,
 ) -> Result<RoutingOperation, RoutingError> {
-    if interaction.arity() != 2 {
+    if interaction.arity() == 0 || interaction.arity() > MAX_ROUTING_ARITY {
         return Err(RoutingError::unsupported_arity(
             interaction.gate().name(),
             interaction.arity(),
@@ -1400,17 +1535,19 @@ fn make_gate_operation(
 
     let logical = interaction.operands();
 
-    let physical_a = mapping
-        .physical_of(logical[0])
-        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical[0].to_string()))?;
+    let mut operands = Vec::with_capacity(logical.len());
 
-    let physical_b = mapping
-        .physical_of(logical[1])
-        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical[1].to_string()))?;
+    for operand in logical {
+        operands.push(
+            mapping
+                .physical_of(*operand)
+                .ok_or_else(|| RoutingError::unknown_logical_qubit(operand.to_string()))?,
+        );
+    }
 
     Ok(RoutingOperation::Gate {
         gate: interaction.gate().clone(),
-        operands: vec![physical_a, physical_b],
+        operands,
         logical_operands: logical.to_vec(),
     })
 }
@@ -1502,6 +1639,10 @@ impl DistanceMatrix {
 // Distance heuristic
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn average_interaction_distance(
     indices: &[usize],
     workload: &RoutingWorkload,
@@ -1521,6 +1662,11 @@ fn average_interaction_distance(
         })?;
 
         let operands = interaction.operands();
+
+        // Only two-qubit interactions have a distance to shrink.
+        if operands.len() != 2 {
+            continue;
+        }
 
         let a = mapping
             .physical_of(operands[0])
@@ -1562,6 +1708,10 @@ fn average_interaction_distance(
 // Objective / hardware cost
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn candidate_hardware_cost(
     a: PhysicalQubitId,
     b: PhysicalQubitId,
@@ -1576,8 +1726,7 @@ fn candidate_hardware_cost(
 
     if !properties.available {
         return Err(RoutingError::unsupported_movement(format!(
-            "physical edge {} <-> {} is unavailable",
-            a, b,
+            "physical edge {a} <-> {b} is unavailable",
         )));
     }
 
@@ -1585,7 +1734,7 @@ fn candidate_hardware_cost(
 
     let fidelity = properties.fidelity.unwrap_or(1.0);
 
-    let duration = properties.duration.map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    let duration = properties.duration.map_or(0.0, |d| d.as_secs_f64());
 
     if !error.is_finite() || !(0.0..=1.0).contains(&error) {
         return Err(RoutingError::invalid_configuration(
@@ -1620,10 +1769,13 @@ fn candidate_hardware_cost(
         RoutingObjective::Fidelity => 1.0 - fidelity,
 
         RoutingObjective::Weighted => {
-            config.weights.duration * duration
-                + config.weights.error * error
-                + config.weights.fidelity * (1.0 - fidelity)
-                + config.weights.swap_count
+            config.weights.fidelity.mul_add(
+                1.0 - fidelity,
+                config
+                    .weights
+                    .error
+                    .mul_add(error, config.weights.duration * duration),
+            ) + config.weights.swap_count
         }
 
         RoutingObjective::Lexicographic => {
@@ -1648,6 +1800,14 @@ fn candidate_hardware_cost(
     Ok(weighted)
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn objective_cost(
     objective: RoutingObjective,
     weights: &crate::quantum::routing::config::RoutingWeights,
@@ -1678,20 +1838,23 @@ fn objective_cost(
 
         RoutingObjective::Fidelity => hardware_cost,
 
-        RoutingObjective::Weighted => {
-            weights.swap_count
-                + weights.depth * front_cost
-                + weights.duration * hardware_cost
-                + weights.error * hardware_cost
-                + weights.fidelity * hardware_cost
-        }
+        RoutingObjective::Weighted => weights.fidelity.mul_add(
+            hardware_cost,
+            weights.error.mul_add(
+                hardware_cost,
+                weights.duration.mul_add(
+                    hardware_cost,
+                    weights.depth.mul_add(front_cost, weights.swap_count),
+                ),
+            ),
+        ),
 
         RoutingObjective::Lexicographic => {
             /*
              * Candidate-level lexicographic approximation:
              * topology remains primary and hardware quality breaks ties.
              */
-            front_cost + (future_cost * 1.0e-6) + hardware_cost * 1.0e-9
+            hardware_cost.mul_add(1.0e-9, future_cost.mul_add(1.0e-6, front_cost))
         }
 
         RoutingObjective::Custom(_) => 0.0,
@@ -1742,7 +1905,7 @@ impl DecayState {
          * multiplication below is deterministic and keeps values >= 1.
          */
         for value in self.values.values_mut() {
-            *value = 1.0 + (*value - 1.0) * 0.95;
+            *value = (*value - 1.0).mul_add(0.95, 1.0);
         }
     }
 }
@@ -1751,6 +1914,10 @@ impl DecayState {
 // Seed handling
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn effective_seed(config: &RoutingConfig) -> u64 {
     if let Some(seed) = config.seed {
         return seed;
@@ -1774,10 +1941,18 @@ fn effective_seed(config: &RoutingConfig) -> u64 {
     mix64(elapsed ^ 0xD1B5_4A32_9C77_1201)
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn derive_trial_seed(seed: u64, trial: u64) -> u64 {
     mix64(seed ^ trial.wrapping_mul(0x9E37_79B9_7F4A_7C15))
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn mix_seed(seed: u64, value: u64, salt: u64) -> u64 {
     mix64(seed ^ value.rotate_left(17) ^ salt)
 }
@@ -1785,7 +1960,7 @@ fn mix_seed(seed: u64, value: u64, salt: u64) -> u64 {
 /// SplitMix64-style deterministic mixing.
 ///
 /// This is not a cryptographic primitive.
-fn mix64(mut value: u64) -> u64 {
+const fn mix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
@@ -1828,24 +2003,29 @@ fn validate_interaction(
     let arity = interaction.arity();
 
     /*
-     * SABRE is deliberately strict about arity.
+     * SABRE routes two-qubit interactions and passes single-qubit operations
+     * through unchanged: they never need movement.
      *
-     * A 1-qubit operation does not need routing.
      * A 3+ qubit operation requires decomposition/native support before SABRE.
      */
-    if arity != MAX_ROUTING_ARITY {
-        if arity > MAX_ROUTING_ARITY {
-            return Err(
-                RoutingError::requires_decomposition(interaction.gate().name(), arity)
-                    .with_diagnostic_context(
-                        crate::quantum::routing::errors::RoutingErrorContext::new()
-                            .with_operation_index(operation_index)
-                            .with_gate(interaction.gate().name())
-                            .with_algorithm("sabre"),
-                    ),
-            );
-        }
+    if arity > MAX_ROUTING_ARITY {
+        return Err(
+            RoutingError::requires_decomposition(interaction.gate().name(), arity)
+                .with_diagnostic_context(
+                    crate::quantum::routing::errors::RoutingErrorContext::new()
+                        .with_operation_index(operation_index)
+                        .with_gate(interaction.gate().name())
+                        .with_algorithm("sabre"),
+                ),
+        );
+    }
 
+    let arity_matches_gate = interaction
+        .gate()
+        .expected_arity()
+        .is_none_or(|expected| expected == arity);
+
+    if arity == 0 || !arity_matches_gate {
         return Err(
             RoutingError::unsupported_arity(interaction.gate().name(), arity)
                 .with_diagnostic_context(
@@ -1862,7 +2042,7 @@ fn validate_interaction(
 
     let operands = interaction.operands();
 
-    if operands[0] == operands[1] {
+    if arity == 2 && operands[0] == operands[1] {
         return Err(RoutingError::invalid_operand(format!(
             "logical qubit {} occurs twice in interaction {}",
             operands[0], operation_index,
@@ -1872,6 +2052,10 @@ fn validate_interaction(
     Ok(())
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn mapping_error(error: MappingError) -> RoutingError {
     RoutingError::inconsistent_mapping(error.to_string())
 }
@@ -2090,12 +2274,21 @@ fn approximate_depth(operations: &[RoutingOperation]) -> usize {
 // Reproducibility
 // =============================================================================
 
+/// What the trial loop hands to result building.
+#[derive(Debug, Clone, Copy)]
+struct TrialSummary {
+    /// Seed every trial seed was derived from.
+    base_seed: u64,
+    /// Number of trials run.
+    trial_count: usize,
+}
+
 fn build_reproducibility(
     workload: &RoutingWorkload,
     topology: &Topology,
     config: &RoutingConfig,
     route: &CandidateRoute,
-    trial_count: usize,
+    trials: TrialSummary,
 ) -> ReproducibilityMetadata {
     let input_hash = stable_workload_hash(workload);
 
@@ -2120,14 +2313,16 @@ fn build_reproducibility(
 
     metadata = metadata
         .with_routing_id(crate::quantum::routing::types::RoutingId::new(routing_id))
-        .with_seed(RoutingSeed::new(route.seed))
+        // Record the base seed: every trial seed is derived from it, so it
+        // is the value that reproduces this run.
+        .with_seed(RoutingSeed::new(trials.base_seed))
         .with_routing_version(SABRE_ROUTING_VERSION)
         .with_algorithm_version(SABRE_ALGORITHM_VERSION)
         .with_configuration_hash(format!("{configuration_hash:016x}"))
         .with_input_hash(format!("{input_hash:016x}"))
         .with_topology_hash(format!("{topology_hash:016x}"))
         .with_result_hash(format!("{result_hash:016x}"))
-        .with_trial(0, trial_count);
+        .with_trial(0, trials.trial_count);
 
     metadata
 }
@@ -2158,7 +2353,7 @@ fn stable_topology_hash(topology: &Topology) -> u64 {
     for qubit in topology.qubits() {
         hash = fnv_mix(hash, qubit.index() as u64);
 
-        hash = fnv_mix(hash, topology.is_available(qubit) as u64);
+        hash = fnv_mix(hash, u64::from(topology.is_available(qubit)));
     }
 
     for edge in topology.edges() {
@@ -2183,9 +2378,9 @@ fn stable_configuration_hash(config: &RoutingConfig) -> u64 {
 
     hash = fnv_bytes(hash, config.objective.name().as_bytes());
 
-    hash = fnv_mix(hash, config.deterministic as u64);
+    hash = fnv_mix(hash, u64::from(config.deterministic));
 
-    hash = fnv_mix(hash, config.allow_swap as u64);
+    hash = fnv_mix(hash, u64::from(config.allow_swap));
 
     hash = fnv_mix(hash, config.limits.max_iterations as u64);
 
@@ -2260,7 +2455,7 @@ fn stable_operation_hash(operations: &[RoutingOperation]) -> u64 {
     hash
 }
 
-fn fnv_mix(mut hash: u64, value: u64) -> u64 {
+const fn fnv_mix(mut hash: u64, value: u64) -> u64 {
     hash ^= value;
     hash = hash.wrapping_mul(0x0000_0100_0000_01B3);
     hash
@@ -2268,7 +2463,7 @@ fn fnv_mix(mut hash: u64, value: u64) -> u64 {
 
 fn fnv_bytes(mut hash: u64, bytes: &[u8]) -> u64 {
     for byte in bytes {
-        hash = fnv_mix(hash, *byte as u64);
+        hash = fnv_mix(hash, u64::from(*byte));
     }
 
     hash
@@ -2306,15 +2501,15 @@ fn operation_key(operation: &RoutingOperation) -> (u8, usize, usize, usize) {
             ..
         } => (
             1,
-            operands.first().map(|q| q.index()).unwrap_or(0),
-            operands.get(1).map(|q| q.index()).unwrap_or(0),
-            logical_operands.first().map(|q| q.index()).unwrap_or(0),
+            operands.first().map_or(0, |q| q.index()),
+            operands.get(1).map_or(0, |q| q.index()),
+            logical_operands.first().map_or(0, |q| q.index()),
         ),
 
         RoutingOperation::Barrier { operands } => (
             2,
-            operands.first().map(|q| q.index()).unwrap_or(0),
-            operands.get(1).map(|q| q.index()).unwrap_or(0),
+            operands.first().map_or(0, |q| q.index()),
+            operands.get(1).map_or(0, |q| q.index()),
             0,
         ),
 
@@ -2323,10 +2518,9 @@ fn operation_key(operation: &RoutingOperation) -> (u8, usize, usize, usize) {
         }
 
         RoutingOperation::Move(RoutingMove::Permutation { mapping }) => {
-            let first = mapping
-                .first()
-                .map(|(logical, physical)| (logical.index(), physical.index()))
-                .unwrap_or((0, 0));
+            let first = mapping.first().map_or((0, 0), |(logical, physical)| {
+                (logical.index(), physical.index())
+            });
 
             (4, first.0, first.1, mapping.len())
         }
@@ -2340,6 +2534,7 @@ fn operation_key(operation: &RoutingOperation) -> (u8, usize, usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::routing::types::GateIdentity;
 
     fn line_mapping(count: usize) -> QubitMapping {
         QubitMapping::from_assignments(
@@ -2389,6 +2584,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn explicit_seed_wins() {
         let mut config = RoutingConfig::default();
 

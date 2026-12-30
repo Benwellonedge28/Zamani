@@ -377,7 +377,7 @@ impl CandidateId {
 
     /// Creates an identifier from a movement.
     #[must_use]
-    pub fn from_move(movement: CandidateMove) -> Self {
+    pub const fn from_move(movement: CandidateMove) -> Self {
         match movement {
             CandidateMove::Swap { a, b } => {
                 // `CandidateMove::swap` already canonicalizes endpoints.
@@ -593,6 +593,10 @@ impl SwapCandidate {
     ///
     /// This constructor is useful for routing algorithms that perform their
     /// own scoring.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn new(
         movement: CandidateMove,
         metrics: RoutingMetrics,
@@ -679,6 +683,10 @@ impl SwapCandidate {
     /// Returns a candidate with an evaluated routing cost.
     ///
     /// The original candidate remains immutable; this creates a new value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `evaluate` fails.
     pub fn with_cost(mut self, cost_model: &dyn CostModel) -> RoutingResult<Self> {
         let cost_candidate = CostCandidate::new(self.metrics)
             .with_front_layer(self.front_layer_distance, self.metrics.gate_count)
@@ -694,7 +702,7 @@ impl SwapCandidate {
 
     /// Returns the `CostCandidate` representation used by `cost.rs`.
     #[must_use]
-    pub fn as_cost_candidate(&self) -> CostCandidate {
+    pub const fn as_cost_candidate(&self) -> CostCandidate {
         CostCandidate::new(self.metrics)
             .with_front_layer(self.front_layer_distance, self.metrics.gate_count)
             .with_extended_layer(self.extended_layer_distance, 0)
@@ -702,6 +710,10 @@ impl SwapCandidate {
     }
 
     /// Validates candidate invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validate(&self) -> RoutingResult<()> {
         if self.a() == self.b() {
             return Err(CandidateError::InvalidEdge {
@@ -776,13 +788,13 @@ impl CandidateSet {
 
     /// Returns the number of candidates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.candidates.len()
     }
 
     /// Returns whether the set is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty()
     }
 
@@ -810,6 +822,10 @@ impl CandidateSet {
     ///
     /// Duplicate identifiers are rejected rather than silently replacing an
     /// existing candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn push(&mut self, candidate: SwapCandidate, maximum: usize) -> RoutingResult<()> {
         let limit = maximum.min(MAX_CANDIDATES);
 
@@ -839,7 +855,7 @@ impl CandidateSet {
     /// Sorts candidates using their deterministic structural identity.
     pub fn sort_deterministically(&mut self) {
         self.candidates
-            .sort_unstable_by_key(|candidate| candidate.tie_break_key());
+            .sort_unstable_by_key(SwapCandidate::tie_break_key);
     }
 
     /// Sorts candidates using a supplied cost model.
@@ -848,6 +864,10 @@ impl CandidateSet {
     ///
     /// If two candidates have equal semantic cost, their physical endpoint
     /// ordering is used as the deterministic tie-break.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `evaluate` fails.
     pub fn sort_by_cost(&mut self, cost_model: &dyn CostModel) -> RoutingResult<()> {
         for candidate in &mut self.candidates {
             if candidate.cost.is_none() {
@@ -860,28 +880,22 @@ impl CandidateSet {
         let mut comparison_error: Option<CandidateError> = None;
 
         self.candidates.sort_unstable_by(|left, right| {
-            let left_cost = match left.cost {
-                Some(cost) => cost,
-                None => {
-                    comparison_error = Some(CandidateError::ScoreEvaluationFailed {
-                        detail: "candidate has no evaluated cost after cost-model evaluation"
-                            .to_string(),
-                    });
+            let Some(left_cost) = left.cost else {
+                comparison_error = Some(CandidateError::ScoreEvaluationFailed {
+                    detail: "candidate has no evaluated cost after cost-model evaluation"
+                        .to_string(),
+                });
 
-                    return Ordering::Equal;
-                }
+                return Ordering::Equal;
             };
 
-            let right_cost = match right.cost {
-                Some(cost) => cost,
-                None => {
-                    comparison_error = Some(CandidateError::ScoreEvaluationFailed {
-                        detail: "candidate has no evaluated cost after cost-model evaluation"
-                            .to_string(),
-                    });
+            let Some(right_cost) = right.cost else {
+                comparison_error = Some(CandidateError::ScoreEvaluationFailed {
+                    detail: "candidate has no evaluated cost after cost-model evaluation"
+                        .to_string(),
+                });
 
-                    return Ordering::Equal;
-                }
+                return Ordering::Equal;
             };
 
             match cost_model.compare(&left_cost, &right_cost) {
@@ -909,6 +923,10 @@ impl CandidateSet {
     /// Returns the best candidate according to the supplied cost model.
     ///
     /// The set does not need to be sorted first.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `evaluate` or `compare` fails.
     pub fn best(&self, cost_model: &dyn CostModel) -> RoutingResult<Option<&SwapCandidate>> {
         let mut best: Option<&SwapCandidate> = None;
 
@@ -953,10 +971,21 @@ impl CandidateSet {
     ///
     /// This is useful for deterministic baseline routing without a cost model.
     #[must_use]
+    #[allow(
+        clippy::into_iter_without_iter,
+        reason = "callers iterate through the explicit iter() accessor"
+    )]
     pub fn first_deterministic(&self) -> Option<&SwapCandidate> {
         self.candidates
             .iter()
             .min_by_key(|candidate| candidate.tie_break_key())
+    }
+}
+
+impl CandidateSet {
+    /// Iterates over the items in order.
+    pub fn iter(&self) -> std::slice::Iter<'_, SwapCandidate> {
+        self.candidates.iter()
     }
 }
 
@@ -1029,6 +1058,10 @@ impl Default for CandidateGenerationConfig {
 
 impl CandidateGenerationConfig {
     /// Validates the generation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(self) -> RoutingResult<()> {
         if self.max_candidates == 0 {
             return Err(CandidateError::CandidateLimitExceeded { limit: 0 }.into());
@@ -1093,6 +1126,10 @@ impl CandidateGenerator {
     /// # Important
     ///
     /// The mapping is never mutated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate`, `validate_context`, `collect_mapping_adjacent_edges` or `build_candidate` fails.
     pub fn generate(
         &self,
         context: &CandidateContext<'_>,
@@ -1120,15 +1157,12 @@ impl CandidateGenerator {
                 break;
             }
 
-            let movement = match CandidateMove::swap(a, b) {
-                Some(movement) => movement,
-                None => {
-                    return Err(CandidateError::InvalidEdge {
-                        a: a.index(),
-                        b: b.index(),
-                    }
-                    .into());
+            let Some(movement) = CandidateMove::swap(a, b) else {
+                return Err(CandidateError::InvalidEdge {
+                    a: a.index(),
+                    b: b.index(),
                 }
+                .into());
             };
 
             if !self.is_legal_swap(context.topology, a, b, config) {
@@ -1172,6 +1206,10 @@ impl CandidateGenerator {
     /// logical qubits in the front layer.
     ///
     /// This is the preferred entry point for SABRE/lookahead-style routing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate`, `validate_context` or `physical_of` fails.
     pub fn generate_for_front_layer(
         &self,
         context: &CandidateContext<'_>,
@@ -1230,6 +1268,10 @@ impl CandidateGenerator {
     /// Generates candidates touching both operands of a specific interaction.
     ///
     /// This is particularly useful for greedy and shortest-path routing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate`, `validate_context` or `physical_of` fails.
     pub fn generate_for_interaction(
         &self,
         context: &CandidateContext<'_>,
@@ -1374,7 +1416,7 @@ impl CandidateGenerator {
     // =========================================================================
 
     fn collect_mapping_adjacent_edges(
-        &self,
+        self,
         context: &CandidateContext<'_>,
         config: CandidateGenerationConfig,
         output: &mut BTreeSet<(PhysicalQubitId, PhysicalQubitId)>,
@@ -1410,7 +1452,7 @@ impl CandidateGenerator {
     }
 
     fn materialize_candidates(
-        &self,
+        self,
         context: &CandidateContext<'_>,
         config: CandidateGenerationConfig,
         distance_provider: &dyn CandidateDistanceProvider,
@@ -1460,7 +1502,7 @@ impl CandidateGenerator {
     }
 
     fn build_candidate(
-        &self,
+        self,
         context: &CandidateContext<'_>,
         movement: CandidateMove,
         config: CandidateGenerationConfig,
@@ -1529,7 +1571,7 @@ impl CandidateGenerator {
     }
 
     fn aggregate_layer_distance(
-        &self,
+        self,
         context: &CandidateContext<'_>,
         interactions: &[QubitInteraction],
         a: PhysicalQubitId,
@@ -1560,14 +1602,11 @@ impl CandidateGenerator {
                 distance_provider,
             );
 
-            let distance = match distance {
-                Some(value) => value,
-                None => {
-                    // An unreachable future interaction must not create an
-                    // artificial finite score. Treating it as zero would make
-                    // an impossible candidate look optimal.
-                    continue;
-                }
+            let Some(distance) = distance else {
+                // An unreachable future interaction must not create an
+                // artificial finite score. Treating it as zero would make
+                // an impossible candidate look optimal.
+                continue;
             };
 
             total = total.checked_add(distance).ok_or_else(|| {
@@ -1651,7 +1690,7 @@ pub const fn canonical_edge(
     a: PhysicalQubitId,
     b: PhysicalQubitId,
 ) -> (PhysicalQubitId, PhysicalQubitId) {
-    if a <= b {
+    if a.index() <= b.index() {
         (a, b)
     } else {
         (b, a)
@@ -1880,6 +1919,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn candidate_limit_is_enforced() {
         let topology = line_topology(8);
 
@@ -2035,7 +2078,8 @@ mod tests {
             CandidateMove::swap(physical(0), physical(1)).expect("valid movement"),
             RoutingMetrics::from_swap_count(1),
             1,
-            1,
+            // An empty extended layer has no distance.
+            0,
             1,
             0,
             DEFAULT_DECAY_FACTOR,

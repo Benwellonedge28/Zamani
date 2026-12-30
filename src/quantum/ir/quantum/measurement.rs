@@ -1272,6 +1272,42 @@ impl Measurement {
         self.classical_bit = bit;
     }
 
+    /// Returns a copy with every qubit relabelled by `map`.
+    ///
+    /// The primary qubit and every Pauli-product factor are relabelled; the
+    /// basis, kind, mode, result type and classical destination are kept. A
+    /// layout or routing pass uses this to move a measurement onto physical
+    /// qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when the relabelled measurement is not
+    /// semantically valid, for example when two product factors land on one
+    /// qubit.
+    pub fn with_qubits_mapped<F>(&self, map: F) -> MeasurementResult<Self>
+    where
+        F: Fn(QubitId) -> QubitId,
+    {
+        let mut mapped = self.clone();
+
+        mapped.qubit = map(self.qubit);
+
+        if let MeasurementObservable::PauliProduct(product) = &self.observable {
+            let factors = product
+                .factors()
+                .iter()
+                .map(|factor| PauliFactor::new(map(factor.qubit()), factor.axis()))
+                .collect();
+
+            mapped.observable =
+                MeasurementObservable::PauliProduct(PauliProduct::from_factors(factors)?);
+        }
+
+        mapped.validate_semantics()?;
+
+        Ok(mapped)
+    }
+
     /// Performs local semantic validation.
     ///
     /// Namespace validation is separate because a `QubitId` and

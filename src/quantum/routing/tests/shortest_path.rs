@@ -68,7 +68,7 @@
 //! - layout selection;
 //! - hardware-provider APIs;
 //! - compiler IR mutation;
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - gate decomposition;
 //! - scheduling;
 //! - pulse generation;
@@ -87,7 +87,7 @@
 //!
 //! # Determinism
 //!
-//! No test relies on HashMap iteration order.
+//! No test relies on `HashMap` iteration order.
 //!
 //! Equal-length paths must have deterministic tie-breaking.
 //!
@@ -154,6 +154,7 @@ use crate::quantum::routing::algorithms::shortest_path::{
     ShortestPathRouter, SHORTEST_PATH_ALGORITHM_NAME, SHORTEST_PATH_ALGORITHM_VERSION,
 };
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::RoutingErrorKind;
 use crate::quantum::routing::path::{PathFinder, PathSearchConfig};
 use crate::quantum::routing::topology::{PhysicalTopology, TopologyBuilder};
 use crate::quantum::routing::types::PhysicalQubitId;
@@ -196,6 +197,10 @@ fn diamond_topology() -> PhysicalTopology {
         .expect("diamond topology must be valid")
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn assert_disconnected<T>(result: Result<T, RoutingError>) {
     assert!(
         result.is_err(),
@@ -502,7 +507,13 @@ fn zero_max_visited_vertices_is_rejected() {
     let result = config.validate();
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidConfiguration(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
+        ),
         "zero visited-vertex limit must be rejected, got {result:?}"
     );
 }
@@ -514,7 +525,13 @@ fn zero_max_path_edges_is_rejected() {
     let result = config.validate();
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidConfiguration(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
+        ),
         "zero path-edge limit must be rejected, got {result:?}"
     );
 }
@@ -636,6 +653,10 @@ fn shortest_path_handles_single_qubit_topology() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn shortest_path_handles_many_queries_without_state_leakage() {
     let topology = line_topology(32);
     let finder = PathFinder::new();

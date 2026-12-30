@@ -88,7 +88,7 @@
 //! - routing algorithms;
 //! - router orchestration;
 //! - transpiler/compiler IR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - hardware provider SDKs;
 //! - quantum simulators;
 //! - QEC implementations.
@@ -549,10 +549,17 @@ fn basic_level_performs_structural_verification() {
     let topology = bidirectional_pair();
     let mapping = mapping_01();
 
+    // A SWAP exchanges the two occupants, so the declared final mapping must
+    // show that exchange.
+    let mut swapped = mapping_01();
+    swapped
+        .swap_physical(p(0), p(1))
+        .expect("SWAP on a valid mapping must succeed");
+
     let report = verify(
         &topology,
         &mapping,
-        &mapping,
+        &swapped,
         &[],
         &[swap(0, 1)],
         VerificationLevel::Basic,
@@ -656,9 +663,11 @@ fn multiple_swaps_are_replayed_in_order() {
     .expect("multiple SWAP replay must verify");
 
     assert!(report.final_mapping_matches);
-    assert_eq!(expected.physical_of(l(0)), Some(p(1)));
-    assert_eq!(expected.physical_of(l(1)), Some(p(2)));
-    assert_eq!(expected.physical_of(l(2)), Some(p(0)));
+    // SWAP(p0, p1) moves l0 to p1 and l1 to p0; SWAP(p1, p2) then moves l0
+    // on to p2 and l2 to p1.
+    assert_eq!(expected.physical_of(l(0)), Some(p(2)));
+    assert_eq!(expected.physical_of(l(1)), Some(p(0)));
+    assert_eq!(expected.physical_of(l(2)), Some(p(1)));
 }
 
 #[test]
@@ -1601,12 +1610,14 @@ fn zero_operation_limit_rejects_nonempty_operation_stream() {
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
 
+    let operations = [x(0, 0)];
+
     let input = RoutingVerificationInput::new(
         &topology,
         &initial_snapshot,
         &final_snapshot,
         &[],
-        &[x(0, 0)],
+        &operations,
         VerificationLevel::Basic,
     )
     .with_max_operations(0);
@@ -1655,12 +1666,14 @@ fn zero_arity_limit_rejects_nonempty_stream() {
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
 
+    let operations = [x(0, 0)];
+
     let input = RoutingVerificationInput::new(
         &topology,
         &initial_snapshot,
         &final_snapshot,
         &[],
-        &[x(0, 0)],
+        &operations,
         VerificationLevel::Basic,
     )
     .with_max_arity(0);
@@ -2205,12 +2218,15 @@ fn verify_strict_forces_strict_level() {
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
 
+    let original = basic_original_cx();
+    let operations = [cx(0, 1, 0, 1)];
+
     let input = RoutingVerificationInput::new(
         &topology,
         &initial_snapshot,
         &final_snapshot,
-        &basic_original_cx(),
-        &[cx(0, 1, 0, 1)],
+        &original,
+        &operations,
         VerificationLevel::Basic,
     );
 

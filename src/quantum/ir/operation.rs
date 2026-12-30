@@ -518,6 +518,78 @@ impl Operation {
         Ok(operation)
     }
 
+    /// Returns a copy, under the same identity, with every qubit operand
+    /// relabelled by `map`.
+    ///
+    /// Gates (with any measurement they carry), measurements, resets,
+    /// barriers, delays, allocations and releases are relabelled. Bodies that
+    /// name no qubit are kept as they are. A layout or routing pass uses this
+    /// to move an operation onto physical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the relabelled operation is
+    /// invalid, for example when `map` sends two operands to one qubit.
+    pub fn with_qubits_mapped<F>(&self, map: F) -> OperationResult<Self>
+    where
+        F: Fn(QubitId) -> QubitId,
+    {
+        let id = self.id;
+        let map_list = |qubits: &[QubitId]| qubits.iter().copied().map(&map).collect::<Vec<_>>();
+
+        let body = match &self.body {
+            OperationBody::Gate(gate) => {
+                let measurement = gate
+                    .measurement()
+                    .map(|measurement| measurement.with_qubits_mapped(&map))
+                    .transpose()
+                    .map_err(|error| OperationError::InvalidMeasurement {
+                        operation: id,
+                        error,
+                    })?;
+
+                let mapped = Gate::new(
+                    gate.kind(),
+                    map_list(gate.qubits()),
+                    gate.parameters().to_vec(),
+                    gate.classical_target(),
+                    measurement,
+                )
+                .map_err(|error| OperationError::InvalidGate {
+                    operation: id,
+                    error,
+                })?;
+
+                OperationBody::Gate(mapped)
+            }
+            OperationBody::Measurement(measurement) => {
+                OperationBody::Measurement(measurement.with_qubits_mapped(&map).map_err(
+                    |error| OperationError::InvalidMeasurement {
+                        operation: id,
+                        error,
+                    },
+                )?)
+            }
+            OperationBody::Reset { qubit } => OperationBody::Reset { qubit: map(*qubit) },
+            OperationBody::Barrier { qubits } => OperationBody::Barrier {
+                qubits: map_list(qubits),
+            },
+            OperationBody::Delay { qubits, schedule } => OperationBody::Delay {
+                qubits: map_list(qubits),
+                schedule: *schedule,
+            },
+            OperationBody::AllocateQubits { qubits } => OperationBody::AllocateQubits {
+                qubits: map_list(qubits),
+            },
+            OperationBody::ReleaseQubits { qubits } => OperationBody::ReleaseQubits {
+                qubits: map_list(qubits),
+            },
+            other => other.clone(),
+        };
+
+        Self::new(id, body)
+    }
+
     /// Creates a gate operation.
     ///
     /// # Errors

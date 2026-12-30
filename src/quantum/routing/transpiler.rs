@@ -6,7 +6,7 @@
 //!
 //! This file is the compiler-IR integration boundary for the routing subsystem.
 //!
-//! It converts Zamani compiler IR quantum operations from logical qubit
+//! It converts the operations of a canonical `quantum::ir::QuantumCircuit` from logical qubit
 //! references into topology-compatible physical operations.
 //!
 //! It owns:
@@ -173,7 +173,9 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use crate::ir_gen::{IrFunction, IrInstruction, IrRegister, IrType, IrValue};
+use crate::quantum::ir::operation::Operation;
+use crate::quantum::ir::operation::OperationBody;
+use crate::quantum::ir::{Gate, OperationId, QuantumCircuit, QubitId};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
@@ -385,6 +387,10 @@ impl PhysicalTopology {
     /// Constructs and validates a physical topology.
     ///
     /// Construction canonicalizes neighbor ordering before validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] in these cases: the topology violates a graph invariant; or when `validate` fails.
     pub fn new(
         name: impl Into<String>,
         adjacency: HashMap<usize, Vec<usize>>,
@@ -416,6 +422,7 @@ impl PhysicalTopology {
     ///
     /// This is intentionally a development/test topology and is not a
     /// representation of a complete vendor device.
+    #[must_use]
     pub fn heavy_hex() -> Self {
         let mut adjacency = HashMap::new();
 
@@ -433,6 +440,10 @@ impl PhysicalTopology {
     }
 
     /// Creates a linear topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] in these cases: the physical topology contains no qubits.
     pub fn line(qubit_count: usize) -> Result<Self, TranspilerError> {
         if qubit_count == 0 {
             return Err(TranspilerError::EmptyTopology);
@@ -483,10 +494,7 @@ impl PhysicalTopology {
     pub fn neighbors(&self, qubit: usize) -> &[usize] {
         static EMPTY: [usize; 0] = [];
 
-        self.adjacency
-            .get(&qubit)
-            .map(Vec::as_slice)
-            .unwrap_or(&EMPTY)
+        self.adjacency.get(&qubit).map_or(&EMPTY, Vec::as_slice)
     }
 
     /// Returns whether two physical qubits are directly adjacent.
@@ -498,11 +506,14 @@ impl PhysicalTopology {
 
         self.adjacency
             .get(&a)
-            .map(|neighbors| neighbors.binary_search(&b).is_ok())
-            .unwrap_or(false)
+            .is_some_and(|neighbors| neighbors.binary_search(&b).is_ok())
     }
 
     /// Validates all topology invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] in these cases: the physical topology contains no qubits; the topology violates a graph invariant.
     pub fn validate(&self) -> Result<(), TranspilerError> {
         if self.adjacency.is_empty() {
             return Err(TranspilerError::EmptyTopology);
@@ -530,11 +541,10 @@ impl PhysicalTopology {
                     )));
                 }
 
-                if !self
+                if self
                     .adjacency
                     .get(&neighbor)
-                    .map(|items| items.binary_search(&qubit).is_ok())
-                    .unwrap_or(false)
+                    .is_none_or(|items| items.binary_search(&qubit).is_err())
                 {
                     return Err(TranspilerError::InvalidTopology(format!(
                         "topology edge {qubit} -> {neighbor} is not bidirectional"
@@ -631,6 +641,10 @@ impl QubitMapping {
     }
 
     /// Creates a mapping from an existing set of assignments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] when `insert` fails.
     pub fn from_assignments<I>(
         assignments: I,
         topology: &PhysicalTopology,
@@ -684,6 +698,10 @@ impl QubitMapping {
     }
 
     /// Inserts a new mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] in these cases: A logical qubit already has an assignment; A referenced physical qubit does not exist; A physical location already contains another logical qubit.
     pub fn insert(
         &mut self,
         logical: String,
@@ -710,6 +728,10 @@ impl QubitMapping {
     }
 
     /// Replaces the complete mapping transactionally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] when `from_assignments` fails.
     pub fn replace(
         &mut self,
         assignments: Vec<(String, usize)>,
@@ -736,6 +758,10 @@ impl QubitMapping {
     }
 
     /// Validates both mapping directions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] in these cases: A physical mapping supplied by the caller is inconsistent; A referenced physical qubit does not exist.
     pub fn validate(&self, topology: &PhysicalTopology) -> Result<(), TranspilerError> {
         if self.logical_to_physical.len() != self.physical_to_logical.len() {
             return Err(TranspilerError::InvalidMapping(
@@ -773,6 +799,10 @@ impl QubitMapping {
     /// Exchanges the states occupying two physical positions.
     ///
     /// This is the semantic mapping effect of a SWAP.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] in these cases: A generated SWAP would be illegal for the supplied topology.
     pub fn swap_physical(
         &mut self,
         a: usize,
@@ -801,6 +831,10 @@ impl QubitMapping {
     }
 
     /// Returns the logical qubit occupying a physical location.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn logical_at_owned(&self, physical: usize) -> Option<String> {
         self.physical_to_logical.get(&physical).cloned()
     }
@@ -844,44 +878,47 @@ impl QuantumTranspiler {
         }
     }
 
-    /// Transpiles a compiler IR function transactionally.
+    /// Routes a circuit onto the topology transactionally.
     ///
-    /// The caller's function is changed only after the entire transformation
-    /// succeeds.
-    pub fn transpile(&mut self, function: &mut IrFunction) -> Result<(), TranspilerError> {
+    /// Logical qubit `qN` of the input is placed on a physical qubit (keeping
+    /// any assignment already in [`Self::mapping`]), SWAPs are inserted before
+    /// each two-qubit interaction whose operands are not adjacent, and every
+    /// operation is rewritten onto physical qubits. The result is a circuit
+    /// over the physical namespace `0..=max physical index`.
+    ///
+    /// The caller's circuit, mapping and counters change only when the whole
+    /// pass succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] when the topology or mapping is invalid,
+    /// the circuit needs more qubits than the topology has, two qubits cannot
+    /// be brought together, or a gate on three or more qubits is not natively
+    /// connected.
+    pub fn transpile(&mut self, circuit: &mut QuantumCircuit) -> Result<(), TranspilerError> {
         self.topology.validate()?;
 
-        let original_body = function.body.clone();
-        let original_mapping = self.mapping.clone();
-        let original_swap_count = self.swap_count;
-        let original_routed_gate_count = self.routed_gate_count;
+        let (routed, mapping, swap_count, routed_gate_count) =
+            self.transpile_transaction(circuit)?;
 
-        let result = self.transpile_transaction(function);
+        *circuit = routed;
+        self.mapping = mapping;
+        self.swap_count = swap_count;
+        self.routed_gate_count = routed_gate_count;
 
-        match result {
-            Ok((body, mapping, swap_count, routed_gate_count)) => {
-                function.body = body;
-                self.mapping = mapping;
-                self.swap_count = swap_count;
-                self.routed_gate_count = routed_gate_count;
-
-                Ok(())
-            }
-
-            Err(error) => {
-                function.body = original_body;
-                self.mapping = original_mapping;
-                self.swap_count = original_swap_count;
-                self.routed_gate_count = original_routed_gate_count;
-
-                Err(error)
-            }
-        }
+        Ok(())
     }
 
     /// Explicit in-place API alias.
-    pub fn transpile_in_place(&mut self, function: &mut IrFunction) -> Result<(), TranspilerError> {
-        self.transpile(function)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] as [`Self::transpile`] does.
+    pub fn transpile_in_place(
+        &mut self,
+        circuit: &mut QuantumCircuit,
+    ) -> Result<(), TranspilerError> {
+        self.transpile(circuit)
     }
 
     /// Returns the physical location of a logical qubit.
@@ -907,6 +944,10 @@ impl QuantumTranspiler {
     /// Replaces the current mapping transactionally.
     ///
     /// This is useful for integration with a separately computed layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TranspilerError`] when `from_assignments` or `validate` fails.
     pub fn set_mapping(
         &mut self,
         assignments: Vec<(String, usize)>,
@@ -933,9 +974,9 @@ impl QuantumTranspiler {
 
     fn transpile_transaction(
         &self,
-        function: &IrFunction,
-    ) -> Result<(Vec<IrInstruction>, HashMap<String, usize>, usize, usize), TranspilerError> {
-        let logical_qubits = collect_logical_qubits(function)?;
+        circuit: &QuantumCircuit,
+    ) -> Result<(QuantumCircuit, HashMap<String, usize>, usize, usize), TranspilerError> {
+        let logical_qubits = collect_logical_qubits(circuit);
 
         ensure_capacity(&logical_qubits, &self.topology, &self.mapping)?;
 
@@ -951,82 +992,82 @@ impl QuantumTranspiler {
 
         mapping.validate(&self.topology)?;
 
-        let mut output = Vec::with_capacity(function.body.len());
+        let mut output = empty_physical_circuit(circuit, &self.topology)?;
+
+        let mut next_swap_id = circuit
+            .operations()
+            .map(|operation| operation.id().value())
+            .max()
+            .map_or(Ok(0), |highest| {
+                highest.checked_add(1).ok_or_else(|| {
+                    TranspilerError::InternalInvariantViolation(
+                        "operation identity space is exhausted".to_string(),
+                    )
+                })
+            })?;
 
         let mut swap_count = 0usize;
         let mut routed_gate_count = 0usize;
 
-        for (operation_index, instruction) in function.body.iter().enumerate() {
-            match instruction {
-                IrInstruction::QuantumGate(result, gate, args) => {
-                    validate_quantum_gate(gate, args)
-                        .map_err(|error| annotate_instruction_error(error, operation_index))?;
+        for (operation_index, operation) in circuit.operations().enumerate() {
+            let qubits = operation.qubits();
 
-                    let logical_operands = quantum_register_operands(args)
-                        .map_err(|error| annotate_instruction_error(error, operation_index))?;
+            match (interaction_name(operation), qubits.len()) {
+                (Some(_), 2) => {
+                    let moved = bring_together(
+                        &qubit_name(qubits[0]),
+                        &qubit_name(qubits[1]),
+                        &self.topology,
+                        &mut mapping,
+                        &mut output,
+                        &mut next_swap_id,
+                    )
+                    .map_err(|error| annotate_instruction_error(error, operation_index))?;
 
-                    validate_distinct_operands(gate, &logical_operands)
-                        .map_err(|error| annotate_instruction_error(error, operation_index))?;
-
-                    match logical_operands.len() {
-                        0 => {
-                            return Err(
-                                TranspilerError::InvalidQuantumInstruction(
-                                    format!(
-                                        "operation {operation_index}: gate '{gate}' has no quantum operands"
-                                    ),
-                                ),
-                            );
-                        }
-
-                        1 => {
-                            output.push(rewrite_quantum_gate(result, gate, args, &mapping)?);
-                        }
-
-                        2 => {
-                            route_two_qubit_gate(
-                                result,
-                                gate,
-                                args,
-                                logical_operands[0],
-                                logical_operands[1],
-                                &self.topology,
-                                &mut mapping,
-                                &mut output,
-                                &mut swap_count,
-                                &mut routed_gate_count,
-                            )?;
-                        }
-
-                        arity => {
-                            route_multi_qubit_gate(
-                                result,
-                                gate,
-                                args,
-                                &logical_operands,
-                                &self.topology,
-                                &mut mapping,
-                                &mut output,
+                    if moved > 0 {
+                        swap_count = swap_count.checked_add(moved).ok_or_else(|| {
+                            TranspilerError::InternalInvariantViolation(
+                                "SWAP counter overflow".to_string(),
                             )
-                            .map_err(|error| match error {
-                                TranspilerError::UnsupportedMultiQubitOperation { .. } => error,
+                        })?;
 
-                                other => annotate_instruction_error(other, operation_index),
-                            })?;
+                        routed_gate_count = routed_gate_count.checked_add(1).ok_or_else(|| {
+                            TranspilerError::InternalInvariantViolation(
+                                "routed-gate counter overflow".to_string(),
+                            )
+                        })?;
+                    }
+                }
 
-                            // `route_multi_qubit_gate` currently supports only
-                            // already-executable native operations. It never
-                            // invents a synthesis/decomposition.
-                            let _ = arity;
+                (Some(name), arity) if arity > 2 => {
+                    // Routing does not synthesize multi-qubit gates. Keep one
+                    // only when every pair of its physical operands already
+                    // meets.
+                    let physical = physical_operands(&qubits, &mapping)?;
+
+                    for (index, &a) in physical.iter().enumerate() {
+                        for &b in physical.iter().skip(index + 1) {
+                            if !self.topology.is_adjacent(a, b) {
+                                return Err(TranspilerError::UnsupportedMultiQubitOperation {
+                                    gate: name,
+                                    arity,
+                                });
+                            }
                         }
                     }
                 }
 
-                // Non-quantum compiler instructions are preserved verbatim.
-                other => {
-                    output.push(other.clone());
-                }
+                _ => {}
             }
+
+            let rewritten = rewrite_operation(operation, &mapping)
+                .map_err(|error| annotate_instruction_error(error, operation_index))?;
+
+            output.append_operation(rewritten).map_err(|error| {
+                TranspilerError::InvalidQuantumInstruction(format!(
+                    "operation {operation_index}: {error}"
+                ))
+            })?;
         }
 
         mapping.validate(&self.topology)?;
@@ -1041,39 +1082,25 @@ impl QuantumTranspiler {
 // Logical-qubit discovery
 // =============================================================================
 
-fn collect_logical_qubits(function: &IrFunction) -> Result<Vec<String>, TranspilerError> {
+/// Returns the circuit's logical qubits by name, in first-use order.
+fn collect_logical_qubits(circuit: &QuantumCircuit) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut result = Vec::new();
 
-    for (operation_index, instruction) in function.body.iter().enumerate() {
-        let IrInstruction::QuantumGate(_, gate, args) = instruction else {
-            continue;
-        };
-
-        validate_quantum_gate(gate, args)
-            .map_err(|error| annotate_instruction_error(error, operation_index))?;
-
-        for arg in args {
-            let IrValue::Reg(register) = arg else {
-                return Err(TranspilerError::UnsupportedQuantumOperand(format!(
-                    "operation {operation_index}: {arg:?}"
-                )));
-            };
-
-            if register.1 != IrType::Quantum {
-                return Err(TranspilerError::UnsupportedQuantumOperand(format!(
-                    "operation {operation_index}: register '%{}' has type {:?}, expected quantum",
-                    register.0, register.1
-                )));
-            }
-
-            if seen.insert(register.0.clone()) {
-                result.push(register.0.clone());
+    for operation in circuit.operations() {
+        for qubit in operation.qubits() {
+            if seen.insert(qubit) {
+                result.push(qubit_name(qubit));
             }
         }
     }
 
-    Ok(result)
+    result
+}
+
+/// The logical name a circuit qubit has in [`QuantumTranspiler::mapping`].
+fn qubit_name(qubit: QubitId) -> String {
+    qubit.to_string()
 }
 
 // =============================================================================
@@ -1136,8 +1163,7 @@ fn validate_existing_public_mapping(
 
         if let Some(existing) = physical_to_logical.insert(*physical, logical) {
             return Err(TranspilerError::InvalidMapping(format!(
-                "logical qubits '{}' and '{}' both map to physical qubit {}",
-                existing, logical, physical
+                "logical qubits '{existing}' and '{logical}' both map to physical qubit {physical}"
             )));
         }
     }
@@ -1173,12 +1199,13 @@ fn allocate_missing_qubits(
             continue;
         }
 
-        let physical = available_physical.get(available_index).copied().ok_or(
-            TranspilerError::InsufficientPhysicalQubits {
+        let physical = available_physical
+            .get(available_index)
+            .copied()
+            .ok_or_else(|| TranspilerError::InsufficientPhysicalQubits {
                 required: logical_qubits.len(),
                 available: topology.qubit_count(),
-            },
-        )?;
+            })?;
 
         mapping.insert(logical.clone(), physical, topology)?;
 
@@ -1189,95 +1216,60 @@ fn allocate_missing_qubits(
 }
 
 // =============================================================================
-// Quantum operation validation
+// Interactions
 // =============================================================================
 
-fn validate_quantum_gate(gate: &str, args: &[IrValue]) -> Result<(), TranspilerError> {
-    if gate.trim().is_empty() {
-        return Err(TranspilerError::InvalidQuantumInstruction(
-            "quantum gate name cannot be empty".to_string(),
-        ));
+/// Returns a name for an operation whose qubits must meet physically: a gate
+/// or a joint measurement. Barriers, delays, resets and the like span qubits
+/// without coupling them.
+fn interaction_name(operation: &Operation) -> Option<String> {
+    match operation.body() {
+        OperationBody::Gate(gate) => Some(gate.kind().as_str().to_string()),
+        OperationBody::Measurement(_) => Some("measure".to_string()),
+        _ => None,
     }
-
-    if args.is_empty() {
-        return Err(TranspilerError::InvalidQuantumInstruction(format!(
-            "gate '{gate}' has no operands"
-        )));
-    }
-
-    for arg in args {
-        match arg {
-            IrValue::Reg(register) if register.1 == IrType::Quantum => {}
-
-            IrValue::Reg(register) => {
-                return Err(TranspilerError::UnsupportedQuantumOperand(format!(
-                    "register '%{}' has type {:?}, not quantum",
-                    register.0, register.1
-                )));
-            }
-
-            other => {
-                return Err(TranspilerError::UnsupportedQuantumOperand(format!(
-                    "{other:?}"
-                )));
-            }
-        }
-    }
-
-    Ok(())
 }
 
-fn quantum_register_operands(args: &[IrValue]) -> Result<Vec<&str>, TranspilerError> {
-    let mut operands = Vec::with_capacity(args.len());
+fn physical_operands(
+    qubits: &[QubitId],
+    mapping: &QubitMapping,
+) -> Result<Vec<usize>, TranspilerError> {
+    qubits
+        .iter()
+        .map(|&qubit| {
+            let name = qubit_name(qubit);
 
-    for arg in args {
-        match arg {
-            IrValue::Reg(register) => {
-                operands.push(register.0.as_str());
-            }
-
-            other => {
-                return Err(TranspilerError::UnsupportedQuantumOperand(format!(
-                    "{other:?}"
-                )));
-            }
-        }
-    }
-
-    Ok(operands)
-}
-
-fn validate_distinct_operands(gate: &str, operands: &[&str]) -> Result<(), TranspilerError> {
-    let mut seen = HashSet::<&str>::with_capacity(operands.len());
-
-    for operand in operands {
-        if !seen.insert(*operand) {
-            return Err(TranspilerError::DuplicateQuantumOperand {
-                gate: gate.to_string(),
-                qubit: (*operand).to_string(),
-            });
-        }
-    }
-
-    Ok(())
+            mapping
+                .get(&name)
+                .ok_or(TranspilerError::UnknownLogicalQubit(name))
+        })
+        .collect()
 }
 
 // =============================================================================
 // Two-qubit routing
 // =============================================================================
 
-fn route_two_qubit_gate(
-    result: &IrRegister,
-    gate: &str,
-    args: &[IrValue],
+/// Moves `logical_a` along a shortest path until it is adjacent to
+/// `logical_b`, appending one SWAP per step. Returns the number of SWAPs.
+///
+/// For
+///
+/// ```text
+/// A@0 --- 1 --- 2 --- B@3
+/// ```
+///
+/// this emits `SWAP(0,1)` and `SWAP(1,2)`, leaving `A@2 --- B@3`. The last
+/// path vertex is never entered, so `B` is never displaced. Empty physical
+/// qubits on the path are fine: a SWAP with an empty site just moves `A`.
+fn bring_together(
     logical_a: &str,
     logical_b: &str,
     topology: &PhysicalTopology,
     mapping: &mut QubitMapping,
-    output: &mut Vec<IrInstruction>,
-    swap_count: &mut usize,
-    routed_gate_count: &mut usize,
-) -> Result<(), TranspilerError> {
+    output: &mut QuantumCircuit,
+    next_swap_id: &mut u64,
+) -> Result<usize, TranspilerError> {
     let physical_a = mapping
         .get(logical_a)
         .ok_or_else(|| TranspilerError::UnknownLogicalQubit(logical_a.to_string()))?;
@@ -1287,9 +1279,7 @@ fn route_two_qubit_gate(
         .ok_or_else(|| TranspilerError::UnknownLogicalQubit(logical_b.to_string()))?;
 
     if topology.is_adjacent(physical_a, physical_b) {
-        output.push(rewrite_quantum_gate(result, gate, args, mapping)?);
-
-        return Ok(());
+        return Ok(0);
     }
 
     let path = topology.shortest_path(physical_a, physical_b).ok_or(
@@ -1305,26 +1295,8 @@ fn route_two_qubit_gate(
         )));
     }
 
-    // Move the first logical operand along the path until it becomes adjacent
-    // to the second operand.
-    //
-    // For:
-    //
-    //     A@0 --- 1 --- 2 --- B@3
-    //
-    // the generated semantic movement is:
-    //
-    //     SWAP(0,1)
-    //     SWAP(1,2)
-    //
-    // after which:
-    //
-    //     A@2 --- B@3
-    //
-    // The final gate is then emitted using the updated physical mapping.
-    //
-    // We intentionally stop before the final path vertex so that B is never
-    // unnecessarily displaced.
+    let mut swaps = 0usize;
+
     for window in path.windows(2).take(path.len().saturating_sub(2)) {
         let from = window[0];
         let to = window[1];
@@ -1333,16 +1305,13 @@ fn route_two_qubit_gate(
             return Err(TranspilerError::InvalidSwap { a: from, b: to });
         }
 
-        output.push(make_swap_instruction(from, to, mapping)?);
+        output
+            .append_operation(make_swap(from, to, next_swap_id)?)
+            .map_err(|error| TranspilerError::InternalInvariantViolation(error.to_string()))?;
 
         mapping.swap_physical(from, to, topology)?;
 
-        *swap_count =
-            swap_count
-                .checked_add(1)
-                .ok_or(TranspilerError::InternalInvariantViolation(
-                    "SWAP counter overflow".to_string(),
-                ))?;
+        swaps += 1;
     }
 
     let routed_a = mapping
@@ -1360,142 +1329,83 @@ fn route_two_qubit_gate(
         });
     }
 
-    output.push(rewrite_quantum_gate(result, gate, args, mapping)?);
-
-    *routed_gate_count =
-        routed_gate_count
-            .checked_add(1)
-            .ok_or(TranspilerError::InternalInvariantViolation(
-                "routed-gate counter overflow".to_string(),
-            ))?;
-
-    Ok(())
+    Ok(swaps)
 }
 
 // =============================================================================
-// Native multi-qubit operation handling
+// Circuit rewriting
 // =============================================================================
 
-fn route_multi_qubit_gate(
-    result: &IrRegister,
-    gate: &str,
-    args: &[IrValue],
-    logical_operands: &[&str],
+/// An empty circuit with the input's identity, version, classical bits,
+/// limits and metadata, over the topology's physical namespace.
+fn empty_physical_circuit(
+    circuit: &QuantumCircuit,
     topology: &PhysicalTopology,
-    mapping: &mut QubitMapping,
-    output: &mut Vec<IrInstruction>,
-) -> Result<(), TranspilerError> {
-    // Routing does not synthesize arbitrary multi-qubit gates.
-    //
-    // It is safe to preserve a multi-qubit operation only when every pair of
-    // physical operands is directly connected. This is a conservative
-    // native-only policy.
-    let physical_operands: Vec<usize> = logical_operands
-        .iter()
-        .map(|logical| {
-            mapping
-                .get(logical)
-                .ok_or_else(|| TranspilerError::UnknownLogicalQubit((*logical).to_string()))
-        })
-        .collect::<Result<_, _>>()?;
+) -> Result<QuantumCircuit, TranspilerError> {
+    let namespace = topology
+        .qubits()
+        .into_iter()
+        .max()
+        .map_or(0, |highest| highest.saturating_add(1));
 
-    for (index, &a) in physical_operands.iter().enumerate() {
-        for &b in physical_operands.iter().skip(index + 1) {
-            if !topology.is_adjacent(a, b) {
-                return Err(TranspilerError::UnsupportedMultiQubitOperation {
-                    gate: gate.to_string(),
-                    arity: logical_operands.len(),
-                });
-            }
-        }
-    }
+    let mut output = QuantumCircuit::try_new_versioned(
+        circuit.id(),
+        circuit.version(),
+        namespace,
+        circuit.num_classical_bits(),
+        *circuit.limits(),
+    )
+    .map_err(|error| TranspilerError::InvalidQuantumInstruction(error.to_string()))?;
 
-    output.push(rewrite_quantum_gate(result, gate, args, mapping)?);
+    output
+        .set_metadata(circuit.metadata().clone())
+        .map_err(|error| TranspilerError::InvalidQuantumInstruction(error.to_string()))?;
 
-    Ok(())
+    Ok(output)
 }
 
-// =============================================================================
-// IR rewriting
-// =============================================================================
-
-fn rewrite_quantum_gate(
-    result: &IrRegister,
-    gate: &str,
-    args: &[IrValue],
+/// Rewrites one operation onto the physical qubits its operands occupy.
+fn rewrite_operation(
+    operation: &Operation,
     mapping: &QubitMapping,
-) -> Result<IrInstruction, TranspilerError> {
-    let mut rewritten_args = Vec::with_capacity(args.len());
+) -> Result<Operation, TranspilerError> {
+    let qubits = operation.qubits();
+    let physical = physical_operands(&qubits, mapping)?;
 
-    for arg in args {
-        match arg {
-            IrValue::Reg(register) => {
-                let physical = mapping
-                    .get(&register.0)
-                    .ok_or_else(|| TranspilerError::UnknownLogicalQubit(register.0.clone()))?;
+    let lookup: HashMap<QubitId, QubitId> = qubits
+        .into_iter()
+        .zip(physical.into_iter().map(QubitId::new))
+        .collect();
 
-                rewritten_args.push(IrValue::Reg(physical_register(physical)));
-            }
-
-            other => {
-                return Err(TranspilerError::UnsupportedQuantumOperand(format!(
-                    "{other:?}"
-                )));
-            }
-        }
-    }
-
-    Ok(IrInstruction::QuantumGate(
-        result.clone(),
-        gate.to_string(),
-        rewritten_args,
-    ))
+    // Every operand was looked up above, so the fallback is never taken.
+    operation
+        .with_qubits_mapped(|qubit| lookup.get(&qubit).copied().unwrap_or(qubit))
+        .map_err(|error| TranspilerError::InvalidQuantumInstruction(error.to_string()))
 }
 
 // =============================================================================
 // SWAP generation
 // =============================================================================
 
-fn make_swap_instruction(
+/// A SWAP on two physical qubits, under the next unused operation identity.
+fn make_swap(
     physical_a: usize,
     physical_b: usize,
-    mapping: &QubitMapping,
-) -> Result<IrInstruction, TranspilerError> {
-    let logical_a = mapping
-        .logical_at(physical_a)
-        .ok_or(TranspilerError::RoutingFailed {
-            from: physical_a,
-            to: physical_b,
-        })?;
+    next_swap_id: &mut u64,
+) -> Result<Operation, TranspilerError> {
+    let id = OperationId::new(*next_swap_id);
 
-    let logical_b = mapping
-        .logical_at(physical_b)
-        .ok_or(TranspilerError::RoutingFailed {
-            from: physical_a,
-            to: physical_b,
-        })?;
+    *next_swap_id = next_swap_id.checked_add(1).ok_or_else(|| {
+        TranspilerError::InternalInvariantViolation(
+            "operation identity space is exhausted".to_string(),
+        )
+    })?;
 
-    let result = IrRegister::new(
-        format!("__zq_swap_{}_{}", physical_a, physical_b),
-        IrType::Quantum,
-    );
+    let gate = Gate::swap(QubitId::new(physical_a), QubitId::new(physical_b))
+        .map_err(|error| TranspilerError::InternalInvariantViolation(error.to_string()))?;
 
-    Ok(IrInstruction::QuantumGate(
-        result,
-        "SWAP".to_string(),
-        vec![
-            IrValue::Reg(physical_register(physical_a)),
-            IrValue::Reg(physical_register(physical_b)),
-        ],
-    ))
-}
-
-// =============================================================================
-// Physical register naming
-// =============================================================================
-
-fn physical_register(qubit: usize) -> IrRegister {
-    IrRegister::new(format!("__zq_physical_{qubit}"), IrType::Quantum)
+    Operation::gate(id, gate)
+        .map_err(|error| TranspilerError::InternalInvariantViolation(error.to_string()))
 }
 
 // =============================================================================
@@ -1522,23 +1432,77 @@ fn annotate_instruction_error(error: TranspilerError, operation_index: usize) ->
 mod tests {
     use super::*;
 
-    fn quantum_register(name: &str) -> IrValue {
-        IrValue::Reg(IrRegister::new(name, IrType::Quantum))
+    use crate::quantum::ir::{CircuitId, ClassicalBitId, GateKind, Measurement};
+
+    fn q(index: usize) -> QubitId {
+        QubitId::new(index)
     }
 
-    fn quantum_function(instructions: Vec<IrInstruction>) -> IrFunction {
-        let mut function = IrFunction::new("quantum_test", vec![], IrType::Void);
+    /// A circuit over `qubits` logical qubits and two classical bits, with
+    /// the given gates appended in order.
+    fn circuit(qubits: usize, gates: Vec<Gate>) -> QuantumCircuit {
+        let mut circuit =
+            QuantumCircuit::new(CircuitId::new(7), qubits, 2).expect("circuit must build");
 
-        function.body = instructions;
-        function
+        for gate in gates {
+            circuit.append_gate(gate).expect("gate must append");
+        }
+
+        circuit
     }
 
-    fn cnot(result: &str, a: &str, b: &str) -> IrInstruction {
-        IrInstruction::QuantumGate(
-            IrRegister::new(result, IrType::Quantum),
-            "CNOT".to_string(),
-            vec![quantum_register(a), quantum_register(b)],
-        )
+    /// Places logical `qN` on physical `N`.
+    fn identity_layout(count: usize) -> Vec<(String, usize)> {
+        (0..count)
+            .map(|index| (format!("q{index}"), index))
+            .collect()
+    }
+
+    #[test]
+    fn first_use_placement_puts_gate_operands_side_by_side() {
+        let topology = PhysicalTopology::line(3).expect("topology");
+
+        // q0 is used first, then q2, so they take physical 0 and 1.
+        let mut circuit = circuit(3, vec![cnot(0, 2), h(1)]);
+
+        let mut transpiler = QuantumTranspiler::new(topology);
+
+        transpiler.transpile(&mut circuit).expect("transpilation");
+
+        assert_eq!(transpiler.swap_count, 0);
+
+        assert_eq!(transpiler.physical_qubit("q2"), Some(1));
+    }
+
+    fn cnot(a: usize, b: usize) -> Gate {
+        Gate::cx(q(a), q(b)).expect("CX must build")
+    }
+
+    fn h(a: usize) -> Gate {
+        Gate::h(q(a)).expect("H must build")
+    }
+
+    /// Gate kinds and physical operands, in order.
+    fn shape(circuit: &QuantumCircuit) -> Vec<(String, Vec<usize>)> {
+        circuit
+            .operations()
+            .map(|operation| {
+                let name = match operation.body() {
+                    OperationBody::Gate(gate) => gate.kind().as_str().to_string(),
+                    OperationBody::Measurement(_) => "measure".to_string(),
+                    other => format!("{:?}", other.class()),
+                };
+
+                (
+                    name,
+                    operation
+                        .qubits()
+                        .iter()
+                        .map(|qubit| qubit.index())
+                        .collect(),
+                )
+            })
+            .collect()
     }
 
     #[test]
@@ -1625,22 +1589,11 @@ mod tests {
     fn rejects_insufficient_physical_qubits() {
         let topology = PhysicalTopology::line(1).expect("topology");
 
-        let mut function = quantum_function(vec![
-            IrInstruction::QuantumGate(
-                IrRegister::new("r0", IrType::Quantum),
-                "H".to_string(),
-                vec![quantum_register("q0")],
-            ),
-            IrInstruction::QuantumGate(
-                IrRegister::new("r1", IrType::Quantum),
-                "H".to_string(),
-                vec![quantum_register("q1")],
-            ),
-        ]);
+        let mut circuit = circuit(2, vec![h(0), h(1)]);
 
         let mut transpiler = QuantumTranspiler::new(topology);
 
-        let result = transpiler.transpile(&mut function);
+        let result = transpiler.transpile(&mut circuit);
 
         assert!(matches!(
             result,
@@ -1652,57 +1605,64 @@ mod tests {
     fn adjacent_two_qubit_gate_requires_no_swap() {
         let topology = PhysicalTopology::line(2).expect("topology");
 
-        let mut function = quantum_function(vec![cnot("r0", "q0", "q1")]);
+        let mut circuit = circuit(2, vec![cnot(0, 1)]);
 
         let mut transpiler = QuantumTranspiler::new(topology);
 
-        transpiler.transpile(&mut function).expect("transpilation");
+        transpiler.transpile(&mut circuit).expect("transpilation");
 
         assert_eq!(transpiler.swap_count, 0);
 
         assert_eq!(transpiler.routed_gate_count, 0);
 
-        assert_eq!(function.body.len(), 1);
+        assert_eq!(shape(&circuit), vec![("cx".to_string(), vec![0, 1])]);
     }
 
     #[test]
     fn non_adjacent_two_qubit_gate_gets_minimal_line_swap() {
         let topology = PhysicalTopology::line(3).expect("topology");
 
-        let mut function = quantum_function(vec![cnot("r0", "q0", "q2")]);
+        // Three logical qubits laid out q0@0, q1@1, q2@2 on a line.
+        let mut circuit = circuit(3, vec![h(1), cnot(0, 2)]);
 
         let mut transpiler = QuantumTranspiler::new(topology);
 
-        transpiler.transpile(&mut function).expect("transpilation");
+        transpiler.set_mapping(identity_layout(3)).expect("mapping");
+
+        transpiler.transpile(&mut circuit).expect("transpilation");
 
         assert_eq!(transpiler.swap_count, 1);
 
         assert_eq!(transpiler.routed_gate_count, 1);
 
-        assert_eq!(function.body.len(), 2);
+        // q0 moves to 1 (q1 moves to 0), then the CX runs on 1 and 2.
+        assert_eq!(
+            shape(&circuit),
+            vec![
+                ("h".to_string(), vec![1]),
+                ("swap".to_string(), vec![0, 1]),
+                ("cx".to_string(), vec![1, 2]),
+            ]
+        );
 
-        assert!(matches!(
-            &function.body[0],
-            IrInstruction::QuantumGate(
-                _,
-                gate,
-                args
-            ) if gate == "SWAP"
-                && args.len() == 2
-        ));
+        circuit.validate().expect("routed circuit must be valid");
     }
 
     #[test]
     fn mapping_is_updated_after_swap() {
         let topology = PhysicalTopology::line(3).expect("topology");
 
-        let mut function = quantum_function(vec![cnot("r0", "q0", "q2")]);
+        let mut circuit = circuit(3, vec![h(1), cnot(0, 2)]);
 
         let mut transpiler = QuantumTranspiler::new(topology);
 
-        transpiler.transpile(&mut function).expect("transpilation");
+        transpiler.set_mapping(identity_layout(3)).expect("mapping");
+
+        transpiler.transpile(&mut circuit).expect("transpilation");
 
         assert_eq!(transpiler.physical_qubit("q0"), Some(1));
+
+        assert_eq!(transpiler.physical_qubit("q1"), Some(0));
 
         assert_eq!(transpiler.physical_qubit("q2"), Some(2));
     }
@@ -1742,14 +1702,10 @@ mod tests {
 
         transpiler.mapping.insert("q0".to_string(), 99);
 
-        let mut function = quantum_function(vec![IrInstruction::QuantumGate(
-            IrRegister::new("r0", IrType::Quantum),
-            "H".to_string(),
-            vec![quantum_register("q0")],
-        )]);
+        let mut circuit = circuit(1, vec![h(0)]);
 
         assert!(matches!(
-            transpiler.transpile(&mut function),
+            transpiler.transpile(&mut circuit),
             Err(TranspilerError::PhysicalQubitOutOfRange(99))
         ));
     }
@@ -1764,38 +1720,38 @@ mod tests {
 
         transpiler.mapping.insert("q1".to_string(), 0);
 
-        let mut function = quantum_function(vec![cnot("r0", "q0", "q1")]);
+        let mut circuit = circuit(2, vec![cnot(0, 1)]);
 
         assert!(matches!(
-            transpiler.transpile(&mut function),
+            transpiler.transpile(&mut circuit),
             Err(TranspilerError::InvalidMapping(_))
         ));
     }
 
     #[test]
     fn failed_transpilation_is_transactional() {
-        let topology = PhysicalTopology::line(2).expect("topology");
+        // On a three-qubit line, q0 and q2 never meet, so the Toffoli is not
+        // native and the pass must fail after the CX was already routed.
+        let topology = PhysicalTopology::line(3).expect("topology");
 
-        let mut function = quantum_function(vec![
-            cnot("r0", "q0", "q1"),
-            IrInstruction::QuantumGate(
-                IrRegister::new("r1", IrType::Quantum),
-                "TOFFOLI".to_string(),
-                vec![
-                    quantum_register("q0"),
-                    quantum_register("q1"),
-                    quantum_register("q2"),
-                ],
-            ),
-        ]);
+        let mut circuit = circuit(
+            3,
+            vec![
+                cnot(0, 1),
+                Gate::ccx(q(0), q(1), q(2)).expect("CCX must build"),
+            ],
+        );
 
-        let original_body = function.body.clone();
+        let original = circuit.clone();
 
         let mut transpiler = QuantumTranspiler::new(topology);
 
-        assert!(transpiler.transpile(&mut function).is_err());
+        assert!(matches!(
+            transpiler.transpile(&mut circuit),
+            Err(TranspilerError::UnsupportedMultiQubitOperation { arity: 3, .. })
+        ));
 
-        assert_eq!(function.body, original_body);
+        assert_eq!(circuit, original);
 
         assert!(transpiler.mapping.is_empty());
 
@@ -1805,22 +1761,113 @@ mod tests {
     }
 
     #[test]
-    fn non_quantum_instructions_are_preserved() {
+    fn single_qubit_operations_are_moved_onto_physical_qubits() {
         let topology = PhysicalTopology::line(2).expect("topology");
-
-        let non_quantum = IrInstruction::QuantumGate(
-            IrRegister::new("r0", IrType::Quantum),
-            "H".to_string(),
-            vec![quantum_register("q0")],
-        );
-
-        let mut function = quantum_function(vec![non_quantum.clone()]);
 
         let mut transpiler = QuantumTranspiler::new(topology);
 
-        transpiler.transpile(&mut function).expect("transpilation");
+        transpiler
+            .set_mapping(vec![("q0".to_string(), 1)])
+            .expect("mapping");
 
-        assert_eq!(function.body.len(), 1);
+        let mut circuit = circuit(1, vec![h(0)]);
+
+        circuit
+            .append_measurement(Measurement::new(q(0), ClassicalBitId::new(1)))
+            .expect("measurement must append");
+
+        circuit.append_reset(q(0)).expect("reset must append");
+
+        transpiler.transpile(&mut circuit).expect("transpilation");
+
+        assert_eq!(circuit.num_qubits(), 2);
+
+        assert_eq!(circuit.num_classical_bits(), 2);
+
+        assert_eq!(
+            shape(&circuit),
+            vec![
+                ("h".to_string(), vec![1]),
+                ("measure".to_string(), vec![1]),
+                ("Reset".to_string(), vec![1]),
+            ]
+        );
+    }
+
+    #[test]
+    fn swaps_pass_through_unused_physical_qubits() {
+        // q0@0 and q1@3 on a four-qubit line; physical 1 and 2 are empty.
+        let topology = PhysicalTopology::line(4).expect("topology");
+
+        let mut transpiler = QuantumTranspiler::new(topology);
+
+        transpiler
+            .set_mapping(vec![("q0".to_string(), 0), ("q1".to_string(), 3)])
+            .expect("mapping");
+
+        let mut circuit = circuit(2, vec![cnot(0, 1)]);
+
+        transpiler.transpile(&mut circuit).expect("transpilation");
+
+        assert_eq!(transpiler.swap_count, 2);
+
+        assert_eq!(transpiler.physical_qubit("q0"), Some(2));
+
+        assert_eq!(
+            shape(&circuit),
+            vec![
+                ("swap".to_string(), vec![0, 1]),
+                ("swap".to_string(), vec![1, 2]),
+                ("cx".to_string(), vec![2, 3]),
+            ]
+        );
+    }
+
+    #[test]
+    fn inserted_swaps_never_reuse_an_operation_identity() {
+        let topology = PhysicalTopology::line(3).expect("topology");
+
+        let mut circuit = circuit(3, vec![cnot(0, 2), cnot(0, 2), h(1)]);
+
+        let mut transpiler = QuantumTranspiler::new(topology);
+
+        transpiler.transpile(&mut circuit).expect("transpilation");
+
+        assert!(circuit.has_unique_operation_ids());
+
+        circuit.validate().expect("routed circuit must be valid");
+
+        // The circuit can still allocate fresh identities afterwards.
+        circuit.append_gate(h(0)).expect("new gate must append");
+    }
+
+    #[test]
+    fn native_three_qubit_gate_is_kept_when_fully_connected() {
+        let mut adjacency = HashMap::new();
+
+        adjacency.insert(0, vec![1, 2]);
+        adjacency.insert(1, vec![0, 2]);
+        adjacency.insert(2, vec![0, 1]);
+
+        let topology = PhysicalTopology::new("triangle", adjacency).expect("topology");
+
+        let mut circuit = circuit(3, vec![Gate::ccx(q(0), q(1), q(2)).expect("CCX")]);
+
+        let mut transpiler = QuantumTranspiler::new(topology);
+
+        transpiler.transpile(&mut circuit).expect("transpilation");
+
+        assert_eq!(transpiler.swap_count, 0);
+
+        assert_eq!(
+            circuit
+                .first_operation()
+                .map(|operation| match operation.body() {
+                    OperationBody::Gate(gate) => gate.kind(),
+                    _ => GateKind::I,
+                }),
+            Some(GateKind::CCX)
+        );
     }
 
     #[test]

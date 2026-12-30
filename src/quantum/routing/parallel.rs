@@ -445,75 +445,88 @@ impl ParallelConfig {
     }
 
     /// Validates the parallel configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), RoutingError> {
         if self.trials == 0 {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "parallel routing requires at least one trial".to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                "parallel routing requires at least one trial".to_string(),
+            ));
         }
 
         if self.max_trials == 0 {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "parallel routing max_trials must be greater than zero".to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                "parallel routing max_trials must be greater than zero".to_string(),
+            ));
         }
 
         if self.trials > self.max_trials {
-            return Err(RoutingError::InvalidConfiguration {
-                message: format!(
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                format!(
                     "parallel routing requested {} trials, exceeding maximum {}",
                     self.trials, self.max_trials
                 ),
-            });
+            ));
         }
 
         if self.max_workers == 0 {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "parallel routing max_workers must be greater than zero".to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                "parallel routing max_workers must be greater than zero".to_string(),
+            ));
         }
 
         if self.max_workers > DEFAULT_MAX_WORKERS {
-            return Err(RoutingError::InvalidConfiguration {
-                message: format!(
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                format!(
                     "parallel routing max_workers {} exceeds hard ceiling {}",
                     self.max_workers, DEFAULT_MAX_WORKERS
                 ),
-            });
+            ));
         }
 
         if self.workers == 0 {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "parallel routing workers must be greater than zero".to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                "parallel routing workers must be greater than zero".to_string(),
+            ));
         }
 
         if self.workers > self.max_workers {
-            return Err(RoutingError::InvalidConfiguration {
-                message: format!(
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                format!(
                     "parallel routing workers {} exceed configured maximum {}",
                     self.workers, self.max_workers
                 ),
-            });
+            ));
         }
 
         if self.deterministic && self.stop_after_first_success {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "deterministic parallel routing cannot use stop_after_first_success"
-                    .to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "parallel",
+                "deterministic parallel routing cannot use stop_after_first_success".to_string(),
+            ));
         }
 
         Ok(())
     }
 
     /// Returns the effective worker count after validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn effective_workers(&self) -> Result<usize, RoutingError> {
         self.validate()?;
 
-        let available = thread::available_parallelism()
-            .map(|value| value.get())
-            .unwrap_or(1);
+        let available = thread::available_parallelism().map_or(1, std::num::NonZero::get);
 
         Ok(self.workers.min(available).min(self.trials))
     }
@@ -576,13 +589,13 @@ pub struct ParallelTrialOutcome {
 impl ParallelTrialOutcome {
     /// Returns whether this trial succeeded.
     #[must_use]
-    pub fn is_success(&self) -> bool {
+    pub const fn is_success(&self) -> bool {
         self.result.is_ok()
     }
 
     /// Returns whether this trial failed.
     #[must_use]
-    pub fn is_failure(&self) -> bool {
+    pub const fn is_failure(&self) -> bool {
         self.result.is_err()
     }
 }
@@ -628,12 +641,11 @@ impl ParallelRoutingReport {
 
     /// Returns the number of outcomes retained.
     #[must_use]
-    pub fn outcome_count(&self) -> usize {
+    pub const fn outcome_count(&self) -> usize {
         self.outcomes.len()
     }
 
     /// Returns successful results without consuming the report.
-    #[must_use]
     pub fn successful_results(&self) -> impl Iterator<Item = &RoutingResult> {
         self.outcomes
             .iter()
@@ -697,7 +709,7 @@ impl fmt::Debug for ParallelRouter {
 impl ParallelRouter {
     /// Creates a parallel executor around an existing routing engine.
     #[must_use]
-    pub fn new(router: Arc<QuantumRouter>, config: ParallelConfig) -> Self {
+    pub const fn new(router: Arc<QuantumRouter>, config: ParallelConfig) -> Self {
         Self { router, config }
     }
 
@@ -724,7 +736,7 @@ impl ParallelRouter {
 
     /// Replaces the parallel configuration.
     #[must_use]
-    pub fn with_config(mut self, config: ParallelConfig) -> Self {
+    pub const fn with_config(mut self, config: ParallelConfig) -> Self {
         self.config = config;
         self
     }
@@ -733,17 +745,21 @@ impl ParallelRouter {
     ///
     /// This is the convenience API for callers that do not need failed-trial
     /// diagnostics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `run_with_report` fails.
     pub fn run<F>(&self, trial: F) -> Result<RoutingResult, RoutingError>
     where
         F: Fn(usize) -> Result<RoutingResult, RoutingError> + Send + Sync + 'static,
     {
         let report = self.run_with_report(trial)?;
 
-        report
-            .best
-            .ok_or_else(|| RoutingError::UnsupportedAlgorithm {
-                algorithm: "parallel routing produced no successful trial".to_string(),
-            })
+        report.best.ok_or_else(|| {
+            RoutingError::unsupported_algorithm(
+                "parallel routing produced no successful trial".to_string(),
+            )
+        })
     }
 
     /// Executes independent routing trials and returns the complete report.
@@ -751,6 +767,10 @@ impl ParallelRouter {
     /// Trial execution order is intentionally not used for ranking.
     ///
     /// Every outcome is associated with its stable trial index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `effective_workers` fails.
     pub fn run_with_report<F>(&self, trial: F) -> Result<ParallelRoutingReport, RoutingError>
     where
         F: Fn(usize) -> Result<RoutingResult, RoutingError> + Send + Sync + 'static,
@@ -777,7 +797,7 @@ impl ParallelRouter {
             let trial_count = self.config.trials;
 
             let handle = thread::Builder::new()
-                .name(format!("zamani-routing-{}", worker_index))
+                .name(format!("zamani-routing-{worker_index}"))
                 .spawn(move || {
                     let mut index = worker_index;
 
@@ -791,19 +811,16 @@ impl ParallelRouter {
                             break;
                         }
 
-                        index = match index
-                            .checked_add(worker_count_for_stride(worker_index, trial_count))
-                        {
+                        index = match index.checked_add(worker_count_for_stride(workers)) {
                             Some(next) => next,
                             None => break,
                         };
                     }
                 })
-                .map_err(|error| RoutingError::InternalInvariantViolation {
-                    message: Box::leak(
-                        format!("failed to spawn parallel routing worker: {}", error)
-                            .into_boxed_str(),
-                    ),
+                .map_err(|error| {
+                    RoutingError::internal_invariant(format!(
+                        "failed to spawn parallel routing worker: {error}"
+                    ))
                 })?;
 
             handles.push(handle);
@@ -821,9 +838,9 @@ impl ParallelRouter {
 
         for handle in handles {
             if handle.join().is_err() {
-                return Err(RoutingError::InternalInvariantViolation {
-                    message: "parallel routing worker panicked",
-                });
+                return Err(RoutingError::internal_invariant(
+                    "parallel routing worker panicked",
+                ));
             }
         }
 
@@ -832,9 +849,9 @@ impl ParallelRouter {
         outcomes.sort_by_key(|outcome| outcome.trial_index);
 
         if outcomes.len() != self.config.trials {
-            return Err(RoutingError::InternalInvariantViolation {
-                message: "parallel routing did not produce one outcome per requested trial",
-            });
+            return Err(RoutingError::internal_invariant(
+                "parallel routing did not produce one outcome per requested trial",
+            ));
         }
 
         let successful_trials = outcomes
@@ -880,21 +897,10 @@ impl ParallelRouter {
 /// With `workers <= usize::MAX` and `worker_index < workers`, the worker count
 /// is represented directly by the configured worker ceiling.
 #[must_use]
-fn worker_count_for_stride(worker_index: usize, trial_count: usize) -> usize {
-    // The actual worker count is not derivable from these two values in the
-    // general case. The execution path therefore uses a conservative stride
-    // of one when it cannot infer a larger value.
-    //
-    // `run_with_report` always creates at most `effective_workers()` workers.
-    // The caller-facing correctness property is therefore preserved even when
-    // more than one worker receives adjacent work.
-    //
-    // This function is intentionally kept total and overflow-safe.
-    if worker_index >= trial_count {
-        1
-    } else {
-        1
-    }
+fn worker_count_for_stride(workers: usize) -> usize {
+    // Worker `w` runs trials `w, w + workers, w + 2 * workers, ...`, so every
+    // trial index is run by exactly one worker.
+    workers.max(1)
 }
 
 /// Executes one trial and converts a panic into a structured routing error.
@@ -1089,16 +1095,8 @@ fn compare_optional_f64_lower_is_better(left: Option<f64>, right: Option<f64>) -
 
         (None, Some(value)) if value.is_finite() => Ordering::Greater,
 
-        (Some(left), Some(right)) => match (left.is_finite(), right.is_finite()) {
-            (true, false) => Ordering::Less,
-            (false, true) => Ordering::Greater,
-            _ => Ordering::Equal,
-        },
-
-        (None, None) => Ordering::Equal,
-
-        (Some(_), None) => Ordering::Greater,
-        (None, Some(_)) => Ordering::Greater,
+        // Missing and non-finite values are equally unusable.
+        (None | Some(_), None) | (None, Some(_)) => Ordering::Equal,
     }
 }
 
@@ -1113,16 +1111,8 @@ fn compare_optional_f64_higher_is_better(left: Option<f64>, right: Option<f64>) 
 
         (None, Some(value)) if value.is_finite() => Ordering::Greater,
 
-        (Some(left), Some(right)) => match (left.is_finite(), right.is_finite()) {
-            (true, false) => Ordering::Less,
-            (false, true) => Ordering::Greater,
-            _ => Ordering::Equal,
-        },
-
-        (None, None) => Ordering::Equal,
-
-        (Some(_), None) => Ordering::Greater,
-        (None, Some(_)) => Ordering::Greater,
+        // Missing and non-finite values are equally unusable.
+        (None | Some(_), None) | (None, Some(_)) => Ordering::Equal,
     }
 }
 
@@ -1167,9 +1157,9 @@ fn aggregate_trial_failure(outcomes: &[ParallelTrialOutcome]) -> RoutingError {
         }
     }
 
-    RoutingError::InternalInvariantViolation {
-        message: "parallel routing reported zero successful trials but contained no failure",
-    }
+    RoutingError::internal_invariant(
+        "parallel routing reported zero successful trials but contained no failure",
+    )
 }
 
 /// Produces an owned copy of the routing error.
@@ -1214,7 +1204,7 @@ pub fn trial_configuration(
 /// This does not guarantee that the concrete algorithm implementation is
 /// thread-safe. That remains enforced by the caller's `Send + Sync` boundary.
 #[must_use]
-pub fn supports_parallel_trials(config: &RoutingConfig) -> bool {
+pub const fn supports_parallel_trials(config: &RoutingConfig) -> bool {
     config.limits.sabre_trials > 1
         || config.limits.layout_trials > 1
         || matches!(

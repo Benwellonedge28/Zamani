@@ -1,4 +1,4 @@
-//! Zamani Quantum Routing — SABRE / LightSABRE Tests
+//! Zamani Quantum Routing — SABRE / `LightSABRE` Tests
 //!
 //! `src/quantum/routing/tests/sabre.rs`
 //!
@@ -87,7 +87,7 @@
 //!
 //! SABRE does NOT own:
 //!
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - compiler IR parsing;
 //! - gate decomposition;
 //! - basis translation;
@@ -169,6 +169,7 @@ use crate::quantum::routing::result::RoutingResult;
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
     GateIdentity, LogicalQubitId, PhysicalQubitId, QuantumOperation, RoutingMove, RoutingOperation,
+    RoutingWorkload,
 };
 
 // =============================================================================
@@ -216,19 +217,23 @@ fn three_qubit(gate: GateIdentity, first: usize, second: usize, third: usize) ->
 ///
 /// The values intentionally remain conservative enough for CI while still
 /// exercising the actual SABRE search rather than a trivial one-step path.
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn production_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
 
     config.algorithm = RoutingAlgorithm::Sabre;
     config.verify_output = true;
-    config.verification_level = VerificationLevel::Standard;
+    config.verification = VerificationLevel::Standard;
     config.deterministic = true;
-    config.lookahead_depth = 4;
-    config.candidate_limit = 64;
-    config.max_iterations = 10_000;
-    config.max_swaps = None;
-    config.sabre_iterations = 3;
-    config.sabre_trials = 4;
+    config.limits.lookahead_depth = 4;
+    config.limits.candidate_limit = 64;
+    config.limits.max_iterations = 10_000;
+    config.limits.max_swaps = None;
+    config.limits.sabre_iterations = 3;
+    config.limits.sabre_trials = 4;
 
     config
 }
@@ -237,7 +242,7 @@ fn production_config() -> RoutingConfig {
 fn strict_config() -> RoutingConfig {
     let mut config = production_config();
 
-    config.verification_level = VerificationLevel::Strict;
+    config.verification = VerificationLevel::Strict;
     config.verify_output = true;
     config.deterministic = true;
 
@@ -275,7 +280,7 @@ fn swap_count(result: &RoutingResult) -> usize {
 fn contains_only_legal_sabre_moves(result: &RoutingResult) -> bool {
     result.operations().iter().all(|operation| match operation {
         RoutingOperation::Move(RoutingMove::Swap { a, b }) => a != b,
-        RoutingOperation::Gate(_) => true,
+        RoutingOperation::Gate { .. } => true,
         _ => false,
     })
 }
@@ -288,7 +293,7 @@ fn gate_operations(result: &RoutingResult) -> Vec<&RoutingOperation> {
     result
         .operations()
         .iter()
-        .filter(|operation| matches!(operation, RoutingOperation::Gate(_)))
+        .filter(|operation| matches!(operation, RoutingOperation::Gate { .. }))
         .collect()
 }
 
@@ -440,13 +445,13 @@ fn empty_workload_is_a_valid_noop() {
     );
 
     assert_eq!(
-        result.initial_mapping(),
+        &result.initial_mapping(),
         &mapping,
         "initial mapping must be recorded exactly"
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "empty workload must not change mapping"
     );
@@ -484,7 +489,7 @@ fn adjacent_interaction_requires_no_swap() {
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "no movement means the mapping should remain unchanged"
     );
@@ -930,8 +935,7 @@ fn all_public_heuristics_preserve_gate_count() {
         assert_eq!(
             gate_operations(&result).len(),
             operations.len(),
-            "heuristic {:?} must preserve all logical gates",
-            heuristic
+            "heuristic {heuristic:?} must preserve all logical gates"
         );
 
         assert_common_result_invariants(&result);
@@ -956,7 +960,7 @@ fn route_with_heuristic_does_not_mutate_router() {
 
     let _ = router
         .route_with_heuristic(
-            &operations,
+            &RoutingWorkload::from_operations(&operations),
             &topology,
             &mapping,
             &config,
@@ -1154,7 +1158,7 @@ fn maximum_swap_limit_is_enforced() {
     let mapping = identity_mapping(8);
 
     let mut config = strict_config();
-    config.max_swaps = Some(0);
+    config.limits.max_swaps = Some(0);
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 7)];
 
@@ -1178,7 +1182,7 @@ fn iteration_limit_is_enforced() {
     let mapping = identity_mapping(8);
 
     let mut config = strict_config();
-    config.max_iterations = 1;
+    config.limits.max_iterations = 1;
 
     let operations = vec![
         two_qubit(GateIdentity::Cx, 0, 7),
@@ -1207,7 +1211,7 @@ fn zero_candidate_limit_is_rejected() {
     let mapping = identity_mapping(6);
 
     let mut config = strict_config();
-    config.candidate_limit = 0;
+    config.limits.candidate_limit = 0;
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 5)];
 
@@ -1228,7 +1232,7 @@ fn zero_lookahead_depth_is_rejected() {
     let mapping = identity_mapping(6);
 
     let mut config = strict_config();
-    config.lookahead_depth = 0;
+    config.limits.lookahead_depth = 0;
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 5)];
 
@@ -1252,7 +1256,7 @@ fn zero_sabre_trials_are_rejected() {
     let mapping = identity_mapping(6);
 
     let mut config = strict_config();
-    config.sabre_trials = 0;
+    config.limits.sabre_trials = 0;
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 5)];
 
@@ -1273,7 +1277,7 @@ fn zero_sabre_iterations_are_rejected() {
     let mapping = identity_mapping(6);
 
     let mut config = strict_config();
-    config.sabre_iterations = 0;
+    config.limits.sabre_iterations = 0;
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 5)];
 
@@ -1298,7 +1302,7 @@ fn three_qubit_operation_is_not_silently_routed() {
     let mapping = identity_mapping(5);
     let config = strict_config();
 
-    let operations = vec![three_qubit(GateIdentity::Toffoli, 0, 2, 4)];
+    let operations = vec![three_qubit(GateIdentity::Ccx, 0, 2, 4)];
 
     let result = route(
         &SabreRouter::new(),
@@ -1320,7 +1324,7 @@ fn multi_qubit_boundary_does_not_emit_partial_swaps() {
     let mapping = identity_mapping(5);
     let config = strict_config();
 
-    let operations = vec![three_qubit(GateIdentity::Toffoli, 0, 2, 4)];
+    let operations = vec![three_qubit(GateIdentity::Ccx, 0, 2, 4)];
 
     let result = route(
         &SabreRouter::new(),
@@ -1458,8 +1462,7 @@ fn verification_is_not_disabled_by_heuristic_selection() {
 
         assert!(
             result.verification().is_success(),
-            "heuristic {:?} must integrate with verification",
-            heuristic
+            "heuristic {heuristic:?} must integrate with verification"
         );
     }
 }
@@ -1488,17 +1491,23 @@ fn result_contains_reproducibility_metadata() {
     )
     .expect("SABRE route must succeed");
 
-    let metadata = result
-        .reproducibility()
-        .expect("SABRE result must contain reproducibility metadata");
+    let metadata = result.reproducibility();
 
     assert!(
-        !metadata.algorithm_version().is_empty(),
+        !metadata
+            .algorithm_version
+            .as_deref()
+            .unwrap_or_default()
+            .is_empty(),
         "algorithm version must be recorded"
     );
 
     assert!(
-        !metadata.routing_version().is_empty(),
+        !metadata
+            .routing_version
+            .as_deref()
+            .unwrap_or_default()
+            .is_empty(),
         "routing version must be recorded"
     );
 }
@@ -1538,8 +1547,6 @@ fn repeated_seeded_runs_have_identical_reproducibility_metadata() {
 
 #[test]
 fn insufficient_physical_resources_are_rejected() {
-    let topology = line_topology(2);
-
     let mapping = QubitMapping::from_assignments([(q(0), p(0)), (q(1), p(1)), (q(2), p(0))]);
 
     assert!(
@@ -1679,7 +1686,7 @@ fn malformed_public_configuration_does_not_panic() {
     let mapping = identity_mapping(5);
 
     let mut config = strict_config();
-    config.candidate_limit = 0;
+    config.limits.candidate_limit = 0;
 
     let operations = vec![two_qubit(GateIdentity::Cx, 0, 4)];
 
@@ -1733,9 +1740,9 @@ fn sabre_routes_a_medium_workload_without_mapping_corruption() {
     let mapping = identity_mapping(32);
     let mut config = production_config();
 
-    config.sabre_trials = 2;
-    config.sabre_iterations = 2;
-    config.max_iterations = 100_000;
+    config.limits.sabre_trials = 2;
+    config.limits.sabre_iterations = 2;
+    config.limits.max_iterations = 100_000;
 
     let mut operations = Vec::new();
 
@@ -1778,9 +1785,9 @@ fn sabre_handles_many_repeated_interactions() {
     let mapping = identity_mapping(16);
     let mut config = production_config();
 
-    config.sabre_trials = 2;
-    config.sabre_iterations = 2;
-    config.max_iterations = 100_000;
+    config.limits.sabre_trials = 2;
+    config.limits.sabre_iterations = 2;
+    config.limits.max_iterations = 100_000;
 
     let mut operations = Vec::new();
 
@@ -1852,8 +1859,8 @@ fn algorithm_identity_is_sabre() {
     .expect("SABRE route must succeed");
 
     assert_eq!(
-        result.metrics().algorithm,
-        RoutingAlgorithm::Sabre,
+        result.algorithm(),
+        &RoutingAlgorithm::Sabre,
         "SABRE results must identify themselves as SABRE"
     );
 }
@@ -1936,8 +1943,7 @@ fn all_routing_outputs_have_a_valid_final_mapping() {
 
         assert!(
             result.final_mapping().validate().is_ok(),
-            "heuristic {:?} produced an invalid final mapping",
-            heuristic
+            "heuristic {heuristic:?} produced an invalid final mapping"
         );
     }
 }

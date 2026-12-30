@@ -300,7 +300,7 @@ impl PermutationEntry {
     /// Returns whether this entry is an identity mapping.
     #[must_use]
     pub const fn is_identity(self) -> bool {
-        self.source == self.destination
+        self.source.index() == self.destination.index()
     }
 
     /// Returns the inverse entry.
@@ -522,6 +522,10 @@ impl PhysicalPermutation {
     ///
     /// The set of explicit sources must equal the set of explicit
     /// destinations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the same physical source appears more than once; multiple sources target the same physical destination; the explicit source and destination domains are different.
     pub fn new<I>(entries: I) -> Result<Self, PermutationError>
     where
         I: IntoIterator<Item = PermutationEntry>,
@@ -580,6 +584,10 @@ impl PhysicalPermutation {
     }
 
     /// Creates a permutation from `(source, destination)` pairs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input is invalid.
     pub fn from_pairs<I>(pairs: I) -> Result<Self, PermutationError>
     where
         I: IntoIterator<Item = (PhysicalQubitId, PhysicalQubitId)>,
@@ -598,6 +606,10 @@ impl PhysicalPermutation {
     /// ```text
     /// source_index -> destination_index
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input is invalid.
     pub fn from_indices<I>(pairs: I) -> Result<Self, PermutationError>
     where
         I: IntoIterator<Item = (usize, usize)>,
@@ -621,6 +633,10 @@ impl PhysicalPermutation {
     /// The vector represents all positions from `0..image.len()`.
     ///
     /// The image must itself be a bijection over that range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation contains an invalid entry.
     pub fn from_image(image: &[usize]) -> Result<Self, PermutationError> {
         let mut entries = Vec::with_capacity(image.len());
 
@@ -644,6 +660,10 @@ impl PhysicalPermutation {
     /// Creates the transposition exchanging two physical locations.
     ///
     /// This is the mathematical permutation represented by one physical SWAP.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input violates this function's preconditions.
     pub fn transposition(a: PhysicalQubitId, b: PhysicalQubitId) -> Result<Self, PermutationError> {
         if a == b {
             return Ok(Self::identity());
@@ -669,6 +689,10 @@ impl PhysicalPermutation {
     /// ```
     ///
     /// A cycle with fewer than two elements is the identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input is invalid.
     pub fn from_cycle(cycle: &[PhysicalQubitId]) -> Result<Self, PermutationError> {
         if cycle.len() < 2 {
             return Ok(Self::identity());
@@ -693,13 +717,20 @@ impl PhysicalPermutation {
 
     /// Returns the number of explicitly moved physical locations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
+    }
+
+    /// Returns whether no location is moved; the same as
+    /// [`Self::is_identity`].
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.entries.is_empty()
     }
 
     /// Returns whether this permutation is the identity.
     #[must_use]
-    pub fn is_identity(&self) -> bool {
+    pub const fn is_identity(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -727,6 +758,10 @@ impl PhysicalPermutation {
     ///
     /// Locations not explicitly affected are fixed points.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn apply_to_physical(&self, physical: PhysicalQubitId) -> PhysicalQubitId {
         match self
             .entries
@@ -765,6 +800,10 @@ impl PhysicalPermutation {
     /// Validates the canonical invariants.
     ///
     /// This method is intentionally independent of topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation contains an invalid entry; multiple sources target the same physical destination; the explicit source and destination domains are different.
     pub fn validate(&self) -> Result<(), PermutationError> {
         let mut sources = Vec::with_capacity(self.entries.len());
         let mut destinations = Vec::with_capacity(self.entries.len());
@@ -889,6 +928,10 @@ impl PhysicalPermutation {
     /// p2 -> p1
     /// p1 -> p0
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when `validate` fails.
     pub fn compose(&self, other: &Self) -> Result<Self, PermutationError> {
         self.validate()?;
         other.validate()?;
@@ -920,6 +963,10 @@ impl PhysicalPermutation {
     /// Returns whether this permutation commutes with another permutation.
     ///
     /// This is useful for independent routing-region transformations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when `compose` fails.
     pub fn commutes_with(&self, other: &Self) -> Result<bool, PermutationError> {
         let lhs = self.compose(other)?;
         let rhs = other.compose(self)?;
@@ -1019,9 +1066,9 @@ impl PhysicalPermutation {
     /// the returned exchanges are:
     ///
     /// ```text
-    /// (p0, p3)
-    /// (p0, p2)
     /// (p0, p1)
+    /// (p0, p2)
+    /// (p0, p3)
     /// ```
     ///
     /// Applying them in that order produces:
@@ -1037,6 +1084,10 @@ impl PhysicalPermutation {
     /// pair is physically adjacent. `swap.rs`/the routing algorithm must
     /// validate or realize those exchanges on the target topology.
     #[must_use]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn to_swaps(&self) -> Vec<(PhysicalQubitId, PhysicalQubitId)> {
         let mut swaps = Vec::new();
 
@@ -1047,7 +1098,10 @@ impl PhysicalPermutation {
 
             let pivot = cycle[0];
 
-            for index in (1..cycle.len()).rev() {
+            // Exchange the pivot with each later cycle member in order: the
+            // first exchange puts the pivot's occupant in place, and each
+            // following one carries the displaced occupant one step on.
+            for index in 1..cycle.len() {
                 swaps.push((pivot, cycle[index]));
             }
         }
@@ -1093,6 +1147,10 @@ impl PhysicalPermutation {
     ///
     /// This is intentional: the permutation is a mathematical state movement
     /// and may later be lowered into topology-aware movement operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when `validate` or `apply_swaps` fails.
     pub fn apply_to_mapping(&self, mapping: &mut QubitMapping) -> Result<(), PermutationError> {
         self.validate()?;
 
@@ -1112,6 +1170,10 @@ impl PhysicalPermutation {
     /// limit.
     ///
     /// The mapping is unchanged if the limit is exceeded or application fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: A requested operation exceeded a caller-supplied bound; or when `validate` or `apply_swaps` fails.
     pub fn apply_to_mapping_with_limit(
         &self,
         mapping: &mut QubitMapping,
@@ -1144,6 +1206,10 @@ impl PhysicalPermutation {
     /// mutating the supplied mapping.
     ///
     /// This is useful for SABRE/lookahead candidate evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when `apply_to_mapping` fails.
     pub fn preview_mapping(
         &self,
         mapping: &QubitMapping,
@@ -1178,6 +1244,10 @@ impl PhysicalPermutation {
     /// p0 -> p1
     /// p1 -> p0
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation cannot be applied to the supplied mapping; or when `physical_of` fails.
     pub fn between(from: &QubitMapping, to: &QubitMapping) -> Result<Self, PermutationError> {
         let from_entries = from.logical_to_physical();
         let to_entries = to.logical_to_physical();
@@ -1213,6 +1283,10 @@ impl PhysicalPermutation {
     }
 
     /// Returns whether this permutation transforms one mapping into another.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when `apply_to_mapping` fails.
     pub fn transforms(
         &self,
         from: &QubitMapping,
@@ -1251,6 +1325,10 @@ impl Default for PhysicalPermutation {
 }
 
 impl fmt::Display for PhysicalPermutation {
+    #[allow(
+        clippy::into_iter_without_iter,
+        reason = "callers iterate through the explicit iter() accessor"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}", self.display_string())
     }
@@ -1259,6 +1337,13 @@ impl fmt::Display for PhysicalPermutation {
 // =============================================================================
 // Iterator support
 // =============================================================================
+
+impl PhysicalPermutation {
+    /// Iterates over the items in order.
+    pub fn iter(&self) -> std::slice::Iter<'_, PermutationEntry> {
+        self.entries.iter()
+    }
+}
 
 impl<'a> IntoIterator for &'a PhysicalPermutation {
     type Item = &'a PermutationEntry;
@@ -1478,7 +1563,8 @@ mod tests {
 
         let swaps = permutation.to_swaps();
 
-        assert_eq!(swaps, vec![(p(0), p(2)), (p(0), p(1))]);
+        // Applied in order, these move p0 -> p1, p1 -> p2 and p2 -> p0.
+        assert_eq!(swaps, vec![(p(0), p(1)), (p(0), p(2))]);
     }
 
     #[test]

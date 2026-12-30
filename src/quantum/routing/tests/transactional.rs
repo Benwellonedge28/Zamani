@@ -101,7 +101,7 @@
 //!
 //! This file does NOT test:
 //!
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - compiler parsing;
 //! - gate synthesis;
 //! - hardware-provider APIs;
@@ -170,7 +170,7 @@
 //! - undefined behavior;
 //! - timing;
 //! - thread scheduling;
-//! - HashMap iteration order.
+//! - `HashMap` iteration order.
 //!
 //! # Definition of done
 //!
@@ -613,7 +613,7 @@ fn failed_transaction_rolls_back_after_partial_swap_sequence() {
 fn transaction_propagates_the_original_operation_error() {
     let mut mapping = mapping_with_pairs(&[(0, 0)]);
 
-    let result = mapping.transaction(|mapping| mapping.assign(logical(0), physical(1)).map(|_| ()));
+    let result = mapping.transaction(|mapping| mapping.assign(logical(0), physical(1)));
 
     assert_eq!(
         result,
@@ -630,13 +630,15 @@ fn transaction_propagates_the_original_operation_error() {
 fn transaction_does_not_replace_operation_error_with_rollback_error() {
     let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1)]);
 
-    let result =
-        mapping.transaction(|mapping| mapping.assign(logical(0), physical(99)).map(|_| ()));
+    let result = mapping.transaction(|mapping| mapping.assign(logical(0), physical(99)));
 
     match result {
-        Err(MappingError::LogicalAlreadyMapped { logical, physical }) => {
-            assert_eq!(logical, logical(0));
-            assert_eq!(physical, physical(0));
+        Err(MappingError::LogicalAlreadyMapped {
+            logical: mapped_logical,
+            physical: mapped_physical,
+        }) => {
+            assert_eq!(mapped_logical, logical(0));
+            assert_eq!(mapped_physical, physical(0));
         }
 
         other => {
@@ -989,7 +991,7 @@ fn transaction_on_empty_mapping_rolls_back_to_empty_state() {
 fn repeated_successful_transactions_preserve_invariants() {
     let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
-    for _ in 0..100 {
+    for _ in 0..99 {
         mapping
             .transaction(|mapping| {
                 mapping.swap_physical(physical(0), physical(1))?;
@@ -1003,8 +1005,9 @@ fn repeated_successful_transactions_preserve_invariants() {
         assert_valid(&mapping);
     }
 
-    // 100 applications of the same three-cycle returns to the original
-    // permutation because the permutation has order 3.
+    // 99 applications of the same three-cycle return to the original
+    // permutation because the permutation has order 3 and 99 is a multiple
+    // of 3.
     assert_exact_mapping(&mapping, &[(0, 0), (1, 1), (2, 2)]);
 }
 

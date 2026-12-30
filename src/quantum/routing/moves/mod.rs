@@ -391,7 +391,6 @@ pub mod swap;
 ///
 /// Bridge operations are capability-dependent. The implementation must never
 /// assume that a bridge is universally supported by quantum hardware.
-#[cfg(feature = "full")]
 pub mod bridge;
 
 /// Logical-state permutation produced by one or more movement operations.
@@ -401,7 +400,6 @@ pub mod bridge;
 pub mod permutation;
 
 /// Production-grade movement execution layer for the quantum routing subsystem.
-#[cfg(feature = "full")]
 pub mod router;
 
 // =============================================================================
@@ -433,8 +431,10 @@ pub use bridge::BridgeMove;
 /// ```text
 /// crate::quantum::routing::moves::QubitPermutation
 /// ```
-#[cfg(feature = "full")]
-pub use permutation::QubitPermutation;
+pub use permutation::PhysicalPermutation as QubitPermutation;
+
+/// Canonical name of the physical permutation type.
+pub use permutation::PhysicalPermutation;
 
 // =============================================================================
 // Movement namespace
@@ -559,13 +559,13 @@ impl MoveSequence {
 
     /// Returns the number of movement records.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.moves.len()
     }
 
     /// Returns whether the sequence is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.moves.is_empty()
     }
 
@@ -620,8 +620,19 @@ impl IntoIterator for MoveSequence {
     type Item = MoveKind;
     type IntoIter = std::vec::IntoIter<MoveKind>;
 
+    #[allow(
+        clippy::into_iter_without_iter,
+        reason = "callers iterate through the explicit iter() accessor"
+    )]
     fn into_iter(self) -> Self::IntoIter {
         self.moves.into_iter()
+    }
+}
+
+impl MoveSequence {
+    /// Iterates over the items in order.
+    pub fn iter(&self) -> std::slice::Iter<'_, MoveKind> {
+        self.moves.iter()
     }
 }
 
@@ -651,6 +662,10 @@ pub trait MovementValidator {
     type Error;
 
     /// Validates one routing movement against the target hardware/topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when validation finds a violated invariant.
     fn validate_move<M: RoutingMove>(&self, movement: &M) -> Result<(), Self::Error>;
 }
 
@@ -672,6 +687,10 @@ pub trait MovementTransition {
     /// Applies one routing movement to the mapping.
     ///
     /// Implementations must preserve the mapping bijection invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the change cannot be applied.
     fn apply_move<M: RoutingMove>(&mut self, movement: &M) -> Result<(), Self::Error>;
 }
 
@@ -742,7 +761,15 @@ impl MoveDescriptor {
 ///
 /// It validates only generic movement metadata that can be checked without a
 /// target device.
-pub fn validate_descriptor(descriptor: MoveDescriptor) -> Result<(), MoveValidationError> {
+///
+/// # Errors
+///
+/// Returns a [`MoveValidationError`] in these cases: A movement cannot have zero physical operands; the movement has an invalid number of physical operands.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+pub const fn validate_descriptor(descriptor: MoveDescriptor) -> Result<(), MoveValidationError> {
     if descriptor.arity == 0 {
         return Err(MoveValidationError::ZeroArity {
             kind: descriptor.kind,

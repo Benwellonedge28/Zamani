@@ -278,6 +278,7 @@ use crate::quantum::routing::algorithms::sabre::{
 use crate::quantum::routing::config::{RoutingAlgorithm, RoutingConfig, VerificationLevel};
 
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::{PathError, RoutingErrorKind, TopologyError};
 
 use crate::quantum::routing::mapping::QubitMapping;
 
@@ -332,21 +333,25 @@ fn three_qubit(gate: GateIdentity, first: usize, second: usize, third: usize) ->
 ///
 /// The configuration deliberately uses deterministic execution and strict
 /// verification so CI exercises the strongest normal routing contract.
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn production_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
 
     config.algorithm = RoutingAlgorithm::Sabre;
     config.verify_output = true;
-    config.verification_level = VerificationLevel::Strict;
+    config.verification = VerificationLevel::Strict;
     config.deterministic = true;
 
-    config.lookahead_depth = 4;
-    config.candidate_limit = 64;
-    config.max_iterations = 10_000;
-    config.max_swaps = None;
+    config.limits.lookahead_depth = 4;
+    config.limits.candidate_limit = 64;
+    config.limits.max_iterations = 10_000;
+    config.limits.max_swaps = None;
 
-    config.sabre_iterations = 3;
-    config.sabre_trials = 4;
+    config.limits.sabre_iterations = 3;
+    config.limits.sabre_trials = 4;
 
     config
 }
@@ -357,11 +362,11 @@ fn production_config() -> RoutingConfig {
 fn ci_config() -> RoutingConfig {
     let mut config = production_config();
 
-    config.lookahead_depth = 3;
-    config.candidate_limit = 32;
-    config.max_iterations = 2_000;
-    config.sabre_iterations = 2;
-    config.sabre_trials = 2;
+    config.limits.lookahead_depth = 3;
+    config.limits.candidate_limit = 32;
+    config.limits.max_iterations = 2_000;
+    config.limits.sabre_iterations = 2;
+    config.limits.sabre_trials = 2;
 
     config
 }
@@ -370,7 +375,7 @@ fn ci_config() -> RoutingConfig {
 fn bounded_config(max_swaps: usize) -> RoutingConfig {
     let mut config = ci_config();
 
-    config.max_swaps = Some(max_swaps);
+    config.limits.max_swaps = Some(max_swaps);
 
     config
 }
@@ -426,7 +431,7 @@ fn gate_operations(result: &RoutingResult) -> Vec<&RoutingOperation> {
     result
         .operations()
         .iter()
-        .filter(|operation| matches!(operation, RoutingOperation::Gate(_)))
+        .filter(|operation| matches!(operation, RoutingOperation::Gate { .. }))
         .collect()
 }
 
@@ -448,7 +453,7 @@ fn output_gate_identities(result: &RoutingResult) -> Vec<GateIdentity> {
     gate_operations(result)
         .iter()
         .filter_map(|operation| match operation {
-            RoutingOperation::Gate(gate) => Some(gate.gate().clone()),
+            RoutingOperation::Gate { gate, .. } => Some(gate.clone()),
 
             _ => None,
         })
@@ -557,8 +562,8 @@ fn stable_result_signature(
 ) {
     (
         result.operations().to_vec(),
-        result.initial_mapping().clone(),
-        result.final_mapping().clone(),
+        result.initial_mapping(),
+        result.final_mapping(),
         result.metrics().inserted_swaps,
         result.metrics().final_operations,
     )
@@ -601,12 +606,12 @@ fn complete_pipeline_routes_non_adjacent_interaction() {
     );
 
     assert_eq!(
-        result.initial_mapping(),
+        &result.initial_mapping(),
         &mapping,
         "result must retain the exact supplied initial mapping"
     );
 
-    assert_mapping_unchanged(&mapping, result.initial_mapping());
+    assert_mapping_unchanged(&mapping, &result.initial_mapping());
 }
 
 #[test]
@@ -643,7 +648,7 @@ fn complete_pipeline_handles_already_routable_circuit_without_movement() {
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "no movement should preserve the initial mapping"
     );
@@ -779,7 +784,7 @@ fn complete_pipeline_handles_single_qubit_operations_without_movement() {
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "single-qubit-only routing should preserve placement"
     );
@@ -812,7 +817,7 @@ fn routing_updates_final_mapping_without_corrupting_initial_mapping() {
     assert_mapping_unchanged(&original_mapping, &mapping);
 
     assert_eq!(
-        result.initial_mapping(),
+        &result.initial_mapping(),
         &original_mapping,
         "result must preserve the original mapping snapshot"
     );
@@ -823,7 +828,7 @@ fn routing_updates_final_mapping_without_corrupting_initial_mapping() {
         .expect("final mapping must remain valid");
 
     assert!(
-        result.final_mapping() != &original_mapping || swap_count(&result) == 0,
+        result.final_mapping() != original_mapping || swap_count(&result) == 0,
         "movement must be reflected in the final mapping"
     );
 }
@@ -1019,7 +1024,10 @@ fn deterministic_routing_preserves_seed_metadata() {
     .expect("seeded route must succeed");
 
     assert_eq!(
-        result.reproducibility().seed,
+        result
+            .reproducibility()
+            .seed
+            .map(super::types::RoutingSeed::value),
         Some(seed),
         "routing result must retain the supplied reproducibility seed"
     );
@@ -1047,7 +1055,7 @@ fn routing_result_contains_algorithm_identity() {
     .expect("route must succeed");
 
     assert_eq!(
-        result.algorithm(),
+        result.algorithm().name(),
         "sabre",
         "result must identify the selected routing algorithm"
     );
@@ -1108,7 +1116,7 @@ fn verification_result_is_consistent_with_requested_level() {
 
     let config = production_config();
 
-    assert_eq!(config.verification_level, VerificationLevel::Strict);
+    assert_eq!(config.verification, VerificationLevel::Strict);
 
     let result = route(
         &SabreRouter::new(),
@@ -1128,7 +1136,7 @@ fn verification_result_is_consistent_with_requested_level() {
 
 #[test]
 fn disconnected_topology_fails_without_producing_a_partial_result() {
-    let topology = Topology::from_edges("Disconnected", &[(0, 1), (2, 3)])
+    let topology = Topology::from_edges(4, [(p(0), p(1)), (p(2), p(3))])
         .expect("disconnected topology fixture must be constructible");
 
     let mapping = identity_mapping(4);
@@ -1147,10 +1155,14 @@ fn disconnected_topology_fails_without_producing_a_partial_result() {
     assert!(
         matches!(
             error,
-            RoutingError::Disconnected { .. }
-                | RoutingError::NoRoutingPath { .. }
-                | RoutingError::RoutingFailed { .. }
-                | RoutingError::InvalidInput { .. }
+            RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::Disconnected { .. })
+                    | RoutingErrorKind::Path(PathError::NoPath { .. }),
+                ..
+            } | RoutingError {
+                kind: RoutingErrorKind::InvalidInput { .. },
+                ..
+            }
         ),
         "failure must remain a structured routing error: {error:?}"
     );
@@ -1168,8 +1180,6 @@ fn disconnected_topology_fails_without_producing_a_partial_result() {
 
 #[test]
 fn insufficient_physical_resources_fail_explicitly() {
-    let topology = line_topology(2);
-
     let mapping = QubitMapping::from_assignments([(q(0), p(0)), (q(1), p(1)), (q(2), p(0))]);
 
     assert!(
@@ -1244,10 +1254,13 @@ fn unsupported_multi_qubit_operation_is_not_silently_decomposed() {
         assert!(
             matches!(
                 error,
-                RoutingError::UnsupportedMultiQubitOperation { .. }
-                    | RoutingError::UnsupportedArity { .. }
-                    | RoutingError::UnsupportedGate { .. }
-                    | RoutingError::InvalidInput { .. }
+                RoutingError {
+                    kind: RoutingErrorKind::Operation(_),
+                    ..
+                } | RoutingError {
+                    kind: RoutingErrorKind::InvalidInput { .. },
+                    ..
+                }
             ),
             "multi-qubit failure must identify the unsupported boundary: {error:?}"
         );
@@ -1375,7 +1388,7 @@ fn empty_workload_has_zero_routing_overhead() {
 
     assert_eq!(result.metrics().inserted_moves, 0);
 
-    assert_eq!(result.final_mapping(), &mapping);
+    assert_eq!(&result.final_mapping(), &mapping);
 }
 
 // =============================================================================
@@ -1400,9 +1413,9 @@ fn repeated_invocations_do_not_share_mutable_routing_state() {
     let second = route(&router, &second_operations, &topology, &mapping, &config)
         .expect("second route must succeed");
 
-    assert_eq!(first.initial_mapping(), &mapping);
+    assert_eq!(&first.initial_mapping(), &mapping);
 
-    assert_eq!(second.initial_mapping(), &mapping);
+    assert_eq!(&second.initial_mapping(), &mapping);
 
     assert_eq!(first_operations, vec![two_qubit(GateIdentity::Cx, 0, 4)]);
 
@@ -1525,12 +1538,7 @@ fn sabre_explicit_heuristics_remain_valid_in_end_to_end_pipeline() {
         let router = SabreRouter::with_heuristic(heuristic);
 
         let result = route(&router, &operations, &topology, &mapping, &ci_config()).unwrap_or_else(
-            |error| {
-                panic!(
-                    "SABRE heuristic {:?} failed integration routing: {error:?}",
-                    heuristic
-                )
-            },
+            |error| panic!("SABRE heuristic {heuristic:?} failed integration routing: {error:?}"),
         );
 
         assert_common_result_invariants(&result);
@@ -1576,7 +1584,7 @@ fn production_routing_contract_is_satisfied_end_to_end() {
 
     assert_eq!(
         mapping,
-        *result.initial_mapping(),
+        result.initial_mapping(),
         "initial mapping must be captured exactly"
     );
 
@@ -1629,13 +1637,19 @@ fn production_routing_contract_is_satisfied_end_to_end() {
 
     assert!(result.reproducibility().deterministic);
 
-    assert_eq!(result.reproducibility().seed, Some(0x5A4D_0001));
+    assert_eq!(
+        result
+            .reproducibility()
+            .seed
+            .map(super::types::RoutingSeed::value),
+        Some(0x5A4D_0001)
+    );
 
     // -------------------------------------------------------------------------
     // Stable algorithm identity
     // -------------------------------------------------------------------------
 
-    assert_eq!(result.algorithm(), "sabre");
+    assert_eq!(result.algorithm().name(), "sabre");
 
     assert!(!SABRE_ALGORITHM_VERSION.is_empty());
 

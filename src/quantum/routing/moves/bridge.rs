@@ -256,7 +256,7 @@ use crate::quantum::routing::types::{GateIdentity, PhysicalQubitId};
 //
 /// Hardware lowering must subsequently determine whether the requested gate is
 /// supported and how it should be synthesized.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BridgeMove {
     control: PhysicalQubitId,
     bridge: PhysicalQubitId,
@@ -281,6 +281,10 @@ impl BridgeMove {
     ///
     /// This separation allows routing algorithms to construct candidates before
     /// a topology-specific validation step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_distinct` fails.
     pub fn new(
         control: PhysicalQubitId,
         bridge: PhysicalQubitId,
@@ -290,12 +294,13 @@ impl BridgeMove {
         validate_distinct(control, bridge, target)?;
 
         if gate.is_non_unitary() {
-            return Err(RoutingError::InvalidMove {
-                message: format!(
+            return Err(RoutingError::invalid_movement(
+                "bridge",
+                format!(
                     "bridge operation cannot represent non-unitary gate `{}`",
                     gate.name()
                 ),
-            });
+            ));
         }
 
         Ok(Self {
@@ -309,21 +314,21 @@ impl BridgeMove {
     /// Returns the control physical qubit.
     #[inline]
     #[must_use]
-    pub const fn control(self) -> PhysicalQubitId {
+    pub const fn control(&self) -> PhysicalQubitId {
         self.control
     }
 
     /// Returns the intermediate bridge physical qubit.
     #[inline]
     #[must_use]
-    pub const fn bridge(self) -> PhysicalQubitId {
+    pub const fn bridge(&self) -> PhysicalQubitId {
         self.bridge
     }
 
     /// Returns the target physical qubit.
     #[inline]
     #[must_use]
-    pub const fn target(self) -> PhysicalQubitId {
+    pub const fn target(&self) -> PhysicalQubitId {
         self.target
     }
 
@@ -337,6 +342,10 @@ impl BridgeMove {
     /// Returns the gate's canonical routing-level name.
     #[inline]
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn gate_name(&self) -> &str {
         self.gate.name()
     }
@@ -350,7 +359,7 @@ impl BridgeMove {
     /// ```
     #[inline]
     #[must_use]
-    pub const fn vertices(self) -> (PhysicalQubitId, PhysicalQubitId, PhysicalQubitId) {
+    pub const fn vertices(&self) -> (PhysicalQubitId, PhysicalQubitId, PhysicalQubitId) {
         (self.control, self.bridge, self.target)
     }
 
@@ -373,7 +382,7 @@ impl BridgeMove {
     #[inline]
     #[must_use]
     pub const fn edges(
-        self,
+        &self,
     ) -> (
         (PhysicalQubitId, PhysicalQubitId),
         (PhysicalQubitId, PhysicalQubitId),
@@ -384,7 +393,7 @@ impl BridgeMove {
     /// Returns the physical endpoints of the logical interaction.
     #[inline]
     #[must_use]
-    pub const fn endpoints(self) -> (PhysicalQubitId, PhysicalQubitId) {
+    pub const fn endpoints(&self) -> (PhysicalQubitId, PhysicalQubitId) {
         (self.control, self.target)
     }
 
@@ -393,7 +402,7 @@ impl BridgeMove {
     /// A `BridgeMove` always has exactly one.
     #[inline]
     #[must_use]
-    pub const fn intermediate_count(self) -> usize {
+    pub const fn intermediate_count(&self) -> usize {
         1
     }
 
@@ -402,29 +411,31 @@ impl BridgeMove {
     /// A canonical bridge has exactly two topology edges.
     #[inline]
     #[must_use]
-    pub const fn path_length(self) -> usize {
+    pub const fn path_length(&self) -> usize {
         2
     }
 
     /// Returns the number of physical vertices in the bridge path.
     #[inline]
     #[must_use]
-    pub const fn vertex_count(self) -> usize {
+    pub const fn vertex_count(&self) -> usize {
         3
     }
 
     /// Returns whether the bridge has distinct endpoints.
     #[inline]
     #[must_use]
-    pub const fn has_distinct_endpoints(self) -> bool {
-        self.control != self.target
+    pub const fn has_distinct_endpoints(&self) -> bool {
+        self.control.index() != self.target.index()
     }
 
     /// Returns whether the bridge is structurally non-trivial.
     #[inline]
     #[must_use]
-    pub const fn is_non_trivial(self) -> bool {
-        self.control != self.bridge && self.bridge != self.target && self.control != self.target
+    pub const fn is_non_trivial(&self) -> bool {
+        self.control.index() != self.bridge.index()
+            && self.bridge.index() != self.target.index()
+            && self.control.index() != self.target.index()
     }
 
     // =========================================================================
@@ -443,39 +454,43 @@ impl BridgeMove {
     ///
     /// This method does NOT check whether the requested gate has a supported
     /// bridge decomposition. That belongs to hardware lowering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_distinct` fails.
     pub fn validate(&self, topology: &Topology) -> Result<(), RoutingError> {
         validate_distinct(self.control, self.bridge, self.target)?;
 
         if !topology.contains(self.control) {
-            return Err(RoutingError::InvalidPhysicalQubit {
-                qubit: self.control,
-            });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(
+                self.control,
+            )));
         }
 
         if !topology.contains(self.bridge) {
-            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.bridge });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(
+                self.bridge,
+            )));
         }
 
         if !topology.contains(self.target) {
-            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.target });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(
+                self.target,
+            )));
         }
 
         if !topology.is_adjacent(self.control, self.bridge) {
-            return Err(RoutingError::UnsupportedMove {
-                message: format!(
-                    "bridge requires physical adjacency between {} and {}",
-                    self.control, self.bridge
-                ),
-            });
+            return Err(RoutingError::unsupported_movement(format!(
+                "bridge requires physical adjacency between {} and {}",
+                self.control, self.bridge
+            )));
         }
 
         if !topology.is_adjacent(self.bridge, self.target) {
-            return Err(RoutingError::UnsupportedMove {
-                message: format!(
-                    "bridge requires physical adjacency between {} and {}",
-                    self.bridge, self.target
-                ),
-            });
+            return Err(RoutingError::unsupported_movement(format!(
+                "bridge requires physical adjacency between {} and {}",
+                self.bridge, self.target
+            )));
         }
 
         Ok(())
@@ -488,6 +503,10 @@ impl BridgeMove {
     /// ```text
     /// [control, bridge, target]
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validated_path(
         &self,
         topology: &Topology,
@@ -508,7 +527,7 @@ impl BridgeMove {
     /// This method intentionally recognizes the routing-level gate identity
     /// without asserting that the target hardware can synthesize it.
     #[must_use]
-    pub fn is_two_qubit_gate(&self) -> bool {
+    pub const fn is_two_qubit_gate(&self) -> bool {
         matches!(
             self.gate,
             GateIdentity::Cx
@@ -528,7 +547,7 @@ impl BridgeMove {
     /// Returns whether the operation is a custom gate.
     #[inline]
     #[must_use]
-    pub fn is_custom_gate(&self) -> bool {
+    pub const fn is_custom_gate(&self) -> bool {
         matches!(self.gate, GateIdentity::Custom(_))
     }
 
@@ -542,7 +561,7 @@ impl BridgeMove {
     ///
     /// This method does NOT guarantee hardware support.
     #[must_use]
-    pub fn is_bridge_candidate(&self) -> bool {
+    pub const fn is_bridge_candidate(&self) -> bool {
         matches!(
             self.gate,
             GateIdentity::Cx
@@ -580,8 +599,8 @@ impl BridgeMove {
     /// The bridge qubit is never reordered with the endpoints.
     #[inline]
     #[must_use]
-    pub const fn canonical(self) -> Self {
-        self
+    pub fn canonical(&self) -> Self {
+        self.clone()
     }
 
     /// Returns whether two bridge moves describe the same semantic operation.
@@ -589,7 +608,7 @@ impl BridgeMove {
     /// Endpoint order matters because the gate may be directional.
     #[inline]
     #[must_use]
-    pub fn equivalent(self, other: Self) -> bool {
+    pub fn equivalent(&self, other: &Self) -> bool {
         self == other
     }
 
@@ -602,12 +621,12 @@ impl BridgeMove {
     /// gates. Callers must use it only when the gate semantics permit endpoint
     /// reversal.
     #[must_use]
-    pub fn reversed(self) -> Self {
+    pub fn reversed(&self) -> Self {
         Self {
             control: self.target,
             bridge: self.bridge,
             target: self.control,
-            gate: self.gate,
+            gate: self.gate.clone(),
         }
     }
 
@@ -624,14 +643,14 @@ impl BridgeMove {
     /// that depends on hardware lowering.
     #[inline]
     #[must_use]
-    pub const fn operation_count(self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         1
     }
 
     /// Returns the number of topology edges traversed by the bridge path.
     #[inline]
     #[must_use]
-    pub const fn physical_distance(self) -> usize {
+    pub const fn physical_distance(&self) -> usize {
         2
     }
 
@@ -640,7 +659,7 @@ impl BridgeMove {
     /// Bridge operations do not.
     #[inline]
     #[must_use]
-    pub const fn changes_mapping(self) -> bool {
+    pub const fn changes_mapping(&self) -> bool {
         false
     }
 
@@ -649,7 +668,7 @@ impl BridgeMove {
     /// This is always true for a valid bridge.
     #[inline]
     #[must_use]
-    pub const fn consumes_intermediate(self) -> bool {
+    pub const fn consumes_intermediate(&self) -> bool {
         true
     }
 
@@ -727,6 +746,10 @@ pub struct BridgePath {
 
 impl BridgePath {
     /// Creates a bridge path after checking local vertex distinctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_distinct` fails.
     pub fn new(
         control: PhysicalQubitId,
         bridge: PhysicalQubitId,
@@ -742,6 +765,10 @@ impl BridgePath {
     }
 
     /// Creates and topology-validates a bridge path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validated(
         topology: &Topology,
         control: PhysicalQubitId,
@@ -791,37 +818,41 @@ impl BridgePath {
     }
 
     /// Validates this path against the physical topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(&self, topology: &Topology) -> Result<(), RoutingError> {
         if !topology.contains(self.control) {
-            return Err(RoutingError::InvalidPhysicalQubit {
-                qubit: self.control,
-            });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(
+                self.control,
+            )));
         }
 
         if !topology.contains(self.bridge) {
-            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.bridge });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(
+                self.bridge,
+            )));
         }
 
         if !topology.contains(self.target) {
-            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.target });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(
+                self.target,
+            )));
         }
 
         if !topology.is_adjacent(self.control, self.bridge) {
-            return Err(RoutingError::UnsupportedMove {
-                message: format!(
-                    "bridge path requires adjacency between {} and {}",
-                    self.control, self.bridge
-                ),
-            });
+            return Err(RoutingError::unsupported_movement(format!(
+                "bridge path requires adjacency between {} and {}",
+                self.control, self.bridge
+            )));
         }
 
         if !topology.is_adjacent(self.bridge, self.target) {
-            return Err(RoutingError::UnsupportedMove {
-                message: format!(
-                    "bridge path requires adjacency between {} and {}",
-                    self.bridge, self.target
-                ),
-            });
+            return Err(RoutingError::unsupported_movement(format!(
+                "bridge path requires adjacency between {} and {}",
+                self.bridge, self.target
+            )));
         }
 
         Ok(())
@@ -853,7 +884,9 @@ impl BridgePath {
     #[inline]
     #[must_use]
     pub const fn is_non_trivial(self) -> bool {
-        self.control != self.bridge && self.bridge != self.target && self.control != self.target
+        self.control.index() != self.bridge.index()
+            && self.bridge.index() != self.target.index()
+            && self.control.index() != self.target.index()
     }
 }
 
@@ -864,6 +897,10 @@ impl BridgePath {
 /// Constructs a bridge move after local validation.
 ///
 /// Topology validation must be performed by [`BridgeMove::validate`].
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn candidate(
     control: PhysicalQubitId,
     bridge: PhysicalQubitId,
@@ -875,6 +912,10 @@ pub fn candidate(
 
 /// Constructs a bridge move only when the physical topology contains the
 /// required two-edge path.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn candidate_if_valid(
     topology: &Topology,
     control: PhysicalQubitId,
@@ -910,30 +951,24 @@ fn validate_distinct(
     target: PhysicalQubitId,
 ) -> Result<(), RoutingError> {
     if control == bridge {
-        return Err(RoutingError::InvalidMove {
-            message: format!(
-                "bridge control {} and intermediate {} must be distinct",
-                control, bridge
-            ),
-        });
+        return Err(RoutingError::invalid_movement(
+            "bridge",
+            format!("bridge control {control} and intermediate {bridge} must be distinct"),
+        ));
     }
 
     if bridge == target {
-        return Err(RoutingError::InvalidMove {
-            message: format!(
-                "bridge intermediate {} and target {} must be distinct",
-                bridge, target
-            ),
-        });
+        return Err(RoutingError::invalid_movement(
+            "bridge",
+            format!("bridge intermediate {bridge} and target {target} must be distinct"),
+        ));
     }
 
     if control == target {
-        return Err(RoutingError::InvalidMove {
-            message: format!(
-                "bridge endpoints {} and {} must be distinct",
-                control, target
-            ),
-        });
+        return Err(RoutingError::invalid_movement(
+            "bridge",
+            format!("bridge endpoints {control} and {target} must be distinct"),
+        ));
     }
 
     Ok(())
@@ -1084,13 +1119,9 @@ mod tests {
 
     #[test]
     fn rejects_missing_second_edge() {
-        let topology = Topology::builder()
-            .add_qubit(PhysicalQubitId::new(0))
-            .add_qubit(PhysicalQubitId::new(1))
-            .add_qubit(PhysicalQubitId::new(2))
-            .add_undirected_edge(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
-            .build()
-            .expect("partial topology must be structurally valid");
+        let topology =
+            Topology::from_edges(3, [(PhysicalQubitId::new(0), PhysicalQubitId::new(1))])
+                .expect("partial topology must be structurally valid");
 
         let bridge = cx_bridge();
 
@@ -1121,10 +1152,10 @@ mod tests {
 
         assert_eq!(
             bridge.edges(),
-            [
+            (
                 (PhysicalQubitId::new(0), PhysicalQubitId::new(1),),
                 (PhysicalQubitId::new(1), PhysicalQubitId::new(2),),
-            ]
+            )
         );
     }
 
@@ -1228,7 +1259,7 @@ mod tests {
 
         let reverse = forward.reversed();
 
-        assert!(!forward.equivalent(reverse));
+        assert!(!forward.equivalent(&reverse));
     }
 
     #[test]
