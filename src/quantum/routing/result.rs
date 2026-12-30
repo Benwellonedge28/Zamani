@@ -425,7 +425,7 @@ impl Default for VerificationSummary {
 /// Floating-point values are optional because hardware calibration data may not
 /// be available. When present, they must be finite. Producers are responsible
 /// for validating this before constructing the final result.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct RoutingMetrics {
     // -------------------------------------------------------------------------
     // Circuit size
@@ -555,6 +555,46 @@ pub struct RoutingMetrics {
 
     /// Number of physical two-qubit interactions used in the final route.
     pub physical_two_qubit_operations: usize,
+}
+
+/// Two metric sets are equal when they describe the same routing. The
+/// wall-clock fields (`total_duration`, `layout_duration`,
+/// `routing_duration`, `verification_duration`) measure the compiler run,
+/// not the route, so identical deterministic runs still compare equal.
+impl PartialEq for RoutingMetrics {
+    fn eq(&self, other: &Self) -> bool {
+        self.logical_qubits == other.logical_qubits
+            && self.physical_qubits == other.physical_qubits
+            && self.original_operations == other.original_operations
+            && self.final_operations == other.final_operations
+            && self.original_single_qubit_operations == other.original_single_qubit_operations
+            && self.original_two_qubit_operations == other.original_two_qubit_operations
+            && self.original_multi_qubit_operations == other.original_multi_qubit_operations
+            && self.final_gate_operations == other.final_gate_operations
+            && self.routed_two_qubit_operations == other.routed_two_qubit_operations
+            && self.inserted_swaps == other.inserted_swaps
+            && self.inserted_bridges == other.inserted_bridges
+            && self.inserted_permutations == other.inserted_permutations
+            && self.inserted_moves == other.inserted_moves
+            && self.routing_overhead_operations == other.routing_overhead_operations
+            && self.original_depth == other.original_depth
+            && self.final_depth == other.final_depth
+            && self.routing_depth == other.routing_depth
+            && self.original_two_qubit_depth == other.original_two_qubit_depth
+            && self.final_two_qubit_depth == other.final_two_qubit_depth
+            && self.routing_two_qubit_depth == other.routing_two_qubit_depth
+            && self.routing_iterations == other.routing_iterations
+            && self.candidate_evaluations == other.candidate_evaluations
+            && self.candidate_rejections == other.candidate_rejections
+            && self.trials == other.trials
+            && self.layout_trials == other.layout_trials
+            && self.routing_trials == other.routing_trials
+            && self.estimated_execution_duration == other.estimated_execution_duration
+            && self.estimated_error == other.estimated_error
+            && self.estimated_fidelity == other.estimated_fidelity
+            && self.objective_value == other.objective_value
+            && self.physical_two_qubit_operations == other.physical_two_qubit_operations
+    }
 }
 
 impl RoutingMetrics {

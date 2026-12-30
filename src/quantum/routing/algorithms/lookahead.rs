@@ -704,7 +704,11 @@ impl LookaheadRouter {
             score: self.score_state(mapping, front, extended, input, distance_matrix)?,
         }];
 
-        let mut best = beam[0].clone();
+        // The best state that moves at least one qubit. The starting state is
+        // not a candidate: a SWAP that brings a pair one step closer gains
+        // exactly the one-SWAP penalty, so measured against doing nothing it
+        // would never be chosen, and the router would stall.
+        let mut best: Option<SearchState> = None;
 
         for level in 0..depth {
             if level >= remaining_iterations {
@@ -784,8 +788,10 @@ impl LookaheadRouter {
             beam = unique_states;
 
             if let Some(current_best) = beam.first() {
-                if search_state_order(current_best, &best) == Ordering::Less {
-                    best = current_best.clone();
+                if best.as_ref().is_none_or(|existing| {
+                    search_state_order(current_best, existing) == Ordering::Less
+                }) {
+                    best = Some(current_best.clone());
                 }
 
                 if front_is_executable(front, &current_best.mapping, input)? {
@@ -798,7 +804,7 @@ impl LookaheadRouter {
         // it is still useful only when it contains at least one move; the outer
         // router will verify progress on the next iteration. An empty result
         // means no legal movement was found.
-        Ok(best.swaps)
+        Ok(best.map(|state| state.swaps).unwrap_or_default())
     }
 
     // =========================================================================
@@ -1004,43 +1010,12 @@ fn generate_candidates_for_operations(
 
     let mut candidates = BTreeSet::new();
 
-    // Current routing topologies use stable integer physical identifiers.
-    // Iterate over the topology's physical index space and use `contains()` to
-    // remain safe when a topology has holes.
     let qubit_count = topology.qubit_count();
 
-    for a_index in 0..qubit_count {
-        let a = PhysicalQubitId::new(a_index);
-
-        if !topology.contains(a) {
-            continue;
-        }
-
-        if !physical_front.contains(&a) {
-            continue;
-        }
-
-        for b_index in a_index.saturating_add(1)..qubit_count {
-            let b = PhysicalQubitId::new(b_index);
-
-            if !topology.contains(b) {
-                continue;
-            }
-
-            if !physical_front.contains(&b) {
-                continue;
-            }
-
-            if topology.is_adjacent(a, b) {
-                candidates.insert((a, b));
-            }
-        }
-    }
-
-    // If neither endpoint of an interaction is directly connected to another
-    // front endpoint, a useful SWAP may still be required. Therefore include
-    // all topology edges incident to at least one front endpoint.
-    if candidates.is_empty() {
+    // Every topology edge touching a front-layer endpoint is a candidate, in
+    // either direction: moving a front qubit toward a lower-numbered
+    // neighbour is as useful as toward a higher one.
+    {
         for a_index in 0..qubit_count {
             let a = PhysicalQubitId::new(a_index);
 
