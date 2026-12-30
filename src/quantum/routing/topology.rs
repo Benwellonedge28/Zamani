@@ -572,6 +572,8 @@ impl PhysicalTopology {
             return Err(RoutingError::empty_topology());
         }
 
+        check_generated_size(count)?;
+
         let mut builder = TopologyBuilder::named("Linear");
 
         for index in 0..count {
@@ -607,6 +609,8 @@ impl PhysicalTopology {
             return Err(RoutingError::empty_topology());
         }
 
+        check_generated_size(qubit_count)?;
+
         let mut builder = TopologyBuilder::named("Custom");
 
         for index in 0..qubit_count {
@@ -628,6 +632,8 @@ impl PhysicalTopology {
         if count == 0 {
             return Err(RoutingError::empty_topology());
         }
+
+        check_generated_size(count)?;
 
         let mut builder = TopologyBuilder::named("Ring");
 
@@ -666,6 +672,16 @@ impl PhysicalTopology {
         if rows == 0 || columns == 0 {
             return Err(RoutingError::empty_topology());
         }
+
+        // Check the total before building anything, so an oversized request
+        // fails at once instead of allocating qubit by qubit.
+        let total = rows.checked_mul(columns).ok_or_else(|| {
+            RoutingError::invalid_topology(
+                "grid dimensions overflow physical-qubit identifier space".to_string(),
+            )
+        })?;
+
+        check_generated_size(total)?;
 
         let mut builder = TopologyBuilder::named("Grid");
 
@@ -1727,6 +1743,23 @@ impl fmt::Display for PhysicalTopology {
 // =============================================================================
 // Tests
 // =============================================================================
+
+/// Largest topology the generated constructors (`line`, `ring`, `grid`,
+/// `from_edges`) build: about a million physical qubits, far beyond any
+/// device, small enough that a mistaken size fails fast instead of
+/// exhausting memory.
+pub const MAX_GENERATED_TOPOLOGY_QUBITS: usize = 1 << 20;
+
+fn check_generated_size(count: usize) -> Result<(), RoutingError> {
+    if count > MAX_GENERATED_TOPOLOGY_QUBITS {
+        return Err(RoutingError::invalid_topology(format!(
+            "topology of {count} physical qubits exceeds the limit of \
+             {MAX_GENERATED_TOPOLOGY_QUBITS}"
+        )));
+    }
+
+    Ok(())
+}
 
 #[cfg(test)]
 mod tests {

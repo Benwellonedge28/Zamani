@@ -596,7 +596,14 @@ impl SabreRouter {
         let mut working_mapping = initial_mapping.clone();
         let mut best: Option<CandidateRoute> = None;
 
-        let iterations = config.limits.sabre_iterations.max(1);
+        // Bidirectional passes move the starting layout. That is only wanted
+        // when the caller asked for SABRE layout search; any other strategy
+        // keeps the caller's mapping, so one forward pass is the route.
+        let iterations = if refines_layout(config) {
+            config.limits.sabre_iterations.max(1)
+        } else {
+            1
+        };
 
         for iteration in 0..iterations {
             self.check_timeout(started, config)?;
@@ -727,41 +734,41 @@ impl SabreRouter {
                 ));
             }
 
-            let front = build_front_layer(workload, &completed);
-
-            if front.is_empty() {
-                return Err(RoutingError::algorithm_incompatible(
-                    self.name(),
-                    "unfinished workload has no dependency-ready front layer",
-                ));
-            }
-
             /*
-             * A single routing iteration may make several gates executable.
-             * This is important: inserting a SWAP should not be required when
-             * another independent front-layer interaction is already legal.
+             * Gates are emitted in program order, so the routed circuit keeps
+             * the caller's exact gate sequence. Every gate that is already
+             * executable in order is emitted before any SWAP is considered;
+             * SWAP search then targets the next pending gate, with the gates
+             * after it as lookahead.
              */
             let mut progress = false;
 
-            for &index in &front {
-                if completed[index] {
-                    continue;
-                }
-
+            while let Some(index) = completed.iter().position(|done| !*done) {
                 let interaction = &workload.interactions()[index];
 
-                if is_executable(interaction, topology, &mapping)? {
-                    operations.push(make_gate_operation(interaction, &mapping)?);
+                if !is_executable(interaction, topology, &mapping)? {
+                    break;
+                }
 
-                    completed[index] = true;
+                operations.push(make_gate_operation(interaction, &mapping)?);
+
+                completed[index] = true;
+
+                if interaction.arity() == 2 {
                     routed_two_qubit_operations =
                         routed_two_qubit_operations.checked_add(1).ok_or_else(|| {
                             RoutingError::internal_invariant("routed gate counter overflow")
                         })?;
-
-                    progress = true;
                 }
+
+                progress = true;
             }
+
+            let Some(next) = completed.iter().position(|done| !*done) else {
+                break;
+            };
+
+            let front = vec![next];
 
             if progress {
                 decay.relax();
@@ -1014,28 +1021,33 @@ impl SabreRouter {
                     operands,
                     logical_operands,
                 } => {
-                    if operands.len() != 2 || logical_operands.len() != 2 {
+                    if operands.is_empty()
+                        || operands.len() > MAX_ROUTING_ARITY
+                        || operands.len() != logical_operands.len()
+                    {
                         return Err(RoutingError::verification_failed(
-                            "SABRE produced a non-two-qubit gate",
+                            "SABRE produced a gate with an unsupported operand count",
                         ));
                     }
 
-                    if !topology.supports_gate(gate.name(), operands[0], operands[1]) {
+                    if operands.len() == 2
+                        && !topology.supports_gate(gate.name(), operands[0], operands[1])
+                    {
                         return Err(RoutingError::illegal_routed_operation(
                             gate.name(),
                             operands.iter().map(|q| q.index()).collect(),
                         ));
                     }
 
-                    let expected_a = mapping.physical_of(logical_operands[0]).ok_or_else(|| {
-                        RoutingError::unknown_logical_qubit(logical_operands[0].to_string())
-                    })?;
+                    let mut expected = Vec::with_capacity(logical_operands.len());
 
-                    let expected_b = mapping.physical_of(logical_operands[1]).ok_or_else(|| {
-                        RoutingError::unknown_logical_qubit(logical_operands[1].to_string())
-                    })?;
+                    for logical in logical_operands {
+                        expected.push(mapping.physical_of(*logical).ok_or_else(|| {
+                            RoutingError::unknown_logical_qubit(logical.to_string())
+                        })?);
+                    }
 
-                    if expected_a != operands[0] || expected_b != operands[1] {
+                    if expected != *operands {
                         return Err(RoutingError::verification_failed(format!(
                             "SABRE physical mapping mismatch for gate `{}`",
                             gate.name()
@@ -1064,7 +1076,7 @@ impl SabreRouter {
             }
         }
 
-        if consumed != workload.interactions() {
+        if !preserves_dependencies(&consumed, workload.interactions()) {
             return Err(RoutingError::verification_failed(
                 "SABRE changed logical interaction ordering or gate identity",
             ));
@@ -1093,7 +1105,7 @@ impl SabreRouter {
         total_duration: Duration,
         trial_count: usize,
     ) -> Result<RoutingResult, RoutingError> {
-        if route.initial_mapping != *original_mapping {
+        if !refines_layout(config) && route.initial_mapping != *original_mapping {
             return Err(RoutingError::internal_invariant(
                 "SABRE changed the caller's initial mapping",
             ));
@@ -1130,7 +1142,8 @@ impl SabreRouter {
         let result = RoutingResult::new(
             disposition,
             RoutingAlgorithm::Sabre,
-            LayoutStrategy::Sabre,
+            // Record the layout strategy actually used.
+            config.layout.clone(),
             config.objective.clone(),
             config.mode,
             route.initial_mapping.snapshot(),
@@ -1300,6 +1313,54 @@ fn build_extended_set(
     extended
 }
 
+/// Whether SABRE may replace the caller's starting layout with one found by
+/// its forward/backward layout search.
+fn refines_layout(config: &RoutingConfig) -> bool {
+    matches!(config.layout, LayoutStrategy::Sabre)
+}
+
+/// Returns whether `emitted` contains exactly the interactions of `program`,
+/// each once, in an order that keeps every logical qubit's operations in
+/// program order.
+///
+/// SABRE executes whichever front-layer gates are ready, so interactions on
+/// disjoint qubits may legitimately be emitted out of program order.
+fn preserves_dependencies(emitted: &[QubitInteraction], program: &[QubitInteraction]) -> bool {
+    if emitted.len() != program.len() {
+        return false;
+    }
+
+    let mut used = vec![false; program.len()];
+
+    for interaction in emitted {
+        let mut matched = None;
+
+        for (index, candidate) in program.iter().enumerate() {
+            if used[index] {
+                continue;
+            }
+
+            if candidate == interaction {
+                matched = Some(index);
+                break;
+            }
+
+            // An earlier unemitted interaction on a shared qubit must come
+            // first, so nothing later may match.
+            if interactions_conflict(candidate, interaction) {
+                break;
+            }
+        }
+
+        match matched {
+            Some(index) => used[index] = true,
+            None => return false,
+        }
+    }
+
+    true
+}
+
 fn interactions_conflict(a: &QubitInteraction, b: &QubitInteraction) -> bool {
     a.operands()
         .iter()
@@ -1327,6 +1388,10 @@ fn generate_candidates(
         let interaction = workload.interactions().get(index).ok_or_else(|| {
             RoutingError::internal_invariant("front-layer index outside workload")
         })?;
+
+        if interaction.arity() != 2 {
+            continue;
+        }
 
         for logical in interaction.operands() {
             let physical = mapping
@@ -1385,6 +1450,16 @@ fn is_executable(
     topology: &Topology,
     mapping: &QubitMapping,
 ) -> Result<bool, RoutingError> {
+    if interaction.arity() == 1 {
+        let operand = interaction.operands()[0];
+
+        mapping
+            .physical_of(operand)
+            .ok_or_else(|| RoutingError::unknown_logical_qubit(operand.to_string()))?;
+
+        return Ok(true);
+    }
+
     if interaction.arity() != 2 {
         return Err(RoutingError::unsupported_arity(
             interaction.gate().name(),
@@ -1409,7 +1484,7 @@ fn make_gate_operation(
     interaction: &QubitInteraction,
     mapping: &QubitMapping,
 ) -> Result<RoutingOperation, RoutingError> {
-    if interaction.arity() != 2 {
+    if interaction.arity() == 0 || interaction.arity() > MAX_ROUTING_ARITY {
         return Err(RoutingError::unsupported_arity(
             interaction.gate().name(),
             interaction.arity(),
@@ -1418,17 +1493,19 @@ fn make_gate_operation(
 
     let logical = interaction.operands();
 
-    let physical_a = mapping
-        .physical_of(logical[0])
-        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical[0].to_string()))?;
+    let mut operands = Vec::with_capacity(logical.len());
 
-    let physical_b = mapping
-        .physical_of(logical[1])
-        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical[1].to_string()))?;
+    for operand in logical {
+        operands.push(
+            mapping
+                .physical_of(*operand)
+                .ok_or_else(|| RoutingError::unknown_logical_qubit(operand.to_string()))?,
+        );
+    }
 
     Ok(RoutingOperation::Gate {
         gate: interaction.gate().clone(),
-        operands: vec![physical_a, physical_b],
+        operands,
         logical_operands: logical.to_vec(),
     })
 }
@@ -1539,6 +1616,11 @@ fn average_interaction_distance(
         })?;
 
         let operands = interaction.operands();
+
+        // Only two-qubit interactions have a distance to shrink.
+        if operands.len() != 2 {
+            continue;
+        }
 
         let a = mapping
             .physical_of(operands[0])
@@ -1846,24 +1928,29 @@ fn validate_interaction(
     let arity = interaction.arity();
 
     /*
-     * SABRE is deliberately strict about arity.
+     * SABRE routes two-qubit interactions and passes single-qubit operations
+     * through unchanged: they never need movement.
      *
-     * A 1-qubit operation does not need routing.
      * A 3+ qubit operation requires decomposition/native support before SABRE.
      */
-    if arity != MAX_ROUTING_ARITY {
-        if arity > MAX_ROUTING_ARITY {
-            return Err(
-                RoutingError::requires_decomposition(interaction.gate().name(), arity)
-                    .with_diagnostic_context(
-                        crate::quantum::routing::errors::RoutingErrorContext::new()
-                            .with_operation_index(operation_index)
-                            .with_gate(interaction.gate().name())
-                            .with_algorithm("sabre"),
-                    ),
-            );
-        }
+    if arity > MAX_ROUTING_ARITY {
+        return Err(
+            RoutingError::requires_decomposition(interaction.gate().name(), arity)
+                .with_diagnostic_context(
+                    crate::quantum::routing::errors::RoutingErrorContext::new()
+                        .with_operation_index(operation_index)
+                        .with_gate(interaction.gate().name())
+                        .with_algorithm("sabre"),
+                ),
+        );
+    }
 
+    let arity_matches_gate = interaction
+        .gate()
+        .expected_arity()
+        .map_or(true, |expected| expected == arity);
+
+    if arity == 0 || !arity_matches_gate {
         return Err(
             RoutingError::unsupported_arity(interaction.gate().name(), arity)
                 .with_diagnostic_context(
@@ -1880,7 +1967,7 @@ fn validate_interaction(
 
     let operands = interaction.operands();
 
-    if operands[0] == operands[1] {
+    if arity == 2 && operands[0] == operands[1] {
         return Err(RoutingError::invalid_operand(format!(
             "logical qubit {} occurs twice in interaction {}",
             operands[0], operation_index,

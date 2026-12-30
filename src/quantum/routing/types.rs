@@ -732,6 +732,41 @@ impl GateIdentity {
         matches!(self, Self::Barrier)
     }
 
+    /// Returns the number of qubits the gate acts on, when the identity fixes
+    /// it. Barriers and custom gates have no fixed arity.
+    #[must_use]
+    pub const fn expected_arity(&self) -> Option<usize> {
+        match self {
+            Self::Identity
+            | Self::X
+            | Self::Y
+            | Self::Z
+            | Self::H
+            | Self::S
+            | Self::Sdg
+            | Self::T
+            | Self::Tdg
+            | Self::Rx
+            | Self::Ry
+            | Self::Rz
+            | Self::Phase
+            | Self::Measure
+            | Self::Reset => Some(1),
+            Self::Cx
+            | Self::Cy
+            | Self::Cz
+            | Self::Ch
+            | Self::Swap
+            | Self::ISwap
+            | Self::Ecr
+            | Self::Crx
+            | Self::Cry
+            | Self::Crz => Some(2),
+            Self::Ccx | Self::CSwap => Some(3),
+            Self::Barrier | Self::Custom(_) => None,
+        }
+    }
+
     /// Returns whether the gate is naturally symmetric with respect to its
     /// two-qubit operands.
     ///
