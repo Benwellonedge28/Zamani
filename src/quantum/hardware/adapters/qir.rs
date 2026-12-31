@@ -358,26 +358,31 @@ impl QirVersion {
     /// Creates a QIR version.
     ///
     /// Only QIR 2.0 is currently emitted by this adapter.
+    #[must_use]
     pub const fn new(major: u32, minor: u32) -> Self {
         Self { major, minor }
     }
 
     /// Returns the QIR major version.
+    #[must_use]
     pub const fn major(self) -> u32 {
         self.major
     }
 
     /// Returns the QIR minor version.
+    #[must_use]
     pub const fn minor(self) -> u32 {
         self.minor
     }
 
     /// Returns the production version.
+    #[must_use]
     pub const fn production() -> Self {
         Self::new(QIR_MAJOR_VERSION, QIR_MINOR_VERSION)
     }
 
     /// Returns whether this is the production version supported by this file.
+    #[must_use]
     pub const fn is_supported(self) -> bool {
         self.major == QIR_MAJOR_VERSION && self.minor == QIR_MINOR_VERSION
     }
@@ -400,24 +405,20 @@ impl fmt::Display for QirVersion {
 // =============================================================================
 
 /// QIR execution profile supported by the adapter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QirProfile {
     /// QIR Base Profile.
+    #[default]
     Base,
 }
 
 impl QirProfile {
     /// Returns the QIR profile identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Base => QIR_BASE_PROFILE,
         }
-    }
-}
-
-impl Default for QirProfile {
-    fn default() -> Self {
-        Self::Base
     }
 }
 
@@ -464,6 +465,10 @@ impl Default for QirOptions {
 
 impl QirOptions {
     /// Returns the production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QirError`] when `validate` fails.
     pub fn production() -> Result<Self, QirError> {
         let options = Self::default();
         options.validate()?;
@@ -471,6 +476,10 @@ impl QirOptions {
     }
 
     /// Validates all externally configurable options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QirError`] in these cases: QIR version is not supported by this adapter; adapter configuration is invalid; QIR profile is not supported by this adapter; or when `validate_llvm_identifier` or `validate_ascii_identifier` fails.
     pub fn validate(&self) -> Result<(), QirError> {
         if !self.version.is_supported() {
             return Err(QirError::UnsupportedVersion {
@@ -531,7 +540,7 @@ pub struct QirArtifact {
 
 impl QirArtifact {
     /// Creates a QIR artifact.
-    fn new(
+    const fn new(
         text: String,
         version: QirVersion,
         profile: QirProfile,
@@ -550,36 +559,43 @@ impl QirArtifact {
     }
 
     /// Returns the complete QIR text.
+    #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
 
     /// Consumes the artifact and returns its text.
+    #[must_use]
     pub fn into_text(self) -> String {
         self.text
     }
 
     /// Returns the QIR version.
+    #[must_use]
     pub const fn version(&self) -> QirVersion {
         self.version
     }
 
     /// Returns the selected profile.
+    #[must_use]
     pub const fn profile(&self) -> QirProfile {
         self.profile
     }
 
     /// Returns the entry point.
+    #[must_use]
     pub fn entry_point(&self) -> &str {
         &self.entry_point
     }
 
     /// Returns the required qubit count.
+    #[must_use]
     pub const fn required_num_qubits(&self) -> usize {
         self.required_num_qubits
     }
 
     /// Returns the required QIR result count.
+    #[must_use]
     pub const fn required_num_results(&self) -> usize {
         self.required_num_results
     }
@@ -754,11 +770,19 @@ pub struct QirExporter {
 
 impl QirExporter {
     /// Creates the production exporter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QirError`] when `production` fails.
     pub fn production() -> Result<Self, QirError> {
         Self::new(QirOptions::production()?)
     }
 
     /// Creates an exporter from explicit validated options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QirError`] when `validate` fails.
     pub fn new(options: QirOptions) -> Result<Self, QirError> {
         options.validate()?;
 
@@ -766,11 +790,16 @@ impl QirExporter {
     }
 
     /// Returns the immutable exporter configuration.
-    pub fn options(&self) -> &QirOptions {
+    #[must_use]
+    pub const fn options(&self) -> &QirOptions {
         &self.options
     }
 
     /// Exports a canonical Zamani circuit to QIR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QirError`] when `validate_circuit`, `collect_declarations`, `circuit_gates` or `write_module_header` fails.
     pub fn export(&self, circuit: &QuantumCircuit) -> Result<QirArtifact, QirError> {
         self.validate_circuit(circuit)?;
 
@@ -786,6 +815,8 @@ impl QirExporter {
         self.write_module_header(&mut output, circuit)?;
 
         self.write_declarations(&mut output, &declarations)?;
+
+        self.write_output_labels(&mut output, circuit)?;
 
         self.write_entry_point(&mut output, circuit)?;
 
@@ -842,6 +873,14 @@ impl QirExporter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn validate_gate(
         &self,
         gate: &Gate,
@@ -984,6 +1023,10 @@ impl QirExporter {
     // Module generation
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn write_module_header(
         &self,
         output: &mut BoundedOutput,
@@ -1020,7 +1063,7 @@ impl QirExporter {
         output: &mut BoundedOutput,
         declarations: &DeclarationSet,
     ) -> Result<(), QirError> {
-        for declaration in declarations.qis.iter() {
+        for declaration in &declarations.qis {
             output.line(declaration)?;
         }
 
@@ -1028,21 +1071,49 @@ impl QirExporter {
             output.line("")?;
         }
 
-        /*
-         * Base Profile runtime declarations.
-         *
-         * `initialize` prepares the execution environment.
-         *
-         * `tuple_record_output` and `result_record_output` provide the output
-         * recording boundary.
-         */
-        if self.options.emit_output_recording {
-            output.line("declare void @__quantum__rt__initialize(ptr)")?;
+        // Base Profile runtime declarations. The entry point always calls
+        // `initialize`; the record functions are only needed when output is
+        // recorded.
+        output.line("declare void @__quantum__rt__initialize(ptr)")?;
 
+        if self.options.emit_output_recording {
             output.line("declare void @__quantum__rt__tuple_record_output(i64, ptr)")?;
 
             output.line("declare void @__quantum__rt__result_record_output(ptr, ptr)")?;
+        }
 
+        output.line("")?;
+
+        Ok(())
+    }
+
+    /// Defines the label strings that output recording refers to, one per
+    /// measured classical bit (`@zamani_c<bit>` holds `"c<bit>"`).
+    fn write_output_labels(
+        &self,
+        output: &mut BoundedOutput,
+        circuit: &QuantumCircuit,
+    ) -> Result<(), QirError> {
+        if !self.options.emit_output_recording {
+            return Ok(());
+        }
+
+        let bits: BTreeSet<usize> = circuit_gates(circuit)?
+            .iter()
+            .filter_map(Gate::measurement)
+            .map(|measurement| measurement.classical_bit().index())
+            .collect();
+
+        for bit in &bits {
+            let label = format!("c{bit}");
+
+            output.line(&format!(
+                "@zamani_c{bit} = internal constant [{} x i8] c\"{label}\\00\"",
+                label.len() + 1
+            ))?;
+        }
+
+        if !bits.is_empty() {
             output.line("")?;
         }
 
@@ -1094,7 +1165,7 @@ impl QirExporter {
             measurement_index =
                 measurement_index
                     .checked_add(1)
-                    .ok_or(QirError::InvalidCircuit {
+                    .ok_or_else(|| QirError::InvalidCircuit {
                         reason: "measurement index overflow".to_owned(),
                     })?;
         }
@@ -1117,7 +1188,7 @@ impl QirExporter {
                 measurement_index =
                     measurement_index
                         .checked_add(1)
-                        .ok_or(QirError::InvalidCircuit {
+                        .ok_or_else(|| QirError::InvalidCircuit {
                             reason: "measurement index overflow".to_owned(),
                         })?;
             }
@@ -1141,10 +1212,10 @@ impl QirExporter {
             .count();
 
         output.line(&format!(
-            "#0 = {{ \"entry_point\", \
-             \"qir_profiles\"=\"{}\", \
-             \"output_labeling_schema\"=\"{}\", \
-             \"required_num_qubits\"=\"{}\", \
+            "attributes #0 = {{ \"entry_point\" \
+             \"qir_profiles\"=\"{}\" \
+             \"output_labeling_schema\"=\"{}\" \
+             \"required_num_qubits\"=\"{}\" \
              \"required_num_results\"=\"{}\" }}",
             self.options.profile.as_str(),
             self.options.output_labeling_schema,
@@ -1152,13 +1223,17 @@ impl QirExporter {
             measurement_count,
         ))?;
 
-        output.line("#1 = { \"irreversible\" }")?;
+        output.line("attributes #1 = { \"irreversible\" }")?;
 
         output.line("")?;
 
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn write_module_flags(&self, output: &mut BoundedOutput) -> Result<(), QirError> {
         /*
          * QIR v2 module flags.
@@ -1184,6 +1259,14 @@ impl QirExporter {
     // Gate emission
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn write_gate_call(&self, output: &mut BoundedOutput, gate: &Gate) -> Result<(), QirError> {
         let q = gate.qubits();
 
@@ -1321,6 +1404,10 @@ impl QirExporter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn write_measurement_call(
         &self,
         output: &mut BoundedOutput,
@@ -1340,6 +1427,10 @@ impl QirExporter {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn write_result_output(
         &self,
         output: &mut BoundedOutput,
@@ -1436,10 +1527,10 @@ fn collect_declarations(circuit: &QuantumCircuit) -> Result<DeclarationSet, QirE
 // Parameter helpers
 // =============================================================================
 
-fn constant_parameter<'a>(
+fn constant_parameter(
     gate: GateKind,
     index: usize,
-    parameters: &'a [Parameter],
+    parameters: &[Parameter],
 ) -> Result<f64, QirError> {
     let parameter = parameters
         .get(index)
@@ -1474,12 +1565,12 @@ fn constant_parameter<'a>(
 
 /// Formats a QIR opaque pointer representing a statically identified qubit.
 fn qir_qubit(index: usize) -> String {
-    format!("inttoptr (i64 {} to ptr)", index)
+    format!("inttoptr (i64 {index} to ptr)")
 }
 
 /// Formats a QIR opaque pointer representing a statically identified result.
 fn qir_result(index: usize) -> String {
-    format!("inttoptr (i64 {} to ptr)", index)
+    format!("inttoptr (i64 {index} to ptr)")
 }
 
 /// Formats a finite Rust `f64` as a deterministic LLVM floating-point literal.
@@ -1596,7 +1687,7 @@ struct BoundedOutput {
 }
 
 impl BoundedOutput {
-    fn new(maximum: usize) -> Self {
+    const fn new(maximum: usize) -> Self {
         Self {
             buffer: String::new(),
             maximum,
@@ -1671,9 +1762,55 @@ mod tests {
         assert_eq!(options.profile, QirProfile::Base);
     }
 
+    fn bell_circuit() -> QuantumCircuit {
+        use crate::quantum::ir::QubitId;
+
+        let mut circuit = QuantumCircuit::new(crate::quantum::ir::CircuitId::new(1), 2, 2)
+            .expect("bell circuit must be valid");
+
+        for gate in [
+            Gate::new(GateKind::H, vec![QubitId::new(0)], vec![], None, None),
+            Gate::new(
+                GateKind::CX,
+                vec![QubitId::new(0), QubitId::new(1)],
+                vec![],
+                None,
+                None,
+            ),
+            Gate::measure_to(QubitId::new(0), 0),
+            Gate::measure_to(QubitId::new(1), 1),
+        ] {
+            circuit
+                .append_gate(gate.expect("gate must be valid"))
+                .expect("gate must append");
+        }
+
+        circuit
+    }
+
+    #[test]
+    fn bell_circuit_exports_base_profile_program() {
+        let artifact = QirExporter::production()
+            .expect("production exporter")
+            .export(&bell_circuit())
+            .expect("bell circuit should export");
+        let text = artifact.text();
+
+        assert!(text.contains("call void @__quantum__qis__h__body(ptr inttoptr (i64 0 to ptr))"));
+        assert!(text.contains(
+            "call void @__quantum__qis__cx__body(ptr inttoptr (i64 0 to ptr), ptr inttoptr (i64 1 to ptr))"
+        ));
+        assert!(text.contains("@zamani_c0 = internal constant [3 x i8] c\"c0\\00\""));
+        assert!(text.contains("@zamani_c1 = internal constant [3 x i8] c\"c1\\00\""));
+        assert_eq!(text.matches("@__quantum__qis__mz__body(ptr").count(), 3);
+        assert!(text.contains("\"required_num_qubits\"=\"2\""));
+        assert!(text.contains("\"required_num_results\"=\"2\""));
+    }
+
     #[test]
     fn empty_circuit_is_exportable() {
-        let circuit = QuantumCircuit::new(0, 0).expect("zero-resource circuit must be valid");
+        let circuit = QuantumCircuit::new(crate::quantum::ir::CircuitId::new(1), 0, 0)
+            .expect("zero-resource circuit must be valid");
 
         let exporter = QirExporter::production().expect("production exporter");
 
@@ -1686,6 +1823,17 @@ mod tests {
         assert!(artifact.text().contains("dynamic_qubit_management"));
 
         assert!(artifact.text().contains("@__zamani_entry"));
+        // LLVM attribute groups need the `attributes` keyword.
+        assert!(artifact
+            .text()
+            .contains("attributes #0 = { \"entry_point\" \"qir_profiles\""));
+        assert!(artifact
+            .text()
+            .contains("attributes #1 = { \"irreversible\" }"));
+        assert!(!artifact
+            .text()
+            .lines()
+            .any(|line| line.starts_with("#0") || line.starts_with("#1")));
     }
 
     #[test]
@@ -1715,6 +1863,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn invalid_entry_point_is_rejected() {
         let mut options = QirOptions::default();
 

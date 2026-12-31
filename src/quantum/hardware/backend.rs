@@ -657,8 +657,22 @@ impl BackendCapabilities {
     /// Returns whether a native instruction is supported.
     #[must_use]
     pub fn supports_gate(&self, gate: &str) -> bool {
+        let gate = normalize_instruction_name(gate);
+
         self.native_gates
-            .contains(&normalize_instruction_name(gate))
+            .iter()
+            .any(|native| normalize_instruction_name(native) == gate)
+    }
+
+    /// Whether any single-qubit gate can be compiled onto this backend.
+    ///
+    /// True when arbitrary rotations are advertised, or when the native set
+    /// holds `RZ` with `RX` or `RY`: every single-qubit unitary is then a
+    /// product of those rotations (Euler decomposition).
+    #[must_use]
+    pub fn synthesizes_single_qubit_gates(&self) -> bool {
+        self.arbitrary_single_qubit_rotations
+            || (self.supports_gate("RZ") && (self.supports_gate("RX") || self.supports_gate("RY")))
     }
 
     /// Returns whether a named stable capability is supported.
@@ -3136,6 +3150,12 @@ impl QuantumBackend {
                 continue;
             }
 
+            if (is_single_qubit_rotation(&normalized) || is_fixed_single_qubit_gate(&normalized))
+                && self.capabilities.synthesizes_single_qubit_gates()
+            {
+                continue;
+            }
+
             if is_parameterized_gate(&normalized) && self.capabilities.parameterized_gates {
                 continue;
             }
@@ -3593,6 +3613,13 @@ fn is_single_qubit_rotation(gate: &str) -> bool {
     matches!(
         gate,
         "RX" | "RY" | "RZ" | "U" | "U1" | "U2" | "U3" | "PHASE" | "P"
+    )
+}
+
+fn is_fixed_single_qubit_gate(gate: &str) -> bool {
+    matches!(
+        gate,
+        "I" | "ID" | "X" | "Y" | "Z" | "H" | "S" | "SDG" | "T" | "TDG" | "SX" | "SXDG"
     )
 }
 

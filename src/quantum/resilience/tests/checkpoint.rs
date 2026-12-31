@@ -283,7 +283,8 @@ fn identifiers_are_opaque_and_round_trip() {
 
 #[test]
 fn timestamp_round_trips_after_unix_epoch() {
-    let timestamp = CheckpointTimestamp::new(123, 456_789)
+    // Windows `SystemTime` counts in 100 ns steps, so stay on that grid.
+    let timestamp = CheckpointTimestamp::new(123, 456_700)
         .expect("timestamp must be valid");
 
     let system_time = timestamp

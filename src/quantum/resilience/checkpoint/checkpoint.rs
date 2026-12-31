@@ -1871,7 +1871,10 @@ mod tests {
 
     #[test]
     fn timestamp_round_trip() {
-        let timestamp = CheckpointTimestamp::new(123, 456_789).expect("valid timestamp");
+        // `SystemTime` resolution is platform dependent (Windows counts in
+        // 100 ns steps), so an exact round trip is only promised for
+        // timestamps on that grid.
+        let timestamp = CheckpointTimestamp::new(123, 456_700).expect("valid timestamp");
 
         let system_time = timestamp.to_system_time().expect("timestamp converts");
 
@@ -1879,6 +1882,16 @@ mod tests {
             CheckpointTimestamp::from_system_time(system_time).expect("timestamp round trips");
 
         assert_eq!(timestamp, restored);
+
+        // Off the grid, a platform may round down, but never by 100 ns or more.
+        let fine = CheckpointTimestamp::new(123, 456_789).expect("valid timestamp");
+        let restored = CheckpointTimestamp::from_system_time(
+            fine.to_system_time().expect("timestamp converts"),
+        )
+        .expect("timestamp round trips");
+
+        assert_eq!(restored.unix_seconds, 123);
+        assert!((456_700..=456_789).contains(&restored.nanoseconds));
     }
 
     #[test]

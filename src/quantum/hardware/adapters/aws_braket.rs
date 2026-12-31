@@ -276,13 +276,13 @@ use sha2::{Digest, Sha256};
 
 use super::generic::{
     send_request, ProviderError, ProviderFailureCategory, ProviderOperation, ProviderRequest,
-    ProviderResponse, ProviderTransport, RetryClass, TransportMethod,
+    ProviderResponse, ProviderTransport, TransportMethod,
 };
 
 use super::super::backend::{
     BackendError, BackendHealth, BackendHealthState, BackendJob, BackendJobId, BackendJobState,
-    BackendJobStatus, BackendKind, BackendQueueInfo, BackendStatus, ExecutionRequest,
-    ExecutionResult, QuantumBackend,
+    BackendJobStatus, BackendKind, BackendQueueInfo, ExecutionRequest, ExecutionResult,
+    QuantumBackend,
 };
 
 use super::super::backend_trait::{
@@ -302,10 +302,10 @@ pub const AWS_BRAKET_ADAPTER_VERSION: &str = "1.0.0";
 /// Amazon Braket API version represented by this adapter.
 pub const AWS_BRAKET_API_VERSION: &str = "2021-08-04";
 
-/// Braket OpenQASM action schema.
+/// Braket `OpenQASM` action schema.
 pub const BRAKET_OPENQASM_ACTION_SCHEMA: &str = "braket.ir.openqasm.program";
 
-/// Braket OpenQASM action schema version.
+/// Braket `OpenQASM` action schema version.
 pub const BRAKET_OPENQASM_ACTION_VERSION: &str = "1";
 
 /// Maximum Amazon Braket client-token length.
@@ -326,7 +326,7 @@ pub const MAX_BRAKET_S3_PREFIX_LENGTH: usize = 1024;
 /// Maximum provider-native action size.
 ///
 /// This is intentionally below the generic transport's much larger payload
-/// ceiling because the Braket CreateQuantumTask action itself is limited by
+/// ceiling because the Braket `CreateQuantumTask` action itself is limited by
 /// the service.
 pub const MAX_BRAKET_ACTION_BYTES: usize = 5 * 1024 * 1024;
 
@@ -351,14 +351,14 @@ pub const MAX_BRAKET_TAG_KEY_LENGTH: usize = 128;
 /// Maximum Braket tag value length.
 pub const MAX_BRAKET_TAG_VALUE_LENGTH: usize = 256;
 
-/// OpenQASM program format identifier.
+/// `OpenQASM` program format identifier.
 pub const FORMAT_OPENQASM_30: &str = "openqasm-3.0";
 
-/// OpenQASM 3.1 program format identifier.
+/// `OpenQASM` 3.1 program format identifier.
 ///
-/// Braket's service documentation currently documents OpenQASM 3.0
+/// Braket's service documentation currently documents `OpenQASM` 3.0
 /// submission. Zamani accepts this identifier only when the caller has
-/// already lowered the program to a Braket-supported OpenQASM representation.
+/// already lowered the program to a Braket-supported `OpenQASM` representation.
 pub const FORMAT_OPENQASM_31: &str = "openqasm-3.1";
 
 /// Explicit provider-native action format.
@@ -379,7 +379,7 @@ static CLIENT_TOKEN_COUNTER: AtomicU64 = AtomicU64::new(1);
 ///
 /// - AWS SDK;
 /// - AWS CLI wrapper;
-/// - SigV4 HTTP;
+/// - `SigV4` HTTP;
 /// - private cloud gateway;
 /// - test fixture storage.
 ///
@@ -389,6 +389,10 @@ static CLIENT_TOKEN_COUNTER: AtomicU64 = AtomicU64::new(1);
 /// Implementations MUST NOT return secrets.
 pub trait BraketArtifactStore: Send + Sync {
     /// Retrieves a completed Braket task result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BraketArtifactError`] when the item is not found.
     fn get_task_result(
         &self,
         bucket: &str,
@@ -477,7 +481,7 @@ pub struct AwsBraketConfig {
 
     /// Whether provider-native action submission is enabled.
     ///
-    /// OpenQASM submission remains enabled independently.
+    /// `OpenQASM` submission remains enabled independently.
     pub allow_provider_native_actions: bool,
 
     /// Whether the adapter accepts `openqasm-3.1` input.
@@ -489,6 +493,10 @@ pub struct AwsBraketConfig {
 
 impl AwsBraketConfig {
     /// Creates a conservative production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate` fails.
     pub fn new(
         output_s3_bucket: impl Into<String>,
         output_s3_key_prefix: impl Into<String>,
@@ -510,18 +518,24 @@ impl AwsBraketConfig {
     }
 
     /// Enables provider-native Braket actions explicitly.
-    pub fn allow_provider_native_actions(mut self) -> Self {
+    #[must_use]
+    pub const fn allow_provider_native_actions(mut self) -> Self {
         self.allow_provider_native_actions = true;
         self
     }
 
-    /// Controls OpenQASM 3.1 acceptance.
-    pub fn with_openqasm_31(mut self, enabled: bool) -> Self {
+    /// Controls `OpenQASM` 3.1 acceptance.
+    #[must_use]
+    pub const fn with_openqasm_31(mut self, enabled: bool) -> Self {
         self.allow_openqasm_31 = enabled;
         self
     }
 
     /// Sets device parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_json_object` fails.
     pub fn with_device_parameters(
         mut self,
         parameters: impl Into<Vec<u8>>,
@@ -539,6 +553,10 @@ impl AwsBraketConfig {
     }
 
     /// Sets Braket experimental capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_json_object` fails.
     pub fn with_experimental_capabilities(
         mut self,
         capabilities: impl Into<Vec<u8>>,
@@ -556,6 +574,10 @@ impl AwsBraketConfig {
     }
 
     /// Sets a Braket hybrid-job token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_bounded_string` fails.
     pub fn with_job_token(mut self, token: impl Into<String>) -> Result<Self, BackendError> {
         let token = token.into();
 
@@ -566,6 +588,10 @@ impl AwsBraketConfig {
     }
 
     /// Adds a Braket task tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_tag` fails.
     pub fn with_tag(
         mut self,
         key: impl Into<String>,
@@ -587,6 +613,10 @@ impl AwsBraketConfig {
     }
 
     /// Validates the entire configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_s3_bucket`, `validate_s3_prefix`, `validate_json_object` or `validate_bounded_string` fails.
     pub fn validate(&self) -> Result<(), BackendError> {
         validate_s3_bucket(&self.output_s3_bucket)?;
         validate_s3_prefix(&self.output_s3_key_prefix)?;
@@ -662,6 +692,10 @@ impl AwsBraketAdapter {
     ///
     /// The caller supplies authenticated transport and result-artifact
     /// implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate`, `validate_braket_backend` or `with_provider_api_version` fails.
     pub fn new(
         backend: QuantumBackend,
         transport: Arc<dyn ProviderTransport>,
@@ -686,21 +720,28 @@ impl AwsBraketAdapter {
     }
 
     /// Returns the Braket configuration.
-    pub fn config(&self) -> &AwsBraketConfig {
+    #[must_use]
+    pub const fn config(&self) -> &AwsBraketConfig {
         &self.config
     }
 
     /// Returns the configured transport.
+    #[must_use]
     pub fn transport(&self) -> &dyn ProviderTransport {
         self.transport.as_ref()
     }
 
     /// Returns the configured result artifact store.
+    #[must_use]
     pub fn artifact_store(&self) -> &dyn BraketArtifactStore {
         self.artifact_store.as_ref()
     }
 
     /// Performs a Braket-specific preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_structure` or `validate_braket_backend` fails.
     pub fn braket_preflight(
         &self,
         request: &ExecutionRequest,
@@ -773,7 +814,11 @@ impl AwsBraketAdapter {
         Ok(())
     }
 
-    /// Creates the Braket action object for a Zamani OpenQASM program.
+    /// Creates the Braket action object for a Zamani `OpenQASM` program.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn openqasm_action(&self, program: &BackendProgram) -> Result<Value, BackendError> {
         let source = std::str::from_utf8(program.bytes()).map_err(|_| {
             BackendError::ExecutionRejected("OpenQASM payload is not valid UTF-8".to_owned())
@@ -799,6 +844,10 @@ impl AwsBraketAdapter {
     }
 
     /// Parses an explicit provider-native Braket action.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn native_action(&self, program: &BackendProgram) -> Result<Value, BackendError> {
         let action: Value = serde_json::from_slice(program.bytes()).map_err(|error| {
             BackendError::ExecutionRejected(format!("invalid Amazon Braket action JSON: {error}"))
@@ -902,8 +951,7 @@ impl AwsBraketAdapter {
 
         if body.len() > MAX_BRAKET_ACTION_BYTES {
             return Err(BackendError::ExecutionRejected(format!(
-                "Amazon Braket CreateQuantumTask payload exceeds {} bytes",
-                MAX_BRAKET_ACTION_BYTES
+                "Amazon Braket CreateQuantumTask payload exceeds {MAX_BRAKET_ACTION_BYTES} bytes"
             )));
         }
 
@@ -934,7 +982,11 @@ impl AwsBraketAdapter {
         builder.build().map_err(generic_error)
     }
 
-    /// Builds a GetQuantumTask request.
+    /// Builds a `GetQuantumTask` request.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn get_task_request(
         &self,
         job: &BackendJobId,
@@ -953,6 +1005,10 @@ impl AwsBraketAdapter {
     }
 
     /// Builds a cancellation request.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn cancel_task_request(
         &self,
         job: &BackendJobId,
@@ -1007,6 +1063,10 @@ impl AwsBraketAdapter {
     }
 
     /// Converts a Braket response into a normalized provider error.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn provider_error(&self, response: &ProviderResponse) -> BackendError {
         let value = serde_json::from_slice::<Value>(&response.body).unwrap_or(Value::Null);
 
@@ -1024,9 +1084,10 @@ impl AwsBraketAdapter {
 
         let safe_message = bounded_diagnostic(message, MAX_BRAKET_FAILURE_REASON_LENGTH);
 
-        let code = code
-            .map(|value| bounded_diagnostic(value, MAX_BRAKET_FAILURE_REASON_LENGTH))
-            .unwrap_or_else(|| "unknown".to_owned());
+        let code = code.map_or_else(
+            || "unknown".to_owned(),
+            |value| bounded_diagnostic(value, MAX_BRAKET_FAILURE_REASON_LENGTH),
+        );
 
         match response.status_code {
             400 => BackendError::ExecutionRejected(format!(
@@ -1061,7 +1122,7 @@ impl AwsBraketAdapter {
         }
     }
 
-    /// Sends a request and maps generic/provider failures into BackendError.
+    /// Sends a request and maps generic/provider failures into `BackendError`.
     fn send(&self, request: &ProviderRequest) -> Result<ProviderResponse, BackendError> {
         match send_request(self.transport.as_ref(), request) {
             Ok(response) if response.is_success() => Ok(response),
@@ -1072,7 +1133,11 @@ impl AwsBraketAdapter {
         }
     }
 
-    /// Parses GetQuantumTask metadata.
+    /// Parses `GetQuantumTask` metadata.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn parse_task_metadata(&self, value: &Value) -> Result<BraketTaskMetadata, BackendError> {
         let arn = required_string(value, "quantumTaskArn", MAX_BRAKET_DEVICE_ARN_LENGTH)?;
 
@@ -1166,7 +1231,7 @@ impl AwsBraketAdapter {
         })
     }
 
-    /// Converts a completed Braket result artifact into ExecutionResult.
+    /// Converts a completed Braket result artifact into `ExecutionResult`.
     fn normalize_result(
         &self,
         job: &BackendJobId,
@@ -1442,7 +1507,7 @@ struct BraketTaskMetadata {
     queue_info: Option<BraketQueueMetadata>,
 }
 
-/// Internal queue metadata returned by GetQuantumTask.
+/// Internal queue metadata returned by `GetQuantumTask`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BraketQueueMetadata {
     position: Option<usize>,
@@ -1472,6 +1537,10 @@ fn parse_queue_info(value: &Value) -> Option<BraketQueueMetadata> {
 /// may use either `measurementCounts` or nested result structures, so this
 /// parser intentionally supports both the canonical flat form and nested
 /// object forms.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn extract_counts(value: &Value) -> Option<BTreeMap<String, usize>> {
     let candidates = [
         value.get("measurementCounts"),
@@ -1494,7 +1563,7 @@ fn extract_counts(value: &Value) -> Option<BTreeMap<String, usize>> {
 
     // Some result representations expose individual measurement shots.
     if let Some(measurements) = value.get("measurements").and_then(Value::as_array) {
-        let mut counts = BTreeMap::new();
+        let mut counts = BTreeMap::<String, usize>::new();
 
         for measurement in measurements {
             let bits = if let Some(bits) = measurement.as_array() {
@@ -1920,6 +1989,10 @@ fn bounded_diagnostic(value: &str, maximum: usize) -> String {
 }
 
 /// Maps generic provider errors into Zamani backend errors.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn map_provider_error(error: ProviderError) -> BackendError {
     let message = bounded_diagnostic(&error.message, MAX_BRAKET_FAILURE_REASON_LENGTH);
 
@@ -2017,6 +2090,7 @@ fn is_valid_bitstring(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::generic::RetryClass;
     use super::*;
 
     #[test]

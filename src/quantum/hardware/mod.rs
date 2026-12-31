@@ -529,9 +529,6 @@ pub mod emulator;
 // these declarations. The parent hardware module must never duplicate the
 // adapter implementation files.
 //
-// The provider adapters were written against an earlier backend interface and
-// stay behind `full` until each is moved onto the current one.
-#[cfg(feature = "full")]
 pub mod adapters;
 
 /// Production-grade, provider-neutral failure classification and retry policy.
@@ -642,7 +639,6 @@ pub mod invariants {
 /// implementation type into one namespace. This protects callers from future
 /// file-layout changes.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::adapters;
     pub use super::analog;
     pub use super::annealing;
@@ -786,7 +782,6 @@ mod tests {
         let _ = &prelude::logical;
         let _ = &prelude::simulator;
         let _ = &prelude::emulator;
-        #[cfg(feature = "full")]
         let _ = &prelude::adapters;
     }
 }

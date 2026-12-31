@@ -362,6 +362,10 @@ pub struct AdapterIdentity {
 
 impl AdapterIdentity {
     /// Creates a validated adapter identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] when `validate_identifier` fails.
     pub fn new(
         adapter_id: impl Into<String>,
         provider_id: impl Into<String>,
@@ -399,21 +403,25 @@ impl AdapterIdentity {
     }
 
     /// Returns the adapter identifier.
+    #[must_use]
     pub fn adapter_id(&self) -> &str {
         &self.adapter_id
     }
 
     /// Returns the provider identifier.
+    #[must_use]
     pub fn provider_id(&self) -> &str {
         &self.provider_id
     }
 
     /// Returns the adapter implementation version.
+    #[must_use]
     pub fn adapter_version(&self) -> &str {
         &self.adapter_version
     }
 
     /// Returns the provider API version, if known.
+    #[must_use]
     pub fn provider_api_version(&self) -> Option<&str> {
         self.provider_api_version.as_deref()
     }
@@ -447,6 +455,10 @@ pub struct AdapterMetadata {
 
 impl AdapterMetadata {
     /// Creates validated adapter metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] when `validate_identifier` fails.
     pub fn new(
         identity: AdapterIdentity,
         display_name: impl Into<String>,
@@ -465,6 +477,10 @@ impl AdapterMetadata {
     }
 
     /// Adds a supported program format.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A field exceeded its maximum allowed length/size; or when `validate_identifier` fails.
     pub fn with_format(mut self, format: impl Into<String>) -> Result<Self, GenericAdapterError> {
         let format = normalize_identifier(format.into());
 
@@ -485,6 +501,10 @@ impl AdapterMetadata {
     }
 
     /// Adds a stable capability identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A field exceeded its maximum allowed length/size; or when `validate_identifier` fails.
     pub fn with_capability(
         mut self,
         capability: impl Into<String>,
@@ -508,6 +528,10 @@ impl AdapterMetadata {
     /// Adds safe metadata.
     ///
     /// Keys that indicate secret material are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A value contains material that resembles credentials/secrets; A field exceeded its maximum allowed length/size; or when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -519,7 +543,7 @@ impl AdapterMetadata {
         validate_metadata_key(&key)?;
         validate_metadata_value(&value)?;
 
-        if contains_secret_marker(&key) || contains_secret_marker(&value) {
+        if contains_secret_marker(&key) || contains_secret_value(&value) {
             return Err(GenericAdapterError::SecretMaterialRejected);
         }
 
@@ -568,6 +592,7 @@ pub enum TransportMethod {
 
 impl TransportMethod {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Get => "GET",
@@ -583,6 +608,7 @@ impl TransportMethod {
     ///
     /// Provider semantics may override this through an explicit operation
     /// policy. `Post` is intentionally not treated as idempotent.
+    #[must_use]
     pub const fn is_normally_idempotent(self) -> bool {
         matches!(self, Self::Get | Self::Put | Self::Delete)
     }
@@ -639,6 +665,7 @@ pub enum ProviderOperation {
 
 impl ProviderOperation {
     /// Stable operation identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Discovery => "discovery",
@@ -659,6 +686,7 @@ impl ProviderOperation {
     ///
     /// This does not mean a retry is always safe. Provider-specific
     /// idempotency and execution state must still be considered.
+    #[must_use]
     pub const fn is_read_only(self) -> bool {
         matches!(
             self,
@@ -674,6 +702,7 @@ impl ProviderOperation {
     }
 
     /// Returns whether this operation may create or mutate remote state.
+    #[must_use]
     pub const fn is_mutating(self) -> bool {
         matches!(self, Self::Submit | Self::Cancel | Self::Custom)
     }
@@ -693,6 +722,7 @@ pub struct ProviderHeaders {
 
 impl ProviderHeaders {
     /// Creates an empty header set.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -702,6 +732,10 @@ impl ProviderHeaders {
     /// Headers whose names indicate secret material are rejected by the
     /// generic layer. Authentication modules should own authenticated
     /// transport construction rather than placing secrets in this layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A value contains material that resembles credentials/secrets; A field exceeded its maximum allowed length/size; or when `validate_header_name` or `validate_header_value` fails.
     pub fn insert(
         &mut self,
         name: impl Into<String>,
@@ -739,11 +773,13 @@ impl ProviderHeaders {
     }
 
     /// Returns the number of headers.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether there are no headers.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
@@ -785,11 +821,16 @@ pub struct ProviderQuery {
 
 impl ProviderQuery {
     /// Creates an empty query.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Inserts a validated query parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A field exceeded its maximum allowed length/size; or when `validate_bounded_string` fails.
     pub fn insert(
         &mut self,
         name: impl Into<String>,
@@ -820,11 +861,13 @@ impl ProviderQuery {
     }
 
     /// Returns whether no query parameters exist.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
     /// Returns the number of parameters.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
@@ -895,6 +938,10 @@ impl ProviderRequest {
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A field exceeded its maximum allowed length/size; or when `validate_bounded_string` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), GenericAdapterError> {
         validate_bounded_string("target", &self.target, MAX_ENDPOINT_LENGTH)?;
 
@@ -917,7 +964,8 @@ impl ProviderRequest {
     }
 
     /// Returns whether the request has a body.
-    pub fn has_body(&self) -> bool {
+    #[must_use]
+    pub const fn has_body(&self) -> bool {
         self.body.is_some()
     }
 
@@ -942,7 +990,7 @@ impl fmt::Debug for ProviderRequest {
                 "idempotency_key",
                 &self.idempotency_key.as_ref().map(|_| "<redacted>"),
             )
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -961,6 +1009,10 @@ pub struct ProviderRequestBuilder {
 
 impl ProviderRequestBuilder {
     /// Adds a query parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] when `insert` fails.
     pub fn query(
         mut self,
         name: impl Into<String>,
@@ -971,6 +1023,10 @@ impl ProviderRequestBuilder {
     }
 
     /// Adds a safe transport header.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] when `insert` fails.
     pub fn header(
         mut self,
         name: impl Into<String>,
@@ -981,6 +1037,10 @@ impl ProviderRequestBuilder {
     }
 
     /// Sets the request body.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A field exceeded its maximum allowed length/size; required value was empty.
     pub fn body(mut self, body: impl Into<Vec<u8>>) -> Result<Self, GenericAdapterError> {
         let body = body.into();
 
@@ -1003,6 +1063,10 @@ impl ProviderRequestBuilder {
     }
 
     /// Sets an idempotency key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] when `validate_identifier` fails.
     pub fn idempotency_key(mut self, key: impl Into<String>) -> Result<Self, GenericAdapterError> {
         let key = key.into();
 
@@ -1014,6 +1078,10 @@ impl ProviderRequestBuilder {
     }
 
     /// Finalizes and validates the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] when `validate` fails.
     pub fn build(self) -> Result<ProviderRequest, GenericAdapterError> {
         let request = ProviderRequest {
             operation: self.operation,
@@ -1065,6 +1133,10 @@ pub struct ProviderResponse {
 
 impl ProviderResponse {
     /// Creates a validated response.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A field exceeded its maximum allowed length/size; or when `validate_identifier` fails.
     pub fn new(
         status_code: u16,
         headers: ProviderHeaders,
@@ -1103,22 +1175,26 @@ impl ProviderResponse {
     }
 
     /// Returns whether the normalized transport status indicates success.
+    #[must_use]
     pub const fn is_success(&self) -> bool {
         self.status_code >= 200 && self.status_code < 300
     }
 
     /// Returns whether the response indicates a client-side failure.
+    #[must_use]
     pub const fn is_client_error(&self) -> bool {
         self.status_code >= 400 && self.status_code < 500
     }
 
     /// Returns whether the response indicates a server/provider failure.
+    #[must_use]
     pub const fn is_server_error(&self) -> bool {
         self.status_code >= 500 && self.status_code < 600
     }
 
     /// Returns the payload length.
-    pub fn body_len(&self) -> usize {
+    #[must_use]
+    pub const fn body_len(&self) -> usize {
         self.body.len()
     }
 }
@@ -1159,6 +1235,7 @@ pub struct RateLimitInfo {
 
 impl RateLimitInfo {
     /// Creates empty rate-limit metadata.
+    #[must_use]
     pub const fn unknown() -> Self {
         Self {
             remaining: None,
@@ -1168,6 +1245,7 @@ impl RateLimitInfo {
     }
 
     /// Returns true when the provider indicates that the caller is exhausted.
+    #[must_use]
     pub const fn exhausted(self) -> bool {
         matches!(self.remaining, Some(0))
     }
@@ -1192,6 +1270,7 @@ pub struct Pagination {
 
 impl Pagination {
     /// Creates a terminal page.
+    #[must_use]
     pub const fn complete() -> Self {
         Self {
             next_token: None,
@@ -1200,6 +1279,10 @@ impl Pagination {
     }
 
     /// Creates a page with a validated continuation token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: required value was empty; or when `validate_bounded_string` fails.
     pub fn next(token: impl Into<String>) -> Result<Self, GenericAdapterError> {
         let token = token.into();
 
@@ -1238,6 +1321,7 @@ pub enum RetryClass {
 impl RetryClass {
     /// Returns true when an automated retry may be attempted without additional
     /// semantic inspection.
+    #[must_use]
     pub const fn is_automatically_retryable(self) -> bool {
         matches!(self, Self::Safe)
     }
@@ -1299,6 +1383,7 @@ pub enum ProviderFailureCategory {
 
 impl ProviderFailureCategory {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidRequest => "invalid_request",
@@ -1362,6 +1447,10 @@ pub struct ProviderError {
 
 impl ProviderError {
     /// Creates a validated provider error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: required value was empty; A value contains material that resembles credentials/secrets; or when `validate_bounded_string` fails.
     pub fn new(
         category: ProviderFailureCategory,
         message: impl Into<String>,
@@ -1381,7 +1470,7 @@ impl ProviderError {
             });
         }
 
-        if contains_secret_marker(&message) {
+        if contains_secret_value(&message) {
             return Err(GenericAdapterError::SecretMaterialRejected);
         }
 
@@ -1397,6 +1486,10 @@ impl ProviderError {
     }
 
     /// Adds a safe provider-native code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A value contains material that resembles credentials/secrets; or when `validate_bounded_string` fails.
     pub fn with_provider_code(
         mut self,
         code: impl Into<String>,
@@ -1405,7 +1498,7 @@ impl ProviderError {
 
         validate_bounded_string("provider_error_code", &code, MAX_PROVIDER_ERROR_CODE_LENGTH)?;
 
-        if contains_secret_marker(&code) {
+        if contains_secret_value(&code) {
             return Err(GenericAdapterError::SecretMaterialRejected);
         }
 
@@ -1415,6 +1508,10 @@ impl ProviderError {
     }
 
     /// Adds a safe provider request ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] when `validate_identifier` fails.
     pub fn with_request_id(
         mut self,
         request_id: impl Into<String>,
@@ -1433,6 +1530,10 @@ impl ProviderError {
     }
 
     /// Adds safe structured context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericAdapterError`] in these cases: A value contains material that resembles credentials/secrets; A field exceeded its maximum allowed length/size; or when `validate_bounded_string` fails.
     pub fn with_context(
         mut self,
         key: impl Into<String>,
@@ -1453,7 +1554,7 @@ impl ProviderError {
             MAX_PROVIDER_ERROR_CONTEXT_VALUE_LENGTH,
         )?;
 
-        if contains_secret_marker(&key) || contains_secret_marker(&value) {
+        if contains_secret_marker(&key) || contains_secret_value(&value) {
             return Err(GenericAdapterError::SecretMaterialRejected);
         }
 
@@ -1492,7 +1593,7 @@ impl fmt::Display for ProviderError {
         write!(formatter, "{}: {}", self.category, self.message)?;
 
         if let Some(code) = &self.provider_code {
-            write!(formatter, " (provider_code={})", code)?;
+            write!(formatter, " (provider_code={code})")?;
         }
 
         Ok(())
@@ -1554,19 +1655,15 @@ impl fmt::Display for GenericAdapterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyPayload { field } => {
-                write!(formatter, "{} must not be empty", field)
+                write!(formatter, "{field} must not be empty")
             }
 
             Self::LimitExceeded { field, maximum } => {
-                write!(
-                    formatter,
-                    "{} exceeds maximum allowed size {}",
-                    field, maximum
-                )
+                write!(formatter, "{field} exceeds maximum allowed size {maximum}")
             }
 
             Self::InvalidIdentifier { field, reason } => {
-                write!(formatter, "invalid {}: {}", field, reason)
+                write!(formatter, "invalid {field}: {reason}")
             }
 
             Self::SecretMaterialRejected => {
@@ -1580,7 +1677,7 @@ impl fmt::Display for GenericAdapterError {
             Self::NonRetryableRequest => formatter.write_str("request is not safely retryable"),
 
             Self::InvalidResponse { reason } => {
-                write!(formatter, "invalid provider response: {}", reason)
+                write!(formatter, "invalid provider response: {reason}")
             }
         }
     }
@@ -1632,7 +1729,7 @@ impl fmt::Display for TransportError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unavailable { message } => {
-                write!(formatter, "transport unavailable: {}", message)
+                write!(formatter, "transport unavailable: {message}")
             }
 
             Self::Timeout => formatter.write_str("transport timeout"),
@@ -1640,19 +1737,15 @@ impl fmt::Display for TransportError {
             Self::Cancelled => formatter.write_str("transport cancelled"),
 
             Self::Security { message } => {
-                write!(formatter, "transport security failure: {}", message)
+                write!(formatter, "transport security failure: {message}")
             }
 
             Self::InvalidResponse { message } => {
-                write!(
-                    formatter,
-                    "transport returned invalid response: {}",
-                    message
-                )
+                write!(formatter, "transport returned invalid response: {message}")
             }
 
             Self::Other { message } => {
-                write!(formatter, "transport failure: {}", message)
+                write!(formatter, "transport failure: {message}")
             }
         }
     }
@@ -1687,6 +1780,10 @@ impl Error for TransportError {}
 /// The generic layer never reads credentials.
 pub trait ProviderTransport: Send + Sync {
     /// Sends one validated provider request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when the input violates this function's preconditions.
     fn send(&self, request: &ProviderRequest) -> Result<ProviderResponse, TransportError>;
 
     /// Returns a stable transport implementation identifier.
@@ -1707,6 +1804,14 @@ pub trait ProviderTransport: Send + Sync {
 ///
 /// Provider adapters remain responsible for mapping provider-specific HTTP/SDK
 /// status semantics into `ProviderError`.
+///
+/// # Errors
+///
+/// Returns a [`ProviderError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn send_request<T>(
     transport: &T,
     request: &ProviderRequest,
@@ -1793,6 +1898,14 @@ where
 ///
 /// The body is deliberately NOT parsed here because provider-specific error
 /// schemas belong to concrete adapters.
+///
+/// # Errors
+///
+/// Returns a [`ProviderError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn classify_response(
     operation: ProviderOperation,
     response: &ProviderResponse,
@@ -1830,7 +1943,7 @@ pub fn classify_response(
         error.request_id = Some(request_id.clone());
     }
 
-    Ok(())
+    Err(error)
 }
 
 // =============================================================================
@@ -1838,6 +1951,11 @@ pub fn classify_response(
 // =============================================================================
 
 /// Determines the conservative retry classification for an operation.
+#[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub const fn retry_class_for_operation(operation: ProviderOperation) -> RetryClass {
     match operation {
         ProviderOperation::Discovery
@@ -1858,6 +1976,7 @@ pub const fn retry_class_for_operation(operation: ProviderOperation) -> RetryCla
 }
 
 /// Determines retry classification from a transport status.
+#[must_use]
 pub const fn retry_class_for_status(operation: ProviderOperation, status_code: u16) -> RetryClass {
     match status_code {
         408 | 429 | 500 | 502 | 503 | 504 => match operation {
@@ -1900,12 +2019,17 @@ pub enum FormatNegotiation {
 
 impl FormatNegotiation {
     /// Returns true when direct execution is possible.
+    #[must_use]
     pub const fn is_direct(&self) -> bool {
         matches!(self, Self::Direct)
     }
 }
 
 /// Negotiates a format against an adapter's supported format set.
+///
+/// # Errors
+///
+/// Returns a [`GenericAdapterError`] when `validate_identifier` fails.
 pub fn negotiate_format(
     requested: &str,
     supported: &BTreeSet<String>,
@@ -1937,6 +2061,7 @@ pub struct CapabilityNegotiation {
 
 impl CapabilityNegotiation {
     /// Returns whether all requested capabilities are satisfied.
+    #[must_use]
     pub fn is_compatible(&self) -> bool {
         self.missing.is_empty()
     }
@@ -1946,6 +2071,10 @@ impl CapabilityNegotiation {
 ///
 /// This function performs exact stable identifier matching. More sophisticated
 /// semantic capability decomposition belongs in `compatibility.rs`.
+///
+/// # Errors
+///
+/// Returns a [`GenericAdapterError`] in these cases: A field exceeded its maximum allowed length/size; or when `validate_identifier` fails.
 pub fn negotiate_capabilities(
     requested: &BTreeSet<String>,
     supported: &BTreeSet<String>,
@@ -1983,6 +2112,10 @@ pub fn negotiate_capabilities(
 ///
 /// `Submit` requires an explicit idempotency key because blindly repeating a
 /// quantum submission could create duplicate physical executions.
+///
+/// # Errors
+///
+/// Returns a [`GenericAdapterError`] in these cases: request cannot be safely retried.
 pub fn validate_retry_safety(request: &ProviderRequest) -> Result<(), GenericAdapterError> {
     if retry_class_for_operation(request.operation) == RetryClass::Safe {
         return Ok(());
@@ -2033,6 +2166,10 @@ pub trait GenericAdapter: Send + Sync {
     fn transport(&self) -> &dyn ProviderTransport;
 
     /// Performs one generic provider request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when the input violates this function's preconditions.
     fn request(&self, request: &ProviderRequest) -> Result<ProviderResponse, ProviderError> {
         send_request(self.transport(), request)
     }
@@ -2050,12 +2187,15 @@ pub trait GenericAdapter: Send + Sync {
 ///
 /// This function deliberately maps only to semantics that are already exposed
 /// by the repository's current backend contract.
+#[must_use]
 pub fn provider_error_to_backend_error(error: &ProviderError) -> BackendError {
     match error.category {
         ProviderFailureCategory::Unsupported
         | ProviderFailureCategory::InvalidRequest
         | ProviderFailureCategory::Conflict
-        | ProviderFailureCategory::InvalidResponse => BackendError::ExecutionUnavailable,
+        | ProviderFailureCategory::InvalidResponse => {
+            BackendError::ExecutionRejected(error.to_string())
+        }
 
         ProviderFailureCategory::Authentication
         | ProviderFailureCategory::Authorization
@@ -2066,7 +2206,7 @@ pub fn provider_error_to_backend_error(error: &ProviderError) -> BackendError {
         | ProviderFailureCategory::Execution
         | ProviderFailureCategory::Transport
         | ProviderFailureCategory::Timeout
-        | ProviderFailureCategory::Unknown => BackendError::ExecutionUnavailable,
+        | ProviderFailureCategory::Unknown => BackendError::ExecutionUnavailable(error.to_string()),
     }
 }
 
@@ -2080,6 +2220,10 @@ pub fn provider_error_to_backend_error(error: &ProviderError) -> BackendError {
 ///
 /// False positives are preferable to allowing credential material into the
 /// generic metadata/error/request surface.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let normalized = value.to_ascii_lowercase();
 
@@ -2107,6 +2251,61 @@ fn contains_secret_marker(value: &str) -> bool {
     ];
 
     MARKERS.iter().any(|marker| normalized.contains(marker))
+}
+
+/// Returns true if free text appears to carry a secret value.
+///
+/// Unlike [`contains_secret_marker`], which is meant for field and header
+/// names, this lets text *mention* credentials ("authentication failed")
+/// and only rejects a marker followed by `:` or `=`, a bearer token, or a
+/// PEM block.
+fn contains_secret_value(value: &str) -> bool {
+    const NAMES: &[&str] = &[
+        "authorization",
+        "api_key",
+        "api-key",
+        "apikey",
+        "access_token",
+        "accesstoken",
+        "refresh_token",
+        "refreshtoken",
+        "password",
+        "passwd",
+        "private_key",
+        "privatekey",
+        "secret",
+        "client_secret",
+        "token",
+        "cookie",
+        "session_token",
+        "sessiontoken",
+    ];
+
+    let normalized = value.to_ascii_lowercase();
+
+    if normalized.contains("-----begin") {
+        return true;
+    }
+
+    if let Some(index) = normalized.find("bearer ") {
+        let rest = normalized[index + "bearer ".len()..].trim_start();
+
+        if rest
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+        {
+            return true;
+        }
+    }
+
+    NAMES.iter().any(|name| {
+        normalized.match_indices(name).any(|(start, matched)| {
+            normalized[start + matched.len()..]
+                .trim_start()
+                .starts_with([':', '='])
+        })
+    })
 }
 
 // =============================================================================
@@ -2198,10 +2397,18 @@ fn validate_metadata_value(value: &str) -> Result<(), GenericAdapterError> {
     validate_bounded_string("metadata_value", value, MAX_PROVIDER_ERROR_MESSAGE_LENGTH)
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn normalize_identifier(value: String) -> String {
     value.trim().to_ascii_lowercase()
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn normalize_header_name(value: String) -> String {
     value.trim().to_ascii_lowercase()
 }
@@ -2233,11 +2440,11 @@ mod tests {
             })
         }
 
-        fn transport_id(&self) -> &str {
+        fn transport_id(&self) -> &'static str {
             "test"
         }
 
-        fn transport_version(&self) -> &str {
+        fn transport_version(&self) -> &'static str {
             "1.0.0"
         }
     }
@@ -2249,11 +2456,11 @@ mod tests {
             Err(TransportError::Timeout)
         }
 
-        fn transport_id(&self) -> &str {
+        fn transport_id(&self) -> &'static str {
             "failing-test"
         }
 
-        fn transport_version(&self) -> &str {
+        fn transport_version(&self) -> &'static str {
             "1.0.0"
         }
     }
@@ -2301,7 +2508,6 @@ mod tests {
             "/jobs",
             "request-001",
         )
-        .expect("builder construction should not fail")
         .header("content-type", "application/json")
         .expect("header should be valid")
         .body(b"{}".to_vec())
@@ -2333,7 +2539,7 @@ mod tests {
         .build()
         .expect("request should be valid");
 
-        let debug = format!("{:?}", request);
+        let debug = format!("{request:?}");
 
         assert!(debug.contains("body_len"));
         assert!(!debug.contains("very-sensitive-program"));
@@ -2496,9 +2702,37 @@ mod tests {
         assert!(response.is_client_error());
         assert!(!response.is_success());
 
-        let error = classify_response(ProviderOperation::GetHealth, &response);
+        let error = classify_response(ProviderOperation::GetHealth, &response)
+            .expect_err("a 429 response is a failure");
 
-        assert!(error.is_err());
+        assert_eq!(error.category, ProviderFailureCategory::RateLimited);
+        assert_eq!(error.status_code, Some(429));
+        assert_eq!(error.request_id.as_deref(), Some("request-429"));
+        assert_eq!(error.retry, RetryClass::Safe);
+
+        for (status, category) in [
+            (400, ProviderFailureCategory::InvalidRequest),
+            (401, ProviderFailureCategory::Authentication),
+            (404, ProviderFailureCategory::NotFound),
+            (503, ProviderFailureCategory::Unavailable),
+            (504, ProviderFailureCategory::Timeout),
+        ] {
+            let response =
+                ProviderResponse::new(status, ProviderHeaders::new(), Vec::new(), None, None, None)
+                    .expect("response should be valid");
+
+            assert_eq!(
+                classify_response(ProviderOperation::Submit, &response)
+                    .expect_err("non-success status")
+                    .category,
+                category
+            );
+        }
+
+        let ok = ProviderResponse::new(200, ProviderHeaders::new(), Vec::new(), None, None, None)
+            .expect("response should be valid");
+
+        assert!(classify_response(ProviderOperation::Submit, &ok).is_ok());
     }
 
     #[test]
@@ -2532,6 +2766,42 @@ mod tests {
     }
 
     #[test]
+    fn provider_messages_may_mention_credentials_but_not_carry_them() {
+        for message in [
+            "authentication failed",
+            "the credential has expired",
+            "token lifetime exceeded",
+        ] {
+            assert!(
+                ProviderError::new(
+                    ProviderFailureCategory::Authentication,
+                    message,
+                    RetryClass::DoNotRetry
+                )
+                .is_ok(),
+                "{message} should be accepted"
+            );
+        }
+
+        for message in [
+            "rejected token=abc123",
+            "header Authorization: Bearer abc",
+            "password = hunter2",
+            "-----BEGIN PRIVATE KEY-----",
+        ] {
+            assert_eq!(
+                ProviderError::new(
+                    ProviderFailureCategory::Authentication,
+                    message,
+                    RetryClass::DoNotRetry
+                ),
+                Err(GenericAdapterError::SecretMaterialRejected),
+                "{message} should be rejected"
+            );
+        }
+    }
+
+    #[test]
     fn generic_error_conversion_has_no_provider_specific_variants() {
         let error = ProviderError::new(
             ProviderFailureCategory::RateLimited,
@@ -2542,7 +2812,22 @@ mod tests {
 
         let backend_error = provider_error_to_backend_error(&error);
 
-        assert_eq!(backend_error, BackendError::ExecutionUnavailable);
+        assert!(matches!(
+            backend_error,
+            BackendError::ExecutionUnavailable(ref message) if message.contains("provider rate limit")
+        ));
+
+        let rejected = ProviderError::new(
+            ProviderFailureCategory::InvalidRequest,
+            "malformed circuit",
+            RetryClass::DoNotRetry,
+        )
+        .expect("error should be valid");
+
+        assert!(matches!(
+            provider_error_to_backend_error(&rejected),
+            BackendError::ExecutionRejected(ref message) if message.contains("malformed circuit")
+        ));
     }
 
     #[test]

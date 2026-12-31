@@ -284,14 +284,14 @@ use super::generic::{
 };
 
 use crate::quantum::hardware::backend::{
-    BackendAdapterInfo, BackendCapabilities, BackendError, BackendHealth, BackendHealthState,
-    BackendKind, BackendLimits, BackendMetadata, BackendQueueInfo, BackendStatus,
-    CancellationOutcome, ExecutionRequest, ExecutionResult, QuantumBackend,
+    BackendCapabilities, BackendError, BackendKind, BackendMetadata, BackendStatus,
+    ExecutionRequest, ExecutionResult, QuantumBackend,
 };
 
 use crate::quantum::hardware::backend_trait::{
-    BackendCancellation, BackendJob, BackendJobId, BackendJobState, BackendJobStatus,
-    BackendProgram, ConformantQuantumBackendAdapter, QuantumBackendAdapter,
+    BackendAdapterInfo, BackendCancellation, BackendHealth, BackendHealthState, BackendJob,
+    BackendJobId, BackendJobState, BackendJobStatus, BackendProgram, BackendQueueInfo,
+    CancellationOutcome, ConformantQuantumBackendAdapter, QuantumBackendAdapter,
 };
 
 // =============================================================================
@@ -365,13 +365,13 @@ pub const MAX_RIGETTI_ENDPOINT_LENGTH: usize = 4096;
 ///
 /// This is a client-side request timeout, NOT the Rigetti QPU execution
 /// duration timeout.
-pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
 
 /// Default QPU execution timeout used only when the provider transport requires
 /// an explicit value.
 ///
 /// The provider may impose its own maximum.
-pub const DEFAULT_EXECUTION_TIMEOUT: Duration = Duration::from_secs(60);
+pub const DEFAULT_EXECUTION_TIMEOUT: Duration = Duration::from_mins(1);
 
 // =============================================================================
 // Provider operation identifiers
@@ -761,11 +761,16 @@ impl Default for RigettiAdapterConfig {
 
 impl RigettiAdapterConfig {
     /// Creates the production default configuration.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Validates configuration without performing I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: missing/invalid adapter configuration; or when `validate_endpoint` fails.
     pub fn validate(&self) -> Result<(), RigettiAdapterError> {
         validate_endpoint(&self.management_endpoint)?;
 
@@ -845,6 +850,10 @@ pub struct RigettiBackendDescriptor {
 
 impl RigettiBackendDescriptor {
     /// Creates a validated descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider returned malformed data; or when `validate_backend_id` or `validate_backend_name` fails.
     pub fn new(
         backend_id: impl Into<String>,
         name: impl Into<String>,
@@ -880,12 +889,17 @@ impl RigettiBackendDescriptor {
     }
 
     /// Sets status.
-    pub fn with_status(mut self, status: BackendStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: BackendStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds a capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider returned malformed data.
     pub fn with_capability(
         mut self,
         capability: impl Into<String>,
@@ -903,6 +917,10 @@ impl RigettiBackendDescriptor {
     }
 
     /// Adds many capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `with_capability` fails.
     pub fn with_capabilities<I, S>(mut self, capabilities: I) -> Result<Self, RigettiAdapterError>
     where
         I: IntoIterator<Item = S>,
@@ -916,6 +934,10 @@ impl RigettiBackendDescriptor {
     }
 
     /// Adds a native instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider returned malformed data.
     pub fn with_native_instruction(
         mut self,
         instruction: impl Into<String>,
@@ -941,6 +963,10 @@ impl RigettiBackendDescriptor {
     }
 
     /// Adds many native instructions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `with_native_instruction` fails.
     pub fn with_native_instructions<I, S>(
         mut self,
         instructions: I,
@@ -957,6 +983,10 @@ impl RigettiBackendDescriptor {
     }
 
     /// Sets region.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `validate_region` fails.
     pub fn with_region(mut self, region: impl Into<String>) -> Result<Self, RigettiAdapterError> {
         let region = region.into();
 
@@ -967,24 +997,28 @@ impl RigettiBackendDescriptor {
     }
 
     /// Sets hardware revision.
+    #[must_use]
     pub fn with_hardware_revision(mut self, revision: impl Into<String>) -> Self {
         self.hardware_revision = Some(revision.into());
         self
     }
 
     /// Sets provider version.
+    #[must_use]
     pub fn with_provider_version(mut self, version: impl Into<String>) -> Self {
         self.provider_version = Some(version.into());
         self
     }
 
     /// Sets architecture version.
+    #[must_use]
     pub fn with_architecture_version(mut self, version: impl Into<String>) -> Self {
         self.architecture_version = Some(version.into());
         self
     }
 
     /// Sets calibration identity.
+    #[must_use]
     pub fn with_calibration(mut self, calibration_id: impl Into<String>) -> Self {
         self.calibration_id = Some(calibration_id.into());
         self.calibration_backed = true;
@@ -992,12 +1026,17 @@ impl RigettiBackendDescriptor {
     }
 
     /// Marks descriptor as calibration-backed.
-    pub fn calibration_backed(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn calibration_backed(mut self, value: bool) -> Self {
         self.calibration_backed = value;
         self
     }
 
     /// Inserts safe metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: secret-like metadata was detected; provider returned malformed data.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1073,6 +1112,10 @@ where
     /// Creates a fully validated Rigetti adapter.
     ///
     /// No network request is made.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: backend descriptor and canonical backend disagree; missing/invalid adapter configuration; or when `validate` fails.
     pub fn new(
         config: RigettiAdapterConfig,
         transport: Arc<T>,
@@ -1124,22 +1167,26 @@ where
     }
 
     /// Returns the canonical backend.
-    pub fn backend(&self) -> &QuantumBackend {
+    #[must_use]
+    pub const fn backend(&self) -> &QuantumBackend {
         &self.backend
     }
 
     /// Returns the Rigetti provider descriptor.
-    pub fn descriptor(&self) -> &RigettiBackendDescriptor {
+    #[must_use]
+    pub const fn descriptor(&self) -> &RigettiBackendDescriptor {
         &self.descriptor
     }
 
     /// Returns adapter configuration.
-    pub fn config(&self) -> &RigettiAdapterConfig {
+    #[must_use]
+    pub const fn config(&self) -> &RigettiAdapterConfig {
         &self.config
     }
 
     /// Returns stable adapter identity.
-    pub fn adapter_identity() -> &'static str {
+    #[must_use]
+    pub const fn adapter_identity() -> &'static str {
         RIGETTI_ADAPTER_ID
     }
 
@@ -1147,6 +1194,10 @@ where
     ///
     /// This is useful for provider registries that use the generic adapter
     /// metadata model in addition to the canonical `BackendAdapterInfo`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: missing/invalid adapter configuration.
     pub fn adapter_metadata() -> Result<AdapterMetadata, RigettiAdapterError> {
         let identity = super::generic::AdapterIdentity::new(
             RIGETTI_ADAPTER_ID,
@@ -1207,33 +1258,42 @@ where
             .with_capability(capability::PARALLEL_OPERATIONS)
             .map_err(|error| RigettiAdapterError::InvalidConfiguration(error.to_string()))?;
 
-        metadata
+        Ok(metadata)
     }
 
     /// Normalizes a program format.
     ///
-    /// OpenQASM is intentionally not accepted here because this adapter is a
+    /// `OpenQASM` is intentionally not accepted here because this adapter is a
     /// Rigetti-native executable boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: program format is unsupported.
     pub fn normalize_program_format(format: &str) -> Result<&'static str, RigettiAdapterError> {
-        match normalize_identifier(format).as_str() {
-            RIGETTI_QUIL_FORMAT => Ok(RIGETTI_QUIL_FORMAT),
+        // Both sides go through the same normalization, so "quil-t",
+        // "Quil_T" and " QUIL-T " all name the same format.
+        let requested = normalize_identifier(format);
+        let is = |known: &str| requested == normalize_identifier(known);
 
-            RIGETTI_QUIL_T_FORMAT => Ok(RIGETTI_QUIL_T_FORMAT),
-
-            RIGETTI_QUIL3_FORMAT | RIGETTI_QUIL_3_FORMAT => Ok(RIGETTI_QUIL_FORMAT),
-
-            _ => Err(RigettiAdapterError::UnsupportedProgramFormat(
+        if is(RIGETTI_QUIL_FORMAT) || is(RIGETTI_QUIL3_FORMAT) || is(RIGETTI_QUIL_3_FORMAT) {
+            Ok(RIGETTI_QUIL_FORMAT)
+        } else if is(RIGETTI_QUIL_T_FORMAT) {
+            Ok(RIGETTI_QUIL_T_FORMAT)
+        } else {
+            Err(RigettiAdapterError::UnsupportedProgramFormat(
                 format.to_owned(),
-            )),
+            ))
         }
     }
 
     /// Returns whether a format is accepted.
+    #[must_use]
     pub fn supports_program_format(format: &str) -> bool {
         Self::normalize_program_format(format).is_ok()
     }
 
     /// Returns whether the descriptor advertises a capability.
+    #[must_use]
     pub fn supports_capability(&self, capability_name: &str) -> bool {
         self.descriptor
             .capabilities
@@ -1241,6 +1301,7 @@ where
     }
 
     /// Returns whether a native instruction is advertised.
+    #[must_use]
     pub fn supports_instruction(&self, instruction: &str) -> bool {
         self.descriptor
             .native_instructions
@@ -1248,6 +1309,10 @@ where
     }
 
     /// Validates a Rigetti execution request before provider I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider returned malformed data; backend is not executable; provider instruction is unavailable; or when `preflight` or `normalize_program_format` fails.
     pub fn validate_execution_request(
         &self,
         request: &ExecutionRequest,
@@ -1302,6 +1367,10 @@ where
     /// into the QCS gRPC execution API or another supported QCS mechanism.
     ///
     /// No credentials are placed in this request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `validate_execution_request`, `normalize_program_format`, `validate_request_id` or `build_execution_body` fails.
     pub fn build_submit_request(
         &self,
         request: &ExecutionRequest,
@@ -1339,6 +1408,10 @@ where
     }
 
     /// Builds a job-status request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `path_segment` fails.
     pub fn build_status_request(
         &self,
         job_id: &BackendJobId,
@@ -1356,6 +1429,10 @@ where
     }
 
     /// Builds a result request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `path_segment` fails.
     pub fn build_result_request(
         &self,
         job_id: &BackendJobId,
@@ -1373,6 +1450,10 @@ where
     }
 
     /// Builds a cancellation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `path_segment` fails.
     pub fn build_cancel_request(
         &self,
         job_id: &BackendJobId,
@@ -1390,6 +1471,10 @@ where
     }
 
     /// Builds a queue information request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `path_segment` fails.
     pub fn build_queue_request(&self) -> Result<ProviderRequest, RigettiAdapterError> {
         ProviderRequest::builder(
             ProviderOperation::GetQueue,
@@ -1402,6 +1487,10 @@ where
     }
 
     /// Builds a health request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when `path_segment` fails.
     pub fn build_health_request(&self) -> Result<ProviderRequest, RigettiAdapterError> {
         ProviderRequest::builder(
             ProviderOperation::GetHealth,
@@ -1418,6 +1507,10 @@ where
     // -------------------------------------------------------------------------
 
     /// Normalizes a Rigetti job identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: invalid provider job ID; provider job ID too long.
     pub fn normalize_job_id(value: &str) -> Result<BackendJobId, RigettiAdapterError> {
         let value = value.trim();
 
@@ -1433,6 +1526,10 @@ where
     }
 
     /// Normalizes a Rigetti provider state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider returned an unknown lifecycle state.
     pub fn normalize_job_state(state: &str) -> Result<BackendJobState, RigettiAdapterError> {
         match normalize_identifier(state).as_str() {
             provider_state::CREATED | provider_state::SUBMITTED => Ok(BackendJobState::Created),
@@ -1458,6 +1555,10 @@ where
     }
 
     /// Normalizes a provider job status.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: invalid provider job ID; or when `normalize_job_state` fails.
     pub fn normalize_job_status(
         &self,
         job_id: BackendJobId,
@@ -1519,6 +1620,10 @@ where
     ///
     /// The transport may also normalize QCS's native matrix/register result
     /// representation into this stable envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: result normalization failed; or when `empty`, `insert_count` or `validate` fails.
     pub fn normalize_counts_result(
         &self,
         job_id: &BackendJobId,
@@ -1585,6 +1690,10 @@ where
     }
 
     /// Extracts counts from a normalized QCS response envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: invalid JSON payload; result normalization failed; or when `validate_bitstring_key` fails.
     pub fn extract_counts(
         body: &[u8],
     ) -> Result<(usize, BTreeMap<String, usize>), RigettiAdapterError> {
@@ -1644,6 +1753,7 @@ where
     }
 
     /// Normalizes a provider error response.
+    #[must_use]
     pub fn provider_failure(
         operation: &'static str,
         response: &ProviderResponse,
@@ -1655,6 +1765,10 @@ where
     }
 
     /// Requires a successful provider response.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] when the input violates this function's preconditions.
     pub fn require_success(
         operation: &'static str,
         response: &ProviderResponse,
@@ -1671,6 +1785,10 @@ where
     // -------------------------------------------------------------------------
 
     /// Submits a QPU job.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider transport failed; invalid provider job ID; or when `build_submit_request`, `require_success`, `extract_job_id` or `normalize_job_id` fails.
     pub fn submit(
         &self,
         request: &ExecutionRequest,
@@ -1699,6 +1817,10 @@ where
     }
 
     /// Retrieves job status.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider transport failed; invalid JSON payload; provider returned malformed data; backend descriptor and canonical backend disagree; or when `build_status_request`, `require_success`, `normalize_job_state` or `normalize_job_status` fails.
     pub fn status(&self, job_id: &BackendJobId) -> Result<BackendJobStatus, RigettiAdapterError> {
         let request = self.build_status_request(job_id)?;
 
@@ -1763,6 +1885,10 @@ where
     }
 
     /// Retrieves a completed result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: result normalization failed; provider transport failed; or when `status`, `build_result_request`, `require_success` or `extract_counts` fails.
     pub fn result(&self, job_id: &BackendJobId) -> Result<ExecutionResult, RigettiAdapterError> {
         let status = self.status(job_id)?;
 
@@ -1794,6 +1920,10 @@ where
     }
 
     /// Requests provider-side cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider transport failed; or when `status` or `build_cancel_request` fails.
     pub fn cancel(
         &self,
         job_id: &BackendJobId,
@@ -1837,6 +1967,10 @@ where
     }
 
     /// Retrieves normalized queue information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider capability is unavailable; provider transport failed; invalid JSON payload; or when `build_queue_request` or `require_success` fails.
     pub fn queue_info(&self) -> Result<BackendQueueInfo, RigettiAdapterError> {
         if !self.backend.capabilities.queue_information {
             return Err(RigettiAdapterError::UnsupportedCapability(
@@ -1870,7 +2004,7 @@ where
         let accepting_submissions = value
             .get("accepting_submissions")
             .and_then(Value::as_bool)
-            .unwrap_or(self.backend.is_available());
+            .unwrap_or_else(|| self.backend.is_available());
 
         Ok(BackendQueueInfo {
             pending_jobs,
@@ -1880,6 +2014,10 @@ where
     }
 
     /// Performs a provider health check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RigettiAdapterError`] in these cases: provider transport failed; invalid JSON payload; or when `build_health_request` fails.
     pub fn health(&self) -> Result<BackendHealth, RigettiAdapterError> {
         let request = self.build_health_request()?;
 
@@ -1903,7 +2041,7 @@ where
         let healthy = value
             .get("healthy")
             .and_then(Value::as_bool)
-            .unwrap_or(self.backend.is_available());
+            .unwrap_or_else(|| self.backend.is_available());
 
         let degraded = value
             .get("degraded")
@@ -1921,7 +2059,7 @@ where
         let message = value
             .get("message")
             .and_then(Value::as_str)
-            .map(sanitize_status);
+            .map(|message| sanitize_status(message.to_owned()));
 
         Ok(BackendHealth {
             state,
@@ -1932,6 +2070,7 @@ where
 
     /// Converts the adapter's provider descriptor into canonical backend
     /// metadata.
+    #[must_use]
     pub fn canonical_metadata(descriptor: &RigettiBackendDescriptor) -> BackendMetadata {
         let mut metadata = BackendMetadata::new(
             descriptor.backend_id.clone(),
@@ -1946,9 +2085,11 @@ where
 
         metadata.status = descriptor.status;
 
-        metadata.region = descriptor.region.clone();
+        metadata.region.clone_from(&descriptor.region);
 
-        metadata.hardware_revision = descriptor.hardware_revision.clone();
+        metadata
+            .hardware_revision
+            .clone_from(&descriptor.hardware_revision);
 
         metadata.api_version = Some(RIGETTI_API_VERSION.to_owned());
 
@@ -1989,6 +2130,7 @@ where
     ///
     /// This method does NOT guess device-specific reset/cancellation/etc.
     /// support. Those values must come from discovery/architecture data.
+    #[must_use]
     pub fn canonical_capabilities(descriptor: &RigettiBackendDescriptor) -> BackendCapabilities {
         let mut capabilities = BackendCapabilities::new();
 
@@ -2020,7 +2162,9 @@ where
 
         capabilities.parallel_operations = has(capability::PARALLEL_OPERATIONS);
 
-        capabilities.native_gates = descriptor.native_instructions.clone();
+        capabilities
+            .native_gates
+            .clone_from(&descriptor.native_instructions);
 
         capabilities
     }
@@ -2288,6 +2432,10 @@ fn normalize_instruction(value: &str) -> String {
     value.trim().to_ascii_uppercase()
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let value = value.to_ascii_lowercase();
 
@@ -2312,6 +2460,10 @@ fn contains_secret_marker(value: &str) -> bool {
     MARKERS.iter().any(|marker| value.contains(marker))
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn sanitize_status(value: String) -> String {
     let mut value = value
         .chars()
@@ -2414,14 +2566,30 @@ fn hex_digit(value: u8) -> char {
 // Error mapping
 // =============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn map_backend_error(error: BackendError) -> RigettiAdapterError {
     RigettiAdapterError::InvalidResponse(error.to_string())
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn map_generic_error(error: super::generic::GenericAdapterError) -> RigettiAdapterError {
     RigettiAdapterError::InvalidConfiguration(sanitize_error(&error.to_string()))
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn map_rigetti_error(error: RigettiAdapterError) -> BackendError {
     match error {
         RigettiAdapterError::BackendUnavailable => {
@@ -2548,7 +2716,7 @@ mod tests {
 
     use std::sync::Mutex;
 
-    use crate::quantum::hardware::backend::{BackendCapabilities, BackendLimits, BackendMetadata};
+    use crate::quantum::hardware::backend::{BackendLimits, CircuitRequirements};
 
     use crate::quantum::hardware::topology::HardwareTopology;
 
@@ -2601,7 +2769,7 @@ mod tests {
                             }"#,
                 ),
 
-                ProviderOperation::Cancel => json_response(200, br#"{}"#),
+                ProviderOperation::Cancel => json_response(200, br"{}"),
 
                 ProviderOperation::GetQueue => json_response(
                     200,
@@ -2625,6 +2793,14 @@ mod tests {
             };
 
             Ok(response)
+        }
+
+        fn transport_id(&self) -> &'static str {
+            "rigetti-mock"
+        }
+
+        fn transport_version(&self) -> &'static str {
+            "1"
         }
     }
 
@@ -2720,6 +2896,10 @@ mod tests {
         assert!(RigettiQuantumAdapter::<MockRigettiTransport>::supports_program_format("quil"));
 
         assert!(RigettiQuantumAdapter::<MockRigettiTransport>::supports_program_format("quil-t"));
+
+        assert!(RigettiQuantumAdapter::<MockRigettiTransport>::supports_program_format(" Quil_T "));
+
+        assert!(RigettiQuantumAdapter::<MockRigettiTransport>::supports_program_format("quil-3"));
 
         assert!(RigettiQuantumAdapter::<MockRigettiTransport>::supports_program_format("quil3"));
     }
@@ -2878,7 +3058,9 @@ mod tests {
             .cancel(&job.id)
             .expect("cancellation must return normalized outcome");
 
-        assert_eq!(cancellation.outcome, CancellationOutcome::Accepted);
+        // The mock provider reports every job as completed, so the adapter
+        // must report it as finished rather than send a cancel request.
+        assert_eq!(cancellation.outcome, CancellationOutcome::AlreadyTerminal);
     }
 
     #[test]

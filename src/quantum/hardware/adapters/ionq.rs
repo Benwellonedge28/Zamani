@@ -307,20 +307,20 @@ pub const IONQ_ADAPTER_SCHEMA_ID: &str = "zamani.quantum.hardware.adapters.ionq"
 /// Semantic version of this adapter contract.
 pub const IONQ_ADAPTER_SCHEMA_VERSION: u16 = 1;
 
-/// IonQ Quantum Cloud API version implemented by this adapter.
+/// `IonQ` Quantum Cloud API version implemented by this adapter.
 pub const IONQ_API_VERSION: &str = "v0.4";
 
-/// Canonical IonQ API base URL.
+/// Canonical `IonQ` API base URL.
 ///
 /// The generic transport may use another endpoint for testing, private
 /// connectivity or future IonQ-compatible deployments. This constant is the
 /// official public API default.
 pub const IONQ_API_BASE_URL: &str = "https://api.ionq.co/v0.4";
 
-/// IonQ circuit job type.
+/// `IonQ` circuit job type.
 pub const IONQ_CIRCUIT_JOB_TYPE: &str = "ionq.circuit.v1";
 
-/// IonQ provider identifier used by Zamani.
+/// `IonQ` provider identifier used by Zamani.
 pub const IONQ_PROVIDER_ID: &str = "ionq";
 
 /// Stable Zamani adapter identifier.
@@ -329,7 +329,7 @@ pub const IONQ_ADAPTER_ID: &str = "zamani.quantum.hardware.ionq";
 /// Adapter implementation version.
 pub const IONQ_ADAPTER_VERSION: &str = "1.0.0";
 
-/// Maximum shots accepted by the current IonQ v0.4 circuit API.
+/// Maximum shots accepted by the current `IonQ` v0.4 circuit API.
 pub const IONQ_MAX_SHOTS: usize = 1_000_000;
 
 /// Maximum circuit JSON payload accepted by this adapter.
@@ -372,16 +372,16 @@ pub enum IonQAdapterError {
     /// Program JSON is not the expected object.
     InvalidProgramShape,
 
-    /// Required IonQ circuit field is missing.
+    /// Required `IonQ` circuit field is missing.
     MissingProgramField(&'static str),
 
-    /// IonQ field has the wrong JSON type.
+    /// `IonQ` field has the wrong JSON type.
     InvalidProgramField(&'static str),
 
     /// Circuit has zero qubits.
     InvalidQubitCount,
 
-    /// Circuit exceeds the IonQ shot limit.
+    /// Circuit exceeds the `IonQ` shot limit.
     ShotsExceeded { requested: usize, maximum: usize },
 
     /// Probability distribution is malformed.
@@ -425,11 +425,11 @@ impl fmt::Display for IonQAdapterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidTarget(target) => {
-                write!(formatter, "invalid IonQ target '{}'", target)
+                write!(formatter, "invalid IonQ target '{target}'")
             }
 
             Self::UnsupportedProgramFormat(format) => {
-                write!(formatter, "unsupported IonQ program format '{}'", format)
+                write!(formatter, "unsupported IonQ program format '{format}'")
             }
 
             Self::InvalidProgramJson => formatter.write_str("IonQ program is not valid JSON"),
@@ -439,16 +439,14 @@ impl fmt::Display for IonQAdapterError {
             Self::MissingProgramField(field) => {
                 write!(
                     formatter,
-                    "IonQ program is missing required field '{}'",
-                    field
+                    "IonQ program is missing required field '{field}'"
                 )
             }
 
             Self::InvalidProgramField(field) => {
                 write!(
                     formatter,
-                    "IonQ program field '{}' has an invalid type",
-                    field
+                    "IonQ program field '{field}' has an invalid type"
                 )
             }
 
@@ -459,8 +457,7 @@ impl fmt::Display for IonQAdapterError {
             Self::ShotsExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "IonQ shot count {} exceeds maximum {}",
-                    requested, maximum
+                    "IonQ shot count {requested} exceeds maximum {maximum}"
                 )
             }
 
@@ -484,11 +481,11 @@ impl fmt::Display for IonQAdapterError {
             }
 
             Self::InvalidJobState(state) => {
-                write!(formatter, "unknown IonQ job state '{}'", state)
+                write!(formatter, "unknown IonQ job state '{state}'")
             }
 
             Self::MissingResponseField(field) => {
-                write!(formatter, "IonQ response is missing '{}'", field)
+                write!(formatter, "IonQ response is missing '{field}'")
             }
 
             Self::InvalidResponseJson => formatter.write_str("IonQ response is not valid JSON"),
@@ -496,13 +493,12 @@ impl fmt::Display for IonQAdapterError {
             Self::ProviderFailure { status, message } => {
                 write!(
                     formatter,
-                    "IonQ provider request failed with status {}: {}",
-                    status, message
+                    "IonQ provider request failed with status {status}: {message}"
                 )
             }
 
             Self::TransportFailure(message) => {
-                write!(formatter, "IonQ transport failure: {}", message)
+                write!(formatter, "IonQ transport failure: {message}")
             }
 
             Self::NumericOverflow => formatter.write_str("IonQ numerical conversion overflowed"),
@@ -514,8 +510,7 @@ impl fmt::Display for IonQAdapterError {
             Self::BackendMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "IonQ result backend mismatch: expected '{}', got '{}'",
-                    expected, actual
+                    "IonQ result backend mismatch: expected '{expected}', got '{actual}'"
                 )
             }
         }
@@ -528,10 +523,10 @@ impl std::error::Error for IonQAdapterError {}
 // Adapter
 // =============================================================================
 
-/// Production IonQ Quantum Cloud adapter.
+/// Production `IonQ` Quantum Cloud adapter.
 ///
 /// The adapter is transport-independent and therefore testable without an
-/// Internet connection or an IonQ account.
+/// Internet connection or an `IonQ` account.
 ///
 /// Authentication belongs to the supplied `ProviderTransport`.
 pub struct IonQAdapter {
@@ -560,9 +555,9 @@ impl fmt::Debug for IonQAdapter {
 }
 
 impl IonQAdapter {
-    /// Creates a production IonQ adapter.
+    /// Creates a production `IonQ` adapter.
     ///
-    /// `backend` must describe the same IonQ target supplied through `target`.
+    /// `backend` must describe the same `IonQ` target supplied through `target`.
     ///
     /// The transport is responsible for:
     ///
@@ -571,6 +566,10 @@ impl IonQAdapter {
     /// - connection management;
     /// - HTTP/SDK implementation;
     /// - provider credential retrieval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_target` fails.
     pub fn new(
         backend: QuantumBackend,
         target: impl Into<String>,
@@ -600,17 +599,20 @@ impl IonQAdapter {
         })
     }
 
-    /// Returns the selected IonQ target.
+    /// Returns the selected `IonQ` target.
+    #[must_use]
     pub fn target(&self) -> &str {
         &self.target
     }
 
-    /// Returns the canonical IonQ API version.
+    /// Returns the canonical `IonQ` API version.
+    #[must_use]
     pub const fn api_version() -> &'static str {
         IONQ_API_VERSION
     }
 
-    /// Returns the canonical IonQ API base URL.
+    /// Returns the canonical `IonQ` API base URL.
+    #[must_use]
     pub const fn api_base_url() -> &'static str {
         IONQ_API_BASE_URL
     }
@@ -623,6 +625,10 @@ impl IonQAdapter {
     /// ionq/simulator
     /// ionq/qpu.forte-1
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_target` fails.
     pub fn canonical_backend_id_for_target(target: &str) -> Result<String, BackendError> {
         validate_target(target).map_err(Self::map_local_error)?;
 
@@ -690,7 +696,6 @@ impl IonQAdapter {
             "/jobs",
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("content-type", "application/json")
         .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
@@ -712,7 +717,6 @@ impl IonQAdapter {
             format!("/jobs/{}", path_escape(job.as_str())),
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -732,7 +736,6 @@ impl IonQAdapter {
             format!("/jobs/{}/results/probabilities", path_escape(job.as_str())),
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -752,7 +755,6 @@ impl IonQAdapter {
             format!("/jobs/{}/status/cancel", path_escape(job.as_str())),
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -770,7 +772,6 @@ impl IonQAdapter {
             format!("/backends/{}", path_escape(&self.target)),
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -782,14 +783,8 @@ impl IonQAdapter {
     }
 
     fn send_checked(&self, request: &ProviderRequest) -> Result<ProviderResponse, BackendError> {
-        let response = send_request(self.transport.as_ref(), request).map_err(|error| {
-            Self::map_provider_error(
-                error.category.as_str(),
-                error.provider_code.as_deref(),
-                error.status_code,
-                &error.message,
-            )
-        })?;
+        let response = send_request(self.transport.as_ref(), request)
+            .map_err(|error| super::generic::provider_error_to_backend_error(&error))?;
 
         if !response.is_success() {
             let message = safe_response_message(&response);
@@ -965,32 +960,43 @@ impl IonQAdapter {
     // Error conversion
     // -------------------------------------------------------------------------
 
+    /// Maps an adapter failure onto the backend error surface, keeping the
+    /// adapter's message. Problems with the request itself are reported as
+    /// rejections; everything else means the provider could not run it.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn map_local_error(error: IonQAdapterError) -> BackendError {
-        //
-        // `BackendError` remains the compatibility surface in the current
-        // repository. The canonical `hardware::errors` migration is designed
-        // to eventually carry richer provider context.
-        //
-        // Until that migration is wired into backend_trait.rs, this adapter
-        // intentionally maps all provider-local failures into the existing
-        // provider-neutral execution boundary rather than leaking IonQ error
-        // types into the core.
-        //
-        BackendError::ExecutionUnavailable
+        let message = format!("IonQ: {error}");
+
+        match error {
+            IonQAdapterError::InvalidTarget(_)
+            | IonQAdapterError::UnsupportedProgramFormat(_)
+            | IonQAdapterError::InvalidProgramJson
+            | IonQAdapterError::InvalidProgramShape
+            | IonQAdapterError::MissingProgramField(_)
+            | IonQAdapterError::InvalidProgramField(_)
+            | IonQAdapterError::InvalidQubitCount
+            | IonQAdapterError::ShotsExceeded { .. }
+            | IonQAdapterError::BackendMismatch { .. } => BackendError::ExecutionRejected(message),
+
+            IonQAdapterError::ProviderFailure { status, .. }
+                if (400..500).contains(&status) && status != 408 && status != 429 =>
+            {
+                BackendError::ExecutionRejected(message)
+            }
+
+            _ => BackendError::ExecutionUnavailable(message),
+        }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn map_generic_error(error: super::generic::GenericAdapterError) -> BackendError {
-        let _ = error;
-        BackendError::ExecutionUnavailable
-    }
-
-    fn map_provider_error(
-        _category: &str,
-        _provider_code: Option<&str>,
-        _status: Option<u16>,
-        _message: &str,
-    ) -> BackendError {
-        BackendError::ExecutionUnavailable
+        BackendError::ExecutionRejected(format!("IonQ request: {error}"))
     }
 }
 
@@ -1051,7 +1057,7 @@ impl QuantumBackendAdapter for IonQAdapter {
         }
 
         if request.workload.circuit.requires_dynamic_circuits {
-            return Err(BackendError::DynamicCircuitsUnsupported);
+            return Err(BackendError::DynamicCircuitUnsupported);
         }
 
         if request.workload.circuit.requires_pulse_control {
@@ -1083,7 +1089,7 @@ impl QuantumBackendAdapter for IonQAdapter {
         }
 
         if request.seed.is_some() && self.target != "simulator" {
-            return Err(BackendError::DeterministicSeedUnsupported);
+            return Err(BackendError::DeterministicSeedingUnsupported);
         }
 
         let _ = parse_and_validate_program(program, request).map_err(Self::map_local_error)?;
@@ -1196,8 +1202,7 @@ impl QuantumBackendAdapter for IonQAdapter {
         let accepting = value
             .get("status")
             .and_then(Value::as_str)
-            .map(|status| matches!(status, "available" | "running"))
-            .unwrap_or(false);
+            .is_some_and(|status| matches!(status, "available" | "running"));
 
         let estimated_wait = value
             .get("average_queue_time")
@@ -1280,7 +1285,7 @@ impl QuantumBackendAdapter for IonQAdapter {
 // Conformance marker
 // =============================================================================
 
-/// IonQ is explicitly marked conformant only after passing Zamani's generic
+/// `IonQ` is explicitly marked conformant only after passing Zamani's generic
 /// adapter conformance suite.
 ///
 /// The implementation is intentionally explicit rather than blanket-
@@ -1305,6 +1310,10 @@ struct NormalizedIonQJob {
 // Program validation
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn parse_and_validate_program(
     program: &BackendProgram,
     request: &ExecutionRequest,
@@ -1480,6 +1489,18 @@ fn parse_probabilities(value: &Value) -> Result<BTreeMap<u64, f64>, IonQAdapterE
 ///
 /// The largest-remainder method guarantees exact shot accounting without
 /// introducing nondeterministic rounding behaviour.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn probabilities_to_counts(
     probabilities: &BTreeMap<u64, f64>,
     shots: usize,
@@ -1551,7 +1572,7 @@ fn probabilities_to_counts(
             }
         }
 
-        let bitstring = format!("{:0width$b}", index, width = qubits);
+        let bitstring = format!("{index:0qubits$b}");
 
         if bitstring.len() > qubits {
             return Err(IonQAdapterError::InvalidProbabilityDistribution);
@@ -1563,7 +1584,7 @@ fn probabilities_to_counts(
     let represented = counts
         .values()
         .copied()
-        .try_fold(0usize, |total, value| total.checked_add(value))
+        .try_fold(0usize, usize::checked_add)
         .ok_or(IonQAdapterError::NumericOverflow)?;
 
     if represented != shots {
@@ -1595,6 +1616,10 @@ fn map_ionq_job_state(status: &str) -> Result<BackendJobState, IonQAdapterError>
     }
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn state_to_ionq_status(state: BackendJobState) -> String {
     match state {
         BackendJobState::Created => "submitted".to_owned(),
@@ -1641,7 +1666,7 @@ fn validate_target(target: &str) -> Result<(), IonQAdapterError> {
 }
 
 fn canonical_backend_id(target: &str) -> String {
-    format!("{}/{}", IONQ_PROVIDER_ID, target)
+    format!("{IONQ_PROVIDER_ID}/{target}")
 }
 
 // =============================================================================
@@ -1739,7 +1764,7 @@ fn sanitize_provider_message(message: &str) -> String {
 
 /// Minimal path escaping for UUID/backend identifiers.
 ///
-/// IonQ backend names and UUIDs accepted by this adapter are deliberately
+/// `IonQ` backend names and UUIDs accepted by this adapter are deliberately
 /// restricted, so percent-encoding is only needed for defensive correctness.
 fn path_escape(value: &str) -> String {
     value
@@ -1750,7 +1775,7 @@ fn path_escape(value: &str) -> String {
             }
 
             _ => {
-                format!("%{:02X}", byte)
+                format!("%{byte:02X}")
             }
         })
         .collect()
@@ -1760,11 +1785,12 @@ fn path_escape(value: &str) -> String {
 // Backend construction helper
 // =============================================================================
 
-/// Builds a conservative provider-neutral IonQ capability profile.
+/// Builds a conservative provider-neutral `IonQ` capability profile.
 ///
 /// This helper intentionally describes stable gate-model capabilities rather
 /// than claiming experimental/dynamic functionality that the API adapter does
 /// not implement.
+#[must_use]
 pub fn default_ionq_capabilities() -> BackendCapabilities {
     let mut capabilities = BackendCapabilities::new();
 
@@ -1798,9 +1824,10 @@ pub fn default_ionq_capabilities() -> BackendCapabilities {
     capabilities
 }
 
-/// Builds provider-neutral IonQ metadata.
+/// Builds provider-neutral `IonQ` metadata.
 ///
 /// `qubits` is optional because discovery data may not have been fetched yet.
+#[must_use]
 pub fn default_ionq_metadata(target: &str, qubits: Option<usize>) -> BackendMetadata {
     let mut metadata = BackendMetadata::new(
         canonical_backend_id(target),
@@ -1832,7 +1859,9 @@ pub fn default_ionq_metadata(target: &str, qubits: Option<usize>) -> BackendMeta
 
 #[cfg(test)]
 mod tests {
+    use super::super::generic::ProviderHeaders;
     use super::*;
+    use crate::quantum::hardware::backend::CircuitRequirements;
 
     #[test]
     fn target_validation_accepts_current_target_shapes() {
@@ -1949,7 +1978,7 @@ mod tests {
         )
         .expect("program construction");
 
-        let request = ExecutionRequest::new(Default::default());
+        let request = ExecutionRequest::new(CircuitRequirements::default());
 
         //
         // The default request has zero declared qubits, which means the
@@ -1962,7 +1991,7 @@ mod tests {
     fn provider_message_redacts_secret_like_errors() {
         let response = ProviderResponse::new(
             401,
-            Default::default(),
+            ProviderHeaders::default(),
             br#"{"error":"authorization bearer SECRET"}"#.to_vec(),
             None,
             Some(IONQ_API_VERSION.to_owned()),
@@ -1979,11 +2008,11 @@ mod tests {
     fn default_capabilities_include_core_qis_gates() {
         let capabilities = default_ionq_capabilities();
 
-        assert!(capabilities.native_gates.contains("h"));
+        assert!(capabilities.supports_gate("h"));
 
-        assert!(capabilities.native_gates.contains("cx"));
+        assert!(capabilities.supports_gate("cx"));
 
-        assert!(capabilities.native_gates.contains("rz"));
+        assert!(capabilities.supports_gate("rz"));
     }
 
     #[test]

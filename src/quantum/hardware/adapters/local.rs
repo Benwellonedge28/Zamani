@@ -384,9 +384,10 @@ pub const LOCAL_MAX_PARAMETERS: usize = 8;
 pub const LOCAL_MAX_RESULT_METADATA: usize = 64;
 
 /// Supported local fault-injection modes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LocalFault {
     /// No fault is injected.
+    #[default]
     None,
 
     /// Submission fails deterministically.
@@ -405,14 +406,8 @@ pub enum LocalFault {
     RejectCancellation,
 }
 
-impl Default for LocalFault {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 impl LocalFault {
-    fn as_str(self) -> &'static str {
+    const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
             Self::RejectSubmission => "reject_submission",
@@ -461,6 +456,7 @@ impl Default for LocalBackendConfig {
 
 impl LocalBackendConfig {
     /// Creates the production default configuration.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_qubits: LOCAL_MAX_QUBITS,
@@ -473,6 +469,7 @@ impl LocalBackendConfig {
     }
 
     /// Creates a deterministic test configuration.
+    #[must_use]
     pub const fn test() -> Self {
         Self {
             max_qubits: 8,
@@ -485,36 +482,42 @@ impl LocalBackendConfig {
     }
 
     /// Changes the maximum qubit count.
+    #[must_use]
     pub const fn with_max_qubits(mut self, value: usize) -> Self {
         self.max_qubits = value;
         self
     }
 
     /// Changes the maximum classical-bit count.
+    #[must_use]
     pub const fn with_max_classical_bits(mut self, value: usize) -> Self {
         self.max_classical_bits = value;
         self
     }
 
     /// Changes the maximum shot count.
+    #[must_use]
     pub const fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = value;
         self
     }
 
     /// Changes the maximum operation count.
+    #[must_use]
     pub const fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = value;
         self
     }
 
     /// Changes the maximum stored-job count.
+    #[must_use]
     pub const fn with_max_stored_jobs(mut self, value: usize) -> Self {
         self.max_stored_jobs = value;
         self
     }
 
     /// Enables deterministic fault injection.
+    #[must_use]
     pub const fn with_fault(mut self, fault: LocalFault) -> Self {
         self.fault = fault;
         self
@@ -523,36 +526,31 @@ impl LocalBackendConfig {
     fn validate(self) -> Result<(), BackendError> {
         if self.max_qubits == 0 || self.max_qubits > LOCAL_MAX_QUBITS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local maximum qubit count must be in 1..={}",
-                LOCAL_MAX_QUBITS
+                "local maximum qubit count must be in 1..={LOCAL_MAX_QUBITS}"
             )));
         }
 
         if self.max_classical_bits == 0 || self.max_classical_bits > LOCAL_MAX_CLASSICAL_BITS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local maximum classical-bit count must be in 1..={}",
-                LOCAL_MAX_CLASSICAL_BITS
+                "local maximum classical-bit count must be in 1..={LOCAL_MAX_CLASSICAL_BITS}"
             )));
         }
 
         if self.max_shots == 0 || self.max_shots > LOCAL_MAX_SHOTS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local maximum shot count must be in 1..={}",
-                LOCAL_MAX_SHOTS
+                "local maximum shot count must be in 1..={LOCAL_MAX_SHOTS}"
             )));
         }
 
         if self.max_operations == 0 || self.max_operations > LOCAL_MAX_OPERATIONS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local maximum operation count must be in 1..={}",
-                LOCAL_MAX_OPERATIONS
+                "local maximum operation count must be in 1..={LOCAL_MAX_OPERATIONS}"
             )));
         }
 
         if self.max_stored_jobs == 0 || self.max_stored_jobs > LOCAL_MAX_STORED_JOBS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local maximum stored-job count must be in 1..={}",
-                LOCAL_MAX_STORED_JOBS
+                "local maximum stored-job count must be in 1..={LOCAL_MAX_STORED_JOBS}"
             )));
         }
 
@@ -585,11 +583,19 @@ struct LocalStoredJob {
 
 impl LocalBackendAdapter {
     /// Creates a production-configured local state-vector adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the arguments are invalid.
     pub fn new() -> Result<Self, BackendError> {
         Self::with_config(LocalBackendConfig::production())
     }
 
     /// Creates a local adapter using an explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate`, `build_backend` or `with_provider_api_version` fails.
     pub fn with_config(config: LocalBackendConfig) -> Result<Self, BackendError> {
         config.validate()?;
 
@@ -613,6 +619,10 @@ impl LocalBackendAdapter {
     }
 
     /// Returns the number of locally retained job records.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `lock_jobs` fails.
     pub fn stored_job_count(&self) -> Result<usize, BackendError> {
         let jobs = self.lock_jobs()?;
         Ok(jobs.len())
@@ -621,6 +631,10 @@ impl LocalBackendAdapter {
     /// Removes all terminal jobs from local memory.
     ///
     /// This does not affect the backend descriptor or execution semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `lock_jobs` fails.
     pub fn clear_terminal_jobs(&self) -> Result<usize, BackendError> {
         let mut jobs = self.lock_jobs()?;
 
@@ -632,6 +646,10 @@ impl LocalBackendAdapter {
     }
 
     /// Returns a local job result without exposing the internal storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     pub fn local_result(&self, job: &BackendJobId) -> Result<ExecutionResult, BackendError> {
         self.result(job)
     }
@@ -659,6 +677,10 @@ impl LocalBackendAdapter {
         })
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn store_job(&self, stored: LocalStoredJob) -> Result<(), BackendError> {
         let mut jobs = self.lock_jobs()?;
 
@@ -685,6 +707,10 @@ impl LocalBackendAdapter {
         Ok(())
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn update_job(
         &self,
         job_id: &BackendJobId,
@@ -694,7 +720,7 @@ impl LocalBackendAdapter {
         let mut jobs = self.lock_jobs()?;
 
         let stored = jobs.get_mut(job_id.as_str()).ok_or_else(|| {
-            BackendError::ExecutionRejected(format!("unknown local job `{}`", job_id))
+            BackendError::ExecutionRejected(format!("unknown local job `{job_id}`"))
         })?;
 
         stored.job.state = state;
@@ -709,9 +735,9 @@ impl LocalBackendAdapter {
     fn get_job(&self, job_id: &BackendJobId) -> Result<LocalStoredJob, BackendError> {
         let jobs = self.lock_jobs()?;
 
-        jobs.get(job_id.as_str()).cloned().ok_or_else(|| {
-            BackendError::ExecutionRejected(format!("unknown local job `{}`", job_id))
-        })
+        jobs.get(job_id.as_str())
+            .cloned()
+            .ok_or_else(|| BackendError::ExecutionRejected(format!("unknown local job `{job_id}`")))
     }
 }
 
@@ -725,7 +751,7 @@ impl fmt::Debug for LocalBackendAdapter {
             .field("max_qubits", &self.config.max_qubits)
             .field("max_shots", &self.config.max_shots)
             .field("fault", &self.config.fault)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -755,8 +781,7 @@ impl QuantumBackendAdapter for LocalBackendAdapter {
 
         if program.len() > LOCAL_MAX_PROGRAM_BYTES {
             return Err(BackendError::ExecutionRejected(format!(
-                "local program payload exceeds {} bytes",
-                LOCAL_MAX_PROGRAM_BYTES
+                "local program payload exceeds {LOCAL_MAX_PROGRAM_BYTES} bytes"
             )));
         }
 
@@ -870,6 +895,10 @@ impl QuantumBackendAdapter for LocalBackendAdapter {
         })
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn cancel(&self, job: &BackendJobId) -> Result<BackendCancellation, BackendError> {
         if self.config.fault == LocalFault::RejectCancellation {
             return Ok(BackendCancellation {
@@ -880,9 +909,9 @@ impl QuantumBackendAdapter for LocalBackendAdapter {
 
         let mut jobs = self.lock_jobs()?;
 
-        let stored = jobs.get_mut(job.as_str()).ok_or_else(|| {
-            BackendError::ExecutionRejected(format!("unknown local job `{}`", job))
-        })?;
+        let stored = jobs
+            .get_mut(job.as_str())
+            .ok_or_else(|| BackendError::ExecutionRejected(format!("unknown local job `{job}`")))?;
 
         if stored.job.state.is_terminal() {
             return Ok(BackendCancellation {
@@ -1149,15 +1178,13 @@ impl LocalProgram {
 
         if qubits == 0 || qubits > LOCAL_MAX_QUBITS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local program qubit count must be in 1..={}",
-                LOCAL_MAX_QUBITS
+                "local program qubit count must be in 1..={LOCAL_MAX_QUBITS}"
             )));
         }
 
         if classical_bits > LOCAL_MAX_CLASSICAL_BITS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local program classical-bit count exceeds {}",
-                LOCAL_MAX_CLASSICAL_BITS
+                "local program classical-bit count exceeds {LOCAL_MAX_CLASSICAL_BITS}"
             )));
         }
 
@@ -1177,8 +1204,7 @@ impl LocalProgram {
 
         if operations_array.len() > LOCAL_MAX_OPERATIONS {
             return Err(BackendError::ExecutionRejected(format!(
-                "local operation count exceeds {}",
-                LOCAL_MAX_OPERATIONS
+                "local operation count exceeds {LOCAL_MAX_OPERATIONS}"
             )));
         }
 
@@ -1432,6 +1458,10 @@ fn validate_operation_shape(
     Ok(())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn parse_condition(value: Option<&Value>) -> Result<Option<ClassicalCondition>, BackendError> {
     let Some(value) = value else {
         return Ok(None);
@@ -1462,13 +1492,12 @@ fn parse_usize_array(value: Option<&Value>, field: &str) -> Result<Vec<usize>, B
     };
 
     let array = value.as_array().ok_or_else(|| {
-        BackendError::ExecutionRejected(format!("`{}` must be a JSON array", field))
+        BackendError::ExecutionRejected(format!("`{field}` must be a JSON array"))
     })?;
 
     if array.len() > LOCAL_MAX_QUBITS.max(LOCAL_MAX_CLASSICAL_BITS) {
         return Err(BackendError::ExecutionRejected(format!(
-            "`{}` contains too many elements",
-            field
+            "`{field}` contains too many elements"
         )));
     }
 
@@ -1477,15 +1506,13 @@ fn parse_usize_array(value: Option<&Value>, field: &str) -> Result<Vec<usize>, B
     for value in array {
         let number = value.as_u64().ok_or_else(|| {
             BackendError::ExecutionRejected(format!(
-                "`{}` must contain only unsigned integers",
-                field
+                "`{field}` must contain only unsigned integers"
             ))
         })?;
 
         let number = usize::try_from(number).map_err(|_| {
             BackendError::ExecutionRejected(format!(
-                "`{}` integer does not fit platform usize",
-                field
+                "`{field}` integer does not fit platform usize"
             ))
         })?;
 
@@ -1501,20 +1528,19 @@ fn parse_f64_array(value: Option<&Value>, field: &str) -> Result<Vec<f64>, Backe
     };
 
     let array = value.as_array().ok_or_else(|| {
-        BackendError::ExecutionRejected(format!("`{}` must be a JSON array", field))
+        BackendError::ExecutionRejected(format!("`{field}` must be a JSON array"))
     })?;
 
     let mut result = Vec::with_capacity(array.len());
 
     for value in array {
         let number = value.as_f64().ok_or_else(|| {
-            BackendError::ExecutionRejected(format!("`{}` must contain only JSON numbers", field))
+            BackendError::ExecutionRejected(format!("`{field}` must contain only JSON numbers"))
         })?;
 
         if !number.is_finite() {
             return Err(BackendError::ExecutionRejected(format!(
-                "`{}` contains a non-finite value",
-                field
+                "`{field}` contains a non-finite value"
             )));
         }
 
@@ -1529,17 +1555,16 @@ fn required_string(
     field: &str,
 ) -> Result<String, BackendError> {
     let value = object.get(field).ok_or_else(|| {
-        BackendError::ExecutionRejected(format!("local program requires `{}`", field))
+        BackendError::ExecutionRejected(format!("local program requires `{field}`"))
     })?;
 
     let string = value
         .as_str()
-        .ok_or_else(|| BackendError::ExecutionRejected(format!("`{}` must be a string", field)))?;
+        .ok_or_else(|| BackendError::ExecutionRejected(format!("`{field}` must be a string")))?;
 
     if string.trim().is_empty() {
         return Err(BackendError::ExecutionRejected(format!(
-            "`{}` cannot be empty",
-            field
+            "`{field}` cannot be empty"
         )));
     }
 
@@ -1551,15 +1576,15 @@ fn required_usize(
     field: &str,
 ) -> Result<usize, BackendError> {
     let value = object.get(field).ok_or_else(|| {
-        BackendError::ExecutionRejected(format!("local program requires `{}`", field))
+        BackendError::ExecutionRejected(format!("local program requires `{field}`"))
     })?;
 
     let number = value.as_u64().ok_or_else(|| {
-        BackendError::ExecutionRejected(format!("`{}` must be an unsigned integer", field))
+        BackendError::ExecutionRejected(format!("`{field}` must be an unsigned integer"))
     })?;
 
     usize::try_from(number).map_err(|_| {
-        BackendError::ExecutionRejected(format!("`{}` does not fit platform usize", field))
+        BackendError::ExecutionRejected(format!("`{field}` does not fit platform usize"))
     })
 }
 
@@ -1570,11 +1595,11 @@ fn optional_usize(
     match object.get(field) {
         Some(value) => {
             let number = value.as_u64().ok_or_else(|| {
-                BackendError::ExecutionRejected(format!("`{}` must be an unsigned integer", field))
+                BackendError::ExecutionRejected(format!("`{field}` must be an unsigned integer"))
             })?;
 
             Ok(Some(usize::try_from(number).map_err(|_| {
-                BackendError::ExecutionRejected(format!("`{}` does not fit platform usize", field))
+                BackendError::ExecutionRejected(format!("`{field}` does not fit platform usize"))
             })?))
         }
 
@@ -1588,7 +1613,7 @@ fn optional_bool(
 ) -> Result<Option<bool>, BackendError> {
     match object.get(field) {
         Some(value) => Ok(Some(value.as_bool().ok_or_else(|| {
-            BackendError::ExecutionRejected(format!("`{}` must be boolean", field))
+            BackendError::ExecutionRejected(format!("`{field}` must be boolean"))
         })?)),
 
         None => Ok(None),
@@ -1693,15 +1718,13 @@ fn validate_request_against_program(
         | QuantumWorkloadKind::Sampling => {}
 
         kind => {
-            return Err(BackendError::UnsupportedWorkload {
-                workload: kind.as_str(),
-            });
+            return Err(BackendError::UnsupportedWorkload { workload: kind });
         }
     }
 
-    if request.workload.requires_topology && !config.max_qubits.eq(&program.qubits) {
-        return Err(BackendError::TopologyUnavailable);
-    }
+    // The local backend publishes a fully connected topology over
+    // `max_qubits`, and the qubit limit is checked above, so any program that
+    // reaches this point fits a topology requirement.
 
     if request.workload.requires_calibration {
         return Err(BackendError::CalibrationUnavailable);
@@ -1711,12 +1734,7 @@ fn validate_request_against_program(
         return Err(BackendError::FreshCalibrationRequired);
     }
 
-    if request.seed.is_some() && !request.workload.required_capabilities.is_empty() {
-        /*
-         * Capability validation remains authoritative in backend.rs.
-         * This branch deliberately does not duplicate capability semantics.
-         */
-    }
+    // Capability validation stays with `backend.rs`; it is not repeated here.
 
     Ok(())
 }
@@ -1742,7 +1760,7 @@ impl Complex {
         imaginary: 0.0,
     };
 
-    fn new(real: f64, imaginary: f64) -> Self {
+    const fn new(real: f64, imaginary: f64) -> Self {
         Self { real, imaginary }
     }
 
@@ -1765,13 +1783,10 @@ impl Complex {
         }
     }
 
-    fn sub(self, other: Self) -> Self {
-        Self {
-            real: self.real - other.real,
-            imaginary: self.imaginary - other.imaginary,
-        }
-    }
-
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, other: Self) -> Self {
         Self {
             real: self.real * other.real - self.imaginary * other.imaginary,
@@ -1786,11 +1801,14 @@ struct StateVector {
 }
 
 impl StateVector {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn new(qubits: usize) -> Result<Self, BackendError> {
         if qubits == 0 || qubits > LOCAL_MAX_QUBITS {
             return Err(BackendError::ExecutionRejected(format!(
-                "state-vector qubit count must be in 1..={}",
-                LOCAL_MAX_QUBITS
+                "state-vector qubit count must be in 1..={LOCAL_MAX_QUBITS}"
             )));
         }
 
@@ -1977,10 +1995,7 @@ impl StateVector {
             })
             .sum::<f64>();
 
-        if !probability_one.is_finite()
-            || probability_one < -1.0e-12
-            || probability_one > 1.0 + 1.0e-12
-        {
+        if !probability_one.is_finite() || !(-1.0e-12..=1.0 + 1.0e-12).contains(&probability_one) {
             return Err(BackendError::ExecutionRejected(
                 "state-vector probability became invalid".to_string(),
             ));
@@ -1990,7 +2005,7 @@ impl StateVector {
 
         let random = rng.next_f64();
 
-        let outcome = if random < probability_one { 1 } else { 0 };
+        let outcome = u8::from(random < probability_one);
 
         let probability = if outcome == 1 {
             probability_one
@@ -2009,10 +2024,10 @@ impl StateVector {
         for (index, amplitude) in self.amplitudes.iter_mut().enumerate() {
             let bit_is_one = index & mask != 0;
 
-            if (outcome == 1) != bit_is_one {
-                *amplitude = Complex::ZERO;
-            } else {
+            if (outcome == 1) == bit_is_one {
                 *amplitude = amplitude.scale(inverse_norm);
+            } else {
+                *amplitude = Complex::ZERO;
             }
         }
 
@@ -2035,42 +2050,6 @@ impl StateVector {
         }
 
         Ok(())
-    }
-
-    fn sample_computational_basis(
-        &self,
-        rng: &mut DeterministicRng,
-    ) -> Result<usize, BackendError> {
-        let mut random = rng.next_f64();
-
-        let mut accumulated = 0.0;
-
-        for (index, amplitude) in self.amplitudes.iter().enumerate() {
-            let probability = amplitude.magnitude_squared();
-
-            if !probability.is_finite() || probability < 0.0 {
-                return Err(BackendError::ExecutionRejected(
-                    "state-vector contains invalid probability".to_string(),
-                ));
-            }
-
-            accumulated += probability;
-
-            if random <= accumulated {
-                return Ok(index);
-            }
-        }
-
-        /*
-         * Floating-point accumulation can end a few ulps below one.
-         * Returning the final basis state is safe because the vector was
-         * normalized immediately before sampling.
-         */
-        random = 0.0;
-
-        let _ = random;
-
-        Ok(self.amplitudes.len().saturating_sub(1))
     }
 
     fn renormalize(&mut self) -> Result<(), BackendError> {
@@ -2186,6 +2165,14 @@ fn execute_program(
     Ok(result)
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn execute_operation(
     state: &mut StateVector,
     operation: &LocalOperation,
@@ -2601,8 +2588,7 @@ fn condition_matches(condition: Option<ClassicalCondition>, classical: &[u8]) ->
     classical
         .get(condition.bit)
         .copied()
-        .map(|value| value == condition.equals)
-        .unwrap_or(false)
+        .is_some_and(|value| value == condition.equals)
 }
 
 fn classical_bitstring(classical: &[u8]) -> String {
@@ -2637,7 +2623,7 @@ struct DeterministicRng {
 }
 
 impl DeterministicRng {
-    fn new(seed: u64) -> Self {
+    const fn new(seed: u64) -> Self {
         let state = if seed == 0 {
             0x9E37_79B9_7F4A_7C15
         } else {
@@ -2647,7 +2633,7 @@ impl DeterministicRng {
         Self { state }
     }
 
-    fn next_u64(&mut self) -> u64 {
+    const fn next_u64(&mut self) -> u64 {
         /*
          * SplitMix64.
          *
@@ -2667,6 +2653,10 @@ impl DeterministicRng {
         z ^ (z >> 31)
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn next_f64(&mut self) -> f64 {
         let value = self.next_u64();
 
@@ -2680,7 +2670,7 @@ impl DeterministicRng {
     }
 }
 
-fn derive_shot_seed(seed: u64, shot: u64) -> u64 {
+const fn derive_shot_seed(seed: u64, shot: u64) -> u64 {
     let mut value = seed ^ shot.wrapping_mul(0xD134_2543_DE82_EF95);
 
     value ^= value >> 30;
@@ -2764,22 +2754,8 @@ mod tests {
             operation_count: operations,
             classical_bit_count: classical_bits,
             shots,
-            instructions: Default::default(),
-            required_connections: Vec::new(),
             requires_measurement: true,
-            requires_reset: false,
-            requires_mid_circuit_measurement: false,
-            requires_classical_control: false,
-            requires_dynamic_circuit: false,
-            requires_pulse_control: false,
-            requires_analog_control: false,
-            requires_annealing: false,
-            requires_logical_qubits: false,
-            requires_fault_tolerance: false,
-            requires_deterministic_seed: false,
-            requires_state_vector: false,
-            requires_density_matrix: false,
-            requires_expectation_values: false,
+            ..super::super::super::backend::CircuitRequirements::default()
         };
 
         ExecutionRequest::new(circuit)
@@ -2788,13 +2764,12 @@ mod tests {
     fn program(qubits: usize, classical_bits: usize, operations: &str) -> BackendProgram {
         let payload = format!(
             r#"{{
-                "schema":"{}",
-                "qubits":{},
-                "classical_bits":{},
+                "schema":"{LOCAL_PROGRAM_FORMAT}",
+                "qubits":{qubits},
+                "classical_bits":{classical_bits},
                 "measure_all":false,
-                "operations":[{}]
-            }}"#,
-            LOCAL_PROGRAM_FORMAT, qubits, classical_bits, operations
+                "operations":[{operations}]
+            }}"#
         );
 
         BackendProgram::new(LOCAL_PROGRAM_FORMAT, payload.into_bytes())
@@ -2976,7 +2951,9 @@ mod tests {
     fn measure_all_is_supported() {
         let adapter = LocalBackendAdapter::new().expect("adapter construction");
 
-        let request = request(2, 2, 2, 32);
+        let request = request(2, 2, 1, 32);
+        // One explicit gate; `measure_all` adds measurements but they are
+        // not operations of the program.
 
         let program = BackendProgram::new(
             LOCAL_PROGRAM_FORMAT,

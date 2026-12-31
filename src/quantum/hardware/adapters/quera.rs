@@ -233,7 +233,7 @@
 //!
 //! The only module-registration integration required is:
 //!
-//! ```rust
+//! ```text
 //! pub mod quera;
 //! ```
 //!
@@ -325,16 +325,16 @@ pub const QUERA_AQUILA_NAME: &str = "QuEra Aquila";
 /// Current Aquila Amazon Braket device ARN.
 pub const QUERA_AQUILA_DEVICE_ARN: &str = "arn:aws:braket:us-east-1::device/qpu/quera/Aquila";
 
-/// Amazon Braket CreateQuantumTask endpoint.
+/// Amazon Braket `CreateQuantumTask` endpoint.
 pub const BRAKET_CREATE_QUANTUM_TASK_ENDPOINT: &str = "/quantum-task";
 
-/// Amazon Braket GetQuantumTask endpoint prefix.
+/// Amazon Braket `GetQuantumTask` endpoint prefix.
 pub const BRAKET_GET_QUANTUM_TASK_PREFIX: &str = "/quantum-task/";
 
-/// Amazon Braket CancelQuantumTask endpoint suffix.
+/// Amazon Braket `CancelQuantumTask` endpoint suffix.
 pub const BRAKET_CANCEL_QUANTUM_TASK_SUFFIX: &str = "/cancel";
 
-/// Amazon Braket GetDevice endpoint prefix.
+/// Amazon Braket `GetDevice` endpoint prefix.
 pub const BRAKET_GET_DEVICE_PREFIX: &str = "/device/";
 
 /// Canonical Braket AHS program format.
@@ -564,6 +564,10 @@ pub enum QuEraAdapterError {
 }
 
 impl fmt::Display for QuEraAdapterError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidTarget(target) => {
@@ -757,6 +761,10 @@ impl std::error::Error for QuEraAdapterError {}
 /// a local test store, or another approved transport.
 pub trait QuEraArtifactStore: Send + Sync {
     /// Retrieves the exact result artifact for a completed quantum task.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuEraArtifactStoreError`] when the item is not found.
     fn get_task_result(
         &self,
         bucket: &str,
@@ -849,6 +857,10 @@ pub struct QuEraAquilaConfig {
 
 impl QuEraAquilaConfig {
     /// Creates a validated production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate` fails.
     pub fn new(
         output_s3_bucket: impl Into<String>,
         output_s3_key_prefix: impl Into<String>,
@@ -869,6 +881,10 @@ impl QuEraAquilaConfig {
     }
 
     /// Changes the target device ARN.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate` fails.
     pub fn with_device_arn(mut self, device_arn: impl Into<String>) -> Result<Self, BackendError> {
         self.device_arn = device_arn.into();
         self.validate()?;
@@ -876,6 +892,10 @@ impl QuEraAquilaConfig {
     }
 
     /// Adds provider device parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the value is rejected.
     pub fn with_device_parameters(
         mut self,
         parameters: impl Into<Vec<u8>>,
@@ -899,18 +919,24 @@ impl QuEraAquilaConfig {
     }
 
     /// Enables experimental local detuning.
-    pub fn allow_experimental_local_detuning(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn allow_experimental_local_detuning(mut self, enabled: bool) -> Self {
         self.allow_experimental_local_detuning = enabled;
         self
     }
 
     /// Enables/disables AHS execution.
-    pub fn allow_ahs_program(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn allow_ahs_program(mut self, enabled: bool) -> Self {
         self.allow_ahs_program = enabled;
         self
     }
 
     /// Sets an optional Braket hybrid-job token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_safe_string` fails.
     pub fn with_job_token(mut self, token: impl Into<String>) -> Result<Self, BackendError> {
         let token = token.into();
 
@@ -921,6 +947,10 @@ impl QuEraAquilaConfig {
     }
 
     /// Adds a safe Braket task tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_safe_string` fails.
     pub fn with_tag(
         mut self,
         key: impl Into<String>,
@@ -948,6 +978,10 @@ impl QuEraAquilaConfig {
     }
 
     /// Validates configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_device_arn`, `validate_safe_string` or `validate_s3_key_prefix` fails.
     pub fn validate(&self) -> Result<(), BackendError> {
         validate_device_arn(&self.device_arn)?;
 
@@ -981,7 +1015,7 @@ impl QuEraAquilaConfig {
     }
 }
 
-/// Production QuEra Aquila adapter.
+/// Production `QuEra` Aquila adapter.
 ///
 /// The adapter is immutable after construction. Provider transport and
 /// artifact storage are injected, keeping authentication and infrastructure
@@ -1002,15 +1036,19 @@ impl fmt::Debug for QuEraAquilaAdapter {
             .field("adapter_info", &self.adapter_info)
             .field("config", &self.config)
             .field("artifact_store", &self.artifact_store.store_id())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl QuEraAquilaAdapter {
-    /// Creates a production QuEra Aquila adapter.
+    /// Creates a production `QuEra` Aquila adapter.
     ///
     /// The caller supplies authenticated provider transport and result
     /// artifact storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate` or `build_aquila_backend` fails.
     pub fn new(
         config: QuEraAquilaConfig,
         transport: Arc<dyn ProviderTransport>,
@@ -1035,21 +1073,28 @@ impl QuEraAquilaAdapter {
     }
 
     /// Returns the immutable adapter configuration.
-    pub fn config(&self) -> &QuEraAquilaConfig {
+    #[must_use]
+    pub const fn config(&self) -> &QuEraAquilaConfig {
         &self.config
     }
 
     /// Returns the injected transport.
+    #[must_use]
     pub fn transport(&self) -> &Arc<dyn ProviderTransport> {
         &self.transport
     }
 
     /// Returns the injected artifact store.
+    #[must_use]
     pub fn artifact_store(&self) -> &Arc<dyn QuEraArtifactStore> {
         &self.artifact_store
     }
 
     /// Validates a provider-native AHS program without network access.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
     pub fn validate_ahs_program(
         &self,
         program: &BackendProgram,
@@ -1059,13 +1104,18 @@ impl QuEraAquilaAdapter {
     }
 
     /// Returns the expected Aquila ARN.
+    #[must_use]
     pub fn device_arn(&self) -> &str {
         &self.config.device_arn
     }
 
-    /// Builds the exact Braket CreateQuantumTask payload.
+    /// Builds the exact Braket `CreateQuantumTask` payload.
     ///
     /// No provider request is sent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `preflight` fails.
     pub fn build_submit_payload(
         &self,
         program: &BackendProgram,
@@ -1174,6 +1224,10 @@ impl QuEraAquilaAdapter {
     }
 
     /// Builds a status request without network access.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the built value is invalid.
     pub fn build_status_request(
         &self,
         job: &BackendJobId,
@@ -1182,6 +1236,10 @@ impl QuEraAquilaAdapter {
     }
 
     /// Builds a cancellation request without network access.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the built value is invalid.
     pub fn build_cancel_request(
         &self,
         job: &BackendJobId,
@@ -1223,6 +1281,10 @@ impl QuEraAquilaAdapter {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_status_request_internal(
         &self,
         job: &BackendJobId,
@@ -1299,7 +1361,7 @@ impl QuantumBackendAdapter for QuEraAquilaAdapter {
             });
         }
 
-        if request.workload.circuit.requires_analog_control != true {
+        if !request.workload.circuit.requires_analog_control {
             return Err(BackendError::ExecutionRejected(
                 "QuEra Aquila requires an analog-control workload".to_owned(),
             ));
@@ -1693,7 +1755,7 @@ impl QuantumBackendAdapter for QuEraAquilaAdapter {
 impl super::super::backend_trait::ConformantQuantumBackendAdapter for QuEraAquilaAdapter {}
 
 /// Metadata describing the validated AHS program.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AhsProgramInfo {
     /// Number of declared sites.
     pub site_count: usize,
@@ -1731,14 +1793,14 @@ fn build_aquila_backend(config: &QuEraAquilaConfig) -> Result<QuantumBackend, Ba
 
     metadata.insert_property("device_arn", &config.device_arn)?;
 
-    metadata.insert_property("maximum_atoms", &QUERA_AQUILA_MAX_QUBITS.to_string())?;
+    metadata.insert_property("maximum_atoms", QUERA_AQUILA_MAX_QUBITS.to_string())?;
 
     metadata.insert_property(
         "minimum_atom_distance_m",
-        &QUERA_AQUILA_MIN_ATOM_DISTANCE_METRES.to_string(),
+        QUERA_AQUILA_MIN_ATOM_DISTANCE_METRES.to_string(),
     )?;
 
-    metadata.insert_property("maximum_shots", &QUERA_AQUILA_MAX_SHOTS.to_string())?;
+    metadata.insert_property("maximum_shots", QUERA_AQUILA_MAX_SHOTS.to_string())?;
 
     metadata.insert_property("result_store", "external-artifact-store")?;
 
@@ -1809,6 +1871,10 @@ fn build_aquila_backend(config: &QuEraAquilaConfig) -> Result<QuantumBackend, Ba
 }
 
 /// Validates a complete Braket AHS program.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn validate_ahs_program(
     program: &BackendProgram,
     shots: usize,
@@ -1971,7 +2037,7 @@ fn validate_ahs_program(
 
             let dy = coordinates[first].1 - coordinates[second].1;
 
-            let distance = (dx * dx + dy * dy).sqrt();
+            let distance = dx.hypot(dy);
 
             if distance < QUERA_AQUILA_MIN_ATOM_DISTANCE_METRES {
                 return Err(QuEraAdapterError::AtomDistanceViolation {
@@ -1989,8 +2055,7 @@ fn validate_ahs_program(
         .and_then(Value::as_object)
         .and_then(|hamiltonian| hamiltonian.get("localDetuning"))
         .and_then(Value::as_array)
-        .map(|values| !values.is_empty())
-        .unwrap_or(false);
+        .is_some_and(|values| !values.is_empty());
 
     if uses_local_detuning && !config.allow_experimental_local_detuning {
         return Err(QuEraAdapterError::ExperimentalCapabilityDisabled(
@@ -2017,14 +2082,13 @@ fn validate_ahs_program(
     Ok(AhsProgramInfo {
         site_count: sites.len(),
         fully_filled: filling
-            .map(|values| values.iter().all(|value| value.as_u64() == Some(1)))
-            .unwrap_or(true),
+            .is_none_or(|values| values.iter().all(|value| value.as_u64() == Some(1))),
         uses_local_detuning,
         schema_version: schema_version.to_owned(),
     })
 }
 
-/// Normalizes a completed QuEra AHS result.
+/// Normalizes a completed `QuEra` AHS result.
 fn normalize_ahs_result(
     bytes: &[u8],
     backend_id: &str,
@@ -2102,8 +2166,11 @@ fn normalize_ahs_result(
             }
         }
 
+        // `insert_count` sets a count, so add this shot to what is there.
+        let seen = result.counts.get(&bitstring).copied().unwrap_or(0);
+
         result
-            .insert_count(bitstring, 1)
+            .insert_count(bitstring, seen + 1)
             .map_err(|_| QuEraAdapterError::UnsupportedResultShape)?;
     }
 
@@ -2182,6 +2249,10 @@ fn parse_json(bytes: &[u8]) -> Result<Value, BackendError> {
 }
 
 /// Converts an adapter-local error into the canonical hardware error.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn to_backend_error(error: QuEraAdapterError) -> BackendError {
     BackendError::ExecutionRejected(sanitize_provider_message(&error.to_string()))
 }
@@ -2189,6 +2260,10 @@ fn to_backend_error(error: QuEraAdapterError) -> BackendError {
 /// Converts a Braket HTTP response into a canonical error.
 ///
 /// Provider error bodies are intentionally bounded and sanitized.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn map_provider_http_error(status: u16, body: &[u8]) -> BackendError {
     let safe_body = if body.len() > MAX_PROVIDER_FAILURE_REASON_LENGTH {
         &body[..MAX_PROVIDER_FAILURE_REASON_LENGTH]
@@ -2203,10 +2278,11 @@ fn map_provider_http_error(status: u16, body: &[u8]) -> BackendError {
                 .get("message")
                 .and_then(Value::as_str)
                 .or_else(|| value.get("Message").and_then(Value::as_str))
+                .map(ToOwned::to_owned)
         })
-        .unwrap_or("Amazon Braket request failed");
+        .unwrap_or_else(|| "Amazon Braket request failed".to_owned());
 
-    let message = sanitize_provider_message(message);
+    let message = sanitize_provider_message(&message);
 
     match status {
         400 => BackendError::ExecutionRejected(message),
@@ -2303,8 +2379,7 @@ fn validate_device_arn(value: &str) -> Result<(), BackendError> {
 
     if value != QUERA_AQUILA_DEVICE_ARN {
         return Err(BackendError::ExecutionRejected(format!(
-            "QuEra adapter currently targets Aquila only; expected '{}'",
-            QUERA_AQUILA_DEVICE_ARN
+            "QuEra adapter currently targets Aquila only; expected '{QUERA_AQUILA_DEVICE_ARN}'"
         )));
     }
 
@@ -2444,6 +2519,7 @@ fn sanitize_provider_message(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::hardware::backend::CircuitRequirements;
 
     fn valid_ahs_program() -> Vec<u8> {
         serde_json::to_vec(&json!({
@@ -2455,8 +2531,8 @@ mod tests {
                 "ahs_register": {
                     "sites": [
                         [0.0, 0.0],
-                        [0.0, 0.000004],
-                        [0.000004, 0.0]
+                        [0.0, 0.000_004],
+                        [0.000_004, 0.0]
                     ],
                     "filling": [1, 1, 1]
                 }
@@ -2468,13 +2544,13 @@ mod tests {
                             "time_series": {
                                 "values": [
                                     0.0,
-                                    15700000.0,
+                                    15_700_000.0,
                                     0.0
                                 ],
                                 "times": [
                                     0.0,
-                                    0.000001,
-                                    0.000002
+                                    0.000_001,
+                                    0.000_002
                                 ]
                             },
                             "pattern": "uniform"
@@ -2488,8 +2564,8 @@ mod tests {
                                 ],
                                 "times": [
                                     0.0,
-                                    0.000001,
-                                    0.000002
+                                    0.000_001,
+                                    0.000_002
                                 ]
                             },
                             "pattern": "uniform"
@@ -2503,8 +2579,8 @@ mod tests {
                                 ],
                                 "times": [
                                     0.0,
-                                    0.000001,
-                                    0.000002
+                                    0.000_001,
+                                    0.000_002
                                 ]
                             },
                             "pattern": "uniform"
@@ -2607,9 +2683,13 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn too_many_atoms_are_rejected() {
         let sites: Vec<Value> = (0..=QUERA_AQUILA_MAX_QUBITS)
-            .map(|index| json!([index as f64 * 0.000004, 0.0]))
+            .map(|index| json!([index as f64 * 0.000_004, 0.0]))
             .collect();
 
         let filling: Vec<Value> = sites.iter().map(|_| json!(1)).collect();
@@ -2770,7 +2850,7 @@ mod tests {
 
     #[test]
     fn request_identifier_is_deterministic() {
-        let request = ExecutionRequest::new(Default::default());
+        let request = ExecutionRequest::new(CircuitRequirements::default());
 
         assert_eq!(
             client_token_for_request(&request),

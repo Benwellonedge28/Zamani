@@ -281,7 +281,7 @@
 //!
 //! `adapters/mod.rs` only needs to expose this module:
 //!
-//! ```rust
+//! ```text
 //! pub mod quantinuum;
 //! ```
 //!
@@ -322,7 +322,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -334,8 +333,7 @@ use super::generic::{
 };
 
 use super::super::backend::{
-    BackendCapabilities, BackendError, BackendKind, BackendMetadata, BackendStatus,
-    ExecutionRequest, ExecutionResult, QuantumBackend,
+    BackendError, BackendStatus, ExecutionRequest, ExecutionResult, QuantumBackend,
 };
 
 use super::super::backend_trait::{
@@ -387,12 +385,12 @@ pub const QUANTINUUM_MAX_ERROR_BODY_BYTES: usize = 16 * 1024;
 /// Maximum number of result outcomes accepted.
 pub const QUANTINUUM_MAX_RESULT_OUTCOMES: usize = 10_000_000;
 
-/// =============================================================================
-/// Adapter-local errors
-/// =============================================================================
+// =============================================================================
+// Adapter-local errors
+// =============================================================================
 
 /// Quantinuum-specific validation/normalization error.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QuantinuumAdapterError {
     /// Invalid backend/system target.
     InvalidTarget(String),
@@ -465,14 +463,13 @@ impl fmt::Display for QuantinuumAdapterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidTarget(target) => {
-                write!(formatter, "invalid Quantinuum target '{}'", target)
+                write!(formatter, "invalid Quantinuum target '{target}'")
             }
 
             Self::UnsupportedProgramFormat(format) => {
                 write!(
                     formatter,
-                    "unsupported Quantinuum program format '{}'",
-                    format
+                    "unsupported Quantinuum program format '{format}'"
                 )
             }
 
@@ -483,15 +480,11 @@ impl fmt::Display for QuantinuumAdapterError {
             }
 
             Self::MissingField(field) => {
-                write!(formatter, "Quantinuum program is missing '{}'", field)
+                write!(formatter, "Quantinuum program is missing '{field}'")
             }
 
             Self::InvalidField(field) => {
-                write!(
-                    formatter,
-                    "Quantinuum field '{}' has an invalid type",
-                    field
-                )
+                write!(formatter, "Quantinuum field '{field}' has an invalid type")
             }
 
             Self::EmptyProgram => {
@@ -505,8 +498,7 @@ impl fmt::Display for QuantinuumAdapterError {
             Self::ShotsExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "Quantinuum shot count {} exceeds maximum {}",
-                    requested, maximum
+                    "Quantinuum shot count {requested} exceeds maximum {maximum}"
                 )
             }
 
@@ -523,7 +515,7 @@ impl fmt::Display for QuantinuumAdapterError {
             }
 
             Self::UnknownJobState(state) => {
-                write!(formatter, "unknown Quantinuum Nexus job state '{}'", state)
+                write!(formatter, "unknown Quantinuum Nexus job state '{state}'")
             }
 
             Self::ResultUnavailable => formatter.write_str("Quantinuum result is not available"),
@@ -539,21 +531,19 @@ impl fmt::Display for QuantinuumAdapterError {
             Self::BackendMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "Quantinuum backend mismatch: expected '{}', got '{}'",
-                    expected, actual
+                    "Quantinuum backend mismatch: expected '{expected}', got '{actual}'"
                 )
             }
 
             Self::ProviderFailure { status, message } => {
                 write!(
                     formatter,
-                    "Quantinuum Nexus request failed with status {}: {}",
-                    status, message
+                    "Quantinuum Nexus request failed with status {status}: {message}"
                 )
             }
 
             Self::TransportFailure(message) => {
-                write!(formatter, "Quantinuum transport failure: {}", message)
+                write!(formatter, "Quantinuum transport failure: {message}")
             }
 
             Self::InvalidProviderIdentifier => {
@@ -604,6 +594,10 @@ impl QuantinuumAdapter {
     ///
     /// The supplied backend must identify the same Quantinuum system as
     /// `target`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_target` fails.
     pub fn new(
         backend: QuantumBackend,
         target: impl Into<String>,
@@ -637,21 +631,28 @@ impl QuantinuumAdapter {
     }
 
     /// Returns the selected Quantinuum system.
+    #[must_use]
     pub fn target(&self) -> &str {
         &self.target
     }
 
     /// Returns the Nexus API version used by this adapter.
+    #[must_use]
     pub const fn api_version() -> &'static str {
         QUANTINUUM_NEXUS_API_VERSION
     }
 
     /// Returns the canonical provider ID.
+    #[must_use]
     pub const fn provider_id() -> &'static str {
         QUANTINUUM_PROVIDER_ID
     }
 
     /// Returns the canonical backend ID for a Quantinuum system.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_target` fails.
     pub fn canonical_backend_id_for_target(target: &str) -> Result<String, BackendError> {
         validate_target(target).map_err(Self::map_local_error)?;
 
@@ -681,7 +682,6 @@ impl QuantinuumAdapter {
             QUANTINUUM_JOBS_ENDPOINT,
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("content-type", "application/vnd.api+json")
         .map_err(Self::map_generic_error)?
         .header("accept", "application/vnd.api+json")
@@ -705,7 +705,6 @@ impl QuantinuumAdapter {
             endpoint,
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/vnd.api+json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -731,7 +730,6 @@ impl QuantinuumAdapter {
             endpoint,
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("content-type", "application/json")
         .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
@@ -759,7 +757,6 @@ impl QuantinuumAdapter {
             endpoint,
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/vnd.api+json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -771,14 +768,8 @@ impl QuantinuumAdapter {
     }
 
     fn send_checked(&self, request: &ProviderRequest) -> Result<ProviderResponse, BackendError> {
-        let response = send_request(self.transport.as_ref(), request).map_err(|error| {
-            Self::map_provider_error(
-                error.category.as_str(),
-                error.provider_code.as_deref(),
-                error.status_code,
-                &error.message,
-            )
-        })?;
+        let response = send_request(self.transport.as_ref(), request)
+            .map_err(|error| super::generic::provider_error_to_backend_error(&error))?;
 
         if !response.is_success() {
             return Err(Self::map_local_error(
@@ -910,27 +901,46 @@ impl QuantinuumAdapter {
     // Error conversion
     // =========================================================================
 
+    /// Maps an adapter failure onto the backend error surface, keeping the
+    /// adapter's message. Problems with the request itself are reported as
+    /// rejections; everything else means the provider could not run it.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn map_local_error(error: QuantinuumAdapterError) -> BackendError {
-        // The current repository backend contract exposes a deliberately
-        // provider-neutral error surface. Rich provider diagnostics remain
-        // inside this adapter until the canonical hardware::errors migration
-        // becomes the public BackendError contract.
-        let _ = error;
-        BackendError::ExecutionUnavailable
+        let message = format!("Quantinuum: {error}");
+
+        match error {
+            QuantinuumAdapterError::InvalidTarget(_)
+            | QuantinuumAdapterError::UnsupportedProgramFormat(_)
+            | QuantinuumAdapterError::InvalidProgramJson
+            | QuantinuumAdapterError::InvalidProgramShape
+            | QuantinuumAdapterError::MissingField(_)
+            | QuantinuumAdapterError::InvalidField(_)
+            | QuantinuumAdapterError::EmptyProgram
+            | QuantinuumAdapterError::InvalidShots
+            | QuantinuumAdapterError::ShotsExceeded { .. }
+            | QuantinuumAdapterError::BackendMismatch { .. } => {
+                BackendError::ExecutionRejected(message)
+            }
+
+            QuantinuumAdapterError::ProviderFailure { status, .. }
+                if (400..500).contains(&status) && status != 408 && status != 429 =>
+            {
+                BackendError::ExecutionRejected(message)
+            }
+
+            _ => BackendError::ExecutionUnavailable(message),
+        }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn map_generic_error(error: super::generic::GenericAdapterError) -> BackendError {
-        let _ = error;
-        BackendError::ExecutionUnavailable
-    }
-
-    fn map_provider_error(
-        _category: &str,
-        _provider_code: Option<&str>,
-        _status: Option<u16>,
-        _message: &str,
-    ) -> BackendError {
-        BackendError::ExecutionUnavailable
+        BackendError::ExecutionRejected(format!("Quantinuum request: {error}"))
     }
 }
 
@@ -1300,6 +1310,10 @@ fn validate_envelope(
 // Job-state normalization
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn map_nexus_job_state(status: &str) -> Result<BackendJobState, QuantinuumAdapterError> {
     match status {
         "SUBMITTED" => Ok(BackendJobState::Created),
@@ -1545,9 +1559,13 @@ fn validate_target(target: &str) -> Result<(), QuantinuumAdapterError> {
 }
 
 fn canonical_backend_id(target: &str) -> String {
-    format!("{}/{}", QUANTINUUM_PROVIDER_ID, target)
+    format!("{QUANTINUUM_PROVIDER_ID}/{target}")
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn canonical_backend_id_for_target_unchecked(target: &str) -> String {
     canonical_backend_id(target)
 }
@@ -1557,14 +1575,14 @@ fn canonical_request_id(request: &ExecutionRequest, program: &BackendProgram) ->
         return request_id.clone();
     }
 
-    let mut hash = 0xcbf29ce484222325u64;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
     for byte in program.bytes() {
         hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
 
-    format!("zamani-quantinuum-{:016x}", hash)
+    format!("zamani-quantinuum-{hash:016x}")
 }
 
 fn request_id_for_job(operation: &str, job: &BackendJobId) -> String {
@@ -1576,14 +1594,14 @@ fn request_id_for_job(operation: &str, job: &BackendJobId) -> String {
 }
 
 fn stable_hash(value: &str) -> String {
-    let mut hash = 0xcbf29ce484222325u64;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
     for byte in value.as_bytes() {
         hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
 
-    format!("{:016x}", hash)
+    format!("{hash:016x}")
 }
 
 fn path_escape(value: &str) -> String {
@@ -1595,7 +1613,7 @@ fn path_escape(value: &str) -> String {
             }
 
             _ => {
-                format!("%{:02X}", byte)
+                format!("%{byte:02X}")
             }
         })
         .collect()

@@ -395,8 +395,8 @@ use super::generic::{
 };
 
 use super::super::backend::{
-    BackendCapabilities, BackendError, BackendKind, BackendMetadata, BackendStatus,
-    ExecutionRequest, ExecutionResult, QuantumBackend,
+    BackendCapabilities, BackendError, BackendStatus, ExecutionRequest, ExecutionResult,
+    QuantumBackend,
 };
 
 use super::super::backend_trait::{
@@ -563,7 +563,7 @@ pub mod provider_status {
 ///
 /// This error is intentionally converted into the repository's current
 /// `BackendError` boundary before crossing the adapter trait.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IqmAdapterError {
     /// Target identifier is invalid.
     InvalidTarget,
@@ -668,16 +668,14 @@ impl fmt::Display for IqmAdapterError {
             Self::BackendMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "IQM backend mismatch: expected '{}', got '{}'",
-                    expected, actual
+                    "IQM backend mismatch: expected '{expected}', got '{actual}'"
                 )
             }
 
             Self::UnsupportedProgramFormat(format) => {
                 write!(
                     formatter,
-                    "IQM adapter does not support program format '{}'",
-                    format
+                    "IQM adapter does not support program format '{format}'"
                 )
             }
 
@@ -690,15 +688,11 @@ impl fmt::Display for IqmAdapterError {
             }
 
             Self::MissingProgramField(field) => {
-                write!(formatter, "IQM circuit is missing '{}'", field)
+                write!(formatter, "IQM circuit is missing '{field}'")
             }
 
             Self::InvalidProgramField(field) => {
-                write!(
-                    formatter,
-                    "IQM circuit field '{}' has an invalid type",
-                    field
-                )
+                write!(formatter, "IQM circuit field '{field}' has an invalid type")
             }
 
             Self::EmptyCircuit => formatter.write_str("IQM circuit contains no instructions"),
@@ -710,8 +704,7 @@ impl fmt::Display for IqmAdapterError {
             Self::UnsupportedInstruction(name) => {
                 write!(
                     formatter,
-                    "IQM instruction '{}' is not supported by the adapter",
-                    name
+                    "IQM instruction '{name}' is not supported by the adapter"
                 )
             }
 
@@ -728,7 +721,7 @@ impl fmt::Display for IqmAdapterError {
             Self::InvalidMeasurementKey => formatter.write_str("IQM measurement key is invalid"),
 
             Self::InvalidNumericValue(field) => {
-                write!(formatter, "IQM numeric field '{}' is invalid", field)
+                write!(formatter, "IQM numeric field '{field}' is invalid")
             }
 
             Self::InvalidShots => formatter.write_str("IQM shot count must be greater than zero"),
@@ -736,11 +729,11 @@ impl fmt::Display for IqmAdapterError {
             Self::InvalidJobId => formatter.write_str("IQM job identifier is invalid"),
 
             Self::UnknownProviderState(state) => {
-                write!(formatter, "IQM returned unknown job state '{}'", state)
+                write!(formatter, "IQM returned unknown job state '{state}'")
             }
 
             Self::InvalidResponse(field) => {
-                write!(formatter, "IQM response is missing or invalid '{}'", field)
+                write!(formatter, "IQM response is missing or invalid '{field}'")
             }
 
             Self::InvalidResponseJson => formatter.write_str("IQM response is not valid JSON"),
@@ -750,21 +743,21 @@ impl fmt::Display for IqmAdapterError {
                 status,
                 message,
             } => {
-                write!(formatter, "IQM operation {} failed", operation)?;
+                write!(formatter, "IQM operation {operation} failed")?;
 
                 if let Some(status) = status {
-                    write!(formatter, " with HTTP status {}", status)?;
+                    write!(formatter, " with HTTP status {status}")?;
                 }
 
-                write!(formatter, ": {}", message)
+                write!(formatter, ": {message}")
             }
 
             Self::Transport(message) => {
-                write!(formatter, "IQM transport failure: {}", message)
+                write!(formatter, "IQM transport failure: {message}")
             }
 
             Self::ResultNormalization(message) => {
-                write!(formatter, "IQM result normalization failure: {}", message)
+                write!(formatter, "IQM result normalization failure: {message}")
             }
 
             Self::ResultLimitExceeded => {
@@ -774,8 +767,7 @@ impl fmt::Display for IqmAdapterError {
             Self::ResultBackendMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "IQM result backend mismatch: expected '{}', got '{}'",
-                    expected, actual
+                    "IQM result backend mismatch: expected '{expected}', got '{actual}'"
                 )
             }
 
@@ -824,6 +816,10 @@ impl IqmAdapter {
     /// ```text
     /// iqm/<target>
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_target` or `with_provider_api_version` fails.
     pub fn new(
         backend: QuantumBackend,
         target: impl Into<String>,
@@ -854,11 +850,13 @@ impl IqmAdapter {
     }
 
     /// Returns the IQM target/quantum-computer identifier.
+    #[must_use]
     pub fn target(&self) -> &str {
         &self.target
     }
 
     /// Returns the adapter's IQM API version.
+    #[must_use]
     pub const fn api_version() -> &'static str {
         IQM_API_VERSION
     }
@@ -867,11 +865,16 @@ impl IqmAdapter {
     ///
     /// This is informational only. The actual transport endpoint is
     /// transport-owned.
+    #[must_use]
     pub const fn public_server_url() -> &'static str {
         IQM_PUBLIC_SERVER_URL
     }
 
     /// Creates the canonical Zamani backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_target` fails.
     pub fn canonical_backend_id_for_target(target: &str) -> Result<String, BackendError> {
         validate_target(target).map_err(Self::map_local_error)?;
 
@@ -995,7 +998,6 @@ impl IqmAdapter {
             "/v1/jobs",
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("content-type", "application/json")
         .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
@@ -1017,7 +1019,6 @@ impl IqmAdapter {
             format!("/v1/jobs/{}", path_escape(job.as_str())),
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -1040,7 +1041,6 @@ impl IqmAdapter {
             ),
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -1060,7 +1060,6 @@ impl IqmAdapter {
             format!("/v1/jobs/{}", path_escape(job.as_str())),
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -1078,7 +1077,6 @@ impl IqmAdapter {
             "/v1/quantum-computers",
             request_id,
         )
-        .map_err(Self::map_generic_error)?
         .header("accept", "application/json")
         .map_err(Self::map_generic_error)?
         .build()
@@ -1196,7 +1194,6 @@ impl IqmAdapter {
                 IqmAdapterError::UnknownProviderState(
                     normalized
                         .provider_status
-                        .clone()
                         .unwrap_or_else(|| "unknown".to_owned()),
                 ),
             ));
@@ -1326,6 +1323,10 @@ impl IqmAdapter {
         }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn map_generic_error(error: super::generic::GenericAdapterError) -> BackendError {
         BackendError::ExecutionUnavailable(error.to_string())
     }
@@ -1339,7 +1340,7 @@ impl IqmAdapter {
             "IQM operation {} failed{}: {}",
             operation,
             status
-                .map(|value| { format!(" with HTTP status {}", value) })
+                .map(|value| { format!(" with HTTP status {value}") })
                 .unwrap_or_default(),
             sanitize_error_message(message,),
         ))
@@ -1536,8 +1537,7 @@ impl QuantumBackendAdapter for IqmAdapter {
 
         let accepting = computer
             .and_then(|object| object.get("status").and_then(Value::as_str))
-            .map(is_accepting_status)
-            .unwrap_or(true);
+            .is_none_or(is_accepting_status);
 
         Ok(BackendQueueInfo {
             pending_jobs: None,
@@ -1715,7 +1715,7 @@ fn parse_and_validate_program(
             validate_measurement_key(key)?;
         }
 
-        if requested_qubits > 0 && locus.len() == 0 {
+        if requested_qubits > 0 && locus.is_empty() {
             return Err(IqmAdapterError::InvalidInstructionLocus);
         }
     }
@@ -1964,6 +1964,10 @@ fn parse_measurement_counts(value: &Value) -> Result<BTreeMap<String, usize>, Iq
 // Provider status normalization
 // =============================================================================
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn map_provider_status(status: &str) -> Result<BackendJobState, IqmAdapterError> {
     let normalized = status.trim().to_ascii_lowercase();
 
@@ -2090,7 +2094,7 @@ fn validate_target(target: &str) -> Result<(), IqmAdapterError> {
 }
 
 fn canonical_backend_id(target: &str) -> String {
-    format!("{}/{}", IQM_PROVIDER_ID, target)
+    format!("{IQM_PROVIDER_ID}/{target}")
 }
 
 fn validate_circuit_name(name: &str) -> Result<(), IqmAdapterError> {
@@ -2139,7 +2143,7 @@ fn validate_measurement_key(key: &str) -> Result<(), IqmAdapterError> {
     Ok(())
 }
 
-fn validate_finite(field: &'static str, value: f64) -> Result<(), IqmAdapterError> {
+const fn validate_finite(field: &'static str, value: f64) -> Result<(), IqmAdapterError> {
     if !value.is_finite() {
         return Err(IqmAdapterError::InvalidNumericValue(field));
     }
@@ -2208,8 +2212,7 @@ fn validate_result_bitstring(value: &str) -> Result<(), IqmAdapterError> {
         || !value.bytes().all(|byte| byte == b'0' || byte == b'1')
     {
         return Err(IqmAdapterError::ResultNormalization(format!(
-            "invalid measurement bitstring '{}'",
-            value
+            "invalid measurement bitstring '{value}'"
         )));
     }
 
@@ -2341,6 +2344,7 @@ fn stable_hash_id(prefix: &str, value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::hardware::backend::CircuitRequirements;
 
     #[test]
     fn canonical_backend_id_is_stable() {
@@ -2505,7 +2509,7 @@ mod tests {
 
     #[test]
     fn request_id_is_deterministic() {
-        let request = ExecutionRequest::new(Default::default());
+        let request = ExecutionRequest::new(CircuitRequirements::default());
 
         let program = BackendProgram::new(
             IQM_CIRCUIT_FORMAT,
