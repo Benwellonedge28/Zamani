@@ -433,7 +433,7 @@ pub struct QecOperationMetadata {
 impl QecOperationMetadata {
     /// Creates QEC metadata.
     #[must_use]
-    fn new(operation: &QecOperation, qubits: Arc<[QubitId]>) -> Self {
+    const fn new(operation: &QecOperation, qubits: Arc<[QubitId]>) -> Self {
         Self {
             qec_operation_id: operation.id(),
             round: operation.round(),
@@ -489,7 +489,10 @@ pub struct AdaptedQecOperation {
 impl AdaptedQecOperation {
     /// Creates an adapted operation.
     #[must_use]
-    fn new(scheduling_operation: SchedulingOperation, metadata: QecOperationMetadata) -> Self {
+    const fn new(
+        scheduling_operation: SchedulingOperation,
+        metadata: QecOperationMetadata,
+    ) -> Self {
         Self {
             scheduling_operation,
             metadata,
@@ -498,7 +501,7 @@ impl AdaptedQecOperation {
 
     /// Returns the generic scheduler operation.
     #[must_use]
-    pub fn scheduling_operation(&self) -> &SchedulingOperation {
+    pub const fn scheduling_operation(&self) -> &SchedulingOperation {
         &self.scheduling_operation
     }
 
@@ -510,7 +513,7 @@ impl AdaptedQecOperation {
 
     /// Returns QEC-specific metadata.
     #[must_use]
-    pub fn metadata(&self) -> &QecOperationMetadata {
+    pub const fn metadata(&self) -> &QecOperationMetadata {
         &self.metadata
     }
 
@@ -522,8 +525,8 @@ impl AdaptedQecOperation {
 
     /// Returns the scheduler operation identity.
     #[must_use]
-    pub fn scheduler_operation_id(&self) -> OperationId {
-        self.scheduling_operation.operation_id()
+    pub const fn scheduler_operation_id(&self) -> OperationId {
+        self.scheduling_operation.id()
     }
 }
 
@@ -542,7 +545,7 @@ pub struct AdaptedQecDependency {
 impl AdaptedQecDependency {
     /// Creates an adapted dependency.
     #[must_use]
-    fn new(source: &QecDependency, predecessor: OperationId, successor: OperationId) -> Self {
+    const fn new(source: &QecDependency, predecessor: OperationId, successor: OperationId) -> Self {
         Self {
             qec_predecessor: source.predecessor(),
             qec_successor: source.successor(),
@@ -609,6 +612,10 @@ impl QecAdapter {
     /// quantum operations whose exact hardware realization belongs to later
     /// compilation stages.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn operation_class(kind: QecOperationKind) -> OperationClass {
         match kind {
             QecOperationKind::Preparation => OperationClass::Quantum,
@@ -623,11 +630,11 @@ impl QecAdapter {
 
             QecOperationKind::SyndromeTransfer => OperationClass::Communication,
 
-            QecOperationKind::ClassicalSynchronization => OperationClass::ClassicalControl,
+            QecOperationKind::ClassicalSynchronization => OperationClass::Synchronization,
 
             QecOperationKind::Recovery => OperationClass::Quantum,
 
-            QecOperationKind::Synchronization => OperationClass::Quantum,
+            QecOperationKind::Synchronization => OperationClass::Synchronization,
 
             QecOperationKind::Custom => OperationClass::Quantum,
         }
@@ -639,6 +646,10 @@ impl QecAdapter {
     ///
     /// This is deliberate: QEC operation IDs and scheduler operation IDs are
     /// different namespaces and must never be conflated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecAdapterError`] when `adapt_qubits` fails.
     pub fn adapt_operation(
         &self,
         operation_id: OperationId,
@@ -671,7 +682,11 @@ impl QecAdapter {
     ///
     /// This prevents a catastrophic class of bugs in which a physical identity
     /// is accidentally treated as a logical identity.
-    fn adapt_qubits(&self, operation: &QecOperation) -> Result<Arc<[QubitId]>, QecAdapterError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn adapt_qubits(self, operation: &QecOperation) -> Result<Arc<[QubitId]>, QecAdapterError> {
         let mut result = Vec::with_capacity(operation.qubits().len());
 
         for qubit in operation.qubits() {
@@ -710,7 +725,7 @@ impl QecAdapter {
     pub fn iter<'a, F>(
         &'a self,
         operations: &'a [QecOperation],
-        mut scheduler_id: F,
+        scheduler_id: F,
     ) -> QecOperationIter<'a, F>
     where
         F: FnMut(&QecOperation) -> Option<OperationId>,
@@ -729,6 +744,10 @@ impl QecAdapter {
     /// explicitly requested ownership.
     ///
     /// For very large workloads, prefer [`Self::iter`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecAdapterError`] in these cases: the caller supplied an empty scheduler-ID allocation for an operation set that was expected to contain entries; or when `scheduler_id`, `adapt_operation` or `validate_unique_scheduler_ids` fails.
     pub fn adapt_operations<F>(
         &self,
         operations: &[QecOperation],
@@ -740,10 +759,11 @@ impl QecAdapter {
         let mut result = Vec::with_capacity(operations.len());
 
         for operation in operations {
-            let id =
-                scheduler_id(operation).ok_or(QecAdapterError::MissingSchedulerOperationId {
+            let id = scheduler_id(operation).ok_or_else(|| {
+                QecAdapterError::MissingSchedulerOperationId {
                     operation: operation.id(),
-                })?;
+                }
+            })?;
 
             result.push(self.adapt_operation(id, operation)?);
         }
@@ -757,6 +777,10 @@ impl QecAdapter {
     ///
     /// This uses a sorted vector rather than a hash map so validation remains
     /// deterministic and memory proportional to the supplied operation set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecAdapterError`] in these cases: two or more QEC operations were assigned the same scheduler operation identity.
     pub fn validate_unique_scheduler_ids(
         &self,
         operations: &[AdaptedQecOperation],
@@ -797,6 +821,10 @@ impl QecAdapter {
     /// and allows the compiler pipeline to use one global operation-ID
     /// allocator.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn adapt_dependency(
         &self,
         dependency: &QecDependency,
@@ -810,6 +838,10 @@ impl QecAdapter {
     ///
     /// This performs structural validation only. It does not determine
     /// schedulability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecAdapterError`] in these cases: A dependency references itself; A dependency references an operation that is absent from the supplied QEC operation set.
     pub fn validate_dependency(
         &self,
         dependency: &QecDependency,
@@ -850,6 +882,10 @@ impl QecAdapter {
     /// Validates an entire dependency collection.
     ///
     /// `known_operations` must be sorted by `QecOperationId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecAdapterError`] when `validate_dependency` fails.
     pub fn validate_dependencies(
         &self,
         dependencies: &[QecDependency],
@@ -890,7 +926,7 @@ where
     finished: bool,
 }
 
-impl<'a, F> Iterator for QecOperationIter<'a, F>
+impl<F> Iterator for QecOperationIter<'_, F>
 where
     F: FnMut(&QecOperation) -> Option<OperationId>,
 {
@@ -901,21 +937,15 @@ where
             return None;
         }
 
-        let operation = match self.operations.next() {
-            Some(operation) => operation,
-            None => {
-                self.finished = true;
-                return None;
-            }
+        let Some(operation) = self.operations.next() else {
+            self.finished = true;
+            return None;
         };
 
-        let scheduler_id = match (self.scheduler_id)(operation) {
-            Some(id) => id,
-            None => {
-                return Some(Err(QecAdapterError::MissingSchedulerOperationId {
-                    operation: operation.id(),
-                }));
-            }
+        let Some(scheduler_id) = (self.scheduler_id)(operation) else {
+            return Some(Err(QecAdapterError::MissingSchedulerOperationId {
+                operation: operation.id(),
+            }));
         };
 
         Some(self.adapter.adapt_operation(scheduler_id, operation))
@@ -941,6 +971,10 @@ impl<F> std::iter::FusedIterator for QecOperationIter<'_, F> where
 /// Adapt one QEC operation using the default stateless adapter.
 ///
 /// The scheduler operation ID remains explicitly supplied.
+///
+/// # Errors
+///
+/// Returns a [`QecAdapterError`] when the input violates this function's preconditions.
 pub fn adapt_operation(
     operation_id: OperationId,
     operation: &QecOperation,
@@ -955,6 +989,10 @@ pub const fn operation_class(kind: QecOperationKind) -> OperationClass {
 }
 
 /// Validate a QEC dependency against a sorted operation-ID collection.
+///
+/// # Errors
+///
+/// Returns a [`QecAdapterError`] when validation finds a violated invariant.
 pub fn validate_dependency(
     dependency: &QecDependency,
     known_operations: &[QecOperationId],
@@ -978,6 +1016,7 @@ mod tests {
             kind,
             qubits,
         )
+        .expect("test operation must be valid")
     }
 
     #[test]
@@ -1018,7 +1057,7 @@ mod tests {
             vec![QecQubit::logical(logical_qubit(0))],
         );
 
-        let scheduler_id = OperationId::new(123456);
+        let scheduler_id = OperationId::new(123_456);
 
         let adapted = adapt_operation(scheduler_id, &operation).expect("operation should adapt");
 
@@ -1077,7 +1116,7 @@ mod tests {
 
         assert_eq!(
             operation_class(QecOperationKind::ClassicalSynchronization),
-            OperationClass::ClassicalControl
+            OperationClass::Synchronization
         );
 
         assert_eq!(
@@ -1107,7 +1146,9 @@ mod tests {
 
         let operations = QecAdapter::new()
             .adapt_operations(&[first, second], |operation| {
-                Some(OperationId::new(operation.id().index() + 100))
+                Some(OperationId::new(
+                    u64::try_from(operation.id().index() + 100).expect("small id"),
+                ))
             })
             .expect("IDs should be unique");
 
@@ -1196,8 +1237,12 @@ mod tests {
             ),
         ];
 
-        let mut iterator = QecAdapter::new().iter(&operations, |operation| {
-            Some(OperationId::new(operation.id().index() + 100))
+        let adapter = QecAdapter::new();
+
+        let mut iterator = adapter.iter(&operations, |operation| {
+            Some(OperationId::new(
+                u64::try_from(operation.id().index() + 100).expect("small id"),
+            ))
         });
 
         assert_eq!(iterator.size_hint(), (2, Some(2)));

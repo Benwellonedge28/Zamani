@@ -620,6 +620,10 @@ pub struct SyndromeRequirement {
 
 impl SyndromeRequirement {
     /// Creates a syndrome requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A syndrome had no source qubits.
     pub fn new(
         id: SyndromeId,
         round: QecRoundId,
@@ -752,6 +756,10 @@ pub struct QecSynchronization {
 
 impl QecSynchronization {
     /// Creates a synchronization requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A synchronization contained no operations.
     pub fn new(
         id: usize,
         phase: QecPhase,
@@ -822,6 +830,10 @@ pub struct QecOperation {
 
 impl QecOperation {
     /// Creates a QEC operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: an operation had no qubits.
     pub fn new(
         id: QecOperationId,
         round: QecRoundId,
@@ -850,13 +862,15 @@ impl QecOperation {
     ///
     /// The value is opaque to this module. The canonical IR remains the owner
     /// of its operation identity type.
-    pub fn with_source_operation(mut self, source_operation: usize) -> Self {
+    #[must_use]
+    pub const fn with_source_operation(mut self, source_operation: usize) -> Self {
         self.source_operation = Some(source_operation);
         self
     }
 
     /// Associates this operation with a syndrome.
-    pub fn with_syndrome(mut self, syndrome: SyndromeId) -> Self {
+    #[must_use]
+    pub const fn with_syndrome(mut self, syndrome: SyndromeId) -> Self {
         self.syndrome = Some(syndrome);
         self
     }
@@ -1015,6 +1029,10 @@ impl QecSchedulingRequest {
     }
 
     /// Adds an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: an operation was inserted more than once.
     pub fn add_operation(&mut self, operation: QecOperation) -> Result<(), QecInterfaceError> {
         if self
             .operations
@@ -1031,6 +1049,10 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A dependency referenced itself.
     pub fn add_dependency(&mut self, dependency: QecDependency) -> Result<(), QecInterfaceError> {
         if dependency.predecessor() == dependency.successor() {
             return Err(QecInterfaceError::SelfDependency {
@@ -1046,6 +1068,10 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a round.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A QEC round was inserted more than once.
     pub fn add_round(&mut self, round: QecRound) -> Result<(), QecInterfaceError> {
         if self
             .rounds
@@ -1060,6 +1086,10 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a syndrome requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A syndrome was inserted more than once.
     pub fn add_syndrome(&mut self, syndrome: SyndromeRequirement) -> Result<(), QecInterfaceError> {
         if self
             .syndromes
@@ -1081,6 +1111,10 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a synchronization requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A synchronization requirement was inserted more than once.
     pub fn add_synchronization(
         &mut self,
         synchronization: QecSynchronization,
@@ -1145,7 +1179,7 @@ impl QecSchedulingRequest {
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -1154,6 +1188,14 @@ impl QecSchedulingRequest {
     /// Validation is deliberately deterministic and does not require hardware
     /// access. Target-specific validation belongs to the generic scheduler
     /// after this request has been adapted into its target context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A dependency referenced an unknown operation; A dependency referenced itself; an operation referenced an unknown round; an operation had no qubits; an operation contained the same qubit more than once.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> Result<(), QecInterfaceError> {
         let operation_ids: BTreeSet<QecOperationId> =
             self.operations.iter().map(QecOperation::id).collect();
@@ -1328,6 +1370,10 @@ pub trait QecSchedulingProvider {
     /// - avoid hardware timing assumptions;
     /// - avoid fixed machine-size assumptions;
     /// - return a request that passes `validate()`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] when the built value is invalid.
     fn build_scheduling_request(&self) -> Result<QecSchedulingRequest, QecInterfaceError>;
 }
 
@@ -1460,6 +1506,10 @@ impl Error for QecInterfaceError {}
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1668,6 +1718,10 @@ mod tests {
         struct TestProvider;
 
         impl QecSchedulingProvider for TestProvider {
+            #[allow(
+                clippy::items_after_test_module,
+                reason = "kept next to the code it supports"
+            )]
             fn build_scheduling_request(&self) -> Result<QecSchedulingRequest, QecInterfaceError> {
                 let mut request = QecSchedulingRequest::new();
 

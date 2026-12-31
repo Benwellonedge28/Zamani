@@ -335,6 +335,10 @@ impl SyndromeRound {
     }
 
     /// Returns the following round without wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] in these cases: A plan contains a numerical value that cannot be represented safely.
     pub fn next(self) -> SyndromeResult<Self> {
         self.0
             .checked_add(1)
@@ -375,7 +379,7 @@ pub enum SyndromeBasis {
 impl SyndromeBasis {
     /// Returns whether this is a built-in basis.
     #[must_use]
-    pub fn is_standard(&self) -> bool {
+    pub const fn is_standard(&self) -> bool {
         matches!(self, Self::X | Self::Y | Self::Z)
     }
 }
@@ -502,7 +506,7 @@ pub struct SyndromeFeedback {
 impl SyndromeFeedback {
     /// Creates a feedback-free contract.
     #[must_use]
-    pub fn none() -> Self {
+    pub const fn none() -> Self {
         Self {
             requirement: FeedbackRequirement::None,
             sources: Vec::new(),
@@ -511,7 +515,7 @@ impl SyndromeFeedback {
 
     /// Creates a required feedback contract.
     #[must_use]
-    pub fn required(sources: Vec<ClassicalDependency>) -> Self {
+    pub const fn required(sources: Vec<ClassicalDependency>) -> Self {
         Self {
             requirement: FeedbackRequirement::Required,
             sources,
@@ -520,7 +524,7 @@ impl SyndromeFeedback {
 
     /// Creates a runtime-resolved feedback contract.
     #[must_use]
-    pub fn runtime_resolved(sources: Vec<ClassicalDependency>) -> Self {
+    pub const fn runtime_resolved(sources: Vec<ClassicalDependency>) -> Self {
         Self {
             requirement: FeedbackRequirement::RuntimeResolved,
             sources,
@@ -571,6 +575,10 @@ pub struct SyndromeCheck {
 impl SyndromeCheck {
     /// Creates a syndrome check.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new(stabilizer: StabilizerId, round: SyndromeRound, basis: SyndromeBasis) -> Self {
         Self {
             id: SyndromeCheckId::new(stabilizer),
@@ -605,7 +613,7 @@ impl SyndromeCheck {
 
     /// Returns the requested measurement basis.
     #[must_use]
-    pub fn basis(&self) -> &SyndromeBasis {
+    pub const fn basis(&self) -> &SyndromeBasis {
         &self.basis
     }
 
@@ -641,20 +649,20 @@ impl SyndromeCheck {
 
     /// Returns the classical-feedback contract.
     #[must_use]
-    pub fn feedback(&self) -> &SyndromeFeedback {
+    pub const fn feedback(&self) -> &SyndromeFeedback {
         &self.feedback
     }
 
     /// Sets the measurement mode.
     #[must_use]
-    pub fn with_measurement_mode(mut self, mode: SyndromeMeasurementMode) -> Self {
+    pub const fn with_measurement_mode(mut self, mode: SyndromeMeasurementMode) -> Self {
         self.measurement_mode = mode;
         self
     }
 
     /// Sets the ancilla preparation requirement.
     #[must_use]
-    pub fn with_ancilla_preparation(mut self, preparation: AncillaPreparation) -> Self {
+    pub const fn with_ancilla_preparation(mut self, preparation: AncillaPreparation) -> Self {
         self.ancilla_preparation = preparation;
         self
     }
@@ -718,6 +726,10 @@ impl SyndromeCheck {
     }
 
     /// Validates the individual check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] in these cases: A check contains no data qubits; the same physical qubit was assigned more than once in a single role set where uniqueness is required; A data qubit and ancilla were assigned the same physical identity; A check contains no ancilla when its extraction mode requires one; A required identifier was duplicated.
     pub fn validate(&self) -> SyndromeResult<()> {
         if self.data_qubits.is_empty() {
             return Err(SyndromeSchedulingError::EmptyDataQubits {
@@ -822,6 +834,10 @@ impl SyndromeRoundPlan {
     }
 
     /// Adds a check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] in these cases: A round dependency violates the declared round ordering; A required identifier was duplicated; or when `validate` fails.
     pub fn push(&mut self, check: SyndromeCheck) -> SyndromeResult<()> {
         if check.round() != self.round {
             return Err(SyndromeSchedulingError::InvalidRoundDependency {
@@ -848,13 +864,13 @@ impl SyndromeRoundPlan {
 
     /// Returns the number of checks in the round.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.checks.len()
     }
 
     /// Returns whether the round has no checks.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.checks.is_empty()
     }
 }
@@ -901,7 +917,7 @@ impl SyndromeExtractionPlan {
 
     /// Returns the number of represented rounds.
     #[must_use]
-    pub fn round_count(&self) -> usize {
+    pub const fn round_count(&self) -> usize {
         self.rounds.len()
     }
 
@@ -913,11 +929,15 @@ impl SyndromeExtractionPlan {
 
     /// Returns whether the plan has no rounds.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rounds.is_empty()
     }
 
     /// Adds a complete round.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] in these cases: A required identifier was duplicated; A syndrome extraction plan contains no checks when checks are required.
     pub fn push_round(&mut self, round: SyndromeRoundPlan) -> SyndromeResult<()> {
         if self
             .rounds
@@ -928,8 +948,7 @@ impl SyndromeExtractionPlan {
                 stabilizer: round
                     .checks()
                     .first()
-                    .map(SyndromeCheck::stabilizer)
-                    .unwrap_or_else(|| StabilizerId::new(0)),
+                    .map_or_else(|| StabilizerId::new(0), SyndromeCheck::stabilizer),
             });
         }
 
@@ -946,6 +965,10 @@ impl SyndromeExtractionPlan {
     ///
     /// Validation is deliberately independent of hardware timing and
     /// topology. Those are supplied later by the scheduling context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] in these cases: A syndrome extraction plan contains no checks when checks are required; the declared dependency graph contains a cycle; A required identifier was duplicated; A dependency refers to a stabilizer that does not exist in the plan; A round dependency violates the declared round ordering; or when `validate` or `validate_acyclic` fails.
     pub fn validate(&self) -> SyndromeResult<()> {
         if self.rounds.is_empty() {
             return Err(SyndromeSchedulingError::EmptyPlan);
@@ -1078,8 +1101,8 @@ impl SyndromeExtractionPlan {
 
                 let Some(current_check) = self.find_check(*current) else {
                     return Err(SyndromeSchedulingError::UnknownDependency {
-                        stabilizer: *current.stabilizer(),
-                        dependency: *current.stabilizer(),
+                        stabilizer: current.stabilizer(),
+                        dependency: current.stabilizer(),
                     });
                 };
 
@@ -1160,12 +1183,20 @@ impl SyndromePlanBuilder {
     }
 
     /// Adds a round.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] when capacity is exhausted or the item is rejected.
     pub fn push_round(&mut self, round: SyndromeRoundPlan) -> SyndromeResult<()> {
         self.plan.push_round(round)
     }
 
     /// Returns the number of accumulated rounds.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn round_count(&self) -> usize {
         self.plan.round_count()
     }
@@ -1177,6 +1208,10 @@ impl SyndromePlanBuilder {
     }
 
     /// Validates and consumes the builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] when `validate` fails.
     pub fn build(self) -> SyndromeResult<SyndromeExtractionPlan> {
         self.plan.validate()?;
         Ok(self.plan)
@@ -1238,6 +1273,10 @@ pub struct SyndromeSchedulingRequirements {
 
 impl SyndromeSchedulingRequirements {
     /// Builds scheduling requirements from a validated syndrome plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeSchedulingError`] when `validate` fails.
     pub fn from_plan(plan: &SyndromeExtractionPlan) -> SyndromeResult<Self> {
         plan.validate()?;
 
@@ -1278,13 +1317,13 @@ impl SyndromeSchedulingRequirements {
 
     /// Returns all referenced canonical qubit identities.
     #[must_use]
-    pub fn qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn qubits(&self) -> &BTreeSet<QubitId> {
         &self.qubits
     }
 
     /// Returns whether no scheduling requirements exist.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.checks.is_empty()
     }
 }
@@ -1328,6 +1367,8 @@ mod tests {
         let id = SyndromeCheckId::new(stabilizer(0));
 
         let check = SyndromeCheck::new(stabilizer(0), SyndromeRound::new(0), SyndromeBasis::Z)
+            .with_data_qubit(QubitId::new(0))
+            .with_ancilla_preparation(AncillaPreparation::None)
             .depends_on(id);
 
         assert!(matches!(

@@ -849,7 +849,6 @@ pub mod optimization;
 
 pub mod distributed;
 pub mod dynamic;
-#[cfg(feature = "full")]
 pub mod qec;
 
 // -----------------------------------------------------------------------------

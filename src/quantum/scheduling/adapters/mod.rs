@@ -945,7 +945,6 @@ pub mod ir;
 ///
 /// This preserves routing output and its logical/physical placement information
 /// while keeping routing and scheduling as separate responsibilities.
-#[cfg(feature = "full")]
 pub mod routing;
 
 /// Hardware → scheduling adapter.
@@ -953,7 +952,6 @@ pub mod routing;
 /// This exposes authoritative hardware capabilities, resources, timing, and
 /// availability to scheduling without duplicating hardware semantics or
 /// provider-specific APIs.
-#[cfg(feature = "full")]
 pub mod hardware;
 
 /// QEC → scheduling adapter.
@@ -961,7 +959,6 @@ pub mod hardware;
 /// This converts QEC scheduling requirements into generic scheduler
 /// representations while preserving QEC identity and rejecting semantic-loss
 /// conversions.
-#[cfg(feature = "full")]
 pub mod qec;
 
 // =============================================================================

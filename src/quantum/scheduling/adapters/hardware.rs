@@ -523,7 +523,7 @@ impl HardwareResourceBinding {
 
     /// Creates a physical-qubit resource binding.
     #[must_use]
-    pub const fn physical_qubit(resource_id: ResourceId, qubit: PhysicalQubitId) -> Self {
+    pub const fn for_physical_qubit(resource_id: ResourceId, qubit: PhysicalQubitId) -> Self {
         Self {
             resource_id,
             kind: ResourceKind::PhysicalQubit,
@@ -601,6 +601,10 @@ impl HardwareResourceInventory {
     /// Creates an inventory from bindings.
     ///
     /// Duplicate resource identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] in these cases: A resource binding used an invalid resource identity; A resource binding used zero capacity; A resource was registered more than once; one physical qubit was associated with multiple resources where the adapter was configured to require one-to-one physical-resource mapping.
     pub fn from_bindings<I>(
         bindings: I,
         enforce_unique_physical_qubits: bool,
@@ -675,11 +679,15 @@ impl HardwareResourceInventory {
 
     /// Returns the underlying deterministic map.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<ResourceId, HardwareResourceBinding> {
+    pub const fn as_map(&self) -> &BTreeMap<ResourceId, HardwareResourceBinding> {
         &self.resources
     }
 
     /// Validates that every requested resource is present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] in these cases: A scheduling operation requires a resource that is not present in the supplied inventory.
     pub fn validate_required_resources<I>(&self, required: I) -> Result<(), HardwareAdapterError>
     where
         I: IntoIterator<Item = ResourceId>,
@@ -707,72 +715,76 @@ impl HardwareResourceInventory {
 /// No hardware information is copied unnecessarily.
 #[derive(Debug, Clone, Copy)]
 pub struct HardwareSchedulingView<'a> {
-    backend: &'a BackendDescriptor,
+    backend: &'a BackendDescriptor<'a>,
 }
 
 impl<'a> HardwareSchedulingView<'a> {
     /// Creates an immutable scheduling view.
     #[must_use]
-    pub const fn new(backend: &'a BackendDescriptor) -> Self {
+    pub const fn new(backend: &'a BackendDescriptor<'a>) -> Self {
         Self { backend }
     }
 
     /// Returns the authoritative backend descriptor.
     #[must_use]
-    pub const fn backend(&self) -> &'a BackendDescriptor {
+    pub const fn backend(&self) -> &'a BackendDescriptor<'a> {
         self.backend
     }
 
     /// Returns backend metadata.
     #[must_use]
-    pub fn metadata(&self) -> &crate::quantum::hardware::backend::BackendMetadata {
+    pub const fn metadata(&self) -> &crate::quantum::hardware::backend::BackendMetadata {
         self.backend.metadata()
     }
 
     /// Returns the backend kind.
     #[must_use]
-    pub fn kind(&self) -> BackendKind {
+    pub const fn kind(&self) -> BackendKind {
         self.backend.kind()
     }
 
     /// Returns the backend status.
     #[must_use]
-    pub fn status(&self) -> BackendStatus {
+    pub const fn status(&self) -> BackendStatus {
         self.backend.status()
     }
 
     /// Returns backend capabilities.
     #[must_use]
-    pub fn capabilities(&self) -> &BackendCapabilities {
+    pub const fn capabilities(&self) -> &BackendCapabilities {
         self.backend.capabilities()
     }
 
     /// Returns backend resource limits.
     #[must_use]
-    pub fn limits(&self) -> &BackendLimits {
+    pub const fn limits(&self) -> BackendLimits {
         self.backend.limits()
     }
 
     /// Returns the authoritative hardware topology.
     #[must_use]
-    pub fn topology(&self) -> &HardwareTopology {
+    pub const fn topology(&self) -> &HardwareTopology {
         self.backend.topology()
     }
 
     /// Returns the provider identifier.
     #[must_use]
     pub fn provider_id(&self) -> &str {
-        &self.backend.metadata().provider_id
+        self.backend.provider()
     }
 
     /// Returns the backend identifier.
     #[must_use]
     pub fn backend_id(&self) -> &str {
-        &self.backend.metadata().backend_id
+        self.backend.id()
     }
 
     /// Returns whether the backend status permits execution.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_available(&self) -> bool {
         self.status().is_usable()
     }
@@ -780,6 +792,10 @@ impl<'a> HardwareSchedulingView<'a> {
     /// Returns the number of topology resources known to the authoritative
     /// topology model.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn topology_qubit_count(&self) -> usize {
         self.topology().qubit_count()
     }
@@ -787,11 +803,19 @@ impl<'a> HardwareSchedulingView<'a> {
     /// Returns the number of topology couplings known to the authoritative
     /// topology model.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn topology_coupling_count(&self) -> usize {
         self.topology().coupling_count()
     }
 
     /// Validates the view against adapter configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] in these cases: A required target identifier was empty; the target is not usable according to the requested policy; the target is known but does not expose topology information.
     pub fn validate(&self, config: HardwareAdapterConfig) -> Result<(), HardwareAdapterError> {
         if self.backend_id().trim().is_empty() {
             return Err(HardwareAdapterError::EmptyTargetId);
@@ -803,10 +827,12 @@ impl<'a> HardwareSchedulingView<'a> {
             });
         }
 
-        if config.require_topology && self.capabilities().topology_information {
-            if self.topology_qubit_count() == 0 && self.topology_coupling_count() == 0 {
-                return Err(HardwareAdapterError::TopologyUnavailable);
-            }
+        if config.require_topology
+            && self.capabilities().topology_information
+            && self.topology_qubit_count() == 0
+            && self.topology_coupling_count() == 0
+        {
+            return Err(HardwareAdapterError::TopologyUnavailable);
         }
 
         Ok(())
@@ -841,6 +867,10 @@ impl HardwareSchedulingSnapshot {
     /// Creates a snapshot from an authoritative backend descriptor.
     ///
     /// No resource IDs are synthesized from backend limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] when `validate` fails.
     pub fn from_backend(
         backend: &BackendDescriptor,
         config: HardwareAdapterConfig,
@@ -855,7 +885,7 @@ impl HardwareSchedulingSnapshot {
             kind: view.kind(),
             status: view.status(),
             capabilities: view.capabilities().clone(),
-            limits: *view.limits(),
+            limits: view.limits(),
             topology_qubit_count: view.topology_qubit_count(),
             topology_coupling_count: view.topology_coupling_count(),
             resources: HardwareResourceInventory::new(),
@@ -865,6 +895,10 @@ impl HardwareSchedulingSnapshot {
     /// Adds the explicit resource inventory for this snapshot.
     ///
     /// The returned snapshot is new; the existing snapshot remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] when `from_bindings` fails.
     pub fn with_resources<I>(
         mut self,
         bindings: I,
@@ -940,6 +974,10 @@ impl HardwareSchedulingSnapshot {
     }
 
     /// Validates that all requested resources exist in the snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] when validation finds a violated invariant.
     pub fn validate_required_resources<I>(&self, required: I) -> Result<(), HardwareAdapterError>
     where
         I: IntoIterator<Item = ResourceId>,
@@ -982,6 +1020,10 @@ impl HardwareAdapter {
     }
 
     /// Creates an owned scheduling snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] when the input violates this function's preconditions.
     pub fn snapshot(
         &self,
         backend: &BackendDescriptor,
@@ -991,6 +1033,10 @@ impl HardwareAdapter {
     }
 
     /// Creates an owned snapshot and attaches explicit hardware resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] when `snapshot` fails.
     pub fn snapshot_with_resources<I>(
         &self,
         backend: &BackendDescriptor,
@@ -1006,6 +1052,10 @@ impl HardwareAdapter {
     }
 
     /// Validates a backend without constructing a snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareAdapterError`] when validation finds a violated invariant.
     pub fn validate(
         &self,
         backend: &BackendDescriptor,
@@ -1021,11 +1071,15 @@ impl HardwareAdapter {
 
 /// Creates an immutable hardware scheduling view.
 #[must_use]
-pub const fn adapt(backend: &BackendDescriptor) -> HardwareSchedulingView<'_> {
+pub const fn adapt<'a>(backend: &'a BackendDescriptor<'a>) -> HardwareSchedulingView<'a> {
     HardwareSchedulingView::new(backend)
 }
 
 /// Creates an owned hardware scheduling snapshot.
+///
+/// # Errors
+///
+/// Returns a [`HardwareAdapterError`] when the input violates this function's preconditions.
 pub fn snapshot(
     backend: &BackendDescriptor,
     config: HardwareAdapterConfig,
@@ -1034,6 +1088,10 @@ pub fn snapshot(
 }
 
 /// Creates an owned hardware scheduling snapshot with explicit resources.
+///
+/// # Errors
+///
+/// Returns a [`HardwareAdapterError`] when the input violates this function's preconditions.
 pub fn snapshot_with_resources<I>(
     backend: &BackendDescriptor,
     config: HardwareAdapterConfig,
@@ -1083,7 +1141,7 @@ mod tests {
     fn physical_qubit_binding_uses_canonical_identity() {
         let qubit = PhysicalQubitId::new(42);
 
-        let binding = HardwareResourceBinding::physical_qubit(resource(42), qubit);
+        let binding = HardwareResourceBinding::for_physical_qubit(resource(42), qubit);
 
         assert_eq!(binding.kind(), ResourceKind::PhysicalQubit);
         assert_eq!(binding.physical_qubit(), Some(qubit));
@@ -1133,8 +1191,8 @@ mod tests {
         let qubit = PhysicalQubitId::new(3);
 
         let bindings = [
-            HardwareResourceBinding::physical_qubit(resource(1), qubit),
-            HardwareResourceBinding::physical_qubit(resource(2), qubit),
+            HardwareResourceBinding::for_physical_qubit(resource(1), qubit),
+            HardwareResourceBinding::for_physical_qubit(resource(2), qubit),
         ];
 
         let result = HardwareResourceInventory::from_bindings(bindings, true);
@@ -1150,8 +1208,8 @@ mod tests {
         let qubit = PhysicalQubitId::new(3);
 
         let bindings = [
-            HardwareResourceBinding::physical_qubit(resource(1), qubit),
-            HardwareResourceBinding::physical_qubit(resource(2), qubit),
+            HardwareResourceBinding::for_physical_qubit(resource(1), qubit),
+            HardwareResourceBinding::for_physical_qubit(resource(2), qubit),
         ];
 
         let result = HardwareResourceInventory::from_bindings(bindings, false);

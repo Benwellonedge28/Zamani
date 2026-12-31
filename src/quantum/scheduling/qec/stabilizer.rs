@@ -411,6 +411,10 @@ impl SyndromeRound {
     }
 
     /// Returns the next round without wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn next(self) -> StabilizerResult<Self> {
         self.0
             .checked_add(1)
@@ -518,7 +522,7 @@ pub struct StabilizerFeedback {
 impl StabilizerFeedback {
     /// Creates a feedback-free specification.
     #[must_use]
-    pub fn none() -> Self {
+    pub const fn none() -> Self {
         Self {
             requirement: FeedbackRequirement::None,
             sources: Vec::new(),
@@ -527,7 +531,7 @@ impl StabilizerFeedback {
 
     /// Creates a required feedback specification.
     #[must_use]
-    pub fn required(sources: Vec<ClassicalDependency>) -> Self {
+    pub const fn required(sources: Vec<ClassicalDependency>) -> Self {
         Self {
             requirement: FeedbackRequirement::Required,
             sources,
@@ -536,7 +540,7 @@ impl StabilizerFeedback {
 
     /// Creates a runtime-resolved feedback specification.
     #[must_use]
-    pub fn runtime_resolved(sources: Vec<ClassicalDependency>) -> Self {
+    pub const fn runtime_resolved(sources: Vec<ClassicalDependency>) -> Self {
         Self {
             requirement: FeedbackRequirement::RuntimeResolved,
             sources,
@@ -556,7 +560,11 @@ impl StabilizerFeedback {
     }
 
     /// Validates the feedback declaration.
-    pub fn validate(&self, stabilizer: StabilizerId) -> StabilizerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when validation finds a violated invariant.
+    pub const fn validate(&self, stabilizer: StabilizerId) -> StabilizerResult<()> {
         if !matches!(self.requirement, FeedbackRequirement::None) && self.sources.is_empty() {
             return Err(StabilizerSchedulingError::MissingFeedbackSource { stabilizer });
         }
@@ -613,6 +621,10 @@ pub struct StabilizerSpec {
 impl StabilizerSpec {
     /// Creates a stabilizer specification.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new(id: StabilizerId, kind: StabilizerKind, basis: SyndromeBasis) -> Self {
         Self {
             id,
@@ -672,25 +684,23 @@ impl StabilizerSpec {
     }
 
     /// Returns all data qubits.
-    #[must_use]
     pub fn data_qubits(&self) -> impl Iterator<Item = QubitId> + '_ {
         self.qubits
             .iter()
             .filter(|operand| operand.role() == SyndromeQubitRole::Data)
-            .map(SyndromeQubit::qubit)
+            .map(|operand| operand.qubit())
     }
 
     /// Returns all ancilla qubits.
-    #[must_use]
     pub fn ancilla_qubits(&self) -> impl Iterator<Item = QubitId> + '_ {
         self.qubits
             .iter()
             .filter(|operand| operand.role() == SyndromeQubitRole::Ancilla)
-            .map(SyndromeQubit::qubit)
+            .map(|operand| operand.qubit())
     }
 
     /// Sets the ancilla preparation requirement.
-    pub fn set_ancilla_preparation(&mut self, preparation: AncillaPreparation) {
+    pub const fn set_ancilla_preparation(&mut self, preparation: AncillaPreparation) {
         self.ancilla_preparation = preparation;
     }
 
@@ -701,7 +711,7 @@ impl StabilizerSpec {
     }
 
     /// Sets the measurement mode.
-    pub fn set_measurement_mode(&mut self, mode: SyndromeMeasurementMode) {
+    pub const fn set_measurement_mode(&mut self, mode: SyndromeMeasurementMode) {
         self.measurement_mode = mode;
     }
 
@@ -734,7 +744,7 @@ impl StabilizerSpec {
     }
 
     /// Assigns this stabilizer to a QEC round.
-    pub fn set_round(&mut self, round: SyndromeRound) {
+    pub const fn set_round(&mut self, round: SyndromeRound) {
         self.round = Some(round);
     }
 
@@ -746,7 +756,7 @@ impl StabilizerSpec {
 
     /// Controls whether this extraction may run concurrently with independent
     /// extractions.
-    pub fn set_parallelizable(&mut self, parallelizable: bool) {
+    pub const fn set_parallelizable(&mut self, parallelizable: bool) {
         self.parallelizable = parallelizable;
     }
 
@@ -763,11 +773,15 @@ impl StabilizerSpec {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Validates the stabilizer specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate` fails.
     pub fn validate(&self) -> StabilizerResult<()> {
         let data_count = self
             .qubits
@@ -884,6 +898,10 @@ impl StabilizerPlan {
     }
 
     /// Inserts a stabilizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate` fails.
     pub fn insert(&mut self, stabilizer: StabilizerSpec) -> StabilizerResult<()> {
         stabilizer.validate()?;
 
@@ -924,6 +942,10 @@ impl StabilizerPlan {
     }
 
     /// Adds an ordering dependency between rounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the item cannot be added, for example because it is already present.
     pub fn add_round_dependency(
         &mut self,
         predecessor: SyndromeRound,
@@ -942,12 +964,15 @@ impl StabilizerPlan {
     }
 
     /// Returns declared round dependencies.
-    #[must_use]
     pub fn round_dependencies(&self) -> impl Iterator<Item = (SyndromeRound, SyndromeRound)> + '_ {
         self.round_dependencies.iter().copied()
     }
 
     /// Validates the entire stabilizer plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate` or `validate_dependency_graph` fails.
     pub fn validate(&self) -> StabilizerResult<()> {
         for stabilizer in self.stabilizers.values() {
             stabilizer.validate()?;
@@ -973,6 +998,10 @@ impl StabilizerPlan {
     ///
     /// This implementation is iterative and therefore does not depend on
     /// call-stack depth for very large QEC plans.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate` or `get_mut` fails.
     pub fn topological_order(&self) -> StabilizerResult<Vec<StabilizerId>> {
         self.validate()?;
 
@@ -990,12 +1019,12 @@ impl StabilizerPlan {
                     .or_default()
                     .insert(stabilizer.id());
 
-                let entry = indegree.get_mut(&stabilizer.id()).ok_or(
+                let entry = indegree.get_mut(&stabilizer.id()).ok_or_else(|| {
                     StabilizerSchedulingError::UnknownDependency {
                         stabilizer: stabilizer.id(),
                         dependency: predecessor,
-                    },
-                )?;
+                    }
+                })?;
 
                 *entry = entry
                     .checked_add(1)
@@ -1049,7 +1078,7 @@ impl StabilizerPlan {
         self.stabilizers.get(&stabilizer).map(|spec| {
             spec.dependencies()
                 .iter()
-                .map(StabilizerDependency::predecessor)
+                .map(|dependency| dependency.predecessor())
                 .collect()
         })
     }
@@ -1110,12 +1139,12 @@ impl StabilizerPlan {
                     .or_default()
                     .insert(stabilizer.id());
 
-                let value = indegree.get_mut(&stabilizer.id()).ok_or(
+                let value = indegree.get_mut(&stabilizer.id()).ok_or_else(|| {
                     StabilizerSchedulingError::UnknownDependency {
                         stabilizer: stabilizer.id(),
                         dependency: predecessor,
-                    },
-                )?;
+                    }
+                })?;
 
                 *value = value
                     .checked_add(1)
@@ -1224,7 +1253,7 @@ impl StabilizerSpec {
             predecessors: self
                 .dependencies
                 .iter()
-                .map(StabilizerDependency::predecessor)
+                .map(|dependency| dependency.predecessor())
                 .collect(),
             feedback_requirement: self.feedback.requirement(),
             parallelizable: self.parallelizable,
@@ -1421,7 +1450,7 @@ mod tests {
     }
 
     fn qubit_id(value: usize) -> QubitId {
-        QubitId(value)
+        QubitId::new(value)
     }
 
     #[test]

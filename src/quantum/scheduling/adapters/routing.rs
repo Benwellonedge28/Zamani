@@ -270,8 +270,7 @@ impl fmt::Display for RoutingAdapterError {
                 physical_count,
             } => write!(
                 formatter,
-                "routing operation {} has {} logical operands but {} physical operands",
-                operation_index, logical_count, physical_count
+                "routing operation {operation_index} has {logical_count} logical operands but {physical_count} physical operands"
             ),
 
             Self::DuplicateLogicalOperand {
@@ -279,8 +278,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate logical operand {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate logical operand {qubit}"
             ),
 
             Self::DuplicatePhysicalOperand {
@@ -288,8 +286,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate physical operand {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate physical operand {qubit}"
             ),
 
             Self::InvalidSwap {
@@ -297,8 +294,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains an invalid self-SWAP at {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains an invalid self-SWAP at {qubit}"
             ),
 
             Self::InvalidBridge {
@@ -308,8 +304,7 @@ impl fmt::Display for RoutingAdapterError {
                 b,
             } => write!(
                 formatter,
-                "routing operation {} contains an invalid bridge ({}, {}, {})",
-                operation_index, a, bridge, b
+                "routing operation {operation_index} contains an invalid bridge ({a}, {bridge}, {b})"
             ),
 
             Self::DuplicatePermutationLogical {
@@ -317,8 +312,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate permutation logical qubit {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate permutation logical qubit {qubit}"
             ),
 
             Self::DuplicatePermutationPhysical {
@@ -326,8 +320,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate permutation physical qubit {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate permutation physical qubit {qubit}"
             ),
         }
     }
@@ -439,6 +432,10 @@ impl RoutedOperation {
     /// Constructs a validated normalized record from one routing operation.
     ///
     /// Validation is intentionally local and deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when `validate_movement`, `validate_gate` or `validate_unique_physical_operands` fails.
     pub fn from_routing_operation(
         source_index: usize,
         operation: &RoutingOperation,
@@ -515,19 +512,19 @@ impl RoutedOperation {
 
     /// Returns the gate identity, if this is a gate operation.
     #[must_use]
-    pub fn gate(&self) -> Option<&GateIdentity> {
+    pub const fn gate(&self) -> Option<&GateIdentity> {
         self.gate.as_ref()
     }
 
     /// Returns the routing movement, if this is a movement operation.
     #[must_use]
-    pub fn movement(&self) -> Option<&RoutingMove> {
+    pub const fn movement(&self) -> Option<&RoutingMove> {
         self.movement.as_ref()
     }
 
     /// Returns the operation arity.
     #[must_use]
-    pub fn arity(&self) -> usize {
+    pub const fn arity(&self) -> usize {
         self.physical_operands.len()
     }
 
@@ -580,6 +577,10 @@ impl RoutingAdapter {
     ///
     /// This performs structural validation but does not perform target
     /// validation. Target validation belongs to routing/hardware verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
     pub fn adapt_operation(
         &self,
         source_index: usize,
@@ -607,6 +608,10 @@ impl RoutingAdapter {
     /// This is a convenience API for callers that explicitly require an owned
     /// representation. It has O(n) storage proportional to the supplied route;
     /// it does not impose a fixed maximum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
     pub fn adapt_operations<'a, I>(
         &self,
         operations: I,
@@ -639,6 +644,10 @@ impl RoutingAdapter {
 
     /// Validates a complete routing operation stream without allocating an
     /// adapted representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when validation finds a violated invariant.
     pub fn validate<'a, I>(&self, operations: I) -> Result<(), RoutingAdapterError>
     where
         I: IntoIterator<Item = &'a RoutingOperation>,
@@ -680,7 +689,7 @@ where
 
         let source_index = self.source_index;
 
-        self.source_index = self.source_index.checked_add(1).unwrap_or(usize::MAX);
+        self.source_index = self.source_index.saturating_add(1);
 
         Some(self.adapter.adapt_operation(source_index, operation))
     }
@@ -817,6 +826,10 @@ fn validate_movement(
 /// Converts one routed operation into a scheduling-boundary record.
 ///
 /// This is a convenience wrapper around [`RoutingAdapter::adapt_operation`].
+///
+/// # Errors
+///
+/// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
 pub fn adapt_operation(
     source_index: usize,
     operation: &RoutingOperation,
@@ -835,6 +848,10 @@ where
 }
 
 /// Adapts an entire routed operation stream into owned records.
+///
+/// # Errors
+///
+/// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
 pub fn adapt_operations<'a, I>(operations: I) -> Result<Vec<RoutedOperation>, RoutingAdapterError>
 where
     I: IntoIterator<Item = &'a RoutingOperation>,
@@ -843,6 +860,10 @@ where
 }
 
 /// Validates routed operations without allocating an adapted route.
+///
+/// # Errors
+///
+/// Returns a [`RoutingAdapterError`] when validation finds a violated invariant.
 pub fn validate<'a, I>(operations: I) -> Result<(), RoutingAdapterError>
 where
     I: IntoIterator<Item = &'a RoutingOperation>,

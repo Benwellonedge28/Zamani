@@ -3321,6 +3321,12 @@ impl<'a> BackendDescriptor<'a> {
         self.backend.id()
     }
 
+    /// Returns the backend metadata.
+    #[must_use]
+    pub const fn metadata(self) -> &'a BackendMetadata {
+        &self.backend.metadata
+    }
+
     /// Provider ID.
     #[must_use]
     pub fn provider(self) -> &'a str {
