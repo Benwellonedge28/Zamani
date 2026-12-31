@@ -590,6 +590,36 @@ impl Operation {
         Self::new(id, body)
     }
 
+    /// Returns this operation in gate form, for consumers that read a
+    /// circuit as a gate list (hardware adapters, exporters, simulators).
+    ///
+    /// Gates are returned as they are; measurements, resets and barriers are
+    /// returned as the equivalent `measure`, `reset` and `barrier` gates.
+    /// Every other body has no gate form and gives `Ok(None)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the gate form cannot be built.
+    pub fn to_gate(&self) -> OperationResult<Option<Gate>> {
+        let id = self.id;
+        let invalid = |error| OperationError::InvalidGate {
+            operation: id,
+            error,
+        };
+
+        match &self.body {
+            OperationBody::Gate(gate) => Ok(Some(gate.clone())),
+            OperationBody::Measurement(measurement) => Gate::measure(measurement.clone())
+                .map(Some)
+                .map_err(invalid),
+            OperationBody::Reset { qubit } => Gate::reset(*qubit).map(Some).map_err(invalid),
+            OperationBody::Barrier { qubits } => {
+                Gate::barrier(qubits.clone()).map(Some).map_err(invalid)
+            }
+            _ => Ok(None),
+        }
+    }
+
     /// Creates a gate operation.
     ///
     /// # Errors

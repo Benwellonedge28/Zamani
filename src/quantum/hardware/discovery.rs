@@ -460,6 +460,10 @@ pub trait DiscoverySource: Send + Sync {
     fn name(&self) -> &str;
 
     /// Discovers canonical quantum backends.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when the input violates this function's preconditions.
     fn discover(&self) -> Result<Vec<QuantumBackend>, DiscoveryError>;
 
     /// Returns whether the source is currently configured.
@@ -476,23 +480,19 @@ pub trait DiscoverySource: Send + Sync {
 // =============================================================================
 
 /// Policy controlling source failures.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum DiscoveryPolicy {
     /// Any source failure causes the entire discovery operation to fail.
     Strict,
 
     /// Successful sources are retained and source failures are reported.
+    #[default]
     BestEffort,
-}
-
-impl Default for DiscoveryPolicy {
-    fn default() -> Self {
-        Self::BestEffort
-    }
 }
 
 impl DiscoveryPolicy {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Strict => "strict",
@@ -521,7 +521,7 @@ impl fmt::Display for DiscoveryPolicy {
 ///
 /// Filters are applied after all source results have been normalized into
 /// canonical `QuantumBackend` values.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DiscoveryQuery {
     /// Optional exact provider identifier.
     pub provider: Option<String>,
@@ -571,34 +571,18 @@ pub struct DiscoveryQuery {
     pub limit: Option<usize>,
 }
 
-impl Default for DiscoveryQuery {
-    fn default() -> Self {
-        Self {
-            provider: None,
-            backend_id: None,
-            region: None,
-            kind: None,
-            status: None,
-            minimum_qubits: None,
-            maximum_qubits: None,
-            required_capabilities: BTreeSet::new(),
-            required_instructions: BTreeSet::new(),
-            workload: None,
-            require_operational: false,
-            require_usable: false,
-            include_experimental: false,
-            limit: None,
-        }
-    }
-}
-
 impl DiscoveryQuery {
     /// Creates an unrestricted discovery query.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Restricts discovery to one provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when `normalize_filter` fails.
     pub fn with_provider(mut self, provider: impl Into<String>) -> Result<Self, DiscoveryError> {
         let provider = normalize_filter("provider", provider.into(), MAX_PROVIDER_FILTER_LENGTH)?;
 
@@ -607,6 +591,10 @@ impl DiscoveryQuery {
     }
 
     /// Restricts discovery to one backend ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when `normalize_filter` fails.
     pub fn with_backend_id(
         mut self,
         backend_id: impl Into<String>,
@@ -622,6 +610,10 @@ impl DiscoveryQuery {
     }
 
     /// Restricts discovery to one region.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when `normalize_filter` fails.
     pub fn with_region(mut self, region: impl Into<String>) -> Result<Self, DiscoveryError> {
         let region = normalize_filter("region", region.into(), MAX_REGION_FILTER_LENGTH)?;
 
@@ -630,30 +622,38 @@ impl DiscoveryQuery {
     }
 
     /// Restricts discovery to one backend kind.
-    pub fn with_kind(mut self, kind: BackendKind) -> Self {
+    #[must_use]
+    pub const fn with_kind(mut self, kind: BackendKind) -> Self {
         self.kind = Some(kind);
         self
     }
 
     /// Restricts discovery to one status.
-    pub fn with_status(mut self, status: BackendStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: BackendStatus) -> Self {
         self.status = Some(status);
         self
     }
 
     /// Requires at least `count` physical resources.
-    pub fn with_minimum_qubits(mut self, count: usize) -> Self {
+    #[must_use]
+    pub const fn with_minimum_qubits(mut self, count: usize) -> Self {
         self.minimum_qubits = Some(count);
         self
     }
 
     /// Requires at most `count` physical resources.
-    pub fn with_maximum_qubits(mut self, count: usize) -> Self {
+    #[must_use]
+    pub const fn with_maximum_qubits(mut self, count: usize) -> Self {
         self.maximum_qubits = Some(count);
         self
     }
 
     /// Requires one stable capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when `normalize_filter` fails.
     pub fn require_capability(
         mut self,
         capability: impl Into<String>,
@@ -667,6 +667,10 @@ impl DiscoveryQuery {
     }
 
     /// Requires one native instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when `normalize_filter` fails.
     pub fn require_instruction(
         mut self,
         instruction: impl Into<String>,
@@ -684,34 +688,45 @@ impl DiscoveryQuery {
     }
 
     /// Requires compatibility with a workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] in these cases: A workload requirement is invalid.
     pub fn with_workload(mut self, workload: WorkloadRequirements) -> Result<Self, DiscoveryError> {
         workload
             .validate()
-            .map_err(DiscoveryError::InvalidWorkload)?;
+            .map_err(|error| DiscoveryError::InvalidWorkload(error.to_string()))?;
 
         self.workload = Some(workload);
         Ok(self)
     }
 
     /// Requires an operational backend.
-    pub fn operational(mut self) -> Self {
+    #[must_use]
+    pub const fn operational(mut self) -> Self {
         self.require_operational = true;
         self
     }
 
     /// Requires a currently usable backend.
-    pub fn usable(mut self) -> Self {
+    #[must_use]
+    pub const fn usable(mut self) -> Self {
         self.require_usable = true;
         self
     }
 
     /// Allows experimental capabilities to appear in discovery metadata.
-    pub fn include_experimental(mut self) -> Self {
+    #[must_use]
+    pub const fn include_experimental(mut self) -> Self {
         self.include_experimental = true;
         self
     }
 
     /// Sets the maximum result count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] in these cases: A query is invalid; A discovery query or source result exceeded a hard safety limit.
     pub fn with_limit(mut self, limit: usize) -> Result<Self, DiscoveryError> {
         if limit == 0 {
             return Err(DiscoveryError::InvalidQuery(
@@ -731,6 +746,10 @@ impl DiscoveryQuery {
     }
 
     /// Validates the query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] in these cases: A query is invalid; A discovery query or source result exceeded a hard safety limit; A workload requirement is invalid.
     pub fn validate(&self) -> Result<(), DiscoveryError> {
         if let (Some(minimum), Some(maximum)) = (self.minimum_qubits, self.maximum_qubits) {
             if minimum > maximum {
@@ -757,7 +776,7 @@ impl DiscoveryQuery {
         if let Some(workload) = &self.workload {
             workload
                 .validate()
-                .map_err(DiscoveryError::InvalidWorkload)?;
+                .map_err(|error| DiscoveryError::InvalidWorkload(error.to_string()))?;
         }
 
         Ok(())
@@ -807,6 +826,7 @@ pub enum DiscoveryDiagnosticCode {
 
 impl DiscoveryDiagnosticCode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SourceNotConfigured => "source.not_configured",
@@ -869,6 +889,7 @@ impl DiscoveryDiagnostic {
     }
 
     /// Returns true when the diagnostic prevented successful discovery.
+    #[must_use]
     pub const fn is_blocking(&self) -> bool {
         self.blocking
     }
@@ -925,7 +946,11 @@ pub struct DiscoveryProvenance {
 }
 
 impl DiscoveryProvenance {
-    fn new(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    const fn new(
         policy: DiscoveryPolicy,
         source_ids: Vec<String>,
         successful_sources: usize,
@@ -978,21 +1003,25 @@ impl DiscoverySnapshot {
     }
 
     /// Returns all discovered backends in deterministic order.
+    #[must_use]
     pub fn backends(&self) -> &[Arc<QuantumBackend>] {
         &self.backends
     }
 
     /// Returns the number of discovered backends.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.backends.len()
     }
 
     /// Returns whether no backends were discovered.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.backends.is_empty()
     }
 
     /// Returns discovery diagnostics.
+    #[must_use]
     pub fn diagnostics(&self) -> &[DiscoveryDiagnostic] {
         &self.diagnostics
     }
@@ -1005,21 +1034,25 @@ impl DiscoverySnapshot {
     }
 
     /// Returns true when at least one warning/informational diagnostic exists.
-    pub fn has_diagnostics(&self) -> bool {
+    #[must_use]
+    pub const fn has_diagnostics(&self) -> bool {
         !self.diagnostics.is_empty()
     }
 
     /// Returns immutable discovery provenance.
-    pub fn provenance(&self) -> &DiscoveryProvenance {
+    #[must_use]
+    pub const fn provenance(&self) -> &DiscoveryProvenance {
         &self.provenance
     }
 
     /// Returns the deterministic discovery fingerprint.
+    #[must_use]
     pub fn fingerprint(&self) -> &str {
         &self.provenance.fingerprint
     }
 
     /// Finds one backend by exact canonical ID.
+    #[must_use]
     pub fn get(&self, backend_id: &str) -> Option<Arc<QuantumBackend>> {
         self.backends
             .binary_search_by(|backend| backend.id().cmp(backend_id))
@@ -1028,6 +1061,7 @@ impl DiscoverySnapshot {
     }
 
     /// Returns all backends belonging to one provider.
+    #[must_use]
     pub fn by_provider(&self, provider: &str) -> Vec<Arc<QuantumBackend>> {
         let provider = normalize_name(provider);
 
@@ -1039,6 +1073,7 @@ impl DiscoverySnapshot {
     }
 
     /// Returns all physical QPU backends.
+    #[must_use]
     pub fn qpus(&self) -> Vec<Arc<QuantumBackend>> {
         self.backends
             .iter()
@@ -1048,6 +1083,7 @@ impl DiscoverySnapshot {
     }
 
     /// Returns all software backends.
+    #[must_use]
     pub fn software_backends(&self) -> Vec<Arc<QuantumBackend>> {
         self.backends
             .iter()
@@ -1057,6 +1093,7 @@ impl DiscoverySnapshot {
     }
 
     /// Returns all currently usable backends.
+    #[must_use]
     pub fn usable(&self) -> Vec<Arc<QuantumBackend>> {
         self.backends
             .iter()
@@ -1066,6 +1103,7 @@ impl DiscoverySnapshot {
     }
 
     /// Returns all backends whose provider and backend identifiers are stable.
+    #[must_use]
     pub fn ids(&self) -> Vec<String> {
         self.backends
             .iter()
@@ -1321,17 +1359,23 @@ impl Default for DiscoveryService {
 
 impl DiscoveryService {
     /// Creates an empty discovery service.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Sets the source failure policy.
-    pub fn with_policy(mut self, policy: DiscoveryPolicy) -> Self {
+    #[must_use]
+    pub const fn with_policy(mut self, policy: DiscoveryPolicy) -> Self {
         self.policy = policy;
         self
     }
 
     /// Adds a discovery source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when `add_source` fails.
     pub fn with_source<S>(mut self, source: S) -> Result<Self, DiscoveryError>
     where
         S: DiscoverySource + 'static,
@@ -1341,6 +1385,10 @@ impl DiscoveryService {
     }
 
     /// Adds an already shared discovery source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when `add_shared_source` fails.
     pub fn with_shared_source(
         mut self,
         source: Arc<dyn DiscoverySource>,
@@ -1350,6 +1398,10 @@ impl DiscoveryService {
     }
 
     /// Registers a discovery source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when the item cannot be added, for example because it is already present.
     pub fn add_source<S>(&mut self, source: S) -> Result<(), DiscoveryError>
     where
         S: DiscoverySource + 'static,
@@ -1358,6 +1410,10 @@ impl DiscoveryService {
     }
 
     /// Registers an already shared discovery source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] in these cases: the source collection exceeded the supported limit; A source identifier is invalid; or when `validate_source` fails.
     pub fn add_shared_source(
         &mut self,
         source: Arc<dyn DiscoverySource>,
@@ -1397,11 +1453,13 @@ impl DiscoveryService {
     }
 
     /// Returns the configured source count.
+    #[must_use]
     pub fn source_count(&self) -> usize {
         self.sources.len()
     }
 
     /// Returns source identifiers in deterministic registration order.
+    #[must_use]
     pub fn source_ids(&self) -> Vec<String> {
         self.sources
             .iter()
@@ -1410,17 +1468,23 @@ impl DiscoveryService {
     }
 
     /// Returns the configured failure policy.
+    #[must_use]
     pub const fn policy(&self) -> DiscoveryPolicy {
         self.policy
     }
 
     /// Returns the aggregate backend safety limit.
+    #[must_use]
     pub const fn maximum_backends(&self) -> usize {
         self.maximum_backends
     }
 
     /// Sets the aggregate backend safety limit.
-    pub fn set_maximum_backends(&mut self, maximum: usize) -> Result<(), DiscoveryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] in these cases: A discovery query or source result exceeded a hard safety limit.
+    pub const fn set_maximum_backends(&mut self, maximum: usize) -> Result<(), DiscoveryError> {
         if maximum == 0 {
             return Err(DiscoveryError::LimitExceeded {
                 requested: maximum,
@@ -1440,6 +1504,14 @@ impl DiscoveryService {
     }
 
     /// Performs discovery with the default query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] in these cases: no discovery sources were configured; A source failed; A source returned too many backends; aggregate backend count exceeded the configured safety limit; two sources supplied the same backend ID with incompatible descriptors; or when `validate`, `checked_increment`, `validate_discovered_backend` or `backend_matches_query` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn discover(&self, query: &DiscoveryQuery) -> Result<DiscoverySnapshot, DiscoveryError> {
         query.validate()?;
 
@@ -1676,6 +1748,10 @@ impl DiscoveryService {
     }
 
     /// Performs strict discovery.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when the input violates this function's preconditions.
     pub fn discover_strict(
         &self,
         query: &DiscoveryQuery,
@@ -1690,6 +1766,10 @@ impl DiscoveryService {
     }
 
     /// Performs best-effort discovery.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiscoveryError`] when the input violates this function's preconditions.
     pub fn discover_best_effort(
         &self,
         query: &DiscoveryQuery,
@@ -1709,6 +1789,10 @@ impl DiscoveryService {
 // =============================================================================
 
 /// Determines whether a canonical backend satisfies a discovery query.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn backend_matches_query(
     backend: &QuantumBackend,
     query: &DiscoveryQuery,
@@ -1796,12 +1880,12 @@ fn capabilities_match(
     include_experimental: bool,
 ) -> bool {
     required.iter().all(|required_capability| {
-        if capabilities.supports(required_capability) {
+        if capabilities.supports_capability(required_capability) {
             return true;
         }
 
         include_experimental
-            && capabilities.supports_experimental(required_capability)
+            && capabilities.is_experimental(required_capability)
             && !capabilities
                 .stable_names()
                 .iter()
@@ -1827,11 +1911,11 @@ fn validate_source(source: &dyn DiscoverySource) -> Result<(), DiscoveryError> {
     let id = source.id();
 
     validate_safe_identifier(id, MAX_SOURCE_ID_LENGTH)
-        .map_err(|_| DiscoveryError::InvalidSourceId { id: id.to_string() })?;
+        .map_err(|()| DiscoveryError::InvalidSourceId { id: id.to_string() })?;
 
     let name = source.name();
 
-    validate_safe_identifier(name, MAX_SOURCE_NAME_LENGTH).map_err(|_| {
+    validate_safe_identifier(name, MAX_SOURCE_NAME_LENGTH).map_err(|()| {
         DiscoveryError::InvalidSourceName {
             name: name.to_string(),
         }
@@ -1918,7 +2002,7 @@ fn canonical_backend_sort_key(backend: &QuantumBackend) -> (&str, &str, &str, &s
     )
 }
 
-fn sort_diagnostics(diagnostics: &mut Vec<DiscoveryDiagnostic>) {
+fn sort_diagnostics(diagnostics: &mut [DiscoveryDiagnostic]) {
     diagnostics.sort_by(|left, right| {
         (
             left.code,
@@ -1994,8 +2078,8 @@ fn fingerprint_backends(backends: &[QuantumBackend]) -> String {
     format!("{hash:016x}")
 }
 
-const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
-const FNV_PRIME: u64 = 0x00000100000001b3;
+const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 fn hash_bytes(hash: &mut u64, bytes: &[u8]) {
     for byte in bytes {
@@ -2012,6 +2096,10 @@ fn hash_usize(hash: &mut u64, value: usize) {
 // Safe normalization
 // =============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn normalize_filter(
     field: &'static str,
     value: String,
@@ -2146,11 +2234,11 @@ mod tests {
     struct FailingSource;
 
     impl DiscoverySource for FailingSource {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "failing"
         }
 
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "Failing source"
         }
 
@@ -2797,6 +2885,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn required_instruction_filter_is_deterministic() {
         let mut capabilities = BackendCapabilities::default();
 
@@ -2830,7 +2922,7 @@ mod tests {
             .expect("source");
 
         let query = DiscoveryQuery::new()
-            .with_required_instruction("CX")
+            .require_instruction("CX")
             .expect("instruction");
 
         let snapshot = service.discover(&query).expect("discovery");

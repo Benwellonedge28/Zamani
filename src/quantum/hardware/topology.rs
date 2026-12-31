@@ -149,6 +149,7 @@ pub enum Connectivity {
 
 impl Connectivity {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Bidirectional => "bidirectional",
@@ -182,6 +183,7 @@ pub struct Coupling {
 
 impl Coupling {
     /// Creates a bidirectional coupling.
+    #[must_use]
     pub const fn bidirectional(source: ResourceId, target: ResourceId) -> Self {
         Self {
             source,
@@ -191,6 +193,7 @@ impl Coupling {
     }
 
     /// Creates a directed coupling.
+    #[must_use]
     pub const fn directed(source: ResourceId, target: ResourceId) -> Self {
         Self {
             source,
@@ -200,11 +203,13 @@ impl Coupling {
     }
 
     /// Returns whether the coupling touches a resource.
+    #[must_use]
     pub const fn contains(self, resource: ResourceId) -> bool {
         self.source == resource || self.target == resource
     }
 
     /// Returns the opposite endpoint of an incident coupling.
+    #[must_use]
     pub const fn opposite(self, resource: ResourceId) -> Option<ResourceId> {
         if self.source == resource {
             Some(self.target)
@@ -217,14 +222,15 @@ impl Coupling {
 
     /// Returns whether this coupling permits the supplied native operation
     /// direction.
+    #[must_use]
     pub const fn permits_native_direction(self, source: ResourceId, target: ResourceId) -> bool {
         match self.connectivity {
-            Self::Bidirectional => {
+            Connectivity::Bidirectional => {
                 (self.source == source && self.target == target)
                     || (self.source == target && self.target == source)
             }
 
-            Self::Directed => self.source == source && self.target == target,
+            Connectivity::Directed => self.source == source && self.target == target,
         }
     }
 
@@ -232,6 +238,7 @@ impl Coupling {
     ///
     /// The result is useful when comparing topology connectivity without
     /// considering direction.
+    #[must_use]
     pub const fn canonical_pair(self) -> (ResourceId, ResourceId) {
         if self.source <= self.target {
             (self.source, self.target)
@@ -246,9 +253,10 @@ impl Coupling {
 // =============================================================================
 
 /// Controls how topology traversal interprets directed couplings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PathMode {
     /// Respect native hardware direction.
+    #[default]
     Directed,
 
     /// Treat physical couplings as undirected adjacency.
@@ -259,14 +267,9 @@ pub enum PathMode {
     Undirected,
 }
 
-impl Default for PathMode {
-    fn default() -> Self {
-        Self::Directed
-    }
-}
-
 impl PathMode {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Directed => "directed",
@@ -329,8 +332,7 @@ impl fmt::Display for TopologyError {
             Self::InvalidQubit { qubit, qubit_count } => {
                 write!(
                     formatter,
-                    "qubit {} is outside topology containing {} qubits",
-                    qubit, qubit_count
+                    "qubit {qubit} is outside topology containing {qubit_count} qubits"
                 )
             }
 
@@ -340,48 +342,43 @@ impl fmt::Display for TopologyError {
             } => {
                 write!(
                     formatter,
-                    "resource {} is outside topology containing {} resources",
-                    resource, resource_count
+                    "resource {resource} is outside topology containing {resource_count} resources"
                 )
             }
 
             Self::SelfCoupling { qubit } => {
-                write!(formatter, "qubit {} cannot be coupled to itself", qubit)
+                write!(formatter, "qubit {qubit} cannot be coupled to itself")
             }
 
             Self::DuplicateCoupling { source, target } => {
                 write!(
                     formatter,
-                    "coupling between {} and {} already exists",
-                    source, target
+                    "coupling between {source} and {target} already exists"
                 )
             }
 
             Self::MissingCoupling { source, target } => {
                 write!(
                     formatter,
-                    "no native coupling exists from {} to {}",
-                    source, target
+                    "no native coupling exists from {source} to {target}"
                 )
             }
 
             Self::NoPath { source, target } => {
                 write!(
                     formatter,
-                    "no topology path exists from {} to {}",
-                    source, target
+                    "no topology path exists from {source} to {target}"
                 )
             }
 
             Self::InvalidTopology { message } => {
-                write!(formatter, "invalid quantum hardware topology: {}", message)
+                write!(formatter, "invalid quantum hardware topology: {message}")
             }
 
             Self::NumericOverflow { operation } => {
                 write!(
                     formatter,
-                    "numeric overflow while calculating topology {}",
-                    operation
+                    "numeric overflow while calculating topology {operation}"
                 )
             }
         }
@@ -447,6 +444,7 @@ pub struct TopologyStatistics {
 
 impl TopologyStatistics {
     /// Returns whether the topology is fully connected.
+    #[must_use]
     pub const fn is_fully_connected(self) -> bool {
         self.is_connected
     }
@@ -503,6 +501,10 @@ impl HardwareTopology {
     // =========================================================================
 
     /// Creates a topology containing `resource_count` isolated resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A topology cannot contain zero resources.
     pub fn new(resource_count: usize) -> Result<Self, TopologyError> {
         if resource_count == 0 {
             return Err(TopologyError::ZeroQubits);
@@ -530,6 +532,10 @@ impl HardwareTopology {
     /// Creates a topology from a complete coupling collection.
     ///
     /// Every coupling is validated before the topology is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `add_coupling` or `validate` fails.
     pub fn from_couplings<I>(resource_count: usize, couplings: I) -> Result<Self, TopologyError>
     where
         I: IntoIterator<Item = Coupling>,
@@ -546,6 +552,10 @@ impl HardwareTopology {
     }
 
     /// Creates a fully connected bidirectional topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `add_bidirectional_coupling` fails.
     pub fn fully_connected(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::new(resource_count)?;
 
@@ -559,6 +569,10 @@ impl HardwareTopology {
     }
 
     /// Creates a bidirectional linear nearest-neighbour topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `add_bidirectional_coupling` fails.
     pub fn linear(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::new(resource_count)?;
 
@@ -577,6 +591,10 @@ impl HardwareTopology {
     ///
     /// For two resources there is exactly one physical pair rather than two
     /// duplicate edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `linear` or `add_bidirectional_coupling` fails.
     pub fn ring(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::linear(resource_count)?;
 
@@ -592,31 +610,37 @@ impl HardwareTopology {
     // =========================================================================
 
     /// Returns the number of physical resources.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.resource_count
     }
 
     /// Generic alias for `qubit_count`.
+    #[must_use]
     pub const fn resource_count(&self) -> usize {
         self.resource_count
     }
 
     /// Returns the number of coupling records.
+    #[must_use]
     pub const fn coupling_count(&self) -> usize {
         self.couplings.len()
     }
 
     /// Returns true when there are no coupling records.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.couplings.is_empty()
     }
 
     /// Returns all coupling records in canonical deterministic order.
+    #[must_use]
     pub fn couplings(&self) -> &[Coupling] {
         &self.couplings
     }
 
     /// Returns whether a physical resource exists.
+    #[must_use]
     pub const fn contains(&self, resource: ResourceId) -> bool {
         resource < self.resource_count
     }
@@ -631,6 +655,14 @@ impl HardwareTopology {
     // =========================================================================
 
     /// Adds a coupling while enforcing all topology invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A resource cannot be coupled to itself; A coupling already exists in a conflicting or duplicate form; or when `validate_qubit` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn add_coupling(&mut self, coupling: Coupling) -> Result<(), TopologyError> {
         self.validate_qubit(coupling.source)?;
         self.validate_qubit(coupling.target)?;
@@ -716,6 +748,10 @@ impl HardwareTopology {
     }
 
     /// Adds bidirectional connectivity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when the item cannot be added, for example because it is already present.
     pub fn add_bidirectional_coupling(
         &mut self,
         source: QubitId,
@@ -725,6 +761,10 @@ impl HardwareTopology {
     }
 
     /// Adds directed native connectivity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when the item cannot be added, for example because it is already present.
     pub fn add_directed_coupling(
         &mut self,
         source: QubitId,
@@ -740,34 +780,46 @@ impl HardwareTopology {
     /// Returns native neighbours reachable from `qubit`.
     ///
     /// Directed couplings are respected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn neighbours(&self, qubit: QubitId) -> Result<&[QubitId], TopologyError> {
         self.validate_qubit(qubit)?;
 
-        Ok(self.outgoing.get(&qubit).map(Vec::as_slice).unwrap_or(&[]))
+        Ok(self.outgoing.get(&qubit).map_or(&[][..], Vec::as_slice))
     }
 
     /// Returns incoming native neighbours.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn incoming_neighbours(&self, qubit: QubitId) -> Result<&[QubitId], TopologyError> {
         self.validate_qubit(qubit)?;
 
-        Ok(self.incoming.get(&qubit).map(Vec::as_slice).unwrap_or(&[]))
+        Ok(self.incoming.get(&qubit).map_or(&[][..], Vec::as_slice))
     }
 
     /// Returns physical neighbours regardless of native gate direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn physical_neighbours(&self, qubit: QubitId) -> Result<&[QubitId], TopologyError> {
         self.validate_qubit(qubit)?;
 
-        Ok(self
-            .undirected
-            .get(&qubit)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]))
+        Ok(self.undirected.get(&qubit).map_or(&[][..], Vec::as_slice))
     }
 
     /// Returns whether a native operation can execute from `source` to
     /// `target`.
     ///
     /// This method respects directed couplings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn is_connected(&self, source: QubitId, target: QubitId) -> Result<bool, TopologyError> {
         self.validate_qubit(source)?;
         self.validate_qubit(target)?;
@@ -775,12 +827,15 @@ impl HardwareTopology {
         Ok(self
             .outgoing
             .get(&source)
-            .map(|neighbours| neighbours.binary_search(&target).is_ok())
-            .unwrap_or(false))
+            .is_some_and(|neighbours| neighbours.binary_search(&target).is_ok()))
     }
 
     /// Returns whether the two resources are physically adjacent, ignoring
     /// native operation direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn is_physically_adjacent(
         &self,
         source: QubitId,
@@ -792,11 +847,14 @@ impl HardwareTopology {
         Ok(self
             .undirected
             .get(&source)
-            .map(|neighbours| neighbours.binary_search(&target).is_ok())
-            .unwrap_or(false))
+            .is_some_and(|neighbours| neighbours.binary_search(&target).is_ok()))
     }
 
     /// Returns the coupling that permits the supplied native direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn coupling(
         &self,
         source: QubitId,
@@ -813,6 +871,10 @@ impl HardwareTopology {
     }
 
     /// Returns whether a physical pair has any coupling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when the input violates this function's preconditions.
     pub fn has_physical_connection(
         &self,
         source: QubitId,
@@ -827,6 +889,10 @@ impl HardwareTopology {
 
     /// Finds the deterministic shortest path using native hardware
     /// directionality.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when the input violates this function's preconditions.
     pub fn shortest_path(
         &self,
         source: QubitId,
@@ -836,6 +902,10 @@ impl HardwareTopology {
     }
 
     /// Finds the deterministic shortest path under an explicit traversal mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: no path exists under the selected path semantics; or when `validate_qubit` fails.
     pub fn shortest_path_with_mode(
         &self,
         source: QubitId,
@@ -858,17 +928,11 @@ impl HardwareTopology {
 
         while let Some(current) = queue.pop_front() {
             let neighbours = match mode {
-                PathMode::Directed => self
-                    .outgoing
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Directed => self.outgoing.get(&current).map_or(&[][..], Vec::as_slice),
 
-                PathMode::Undirected => self
-                    .undirected
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Undirected => {
+                    self.undirected.get(&current).map_or(&[][..], Vec::as_slice)
+                }
             };
 
             for &next in neighbours {
@@ -890,11 +954,19 @@ impl HardwareTopology {
     }
 
     /// Returns the shortest native routing distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when the input violates this function's preconditions.
     pub fn distance(&self, source: QubitId, target: QubitId) -> Result<usize, TopologyError> {
         self.distance_with_mode(source, target, PathMode::Directed)
     }
 
     /// Returns shortest-path distance under explicit traversal semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: numeric calculation cannot be represented safely; or when `shortest_path_with_mode` fails.
     pub fn distance_with_mode(
         &self,
         source: QubitId,
@@ -912,6 +984,7 @@ impl HardwareTopology {
 
     /// Returns true when every resource can reach every other resource under
     /// native directed traversal.
+    #[must_use]
     pub fn is_strongly_connected(&self) -> bool {
         if self.resource_count == 0 {
             return false;
@@ -937,6 +1010,7 @@ impl HardwareTopology {
 
     /// Returns true when the physical topology is connected when native
     /// direction is ignored.
+    #[must_use]
     pub fn is_fully_connected(&self) -> bool {
         if self.resource_count == 0 {
             return false;
@@ -965,24 +1039,36 @@ impl HardwareTopology {
     // =========================================================================
 
     /// Returns the undirected degree of one resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn degree(&self, qubit: QubitId) -> Result<usize, TopologyError> {
         self.validate_qubit(qubit)?;
 
-        Ok(self.undirected.get(&qubit).map(Vec::len).unwrap_or(0))
+        Ok(self.undirected.get(&qubit).map_or(0, Vec::len))
     }
 
     /// Returns the native outgoing degree.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn out_degree(&self, qubit: QubitId) -> Result<usize, TopologyError> {
         self.validate_qubit(qubit)?;
 
-        Ok(self.outgoing.get(&qubit).map(Vec::len).unwrap_or(0))
+        Ok(self.outgoing.get(&qubit).map_or(0, Vec::len))
     }
 
     /// Returns the native incoming degree.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_qubit` fails.
     pub fn in_degree(&self, qubit: QubitId) -> Result<usize, TopologyError> {
         self.validate_qubit(qubit)?;
 
-        Ok(self.incoming.get(&qubit).map(Vec::len).unwrap_or(0))
+        Ok(self.incoming.get(&qubit).map_or(0, Vec::len))
     }
 
     /// Returns the maximum undirected degree.
@@ -996,6 +1082,10 @@ impl HardwareTopology {
     }
 
     /// Returns average undirected degree.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_degree(&self) -> f64 {
         if self.resource_count == 0 {
             return 0.0;
@@ -1027,11 +1117,7 @@ impl HardwareTopology {
             visited.insert(start);
 
             while let Some(current) = queue.pop_front() {
-                let neighbours = self
-                    .undirected
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
+                let neighbours = self.undirected.get(&current).map_or(&[][..], Vec::as_slice);
 
                 for &next in neighbours {
                     if visited.insert(next) {
@@ -1045,6 +1131,11 @@ impl HardwareTopology {
     }
 
     /// Returns all structural statistics.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn statistics(&self) -> TopologyStatistics {
         let coupling_count = self.couplings.len();
 
@@ -1116,6 +1207,10 @@ impl HardwareTopology {
     /// This method is intentionally public so backend discovery and provider
     /// adapters can validate externally supplied topology snapshots before
     /// accepting them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A topology cannot contain zero resources; the topology violates an internal invariant; A resource cannot be coupled to itself; or when `validate_qubit` or `validate_adjacency_consistency` fails.
     pub fn validate(&self) -> Result<(), TopologyError> {
         if self.resource_count == 0 {
             return Err(TopologyError::ZeroQubits);
@@ -1136,7 +1231,7 @@ impl HardwareTopology {
                 || !self.undirected.contains_key(&resource)
             {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!("resource {} is missing from an adjacency map", resource),
+                    message: format!("resource {resource} is missing from an adjacency map"),
                 });
             }
         }
@@ -1191,6 +1286,7 @@ impl HardwareTopology {
     /// metadata are intentionally excluded.
     ///
     /// This is suitable for provenance, caching and reproducibility.
+    #[must_use]
     pub fn fingerprint(&self) -> String {
         let mut hasher = StableHasher::default();
 
@@ -1211,7 +1307,7 @@ impl HardwareTopology {
     // Internal implementation
     // =========================================================================
 
-    fn validate_qubit(&self, qubit: QubitId) -> Result<(), TopologyError> {
+    const fn validate_qubit(&self, qubit: QubitId) -> Result<(), TopologyError> {
         if qubit >= self.resource_count {
             return Err(TopologyError::InvalidQubit {
                 qubit,
@@ -1222,6 +1318,10 @@ impl HardwareTopology {
         Ok(())
     }
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn coupling_conflicts(&self, coupling: Coupling) -> bool {
         self.couplings.iter().any(|existing| {
             if existing == &coupling {
@@ -1283,10 +1383,7 @@ impl HardwareTopology {
                 || !is_sorted_unique(undirected)
             {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!(
-                        "adjacency for resource {} is not sorted and unique",
-                        resource
-                    ),
+                    message: format!("adjacency for resource {resource} is not sorted and unique"),
                 });
             }
 
@@ -1294,24 +1391,22 @@ impl HardwareTopology {
                 if !self.contains(target) {
                     return Err(TopologyError::InvalidTopology {
                         message: format!(
-                            "outgoing adjacency {} -> {} references a \
-                             missing resource",
-                            resource, target
+                            "outgoing adjacency {resource} -> {target} references a \
+                             missing resource"
                         ),
                     });
                 }
 
-                let reverse_present = incoming
+                let reverse_present = self
+                    .incoming
                     .get(&target)
-                    .map(|items| items.binary_search(&resource).is_ok())
-                    .unwrap_or(false);
+                    .is_some_and(|items| items.binary_search(&resource).is_ok());
 
                 if !reverse_present {
                     return Err(TopologyError::InvalidTopology {
                         message: format!(
                             "outgoing/incoming adjacency mismatch for \
-                             {} -> {}",
-                            resource, target
+                             {resource} -> {target}"
                         ),
                     });
                 }
@@ -1321,24 +1416,22 @@ impl HardwareTopology {
                 if !self.contains(source) {
                     return Err(TopologyError::InvalidTopology {
                         message: format!(
-                            "incoming adjacency {} <- {} references a \
-                             missing resource",
-                            resource, source
+                            "incoming adjacency {resource} <- {source} references a \
+                             missing resource"
                         ),
                     });
                 }
 
-                let reverse_present = outgoing
+                let reverse_present = self
+                    .outgoing
                     .get(&source)
-                    .map(|items| items.binary_search(&resource).is_ok())
-                    .unwrap_or(false);
+                    .is_some_and(|items| items.binary_search(&resource).is_ok());
 
                 if !reverse_present {
                     return Err(TopologyError::InvalidTopology {
                         message: format!(
                             "incoming/outgoing adjacency mismatch for \
-                             {} <- {}",
-                            resource, source
+                             {resource} <- {source}"
                         ),
                     });
                 }
@@ -1348,9 +1441,8 @@ impl HardwareTopology {
                 if !self.contains(neighbour) {
                     return Err(TopologyError::InvalidTopology {
                         message: format!(
-                            "undirected adjacency {} -- {} references a \
-                             missing resource",
-                            resource, neighbour
+                            "undirected adjacency {resource} -- {neighbour} references a \
+                             missing resource"
                         ),
                     });
                 }
@@ -1358,14 +1450,12 @@ impl HardwareTopology {
                 let reverse_present = self
                     .undirected
                     .get(&neighbour)
-                    .map(|items| items.binary_search(&resource).is_ok())
-                    .unwrap_or(false);
+                    .is_some_and(|items| items.binary_search(&resource).is_ok());
 
                 if !reverse_present {
                     return Err(TopologyError::InvalidTopology {
                         message: format!(
-                            "undirected adjacency mismatch for {} -- {}",
-                            resource, neighbour
+                            "undirected adjacency mismatch for {resource} -- {neighbour}"
                         ),
                     });
                 }
@@ -1375,6 +1465,10 @@ impl HardwareTopology {
         Ok(())
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn undirected_distance_statistics(&self) -> (Option<usize>, Option<f64>) {
         if self.resource_count < 2 {
             return (Some(0), None);
@@ -1409,7 +1503,7 @@ impl HardwareTopology {
     }
 
     fn bfs_distances(&self, source: QubitId, mode: PathMode) -> BTreeMap<QubitId, usize> {
-        let mut distances = BTreeMap::new();
+        let mut distances: BTreeMap<QubitId, usize> = BTreeMap::new();
         let mut queue = VecDeque::new();
 
         distances.insert(source, 0);
@@ -1419,17 +1513,11 @@ impl HardwareTopology {
             let current_distance = *distances.get(&current).unwrap_or(&0);
 
             let neighbours = match mode {
-                PathMode::Directed => self
-                    .outgoing
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Directed => self.outgoing.get(&current).map_or(&[][..], Vec::as_slice),
 
-                PathMode::Undirected => self
-                    .undirected
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Undirected => {
+                    self.undirected.get(&current).map_or(&[][..], Vec::as_slice)
+                }
             };
 
             for &next in neighbours {
@@ -1475,7 +1563,7 @@ struct StableHasher {
 impl Default for StableHasher {
     fn default() -> Self {
         Self {
-            state: 0xcbf29ce484222325,
+            state: 0xcbf2_9ce4_8422_2325,
         }
     }
 }
@@ -1486,7 +1574,7 @@ impl Hasher for StableHasher {
     }
 
     fn write(&mut self, bytes: &[u8]) {
-        const FNV_PRIME: u64 = 0x00000100000001B3;
+        const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
 
         for byte in bytes {
             self.state ^= u64::from(*byte);
@@ -1530,6 +1618,10 @@ fn is_sorted_unique(values: &[QubitId]) -> bool {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1702,7 +1794,7 @@ mod tests {
 
         assert_eq!(topology.neighbours(0).unwrap(), &[1]);
 
-        assert_eq!(topology.neighbours(1).unwrap(), &[]);
+        assert!(topology.neighbours(1).unwrap().is_empty());
     }
 
     #[test]

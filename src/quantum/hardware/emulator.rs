@@ -271,6 +271,7 @@ pub struct EmulatorVersion {
 
 impl EmulatorVersion {
     /// Creates a version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -280,6 +281,7 @@ impl EmulatorVersion {
     }
 
     /// Returns a canonical version string.
+    #[must_use]
     pub fn as_string(self) -> String {
         format!("{}.{}.{}", self.major, self.minor, self.patch)
     }
@@ -321,7 +323,7 @@ impl Complex {
         imag: 1.0,
     };
 
-    fn new(real: f64, imag: f64) -> Self {
+    const fn new(real: f64, imag: f64) -> Self {
         Self { real, imag }
     }
 
@@ -329,6 +331,10 @@ impl Complex {
         self.real.mul_add(self.real, self.imag * self.imag)
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn conjugate(self) -> Self {
         Self {
             real: self.real,
@@ -336,6 +342,10 @@ impl Complex {
         }
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn scale(self, value: f64) -> Self {
         Self {
             real: self.real * value,
@@ -369,6 +379,10 @@ impl std::ops::Sub for Complex {
 impl std::ops::Mul for Complex {
     type Output = Self;
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, rhs: Self) -> Self::Output {
         Self {
             real: self.real * rhs.real - self.imag * rhs.imag,
@@ -398,11 +412,11 @@ struct Matrix2 {
 }
 
 impl Matrix2 {
-    fn new(values: [Complex; 4]) -> Self {
+    const fn new(values: [Complex; 4]) -> Self {
         Self { values }
     }
 
-    fn get(&self, row: usize, column: usize) -> Complex {
+    const fn get(&self, row: usize, column: usize) -> Complex {
         self.values[row * 2 + column]
     }
 }
@@ -436,6 +450,7 @@ impl Default for EmulatorLimits {
 
 impl EmulatorLimits {
     /// Production-safe defaults.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_qubits: DEFAULT_MAX_QUBITS,
@@ -446,6 +461,7 @@ impl EmulatorLimits {
     }
 
     /// Creates explicit limits.
+    #[must_use]
     pub const fn new(
         max_qubits: usize,
         max_amplitudes: usize,
@@ -461,7 +477,11 @@ impl EmulatorLimits {
     }
 
     /// Validates the limit configuration.
-    pub fn validate(&self) -> Result<(), EmulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] in these cases: invalid emulator limit.
+    pub const fn validate(&self) -> Result<(), EmulationError> {
         if self.max_qubits == 0 {
             return Err(EmulationError::InvalidLimit {
                 field: "max_qubits",
@@ -544,6 +564,7 @@ impl Default for GateNoise {
 
 impl GateNoise {
     /// Zero-noise model.
+    #[must_use]
     pub const fn ideal() -> Self {
         Self {
             x_error: 0.0,
@@ -554,6 +575,10 @@ impl GateNoise {
     }
 
     /// Creates a symmetric depolarizing model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] when `validate_probability` fails.
     pub fn depolarizing(probability: f64) -> Result<Self, EmulationError> {
         validate_probability(probability)?;
 
@@ -599,6 +624,7 @@ impl Default for ReadoutNoise {
 
 impl ReadoutNoise {
     /// Ideal readout.
+    #[must_use]
     pub const fn ideal() -> Self {
         Self {
             zero_to_one: 0.0,
@@ -607,6 +633,10 @@ impl ReadoutNoise {
     }
 
     /// Symmetric readout error.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] when `validate_probability` fails.
     pub fn symmetric(probability: f64) -> Result<Self, EmulationError> {
         validate_probability(probability)?;
 
@@ -639,6 +669,7 @@ impl Default for ResetNoise {
 
 impl ResetNoise {
     /// Ideal reset.
+    #[must_use]
     pub const fn ideal() -> Self {
         Self {
             failure_probability: 0.0,
@@ -646,6 +677,10 @@ impl ResetNoise {
     }
 
     /// Creates reset noise.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] when `validate_probability` fails.
     pub fn new(probability: f64) -> Result<Self, EmulationError> {
         validate_probability(probability)?;
 
@@ -683,6 +718,7 @@ impl Default for NoiseModel {
 
 impl NoiseModel {
     /// Completely ideal hardware.
+    #[must_use]
     pub const fn ideal() -> Self {
         Self {
             single_qubit: GateNoise::ideal(),
@@ -693,6 +729,10 @@ impl NoiseModel {
     }
 
     /// Validates the complete model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] when `validate` fails.
     pub fn validate(self) -> Result<(), EmulationError> {
         self.single_qubit.validate()?;
         self.multi_qubit.validate()?;
@@ -739,7 +779,8 @@ impl Default for TimingModel {
 
 impl TimingModel {
     /// Production defaults.
-    pub fn production() -> Self {
+    #[must_use]
+    pub const fn production() -> Self {
         Self {
             default_single_qubit_ns: 50,
             default_two_qubit_ns: 300,
@@ -751,7 +792,11 @@ impl TimingModel {
     }
 
     /// Validates timing data.
-    pub fn validate(&self) -> Result<(), EmulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] in these cases: invalid timing model.
+    pub const fn validate(&self) -> Result<(), EmulationError> {
         if self.default_single_qubit_ns == 0
             || self.default_two_qubit_ns == 0
             || self.default_three_qubit_ns == 0
@@ -780,11 +825,12 @@ impl TimingModel {
         }
 
         match kind.operand_count() {
-            super::super::ir::gate::OperandCount::Exact(1) => self.default_single_qubit_ns,
-            super::super::ir::gate::OperandCount::Exact(2) => self.default_two_qubit_ns,
-            super::super::ir::gate::OperandCount::Exact(3)
-            | super::super::ir::gate::OperandCount::AtLeast(3) => self.default_three_qubit_ns,
-            super::super::ir::gate::OperandCount::AtLeast(1) => self.default_single_qubit_ns,
+            super::super::ir::gate::OperandCount::Exact(0 | 1)
+            | super::super::ir::gate::OperandCount::AtLeast(0 | 1) => self.default_single_qubit_ns,
+            super::super::ir::gate::OperandCount::Exact(2)
+            | super::super::ir::gate::OperandCount::AtLeast(2) => self.default_two_qubit_ns,
+            // Three or more operands use the slowest native class.
+            _ => self.default_three_qubit_ns,
         }
     }
 }
@@ -805,7 +851,8 @@ pub struct Connectivity {
 
 impl Connectivity {
     /// Creates fully connected hardware.
-    pub fn fully_connected(qubit_count: usize) -> Self {
+    #[must_use]
+    pub const fn fully_connected(qubit_count: usize) -> Self {
         Self {
             qubit_count,
             couplings: BTreeSet::new(),
@@ -814,6 +861,10 @@ impl Connectivity {
     }
 
     /// Creates hardware with explicit undirected couplings.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] when `add_coupling` fails.
     pub fn new(
         qubit_count: usize,
         couplings: impl IntoIterator<Item = (usize, usize)>,
@@ -832,6 +883,10 @@ impl Connectivity {
     }
 
     /// Adds an undirected coupling.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] in these cases: invalid physical connectivity.
     pub fn add_coupling(&mut self, a: usize, b: usize) -> Result<(), EmulationError> {
         if a >= self.qubit_count || b >= self.qubit_count {
             return Err(EmulationError::InvalidConnectivity {
@@ -855,6 +910,7 @@ impl Connectivity {
     }
 
     /// Returns whether two physical qubits may directly interact.
+    #[must_use]
     pub fn connected(&self, a: usize, b: usize) -> bool {
         if a >= self.qubit_count || b >= self.qubit_count || a == b {
             return false;
@@ -864,6 +920,7 @@ impl Connectivity {
     }
 
     /// Returns the number of modeled qubits.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
@@ -891,7 +948,8 @@ pub struct EmulationInput {
 
 impl EmulationInput {
     /// Creates an input workload.
-    pub fn new(qubit_count: usize, gates: Vec<Gate>, shots: u64) -> Self {
+    #[must_use]
+    pub const fn new(qubit_count: usize, gates: Vec<Gate>, shots: u64) -> Self {
         Self {
             qubit_count,
             gates,
@@ -901,7 +959,8 @@ impl EmulationInput {
     }
 
     /// Sets an explicit deterministic seed.
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    #[must_use]
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = Some(seed);
         self
     }
@@ -946,6 +1005,14 @@ pub struct EmulatorConfig {
 
 impl EmulatorConfig {
     /// Creates a production configuration for `qubit_count` qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] in these cases: qubit count exceeds configured limit.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn production(qubit_count: usize) -> Result<Self, EmulationError> {
         let limits = EmulatorLimits::production();
 
@@ -970,6 +1037,10 @@ impl EmulatorConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] in these cases: invalid numerical tolerance; qubit count exceeds configured limit; or when `validate` fails.
     pub fn validate(&self) -> Result<(), EmulationError> {
         self.limits.validate()?;
         self.noise.validate()?;
@@ -1041,6 +1112,11 @@ pub struct EmulationResult {
 
 impl EmulationResult {
     /// Returns the probability of a measured bitstring.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probability(&self, bitstring: &str) -> f64 {
         if self.shots == 0 {
             return 0.0;
@@ -1355,6 +1431,10 @@ pub struct HardwareEmulator {
 
 impl HardwareEmulator {
     /// Creates and validates an emulator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] when `validate` fails.
     pub fn new(config: EmulatorConfig) -> Result<Self, EmulationError> {
         config.validate()?;
 
@@ -1362,11 +1442,16 @@ impl HardwareEmulator {
     }
 
     /// Returns the immutable emulator configuration.
-    pub fn config(&self) -> &EmulatorConfig {
+    #[must_use]
+    pub const fn config(&self) -> &EmulatorConfig {
         &self.config
     }
 
     /// Validates an execution workload without executing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] in these cases: qubit count exceeds configured limit; shot count is invalid; shot count exceeds configured maximum; operation count exceeds configured limit; or when `validate`, `amplitude_count` or `validate_gate` fails.
     pub fn validate(&self, input: &EmulationInput) -> Result<(), EmulationError> {
         self.config.validate()?;
 
@@ -1412,6 +1497,14 @@ impl HardwareEmulator {
     }
 
     /// Executes a workload using the configured hardware model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EmulationError`] in these cases: state-vector arithmetic overflowed; gate is not supported by this numerical engine; or when `validate`, `amplitude_count`, `first` or `measure_qubit` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn emulate(&self, input: &EmulationInput) -> Result<EmulationResult, EmulationError> {
         self.validate(input)?;
 
@@ -1558,7 +1651,8 @@ impl HardwareEmulator {
     }
 
     /// Returns aggregate statistics for a completed result.
-    pub fn statistics(&self, result: &EmulationResult) -> EmulationStatistics {
+    #[must_use]
+    pub const fn statistics(&self, result: &EmulationResult) -> EmulationStatistics {
         EmulationStatistics {
             operation_count: result.operation_count,
             shots: result.shots,
@@ -1628,6 +1722,14 @@ impl HardwareEmulator {
 // Gate execution
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn apply_gate(
     state: &mut [Complex],
     qubit_count: usize,
@@ -1979,6 +2081,10 @@ fn u3(theta: f64, phi: f64, lambda: f64) -> Matrix2 {
 // State-vector operations
 // =============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn apply_single(state: &mut [Complex], qubit_count: usize, target: usize, matrix: Matrix2) {
     let stride = 1usize << target;
     let block = stride << 1;
@@ -2000,6 +2106,10 @@ fn apply_single(state: &mut [Complex], qubit_count: usize, target: usize, matrix
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn apply_controlled_single(
     state: &mut [Complex],
     qubit_count: usize,
@@ -2198,11 +2308,7 @@ fn measure_qubit(
 
     let probability_one = probability_one.clamp(0.0, 1.0);
 
-    let result = if rng.next_f64() < probability_one {
-        1
-    } else {
-        0
-    };
+    let result = u8::from(rng.next_f64() < probability_one);
 
     let selected_probability = if result == 1 {
         probability_one
@@ -2212,7 +2318,7 @@ fn measure_qubit(
 
     if selected_probability <= epsilon {
         for (index, amplitude) in state.iter_mut().enumerate() {
-            if ((index & mask != 0) as u8) != result {
+            if u8::from(index & mask != 0) != result {
                 *amplitude = Complex::ZERO;
             }
         }
@@ -2220,12 +2326,12 @@ fn measure_qubit(
         let norm = selected_probability.sqrt();
 
         for (index, amplitude) in state.iter_mut().enumerate() {
-            let bit = if index & mask != 0 { 1 } else { 0 };
+            let bit = u8::from(index & mask != 0);
 
-            if bit != result {
-                *amplitude = Complex::ZERO;
-            } else {
+            if bit == result {
                 *amplitude = *amplitude / norm;
+            } else {
+                *amplitude = Complex::ZERO;
             }
         }
     }
@@ -2298,6 +2404,10 @@ fn reset_qubit(
 // Noise injection
 // =============================================================================
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn apply_gate_noise(
     state: &mut [Complex],
     qubit_count: usize,
@@ -2433,16 +2543,16 @@ fn apply_readout_noise_to_bitstring(
 // =============================================================================
 
 fn parameter(gate: &Gate, index: usize) -> Result<f64, EmulationError> {
-    let parameters = gate
-        .constant_parameters()
-        .ok_or(EmulationError::NonConstantParameter {
-            gate: gate_name(gate.kind()),
-        })?;
+    let parameters =
+        gate.constant_parameters()
+            .ok_or_else(|| EmulationError::NonConstantParameter {
+                gate: gate_name(gate.kind()),
+            })?;
 
     let value = parameters
         .get(index)
         .copied()
-        .ok_or(EmulationError::InvalidParameter {
+        .ok_or_else(|| EmulationError::InvalidParameter {
             gate: gate_name(gate.kind()),
         })?;
 
@@ -2491,7 +2601,7 @@ fn validate_probability(value: f64) -> Result<(), EmulationError> {
     Ok(())
 }
 
-fn gate_name(kind: GateKind) -> &'static str {
+const fn gate_name(kind: GateKind) -> &'static str {
     match kind {
         GateKind::I => "i",
         GateKind::X => "x",
@@ -2529,7 +2639,7 @@ fn gate_name(kind: GateKind) -> &'static str {
     }
 }
 
-fn split_seed(seed: u64, shot: u64) -> u64 {
+const fn split_seed(seed: u64, shot: u64) -> u64 {
     let mut value = seed ^ shot.wrapping_mul(0x9E37_79B9_7F4A_7C15);
 
     value ^= value >> 30;
@@ -2555,7 +2665,7 @@ struct DeterministicRng {
 }
 
 impl DeterministicRng {
-    fn new(seed: u64) -> Self {
+    const fn new(seed: u64) -> Self {
         Self {
             state: if seed == 0 {
                 0xA5A5_A5A5_A5A5_A5A5
@@ -2565,7 +2675,7 @@ impl DeterministicRng {
         }
     }
 
-    fn next_u64(&mut self) -> u64 {
+    const fn next_u64(&mut self) -> u64 {
         let mut value = self.state;
 
         value ^= value >> 12;
@@ -2577,6 +2687,10 @@ impl DeterministicRng {
         value.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn next_f64(&mut self) -> f64 {
         let value = self.next_u64() >> 11;
 

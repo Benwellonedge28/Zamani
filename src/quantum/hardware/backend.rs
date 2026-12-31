@@ -346,6 +346,7 @@ pub enum BackendKind {
 
 impl BackendKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Simulator => "simulator",
@@ -356,11 +357,13 @@ impl BackendKind {
     }
 
     /// Returns true for physical QPUs.
+    #[must_use]
     pub const fn is_physical(self) -> bool {
         matches!(self, Self::Qpu)
     }
 
     /// Returns true for software execution targets.
+    #[must_use]
     pub const fn is_software(self) -> bool {
         matches!(self, Self::Simulator | Self::Emulator)
     }
@@ -408,11 +411,13 @@ pub enum BackendStatus {
 
 impl BackendStatus {
     /// Returns true if normal submission is permitted by status alone.
+    #[must_use]
     pub const fn is_usable(self) -> bool {
         matches!(self, Self::Available | Self::Degraded)
     }
 
     /// Returns true if the device is known to be operational.
+    #[must_use]
     pub const fn is_operational(self) -> bool {
         matches!(
             self,
@@ -421,6 +426,7 @@ impl BackendStatus {
     }
 
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -452,6 +458,10 @@ impl fmt::Display for BackendStatus {
 /// Stable and experimental capabilities are kept separate. An experimental
 /// capability MUST NOT silently satisfy a stable capability requirement.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BackendCapabilities {
     /// Terminal measurement.
     pub measurement: bool,
@@ -595,11 +605,13 @@ impl Default for BackendCapabilities {
 
 impl BackendCapabilities {
     /// Creates a conservative capability profile.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds one stable native instruction.
+    #[must_use]
     pub fn with_gate(mut self, gate: impl Into<String>) -> Self {
         let gate = normalize_instruction_name(&gate.into());
 
@@ -612,6 +624,7 @@ impl BackendCapabilities {
     }
 
     /// Adds multiple stable native instructions.
+    #[must_use]
     pub fn with_gates<I, S>(mut self, gates: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -630,6 +643,7 @@ impl BackendCapabilities {
     }
 
     /// Adds an experimental capability.
+    #[must_use]
     pub fn with_experimental_capability(mut self, capability: impl Into<String>) -> Self {
         let capability = normalize_capability_name(&capability.into());
 
@@ -641,12 +655,14 @@ impl BackendCapabilities {
     }
 
     /// Returns whether a native instruction is supported.
+    #[must_use]
     pub fn supports_gate(&self, gate: &str) -> bool {
         self.native_gates
             .contains(&normalize_instruction_name(gate))
     }
 
     /// Returns whether a named stable capability is supported.
+    #[must_use]
     pub fn supports_capability(&self, capability: &str) -> bool {
         let capability = normalize_capability_name(capability);
 
@@ -687,12 +703,14 @@ impl BackendCapabilities {
     }
 
     /// Returns true if the named capability is explicitly marked experimental.
+    #[must_use]
     pub fn is_experimental(&self, capability: &str) -> bool {
         self.experimental_capabilities
             .contains(&normalize_capability_name(capability))
     }
 
     /// Returns all stable capability identifiers in deterministic order.
+    #[must_use]
     pub fn stable_names(&self) -> Vec<String> {
         let mut names = BTreeSet::new();
 
@@ -787,6 +805,7 @@ impl Default for BackendLimits {
 
 impl BackendLimits {
     /// Creates an unspecified/unbounded limit profile.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_qubits: 0,
@@ -800,74 +819,90 @@ impl BackendLimits {
         }
     }
 
+    #[must_use]
     pub const fn with_max_qubits(mut self, value: usize) -> Self {
         self.max_qubits = value;
         self
     }
 
+    #[must_use]
     pub const fn with_max_logical_qubits(mut self, value: usize) -> Self {
         self.max_logical_qubits = value;
         self
     }
 
+    #[must_use]
     pub const fn with_max_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = value;
         self
     }
 
+    #[must_use]
     pub const fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = value;
         self
     }
 
+    #[must_use]
     pub const fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = value;
         self
     }
 
+    #[must_use]
     pub const fn with_max_classical_bits(mut self, value: usize) -> Self {
         self.max_classical_bits = value;
         self
     }
 
+    #[must_use]
     pub const fn with_max_concurrent_jobs(mut self, value: usize) -> Self {
         self.max_concurrent_jobs = value;
         self
     }
 
+    #[must_use]
     pub const fn with_max_batch_size(mut self, value: usize) -> Self {
         self.max_batch_size = value;
         self
     }
 
+    #[must_use]
     pub const fn allows_qubits(&self, count: usize) -> bool {
         self.max_qubits == 0 || count <= self.max_qubits
     }
 
+    #[must_use]
     pub const fn allows_logical_qubits(&self, count: usize) -> bool {
         self.max_logical_qubits == 0 || count <= self.max_logical_qubits
     }
 
+    #[must_use]
     pub const fn allows_depth(&self, depth: usize) -> bool {
         self.max_circuit_depth == 0 || depth <= self.max_circuit_depth
     }
 
+    #[must_use]
     pub const fn allows_operations(&self, operations: usize) -> bool {
         self.max_operations == 0 || operations <= self.max_operations
     }
 
+    #[must_use]
     pub const fn allows_shots(&self, shots: usize) -> bool {
         self.max_shots == 0 || shots <= self.max_shots
     }
 
+    #[must_use]
     pub const fn allows_classical_bits(&self, count: usize) -> bool {
         self.max_classical_bits == 0 || count <= self.max_classical_bits
     }
 
+    #[must_use]
     pub const fn allows_concurrent_jobs(&self, count: usize) -> bool {
         self.max_concurrent_jobs == 0 || count <= self.max_concurrent_jobs
     }
 
+    #[must_use]
     pub const fn allows_batch_size(&self, count: usize) -> bool {
         self.max_batch_size == 0 || count <= self.max_batch_size
     }
@@ -943,35 +978,43 @@ impl BackendMetadata {
     }
 
     /// Changes only operational status.
-    pub fn set_status(&mut self, status: BackendStatus) {
+    pub const fn set_status(&mut self, status: BackendStatus) {
         self.status = status;
     }
 
     /// Adds hardware revision metadata.
+    #[must_use]
     pub fn with_hardware_revision(mut self, revision: impl Into<String>) -> Self {
         self.hardware_revision = Some(revision.into());
         self
     }
 
     /// Adds firmware version metadata.
+    #[must_use]
     pub fn with_firmware_version(mut self, version: impl Into<String>) -> Self {
         self.firmware_version = Some(version.into());
         self
     }
 
     /// Adds provider API version metadata.
+    #[must_use]
     pub fn with_api_version(mut self, version: impl Into<String>) -> Self {
         self.api_version = Some(version.into());
         self
     }
 
     /// Adds provider region metadata.
+    #[must_use]
     pub fn with_region(mut self, region: impl Into<String>) -> Self {
         self.region = Some(region.into());
         self
     }
 
     /// Inserts non-secret metadata with security and size validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_metadata_field` fails.
     pub fn insert_property(
         &mut self,
         key: impl Into<String>,
@@ -1030,6 +1073,7 @@ pub enum QuantumWorkloadKind {
 }
 
 impl QuantumWorkloadKind {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateCircuit => "gate_circuit",
@@ -1062,6 +1106,10 @@ impl fmt::Display for QuantumWorkloadKind {
 ///
 /// This structure is a compact hardware-compatibility view.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CircuitRequirements {
     /// Number of physical resources required.
     pub qubit_count: usize,
@@ -1161,7 +1209,8 @@ impl Default for CircuitRequirements {
 
 impl CircuitRequirements {
     /// Infers the workload category from the declared requirements.
-    pub fn inferred_kind(&self) -> QuantumWorkloadKind {
+    #[must_use]
+    pub const fn inferred_kind(&self) -> QuantumWorkloadKind {
         if self.requires_annealing {
             QuantumWorkloadKind::AnnealingProblem
         } else if self.requires_analog_control {
@@ -1181,6 +1230,11 @@ impl CircuitRequirements {
     }
 
     /// Returns true if any advanced workload feature is requested.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_advanced(&self) -> bool {
         !matches!(self.inferred_kind(), QuantumWorkloadKind::GateCircuit)
     }
@@ -1231,6 +1285,7 @@ impl Default for WorkloadRequirements {
 
 impl WorkloadRequirements {
     /// Creates workload requirements from circuit requirements.
+    #[must_use]
     pub fn from_circuit(circuit: CircuitRequirements) -> Self {
         let kind = circuit.inferred_kind();
 
@@ -1242,6 +1297,7 @@ impl WorkloadRequirements {
     }
 
     /// Adds one required capability.
+    #[must_use]
     pub fn require_capability(mut self, capability: impl Into<String>) -> Self {
         let capability = normalize_capability_name(&capability.into());
 
@@ -1253,6 +1309,7 @@ impl WorkloadRequirements {
     }
 
     /// Adds one required native instruction.
+    #[must_use]
     pub fn require_instruction(mut self, instruction: impl Into<String>) -> Self {
         let instruction = normalize_instruction_name(&instruction.into());
 
@@ -1264,13 +1321,15 @@ impl WorkloadRequirements {
     }
 
     /// Sets topology requirement.
-    pub fn with_topology_requirement(mut self, required: bool) -> Self {
+    #[must_use]
+    pub const fn with_topology_requirement(mut self, required: bool) -> Self {
         self.requires_topology = required;
         self
     }
 
     /// Sets calibration requirement.
-    pub fn with_calibration_requirement(mut self, required: bool) -> Self {
+    #[must_use]
+    pub const fn with_calibration_requirement(mut self, required: bool) -> Self {
         self.requires_calibration = required;
 
         if !required {
@@ -1281,7 +1340,8 @@ impl WorkloadRequirements {
     }
 
     /// Sets fresh-calibration requirement.
-    pub fn with_fresh_calibration_requirement(mut self, required: bool) -> Self {
+    #[must_use]
+    pub const fn with_fresh_calibration_requirement(mut self, required: bool) -> Self {
         self.requires_fresh_calibration = required;
 
         if required {
@@ -1292,6 +1352,10 @@ impl WorkloadRequirements {
     }
 
     /// Validates internal requirement-set invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), BackendError> {
         validate_workload_requirements(self)
     }
@@ -1332,6 +1396,7 @@ pub struct ExecutionRequest {
 
 impl ExecutionRequest {
     /// Creates a request from circuit requirements.
+    #[must_use]
     pub fn new(circuit: CircuitRequirements) -> Self {
         Self {
             workload: WorkloadRequirements::from_circuit(circuit),
@@ -1344,7 +1409,8 @@ impl ExecutionRequest {
     }
 
     /// Creates a request from general workload requirements.
-    pub fn from_workload(workload: WorkloadRequirements) -> Self {
+    #[must_use]
+    pub const fn from_workload(workload: WorkloadRequirements) -> Self {
         Self {
             workload,
             seed: None,
@@ -1356,24 +1422,31 @@ impl ExecutionRequest {
     }
 
     /// Requests deterministic execution with the supplied seed.
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    #[must_use]
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = Some(seed);
         self
     }
 
     /// Sets execution priority.
-    pub fn with_priority(mut self, priority: u32) -> Self {
+    #[must_use]
+    pub const fn with_priority(mut self, priority: u32) -> Self {
         self.priority = priority;
         self
     }
 
     /// Requests synchronous provider behaviour.
-    pub fn synchronous(mut self) -> Self {
+    #[must_use]
+    pub const fn synchronous(mut self) -> Self {
         self.asynchronous = false;
         self
     }
 
     /// Sets a validated request identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier` fails.
     pub fn with_request_id(mut self, request_id: impl Into<String>) -> Result<Self, BackendError> {
         let request_id = request_id.into();
 
@@ -1384,6 +1457,10 @@ impl ExecutionRequest {
     }
 
     /// Adds validated non-secret metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_metadata_field` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1411,6 +1488,10 @@ impl ExecutionRequest {
     }
 
     /// Validates request-local invariants without requiring a backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate`, `validate_identifier` or `validate_metadata_field` fails.
     pub fn validate_structure(&self) -> Result<(), BackendError> {
         self.workload.validate()?;
 
@@ -1471,6 +1552,10 @@ pub struct ExecutionResult {
 
 impl ExecutionResult {
     /// Creates an empty normalized result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier` fails.
     pub fn empty(backend_id: impl Into<String>, shots: usize) -> Result<Self, BackendError> {
         if shots == 0 {
             return Err(BackendError::InvalidShots);
@@ -1490,19 +1575,22 @@ impl ExecutionResult {
     }
 
     /// Returns the number of samples represented by normalized counts.
+    #[must_use]
     pub fn counted_shots(&self) -> usize {
         self.counts
             .values()
             .copied()
-            .fold(0usize, |total, count| total.saturating_add(count))
+            .fold(0usize, usize::saturating_add)
     }
 
     /// Returns true if counts exactly represent all requested shots.
+    #[must_use]
     pub fn counts_match_shots(&self) -> bool {
         self.counted_shots() == self.shots
     }
 
     /// Returns true if no count currently exceeds the requested shot budget.
+    #[must_use]
     pub fn counts_within_shots(&self) -> bool {
         self.counted_shots() <= self.shots
     }
@@ -1512,6 +1600,10 @@ impl ExecutionResult {
     /// Replacing an existing key correctly subtracts the previous count before
     /// applying the new count. This fixes the common accounting bug where
     /// replacing a result entry falsely appears to exceed the shot count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_bitstring` fails.
     pub fn insert_count(
         &mut self,
         bitstring: impl Into<String>,
@@ -1544,6 +1636,10 @@ impl ExecutionResult {
     }
 
     /// Inserts an expectation value after validating its identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier` fails.
     pub fn insert_expectation_value(
         &mut self,
         observable: impl Into<String>,
@@ -1566,6 +1662,10 @@ impl ExecutionResult {
     }
 
     /// Validates the normalized result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier`, `validate_bitstring` or `validate_metadata_field` fails.
     pub fn validate(&self) -> Result<(), BackendError> {
         validate_identifier("backend_id", &self.backend_id, MAX_BACKEND_ID_LENGTH)?;
 
@@ -1626,6 +1726,7 @@ pub enum ValidationSeverity {
 
 impl ValidationSeverity {
     /// Returns true for blocking errors.
+    #[must_use]
     pub const fn is_blocking(self) -> bool {
         matches!(self, Self::Error)
     }
@@ -1666,7 +1767,7 @@ pub struct ValidationDiagnostic {
 }
 
 impl ValidationDiagnostic {
-    fn sort_key(&self) -> (u8, &'static str, &str, &str, &str) {
+    const fn sort_key(&self) -> (u8, &'static str, &str, &str, &str) {
         (
             self.severity.rank(),
             self.code,
@@ -1753,7 +1854,8 @@ impl BackendValidationReport {
     }
 
     /// Returns true when blocking diagnostics exist.
-    pub fn has_errors(&self) -> bool {
+    #[must_use]
+    pub const fn has_errors(&self) -> bool {
         !self.valid
     }
 
@@ -1772,6 +1874,7 @@ impl BackendValidationReport {
     }
 
     /// Returns the first deterministic underlying backend error.
+    #[must_use]
     pub fn first_error(&self) -> Option<BackendError> {
         self.errors()
             .find_map(|diagnostic| diagnostic.source_error.clone())
@@ -1945,6 +2048,10 @@ pub enum BackendError {
 }
 
 impl fmt::Display for BackendError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::BackendUnavailable {
@@ -1952,8 +2059,7 @@ impl fmt::Display for BackendError {
                 status,
             } => write!(
                 formatter,
-                "backend '{}' is not available ({})",
-                backend_id, status
+                "backend '{backend_id}' is not available ({status})"
             ),
 
             Self::InvalidBackendId => {
@@ -2269,7 +2375,7 @@ impl From<TopologyError> for BackendError {
 ///
 /// A provider adapter receives a validated backend and execution request and
 /// performs the actual provider operation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuantumBackend {
     /// Stable backend metadata.
     pub metadata: BackendMetadata,
@@ -2286,6 +2392,10 @@ pub struct QuantumBackend {
 
 impl QuantumBackend {
     /// Constructs and fully validates a backend descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_backend_metadata`, `validate_capabilities`, `validate_topology` or `validate_internal_consistency` fails.
     pub fn new(
         metadata: BackendMetadata,
         capabilities: BackendCapabilities,
@@ -2309,66 +2419,78 @@ impl QuantumBackend {
     }
 
     /// Stable backend identifier.
+    #[must_use]
     pub fn id(&self) -> &str {
         &self.metadata.id
     }
 
     /// Stable provider identifier.
+    #[must_use]
     pub fn provider(&self) -> &str {
         &self.metadata.provider
     }
 
     /// Backend kind.
+    #[must_use]
     pub const fn kind(&self) -> BackendKind {
         self.metadata.kind
     }
 
     /// Backend status.
+    #[must_use]
     pub const fn status(&self) -> BackendStatus {
         self.metadata.status
     }
 
     /// Returns true when status permits ordinary execution.
+    #[must_use]
     pub const fn is_available(&self) -> bool {
         self.metadata.status.is_usable()
     }
 
     /// Changes only operational status.
-    pub fn set_status(&mut self, status: BackendStatus) {
+    pub const fn set_status(&mut self, status: BackendStatus) {
         self.metadata.status = status;
     }
 
     /// Physical resource count represented by the topology.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.topology.qubit_count()
     }
 
     /// Number of physical couplings.
+    #[must_use]
     pub const fn coupling_count(&self) -> usize {
         self.topology.coupling_count()
     }
 
     /// Returns native instructions in deterministic order.
+    #[must_use]
     pub fn native_gates(&self) -> Vec<String> {
         self.capabilities.native_gates.iter().cloned().collect()
     }
 
     /// Returns the authoritative topology.
-    pub fn topology(&self) -> &HardwareTopology {
+    #[must_use]
+    pub const fn topology(&self) -> &HardwareTopology {
         &self.topology
     }
 
     /// Returns a borrowed immutable descriptor.
-    pub fn descriptor(&self) -> BackendDescriptor<'_> {
+    #[must_use]
+    pub const fn descriptor(&self) -> BackendDescriptor<'_> {
         BackendDescriptor { backend: self }
     }
 
     /// Returns all stable capability identifiers.
+    #[must_use]
     pub fn capability_names(&self) -> Vec<String> {
         self.capabilities.stable_names()
     }
 
     /// Produces a complete deterministic validation report.
+    #[must_use]
     pub fn validation_report(
         &self,
         requirements: &WorkloadRequirements,
@@ -2401,6 +2523,10 @@ impl QuantumBackend {
     /// Validates a workload.
     ///
     /// The returned error preserves the exact requested and maximum values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
     pub fn validate(&self, requirements: &WorkloadRequirements) -> Result<(), BackendError> {
         let report = self.validation_report(requirements);
 
@@ -2416,6 +2542,10 @@ impl QuantumBackend {
     }
 
     /// Backwards-compatible gate-model validation entry point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
     pub fn validate_circuit(&self, requirements: &CircuitRequirements) -> Result<(), BackendError> {
         let workload = WorkloadRequirements::from_circuit(requirements.clone());
 
@@ -2423,6 +2553,10 @@ impl QuantumBackend {
     }
 
     /// Validates a complete execution request before provider submission.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_structure` or `validate` fails.
     pub fn validate_request(&self, request: &ExecutionRequest) -> Result<(), BackendError> {
         request.validate_structure()?;
         self.validate(&request.workload)?;
@@ -2437,6 +2571,10 @@ impl QuantumBackend {
     /// Provider-independent preflight boundary.
     ///
     /// Provider adapters MUST call this before provider I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     pub fn preflight(&self, request: &ExecutionRequest) -> Result<(), BackendError> {
         self.validate_request(request)
     }
@@ -2527,6 +2665,10 @@ impl QuantumBackend {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_workload_kind_report(
         &self,
         requirements: &WorkloadRequirements,
@@ -2550,6 +2692,10 @@ impl QuantumBackend {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn validate_resource_report(
         &self,
         requirements: &WorkloadRequirements,
@@ -2680,6 +2826,14 @@ impl QuantumBackend {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn validate_capability_report(
         &self,
         requirements: &WorkloadRequirements,
@@ -2850,8 +3004,7 @@ impl QuantumBackend {
                 report.error(
                     "EXPERIMENTAL_CAPABILITY",
                     format!(
-                        "required capability '{}' is experimental and cannot satisfy a stable requirement",
-                        capability
+                        "required capability '{capability}' is experimental and cannot satisfy a stable requirement"
                     ),
                     format!("stable_capability={capability}"),
                     BackendError::ExperimentalCapabilityNotAccepted {
@@ -2861,7 +3014,7 @@ impl QuantumBackend {
             } else {
                 report.error(
                     "REQUIRED_CAPABILITY_UNSUPPORTED",
-                    format!("required capability '{}' is unsupported", capability),
+                    format!("required capability '{capability}' is unsupported"),
                     format!("capability={capability}"),
                     BackendError::UnsupportedCapability {
                         capability: capability.clone(),
@@ -2889,14 +3042,7 @@ impl QuantumBackend {
         }
 
         if requirements.requires_fresh_calibration {
-            if !capabilities.calibration_data {
-                report.error(
-                    "FRESH_CALIBRATION_UNAVAILABLE",
-                    "fresh calibration is required but calibration data is unavailable".to_string(),
-                    "calibration_data=true".to_string(),
-                    BackendError::CalibrationUnavailable,
-                );
-            } else {
+            if capabilities.calibration_data {
                 // The backend layer cannot determine freshness without the
                 // calibration subsystem. It deliberately emits a warning
                 // rather than pretending freshness has been verified.
@@ -2905,6 +3051,13 @@ impl QuantumBackend {
                     "calibration freshness must be verified against the selected calibration snapshot before provider submission"
                         .to_string(),
                     "fresh_calibration=true".to_string(),
+                );
+            } else {
+                report.error(
+                    "FRESH_CALIBRATION_UNAVAILABLE",
+                    "fresh calibration is required but calibration data is unavailable".to_string(),
+                    "calibration_data=true".to_string(),
+                    BackendError::CalibrationUnavailable,
                 );
             }
         }
@@ -2918,11 +3071,8 @@ impl QuantumBackend {
         if requirements.required_instructions.len() > MAX_REQUIRED_INSTRUCTIONS {
             report.error(
                 "REQUIRED_INSTRUCTION_LIMIT",
-                format!(
-                    "required instruction count exceeds {}",
-                    MAX_REQUIRED_INSTRUCTIONS
-                ),
-                format!("required_instruction_count<={}", MAX_REQUIRED_INSTRUCTIONS),
+                format!("required instruction count exceeds {MAX_REQUIRED_INSTRUCTIONS}"),
+                format!("required_instruction_count<={MAX_REQUIRED_INSTRUCTIONS}"),
                 BackendError::RequiredInstructionLimitExceeded {
                     maximum: MAX_REQUIRED_INSTRUCTIONS,
                 },
@@ -2951,10 +3101,7 @@ impl QuantumBackend {
             if !self.capabilities.supports_gate(instruction) {
                 report.error(
                     "REQUIRED_INSTRUCTION_UNSUPPORTED",
-                    format!(
-                        "backend does not expose required native instruction '{}'",
-                        instruction
-                    ),
+                    format!("backend does not expose required native instruction '{instruction}'"),
                     format!("native_instruction={instruction}"),
                     BackendError::UnsupportedGate {
                         gate: instruction.clone(),
@@ -2995,13 +3142,17 @@ impl QuantumBackend {
 
             report.error(
                 "UNSUPPORTED_GATE",
-                format!("backend does not support instruction '{}'", gate),
+                format!("backend does not support instruction '{gate}'"),
                 format!("native_instruction={normalized}"),
                 BackendError::UnsupportedGate { gate: normalized },
             );
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn validate_topology_report(
         &self,
         requirements: &WorkloadRequirements,
@@ -3057,11 +3208,8 @@ impl QuantumBackend {
         if circuit.two_qubit_edges.len() > MAX_REQUIRED_TOPOLOGY_EDGES {
             report.error(
                 "TOPOLOGY_EDGE_LIMIT",
-                format!(
-                    "workload requires more than {} topology edges",
-                    MAX_REQUIRED_TOPOLOGY_EDGES
-                ),
-                format!("topology_edge_count<={}", MAX_REQUIRED_TOPOLOGY_EDGES),
+                format!("workload requires more than {MAX_REQUIRED_TOPOLOGY_EDGES} topology edges"),
+                format!("topology_edge_count<={MAX_REQUIRED_TOPOLOGY_EDGES}"),
                 BackendError::RequiredTopologyEdgeLimitExceeded {
                     maximum: MAX_REQUIRED_TOPOLOGY_EDGES,
                 },
@@ -3074,7 +3222,7 @@ impl QuantumBackend {
             if control >= circuit.qubit_count {
                 report.error(
                     "INVALID_CONTROL_QUBIT",
-                    format!("control qubit {} is outside workload range", control),
+                    format!("control qubit {control} is outside workload range"),
                     format!("control_qubit<{}", circuit.qubit_count),
                     BackendError::InvalidQubit {
                         qubit: control,
@@ -3088,7 +3236,7 @@ impl QuantumBackend {
             if target >= circuit.qubit_count {
                 report.error(
                     "INVALID_TARGET_QUBIT",
-                    format!("target qubit {} is outside workload range", target),
+                    format!("target qubit {target} is outside workload range"),
                     format!("target_qubit<{}", circuit.qubit_count),
                     BackendError::InvalidQubit {
                         qubit: target,
@@ -3102,10 +3250,7 @@ impl QuantumBackend {
             if control == target {
                 report.error(
                     "SELF_INTERACTION",
-                    format!(
-                        "two-qubit operation cannot target the same resource {} twice",
-                        control
-                    ),
+                    format!("two-qubit operation cannot target the same resource {control} twice"),
                     "control!=target".to_string(),
                     BackendError::UnsupportedConnection { control, target },
                 );
@@ -3119,8 +3264,7 @@ impl QuantumBackend {
                 Ok(false) => report.error(
                     "UNSUPPORTED_CONNECTION",
                     format!(
-                        "backend topology does not support native connection {} -> {}",
-                        control, target
+                        "backend topology does not support native connection {control} -> {target}"
                     ),
                     format!("native_connection={control}->{target}"),
                     BackendError::UnsupportedConnection { control, target },
@@ -3152,47 +3296,56 @@ pub struct BackendDescriptor<'a> {
 
 impl<'a> BackendDescriptor<'a> {
     /// Backend ID.
+    #[must_use]
     pub fn id(self) -> &'a str {
         self.backend.id()
     }
 
     /// Provider ID.
+    #[must_use]
     pub fn provider(self) -> &'a str {
         self.backend.provider()
     }
 
     /// Backend kind.
+    #[must_use]
     pub const fn kind(self) -> BackendKind {
         self.backend.kind()
     }
 
     /// Backend status.
+    #[must_use]
     pub const fn status(self) -> BackendStatus {
         self.backend.status()
     }
 
     /// Physical resource count.
+    #[must_use]
     pub const fn qubit_count(self) -> usize {
         self.backend.qubit_count()
     }
 
     /// Coupling count.
+    #[must_use]
     pub const fn coupling_count(self) -> usize {
         self.backend.coupling_count()
     }
 
     /// Backend capabilities.
-    pub fn capabilities(self) -> &'a BackendCapabilities {
+    #[must_use]
+    pub const fn capabilities(self) -> &'a BackendCapabilities {
         &self.backend.capabilities
     }
 
     /// Backend limits.
+    #[must_use]
     pub const fn limits(self) -> BackendLimits {
         self.backend.limits
     }
 
     /// Backend topology.
-    pub fn topology(self) -> &'a HardwareTopology {
+    #[must_use]
+    pub const fn topology(self) -> &'a HardwareTopology {
         &self.backend.topology
     }
 }
@@ -3392,6 +3545,10 @@ fn validate_metadata_field(key: &str, value: &str) -> Result<(), BackendError> {
 ///
 /// This is deliberately a defence-in-depth mechanism and must not be treated
 /// as a substitute for a real credential manager.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn looks_like_secret_key(key: &str) -> bool {
     let key = key.to_ascii_lowercase();
 
@@ -3451,6 +3608,10 @@ fn is_parameterized_gate(gate: &str) -> bool {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -3755,11 +3916,11 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(matches!(
-            backend.validate(&requirements),
-            Err(BackendError::InconsistentWorkloadKind { .. })
-                | Err(BackendError::UnsupportedWorkload { .. })
-        ));
+        assert_rejects_workload(
+            &backend,
+            &requirements,
+            &BackendError::AnalogControlUnsupported,
+        );
     }
 
     #[test]
@@ -3776,10 +3937,11 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(matches!(
-            backend.validate(&requirements),
-            Err(BackendError::UnsupportedWorkload { .. })
-        ));
+        assert_rejects_workload(
+            &backend,
+            &requirements,
+            &BackendError::PulseControlUnsupported,
+        );
     }
 
     #[test]
@@ -3797,10 +3959,39 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(matches!(
-            backend.validate(&requirements),
-            Err(BackendError::UnsupportedWorkload { .. })
-        ));
+        assert_rejects_workload(
+            &backend,
+            &requirements,
+            &BackendError::LogicalQubitsUnsupported,
+        );
+    }
+
+    /// Checks that validation fails, that the report names the missing
+    /// capability, and that it also flags the workload kind as unsupported.
+    fn assert_rejects_workload(
+        backend: &QuantumBackend,
+        requirements: &WorkloadRequirements,
+        capability_error: &BackendError,
+    ) {
+        assert!(backend.validate(requirements).is_err());
+
+        let report = backend.validation_report(requirements);
+        let errors: Vec<_> = report
+            .diagnostics
+            .iter()
+            .filter_map(|diagnostic| diagnostic.source_error.as_ref())
+            .collect();
+
+        assert!(
+            errors.contains(&capability_error),
+            "missing {capability_error:?} in {errors:?}"
+        );
+        assert!(
+            errors
+                .iter()
+                .any(|error| matches!(error, BackendError::UnsupportedWorkload { .. })),
+            "workload kind not flagged in {errors:?}"
+        );
     }
 
     #[test]
@@ -3995,6 +4186,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn topology_api_remains_encapsulated() {
         let topology = HardwareTopology::linear(3).expect("valid topology");
 

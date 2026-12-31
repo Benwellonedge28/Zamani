@@ -268,6 +268,7 @@ pub enum EstimateDiagnosticCode {
 
 impl EstimateDiagnosticCode {
     /// Returns a stable machine-readable code.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::TimingUnavailable => "timing_unavailable",
@@ -355,11 +356,13 @@ impl EstimateDiagnostic {
     }
 
     /// Returns the stable machine-readable code.
+    #[must_use]
     pub const fn code(&self) -> EstimateDiagnosticCode {
         self.code
     }
 
     /// Returns whether the diagnostic prevents a complete estimate.
+    #[must_use]
     pub const fn is_error(&self) -> bool {
         matches!(self.severity, EstimateDiagnosticSeverity::Error)
     }
@@ -384,16 +387,19 @@ pub struct PhysicalResourceRequirement {
 
 impl PhysicalResourceRequirement {
     /// Creates a qubit resource requirement.
+    #[must_use]
     pub const fn qubits(qubits: u64) -> Self {
         Self { qubits, modes: 0 }
     }
 
     /// Creates a mode resource requirement.
+    #[must_use]
     pub const fn modes(modes: u64) -> Self {
         Self { qubits: 0, modes }
     }
 
     /// Returns the larger physical resource count.
+    #[must_use]
     pub const fn maximum_count(self) -> u64 {
         if self.qubits > self.modes {
             self.qubits
@@ -415,6 +421,7 @@ pub struct LogicalResourceRequirement {
 
 impl LogicalResourceRequirement {
     /// Creates a logical-qubit requirement.
+    #[must_use]
     pub const fn new(logical_qubits: u64) -> Self {
         Self {
             logical_qubits,
@@ -423,6 +430,7 @@ impl LogicalResourceRequirement {
     }
 
     /// Adds a logical error-correction code distance.
+    #[must_use]
     pub const fn with_code_distance(mut self, distance: u32) -> Self {
         self.code_distance = Some(distance);
         self
@@ -484,11 +492,13 @@ pub struct OperationResourceRequirement {
 
 impl OperationResourceRequirement {
     /// Returns the number of counted quantum operations.
+    #[must_use]
     pub const fn total_quantum_operations(self) -> u64 {
         self.total_operations
     }
 
     /// Returns the maximum operation arity observed.
+    #[must_use]
     pub const fn maximum_arity(self) -> u8 {
         if self.multi_qubit_operations > 0 {
             4
@@ -543,6 +553,7 @@ pub enum WorkloadKind {
 
 impl WorkloadKind {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Circuit => "circuit",
@@ -566,6 +577,10 @@ impl fmt::Display for WorkloadKind {
 
 /// Shape information about a workload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct WorkloadShape {
     /// Workload category.
     pub kind: WorkloadKind,
@@ -633,6 +648,7 @@ impl Default for WorkloadShape {
 
 impl WorkloadShape {
     /// Creates a circuit workload.
+    #[must_use]
     pub fn circuit(qubits: u64, depth: u64, operations: u64, shots: u64) -> Self {
         Self {
             kind: WorkloadKind::Circuit,
@@ -649,7 +665,11 @@ impl WorkloadShape {
     }
 
     /// Validates the workload shape.
-    pub fn validate(&self) -> Result<(), ResourceEstimationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: an input quantity was invalid.
+    pub const fn validate(&self) -> Result<(), ResourceEstimationError> {
         if self.logical_qubits == 0 && self.physical_qubits == 0 {
             return Err(ResourceEstimationError::InvalidInput {
                 field: "qubits",
@@ -697,11 +717,16 @@ impl DurationNanos {
     pub const ZERO: Self = Self(0);
 
     /// Creates a duration from nanoseconds.
+    #[must_use]
     pub const fn from_nanos(nanos: u64) -> Self {
         Self(nanos)
     }
 
     /// Creates a duration from microseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: integer arithmetic would overflow.
     pub fn from_micros(micros: u64) -> Result<Self, ResourceEstimationError> {
         micros.checked_mul(NANOS_PER_MICROSECOND).map(Self).ok_or(
             ResourceEstimationError::ArithmeticOverflow {
@@ -711,6 +736,10 @@ impl DurationNanos {
     }
 
     /// Creates a duration from milliseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: integer arithmetic would overflow.
     pub fn from_millis(millis: u64) -> Result<Self, ResourceEstimationError> {
         millis.checked_mul(NANOS_PER_MILLISECOND).map(Self).ok_or(
             ResourceEstimationError::ArithmeticOverflow {
@@ -720,6 +749,10 @@ impl DurationNanos {
     }
 
     /// Creates a duration from seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: integer arithmetic would overflow.
     pub fn from_secs(seconds: u64) -> Result<Self, ResourceEstimationError> {
         seconds.checked_mul(NANOS_PER_SECOND).map(Self).ok_or(
             ResourceEstimationError::ArithmeticOverflow {
@@ -729,6 +762,7 @@ impl DurationNanos {
     }
 
     /// Returns nanoseconds.
+    #[must_use]
     pub const fn as_nanos(self) -> u64 {
         self.0
     }
@@ -737,11 +771,20 @@ impl DurationNanos {
     ///
     /// This is only for presentation. Internal calculations remain integer
     /// based.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn as_secs_f64(self) -> f64 {
         self.0 as f64 / NANOS_PER_SECOND as f64
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: integer arithmetic would overflow.
     pub fn checked_add(self, other: Self) -> Result<Self, ResourceEstimationError> {
         self.0
             .checked_add(other.0)
@@ -752,6 +795,10 @@ impl DurationNanos {
     }
 
     /// Checked multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: integer arithmetic would overflow.
     pub fn checked_mul(self, factor: u64) -> Result<Self, ResourceEstimationError> {
         self.0
             .checked_mul(factor)
@@ -762,6 +809,7 @@ impl DurationNanos {
     }
 
     /// Returns the larger duration.
+    #[must_use]
     pub const fn max(self, other: Self) -> Self {
         if self.0 >= other.0 {
             self
@@ -772,6 +820,10 @@ impl DurationNanos {
 }
 
 impl fmt::Display for DurationNanos {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.0 >= NANOS_PER_SECOND {
             write!(formatter, "{:.9}s", self.as_secs_f64())
@@ -805,6 +857,7 @@ pub struct OperationTiming {
 
 impl OperationTiming {
     /// Creates timing with no additional latency.
+    #[must_use]
     pub const fn new(duration: DurationNanos) -> Self {
         Self {
             duration,
@@ -813,11 +866,16 @@ impl OperationTiming {
     }
 
     /// Creates timing with explicit latency.
+    #[must_use]
     pub const fn with_latency(duration: DurationNanos, latency: DurationNanos) -> Self {
         Self { duration, latency }
     }
 
     /// Returns operation duration plus latency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] when the input violates this function's preconditions.
     pub fn total(&self) -> Result<DurationNanos, ResourceEstimationError> {
         self.duration.checked_add(self.latency)
     }
@@ -865,6 +923,7 @@ pub struct TimingProfile {
 
 impl TimingProfile {
     /// Creates an empty timing profile.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             single_qubit: None,
@@ -881,7 +940,11 @@ impl TimingProfile {
         }
     }
 
-    fn timing_for_arity(&self, arity: u8) -> Option<OperationTiming> {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn timing_for_arity(&self, arity: u8) -> Option<OperationTiming> {
         match arity {
             1 => self.single_qubit,
             2 => self.two_qubit,
@@ -910,6 +973,7 @@ pub struct CostAmount {
 
 impl CostAmount {
     /// Creates a cost amount.
+    #[must_use]
     pub const fn new(amount: f64, unit: &'static str) -> Self {
         Self { amount, unit }
     }
@@ -951,6 +1015,7 @@ impl Default for PricingProfile {
 
 impl PricingProfile {
     /// Creates an empty pricing profile.
+    #[must_use]
     pub const fn new(unit: &'static str) -> Self {
         Self {
             cost_per_shot: None,
@@ -962,7 +1027,8 @@ impl PricingProfile {
     }
 
     /// Returns whether at least one pricing component exists.
-    pub fn has_any_rate(&self) -> bool {
+    #[must_use]
+    pub const fn has_any_rate(&self) -> bool {
         self.cost_per_shot.is_some()
             || self.cost_per_execution.is_some()
             || self.cost_per_operation.is_some()
@@ -1052,6 +1118,7 @@ impl Default for BackendResourceProfile {
 
 impl BackendResourceProfile {
     /// Creates a profile in which all numeric limits are unspecified.
+    #[must_use]
     pub const fn unknown() -> Self {
         Self {
             max_qubits: 0,
@@ -1068,6 +1135,7 @@ impl BackendResourceProfile {
     }
 
     /// Returns whether a numeric limit is known and finite.
+    #[must_use]
     pub const fn has_limit(value: u64) -> bool {
         value != 0
     }
@@ -1079,6 +1147,10 @@ impl BackendResourceProfile {
 
 /// Provider-neutral capabilities required by a workload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RequiredCapabilities {
     /// Measurement required.
     pub measurement: bool,
@@ -1131,6 +1203,10 @@ pub struct RequiredCapabilities {
 /// The field names intentionally mirror the provider-neutral backend
 /// capability vocabulary already established in Zamani.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AvailableCapabilities {
     pub measurement: bool,
     pub reset: bool,
@@ -1202,6 +1278,7 @@ pub struct DurationEstimate {
 
 impl DurationEstimate {
     /// Creates an unavailable duration estimate.
+    #[must_use]
     pub const fn unavailable() -> Self {
         Self {
             duration: None,
@@ -1212,6 +1289,7 @@ impl DurationEstimate {
     }
 
     /// Creates an exact estimate.
+    #[must_use]
     pub const fn exact(duration: DurationNanos) -> Self {
         Self {
             duration: Some(duration),
@@ -1241,6 +1319,7 @@ pub struct CostEstimate {
 
 impl CostEstimate {
     /// Creates an unavailable cost estimate.
+    #[must_use]
     pub const fn unavailable() -> Self {
         Self {
             cost: None,
@@ -1269,11 +1348,13 @@ pub enum RequirementStatus {
 
 impl RequirementStatus {
     /// Returns true if the requirement is satisfied.
+    #[must_use]
     pub const fn is_satisfied(self) -> bool {
         matches!(self, Self::Satisfied)
     }
 
     /// Returns true if the requirement definitely fails.
+    #[must_use]
     pub const fn is_exceeded(self) -> bool {
         matches!(self, Self::Exceeded)
     }
@@ -1296,7 +1377,7 @@ pub struct ResourceLimitCheck {
 }
 
 impl ResourceLimitCheck {
-    fn new(resource: &'static str, required: u64, available: u64) -> Self {
+    const fn new(resource: &'static str, required: u64, available: u64) -> Self {
         let status = if available == 0 {
             RequirementStatus::Unknown
         } else if required <= available {
@@ -1331,7 +1412,12 @@ pub struct CapabilityCheck {
 }
 
 impl CapabilityCheck {
-    fn evaluate(capability: &'static str, required: bool, available: bool, known: bool) -> Self {
+    const fn evaluate(
+        capability: &'static str,
+        required: bool,
+        available: bool,
+        known: bool,
+    ) -> Self {
         Self {
             capability,
             required,
@@ -1341,6 +1427,7 @@ impl CapabilityCheck {
     }
 
     /// Returns the status.
+    #[must_use]
     pub const fn status(self) -> RequirementStatus {
         if !self.required {
             RequirementStatus::Satisfied
@@ -1369,6 +1456,7 @@ pub struct ResourcePreflight {
 
 impl ResourcePreflight {
     /// Returns true when no requirement definitely fails.
+    #[must_use]
     pub fn is_not_exceeded(&self) -> bool {
         !self
             .resource_limits
@@ -1381,6 +1469,7 @@ impl ResourcePreflight {
     }
 
     /// Returns true only when every required item is known and satisfied.
+    #[must_use]
     pub fn is_fully_satisfied(&self) -> bool {
         self.resource_limits
             .iter()
@@ -1451,16 +1540,19 @@ impl ResourceEstimate {
     }
 
     /// Returns true if duration is available.
+    #[must_use]
     pub const fn has_duration(&self) -> bool {
         self.duration.duration.is_some()
     }
 
     /// Returns true if cost is available.
+    #[must_use]
     pub const fn has_cost(&self) -> bool {
         self.cost.cost.is_some()
     }
 
     /// Returns the highest diagnostic severity.
+    #[must_use]
     pub fn highest_diagnostic_severity(&self) -> Option<EstimateDiagnosticSeverity> {
         self.diagnostics
             .iter()
@@ -1474,26 +1566,25 @@ impl ResourceEstimate {
 // =============================================================================
 
 /// Parallelism model used for duration estimation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ParallelismModel {
     /// Treat every operation as sequential.
     Sequential,
 
     /// Use circuit depth as the number of parallel layers.
+    #[default]
     DepthBased,
 
     /// Use an explicitly supplied layer duration.
     ExplicitLayerTiming,
 }
 
-impl Default for ParallelismModel {
-    fn default() -> Self {
-        Self::DepthBased
-    }
-}
-
 /// Controls how the estimator handles incomplete information.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct EstimationOptions {
     /// Parallelism strategy.
     pub parallelism: ParallelismModel,
@@ -1562,6 +1653,7 @@ impl Default for ResourceEstimator {
 
 impl ResourceEstimator {
     /// Creates an estimator without backend-specific information.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             backend: None,
@@ -1580,36 +1672,45 @@ impl ResourceEstimator {
     }
 
     /// Attaches a backend resource profile.
+    #[must_use]
     pub const fn with_backend_profile(mut self, backend: BackendResourceProfile) -> Self {
         self.backend = Some(backend);
         self
     }
 
     /// Attaches timing information.
+    #[must_use]
     pub const fn with_timing_profile(mut self, timing: TimingProfile) -> Self {
         self.timing = timing;
         self
     }
 
     /// Attaches pricing information.
+    #[must_use]
     pub const fn with_pricing_profile(mut self, pricing: PricingProfile) -> Self {
         self.pricing = pricing;
         self
     }
 
     /// Attaches capability information.
+    #[must_use]
     pub const fn with_capabilities(mut self, capabilities: AvailableCapabilities) -> Self {
         self.capabilities = Some(capabilities);
         self
     }
 
     /// Changes estimation options.
+    #[must_use]
     pub const fn with_options(mut self, options: EstimationOptions) -> Self {
         self.options = options;
         self
     }
 
     /// Estimates a workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] when `validate`, `estimate_duration` or `estimate_cost` fails.
     pub fn estimate(
         &self,
         workload: &WorkloadShape,
@@ -1672,6 +1773,10 @@ impl ResourceEstimator {
     }
 
     /// Estimates execution duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] when `sequential_duration` or `depth_based_duration` fails.
     pub fn estimate_duration(
         &self,
         workload: &WorkloadShape,
@@ -1701,7 +1806,13 @@ impl ResourceEstimator {
                 self.sequential_duration(workload)?
             }
 
-            ParallelismModel::DepthBased => self.depth_based_duration(workload, diagnostics)?,
+            ParallelismModel::DepthBased => {
+                let Some(duration) = self.depth_based_duration(workload, diagnostics)? else {
+                    return Ok(DurationEstimate::unavailable());
+                };
+
+                duration
+            }
 
             ParallelismModel::ExplicitLayerTiming => {
                 diagnostics.push(EstimateDiagnostic::warning(
@@ -1710,7 +1821,11 @@ impl ResourceEstimator {
                     "explicit layer timing was requested but no layer timing model exists; falling back to depth-based timing",
                 ));
 
-                self.depth_based_duration(workload, diagnostics)?
+                let Some(duration) = self.depth_based_duration(workload, diagnostics)? else {
+                    return Ok(DurationEstimate::unavailable());
+                };
+
+                duration
             }
         };
 
@@ -1809,8 +1924,10 @@ impl ResourceEstimator {
         &self,
         workload: &WorkloadShape,
         diagnostics: &mut Vec<EstimateDiagnostic>,
-    ) -> Result<DurationNanos, ResourceEstimationError> {
-        let timing = self.depth_layer_duration(workload, diagnostics)?;
+    ) -> Result<Option<DurationNanos>, ResourceEstimationError> {
+        let Some(timing) = self.depth_layer_duration(workload, diagnostics)? else {
+            return Ok(None);
+        };
 
         if self.options.include_routing_overhead && workload.operations.two_qubit_operations > 0 {
             if let Some(routing) = self.timing.routing_operation {
@@ -1818,30 +1935,34 @@ impl ResourceEstimator {
 
                 let routing_time = routing.total()?.checked_mul(routing_count)?;
 
-                return timing.checked_add(routing_time);
+                return timing.checked_add(routing_time).map(Some);
             }
         }
 
-        Ok(timing)
+        Ok(Some(timing))
     }
 
     fn depth_layer_duration(
         &self,
         workload: &WorkloadShape,
         diagnostics: &mut Vec<EstimateDiagnostic>,
-    ) -> Result<DurationNanos, ResourceEstimationError> {
+    ) -> Result<Option<DurationNanos>, ResourceEstimationError> {
         if workload.depth == 0 {
-            return self.sequential_duration(workload);
+            return self.sequential_duration(workload).map(Some);
         }
 
+        // A layer lasts as long as its slowest gate, so only the gate classes
+        // this workload actually uses count towards the layer time.
+        let operations = &workload.operations;
         let max_timing = [
-            self.timing.single_qubit,
-            self.timing.two_qubit,
-            self.timing.three_qubit,
-            self.timing.multi_qubit,
+            (operations.single_qubit_operations, self.timing.single_qubit),
+            (operations.two_qubit_operations, self.timing.two_qubit),
+            (operations.three_qubit_operations, self.timing.three_qubit),
+            (operations.multi_qubit_operations, self.timing.multi_qubit),
         ]
         .iter()
-        .flatten()
+        .filter(|(count, _)| *count > 0)
+        .filter_map(|(_, timing)| timing.as_ref())
         .filter_map(|timing| timing.total().ok())
         .max();
 
@@ -1853,8 +1974,14 @@ impl ResourceEstimator {
                 operation: "measurement_reset_count",
             })?;
 
+        let uses_gates = operations.single_qubit_operations > 0
+            || operations.two_qubit_operations > 0
+            || operations.three_qubit_operations > 0
+            || operations.multi_qubit_operations > 0;
+
         let mut duration = match max_timing {
             Some(timing) => timing.checked_mul(workload.depth)?,
+            None if !uses_gates => DurationNanos::ZERO,
             None => {
                 diagnostics.push(EstimateDiagnostic::warning(
                     EstimateDiagnosticCode::TimingUnavailable,
@@ -1862,9 +1989,9 @@ impl ResourceEstimator {
                     "no gate timing information is available",
                 ));
 
-                return Err(ResourceEstimationError::Unrepresentable {
-                    resource: "circuit_duration",
-                });
+                // With no gate timing the duration is unknown; the rest of
+                // the estimate (qubits, operations, cost per shot) still holds.
+                return Ok(None);
             }
         };
 
@@ -1899,9 +2026,13 @@ impl ResourceEstimator {
             }
         }
 
-        Ok(duration)
+        Ok(Some(duration))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn class_duration(
         &self,
         count: u64,
@@ -1918,21 +2049,30 @@ impl ResourceEstimator {
         timing.total()?.checked_mul(count)
     }
 
-    fn has_complete_timing_for(&self, workload: &WorkloadShape) -> bool {
-        let operation_timing_complete = (workload.operations.single_qubit_operations == 0
-            || self.timing.single_qubit.is_some())
+    const fn has_complete_timing_for(&self, workload: &WorkloadShape) -> bool {
+        (workload.operations.single_qubit_operations == 0 || self.timing.single_qubit.is_some())
             && (workload.operations.two_qubit_operations == 0 || self.timing.two_qubit.is_some())
             && (workload.operations.three_qubit_operations == 0
                 || self.timing.three_qubit.is_some())
             && (workload.operations.multi_qubit_operations == 0
                 || self.timing.multi_qubit.is_some())
             && (workload.operations.measurements == 0 || self.timing.measurement.is_some())
-            && (workload.operations.resets == 0 || self.timing.reset.is_some());
-
-        operation_timing_complete
+            && (workload.operations.resets == 0 || self.timing.reset.is_some())
     }
 
     /// Estimates cost from the supplied provider-neutral pricing model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: an input quantity was invalid; or when `validate` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn estimate_cost(
         &self,
         workload: &WorkloadShape,
@@ -1998,6 +2138,11 @@ impl ResourceEstimator {
     }
 
     /// Performs backend limit and capability preflight.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn preflight(&self, workload: &WorkloadShape) -> Option<ResourcePreflight> {
         let backend = self.backend?;
 
@@ -2183,6 +2328,10 @@ impl ResourceEstimator {
     /// Estimates several workloads independently.
     ///
     /// No workload is allowed to influence another workload's estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: A batch contains an invalid number of workloads.
     pub fn estimate_batch(
         &self,
         workloads: &[WorkloadShape],
@@ -2202,6 +2351,14 @@ impl ResourceEstimator {
     /// Physical and logical qubit counts use the maximum concurrent requirement
     /// rather than summing resources, because batch jobs may execute
     /// sequentially. Operation counts, shots and executions are summed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceEstimationError`] in these cases: A batch contains an invalid number of workloads; integer arithmetic would overflow; or when `estimate_batch` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn aggregate_batch(
         &self,
         workloads: &[WorkloadShape],
@@ -2306,13 +2463,15 @@ impl ResourceEstimator {
             .try_fold(DurationNanos::ZERO, |acc, duration| {
                 acc.checked_add(duration)
             })
-            .map(|duration| DurationEstimate {
-                duration: Some(duration),
-                confidence: EstimateConfidence::Bounded,
-                assumes_sequential_execution: true,
-                includes_shots: true,
-            })
-            .unwrap_or_else(|_| DurationEstimate::unavailable());
+            .map_or_else(
+                |_| DurationEstimate::unavailable(),
+                |duration| DurationEstimate {
+                    duration: Some(duration),
+                    confidence: EstimateConfidence::Bounded,
+                    assumes_sequential_execution: true,
+                    includes_shots: true,
+                },
+            );
 
         let mut diagnostics = Vec::new();
 
@@ -2354,6 +2513,7 @@ impl ResourceEstimator {
 ///
 /// A zero input remains zero and therefore retains the repository convention:
 /// unspecified/unbounded.
+#[must_use]
 pub const fn backend_limit_from_usize(value: usize) -> u64 {
     value as u64
 }
@@ -2367,6 +2527,11 @@ pub const fn backend_limit_from_usize(value: usize) -> u64 {
 ///
 /// Integration in `backend.rs` can therefore be a one-line conversion at the
 /// call site without modifying this file.
+#[must_use]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub const fn backend_profile_from_limits(
     max_qubits: usize,
     max_logical_qubits: usize,
@@ -2392,25 +2557,6 @@ pub const fn backend_profile_from_limits(
 }
 
 // =============================================================================
-// Capability-check compatibility helper
-// =============================================================================
-
-impl CapabilityCheck {
-    /// Returns the status of this capability requirement.
-    pub const fn status(self) -> RequirementStatus {
-        if !self.required {
-            RequirementStatus::Satisfied
-        } else if !self.known {
-            RequirementStatus::Unknown
-        } else if self.available {
-            RequirementStatus::Satisfied
-        } else {
-            RequirementStatus::Exceeded
-        }
-    }
-}
-
-// =============================================================================
 // Ordering helpers
 // =============================================================================
 
@@ -2425,6 +2571,10 @@ impl PartialOrd for EstimateDiagnostic {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

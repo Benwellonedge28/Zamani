@@ -303,9 +303,9 @@ pub const MAX_ADAPTER_VERSION_LENGTH: usize = 128;
 /// Maximum provider API version length.
 pub const MAX_PROVIDER_API_VERSION_LENGTH: usize = 128;
 
-/// =============================================================================
-/// Program payload
-/// =============================================================================
+// =============================================================================
+// Program payload
+// =============================================================================
 
 /// Immutable provider-neutral quantum program payload.
 ///
@@ -333,6 +333,10 @@ pub struct BackendProgram {
 
 impl BackendProgram {
     /// Creates a validated immutable program payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_format` fails.
     pub fn new(format: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Result<Self, BackendError> {
         let format = format.into();
         let bytes = bytes.into();
@@ -340,7 +344,9 @@ impl BackendProgram {
         validate_format(&format)?;
 
         if bytes.is_empty() {
-            return Err(BackendError::ExecutionUnavailable);
+            return Err(BackendError::ExecutionRejected(
+                "program bytes are empty".to_owned(),
+            ));
         }
 
         if bytes.len() > MAX_PROGRAM_PAYLOAD_BYTES {
@@ -353,27 +359,35 @@ impl BackendProgram {
     }
 
     /// Returns the program format.
+    #[must_use]
     pub fn format(&self) -> &str {
         &self.format
     }
 
     /// Returns an immutable view of the encoded program.
+    #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
 
     /// Returns the encoded payload size.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the payload is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 }
 
 impl fmt::Debug for BackendProgram {
+    #[allow(
+        clippy::too_long_first_doc_paragraph,
+        reason = "the opening paragraph states the full contract"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("BackendProgram")
@@ -383,16 +397,16 @@ impl fmt::Debug for BackendProgram {
     }
 }
 
-/// =============================================================================
-/// Job identity
-/// =============================================================================
+// =============================================================================
+// Job identity
+// =============================================================================
 
 /// Stable provider-neutral quantum job identifier.
 ///
 /// The identifier may internally correspond to:
 ///
 /// - IBM job ID;
-/// - IonQ execution ID;
+/// - `IonQ` execution ID;
 /// - Amazon Braket quantum-task ARN;
 /// - local execution ID;
 /// - simulator task ID;
@@ -404,6 +418,10 @@ pub struct BackendJobId(String);
 
 impl BackendJobId {
     /// Creates a validated job identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BackendError> {
         let value = value.into();
 
@@ -413,6 +431,7 @@ impl BackendJobId {
     }
 
     /// Returns the canonical job identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -428,14 +447,18 @@ impl fmt::Debug for BackendJobId {
 }
 
 impl fmt::Display for BackendJobId {
+    #[allow(
+        clippy::too_long_first_doc_paragraph,
+        reason = "the opening paragraph states the full contract"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
 
-/// =============================================================================
-/// Job lifecycle
-/// =============================================================================
+// =============================================================================
+// Job lifecycle
+// =============================================================================
 
 /// Provider-neutral quantum job state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -473,6 +496,7 @@ pub enum BackendJobState {
 
 impl BackendJobState {
     /// Returns whether this is a terminal state.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
@@ -481,6 +505,7 @@ impl BackendJobState {
     }
 
     /// Returns whether the job is still active.
+    #[must_use]
     pub const fn is_active(self) -> bool {
         matches!(
             self,
@@ -489,6 +514,7 @@ impl BackendJobState {
     }
 
     /// Stable machine-readable state.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Created => "created",
@@ -529,6 +555,10 @@ pub struct BackendJob {
 
 impl BackendJob {
     /// Creates a validated job handle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier` fails.
     pub fn new(
         id: BackendJobId,
         backend_id: impl Into<String>,
@@ -575,11 +605,17 @@ pub struct BackendJobStatus {
 
 impl BackendJobStatus {
     /// Returns true when a result may safely be requested.
+    #[must_use]
     pub const fn can_retrieve_result(&self) -> bool {
         self.result_available && matches!(self.job.state, BackendJobState::Completed)
     }
 
     /// Returns true when cancellation may still be meaningful.
+    #[must_use]
+    #[allow(
+        clippy::too_long_first_doc_paragraph,
+        reason = "the opening paragraph states the full contract"
+    )]
     pub const fn can_request_cancellation(&self) -> bool {
         matches!(
             self.job.state,
@@ -588,9 +624,9 @@ impl BackendJobStatus {
     }
 }
 
-/// =============================================================================
-/// Queue
-/// =============================================================================
+// =============================================================================
+// Queue
+// =============================================================================
 
 /// Normalized provider queue information.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -605,9 +641,9 @@ pub struct BackendQueueInfo {
     pub accepting_submissions: bool,
 }
 
-/// =============================================================================
-/// Health
-/// =============================================================================
+// =============================================================================
+// Health
+// =============================================================================
 
 /// Provider-neutral health state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -632,11 +668,17 @@ impl BackendHealthState {
     /// Returns whether execution may be attempted based on health alone.
     ///
     /// This is deliberately conservative: `Unknown` is not considered safe.
+    #[must_use]
     pub const fn permits_execution(self) -> bool {
         matches!(self, Self::Healthy | Self::Degraded)
     }
 
     /// Stable machine-readable state.
+    #[must_use]
+    #[allow(
+        clippy::too_long_first_doc_paragraph,
+        reason = "the opening paragraph states the full contract"
+    )]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -661,9 +703,9 @@ pub struct BackendHealth {
     pub message: Option<String>,
 }
 
-/// =============================================================================
-/// Cancellation
-/// =============================================================================
+// =============================================================================
+// Cancellation
+// =============================================================================
 
 /// Normalized cancellation outcome.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -691,9 +733,9 @@ pub struct BackendCancellation {
     pub outcome: CancellationOutcome,
 }
 
-/// =============================================================================
-/// Adapter metadata
-/// =============================================================================
+// =============================================================================
+// Adapter metadata
+// =============================================================================
 
 /// Immutable adapter identity and version information.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -726,6 +768,10 @@ pub struct BackendAdapterInfo {
 
 impl BackendAdapterInfo {
     /// Constructs validated adapter metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier` fails.
     pub fn new(
         adapter_id: impl Into<String>,
         adapter_version: impl Into<String>,
@@ -751,6 +797,14 @@ impl BackendAdapterInfo {
     }
 
     /// Adds a provider API version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_identifier` fails.
+    #[allow(
+        clippy::too_long_first_doc_paragraph,
+        reason = "the opening paragraph states the full contract"
+    )]
     pub fn with_provider_api_version(
         mut self,
         version: impl Into<String>,
@@ -768,9 +822,9 @@ impl BackendAdapterInfo {
     }
 }
 
-/// =============================================================================
-/// Canonical adapter trait
-/// =============================================================================
+// =============================================================================
+// Canonical adapter trait
+// =============================================================================
 
 /// Stable provider-neutral quantum backend adapter.
 ///
@@ -801,6 +855,10 @@ pub trait QuantumBackendAdapter: Send + Sync {
     /// This default implementation validates request structure and payload
     /// integrity. Provider adapters should extend it with provider-specific
     /// capability checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_structure` fails.
     fn preflight(
         &self,
         request: &ExecutionRequest,
@@ -809,7 +867,9 @@ pub trait QuantumBackendAdapter: Send + Sync {
         request.validate_structure()?;
 
         if program.is_empty() {
-            return Err(BackendError::ExecutionUnavailable);
+            return Err(BackendError::ExecutionRejected(
+                "program is empty".to_owned(),
+            ));
         }
 
         Ok(())
@@ -827,6 +887,10 @@ pub trait QuantumBackendAdapter: Send + Sync {
     ///
     /// The method must not return the final result for an asynchronous
     /// provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     fn submit(
         &self,
         request: &ExecutionRequest,
@@ -834,28 +898,50 @@ pub trait QuantumBackendAdapter: Send + Sync {
     ) -> Result<BackendJob, BackendError>;
 
     /// Retrieves normalized lifecycle state for a submitted job.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     fn status(&self, job: &BackendJobId) -> Result<BackendJobStatus, BackendError>;
 
     /// Retrieves the completed normalized result.
     ///
     /// Implementations MUST NOT return `Ok(ExecutionResult)` while the job is
     /// still running or while its result is not complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     fn result(&self, job: &BackendJobId) -> Result<ExecutionResult, BackendError>;
 
     /// Requests provider-side cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     fn cancel(&self, job: &BackendJobId) -> Result<BackendCancellation, BackendError>;
 
     /// Returns queue information if supported.
     ///
     /// The default is conservative and reports unavailable rather than
     /// inventing queue information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     fn queue_info(&self) -> Result<BackendQueueInfo, BackendError> {
-        Err(BackendError::ExecutionUnavailable)
+        Err(BackendError::ExecutionUnavailable(
+            "this backend does not report queue information".to_owned(),
+        ))
     }
 
     /// Performs a provider/backend health check.
     ///
     /// The default is deliberately `Unknown`, not `Healthy`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
     fn health(&self) -> Result<BackendHealth, BackendError> {
         Ok(BackendHealth {
             state: BackendHealthState::Unknown,
@@ -876,13 +962,19 @@ pub trait QuantumBackendAdapter: Send + Sync {
     /// ```
     ///
     /// rather than implementing blocking behavior here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `preflight` fails.
     fn execute(
         &self,
         request: &ExecutionRequest,
         program: &BackendProgram,
     ) -> Result<ExecutionResult, BackendError> {
         self.preflight(request, program)?;
-        Err(BackendError::ExecutionUnavailable)
+        Err(BackendError::ExecutionUnavailable(
+            "this backend does not implement execution".to_owned(),
+        ))
     }
 
     /// Returns whether cancellation is supported.
@@ -900,14 +992,18 @@ pub trait QuantumBackendAdapter: Send + Sync {
     }
 
     /// Returns whether the adapter has a native synchronous execution API.
+    #[allow(
+        clippy::too_long_first_doc_paragraph,
+        reason = "the opening paragraph states the full contract"
+    )]
     fn supports_synchronous_execution(&self) -> bool {
         false
     }
 }
 
-/// =============================================================================
-/// Conformance marker
-/// =============================================================================
+// =============================================================================
+// Conformance marker
+// =============================================================================
 
 /// Marker trait for adapters that have passed Zamani's backend conformance
 /// suite.
@@ -922,13 +1018,14 @@ pub trait ConformantQuantumBackendAdapter: QuantumBackendAdapter {}
 /// =============================================================================
 /// Validation helpers
 /// =============================================================================
-
 fn validate_format(format: &str) -> Result<(), BackendError> {
     if format.trim().is_empty()
         || format.len() > MAX_PROGRAM_FORMAT_LENGTH
         || format.chars().any(char::is_control)
     {
-        return Err(BackendError::ExecutionUnavailable);
+        return Err(BackendError::ExecutionRejected(
+            "program format is empty, too long or contains control characters".to_owned(),
+        ));
     }
 
     Ok(())
@@ -940,7 +1037,9 @@ fn validate_identifier(field: &str, value: &str, maximum: usize) -> Result<(), B
         || value.len() > maximum
         || value.chars().any(char::is_control)
     {
-        return Err(BackendError::ExecutionUnavailable);
+        return Err(BackendError::ExecutionRejected(format!(
+            "`{field}` is empty, too long or contains control characters"
+        )));
     }
 
     Ok(())
@@ -949,7 +1048,6 @@ fn validate_identifier(field: &str, value: &str, maximum: usize) -> Result<(), B
 /// =============================================================================
 /// Tests
 /// =============================================================================
-
 #[cfg(test)]
 mod tests {
     use super::*;

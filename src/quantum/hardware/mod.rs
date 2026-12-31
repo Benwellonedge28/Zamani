@@ -386,11 +386,9 @@ pub mod capabilities;
 pub mod instruction_set;
 
 /// Hardware timing, latency, synchronization and duration constraints.
-#[cfg(feature = "full")]
 pub mod timing;
 
 /// Physical hardware topology and connectivity.
-#[cfg(feature = "full")]
 pub mod topology;
 
 /// Calibration snapshots and hardware-characterization state.
@@ -401,30 +399,24 @@ pub mod calibration;
 // =============================================================================
 
 /// Operational backend/device status.
-#[cfg(feature = "full")]
 pub mod backend_status;
 
 /// Backend configuration and execution policy.
 pub mod backend_config;
 
 /// Structured provider-neutral hardware errors.
-#[cfg(feature = "full")]
 pub mod errors;
 
 /// Provider-neutral executable backend adapter contract.
-#[cfg(feature = "full")]
 pub mod backend_trait;
 
 /// Canonical backend descriptor and hardware aggregate.
-#[cfg(feature = "full")]
 pub mod backend;
 
 /// Workload/backend capability negotiation.
-#[cfg(feature = "full")]
 pub mod compatibility;
 
 /// Deterministic hardware validation.
-#[cfg(feature = "full")]
 pub mod validation;
 
 // =============================================================================
@@ -432,22 +424,18 @@ pub mod validation;
 // =============================================================================
 
 /// Provider-neutral execution requests and execution semantics.
-#[cfg(feature = "full")]
 pub mod execution;
 
 /// Quantum job lifecycle and job identity.
-#[cfg(feature = "full")]
 pub mod job;
 
 /// Queue state and queue metadata.
 pub mod queue;
 
 /// Normalized execution results and result provenance.
-#[cfg(feature = "full")]
 pub mod result;
 
 /// Job cancellation semantics.
-#[cfg(feature = "full")]
 pub mod cancellation;
 
 // =============================================================================
@@ -458,15 +446,12 @@ pub mod cancellation;
 pub mod provider;
 
 /// Provider registration and lookup.
-#[cfg(feature = "full")]
 pub mod provider_registry;
 
 /// Device/backend registration and lookup.
-#[cfg(feature = "full")]
 pub mod device_registry;
 
 /// Backend/device discovery.
-#[cfg(feature = "full")]
 pub mod discovery;
 
 // =============================================================================
@@ -477,15 +462,12 @@ pub mod discovery;
 pub mod credentials;
 
 /// Authentication abstraction.
-#[cfg(feature = "full")]
 pub mod authentication;
 
 /// Backend/device health checks.
-#[cfg(feature = "full")]
 pub mod health;
 
 /// Hardware execution telemetry and observability.
-#[cfg(feature = "full")]
 pub mod telemetry;
 
 // =============================================================================
@@ -496,15 +478,12 @@ pub mod telemetry;
 pub mod serialization;
 
 /// Hardware-facing routing constraints.
-#[cfg(feature = "full")]
 pub mod routing;
 
 /// Hardware-facing scheduling constraints.
-#[cfg(feature = "full")]
 pub mod scheduling;
 
 /// Hardware resource, duration and cost estimation.
-#[cfg(feature = "full")]
 pub mod resource_estimator;
 
 // =============================================================================
@@ -515,23 +494,18 @@ pub mod resource_estimator;
 pub mod pulse;
 
 /// Analog Hamiltonian/control representation.
-#[cfg(feature = "full")]
 pub mod analog;
 
 /// Quantum annealing, Ising and QUBO representation.
-#[cfg(feature = "full")]
 pub mod annealing;
 
 /// Logical-qubit and fault-tolerant hardware representation.
-#[cfg(feature = "full")]
 pub mod logical;
 
 /// Simulator hardware abstraction.
-#[cfg(feature = "full")]
 pub mod simulator;
 
 /// Hardware-oriented emulator abstraction.
-#[cfg(feature = "full")]
 pub mod emulator;
 
 // =============================================================================
@@ -554,10 +528,13 @@ pub mod emulator;
 // the adapter directory must be given that module boundary before enabling
 // these declarations. The parent hardware module must never duplicate the
 // adapter implementation files.
+//
+// The provider adapters were written against an earlier backend interface and
+// stay behind `full` until each is moved onto the current one.
+#[cfg(feature = "full")]
 pub mod adapters;
 
 /// Production-grade, provider-neutral failure classification and retry policy.
-#[cfg(feature = "full")]
 pub mod failure;
 
 // =============================================================================
@@ -665,70 +642,44 @@ pub mod invariants {
 /// implementation type into one namespace. This protects callers from future
 /// file-layout changes.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::adapters;
-    #[cfg(feature = "full")]
     pub use super::analog;
-    #[cfg(feature = "full")]
     pub use super::annealing;
-    #[cfg(feature = "full")]
     pub use super::authentication;
-    #[cfg(feature = "full")]
     pub use super::backend;
     pub use super::backend_config;
-    #[cfg(feature = "full")]
     pub use super::backend_status;
-    #[cfg(feature = "full")]
     pub use super::backend_trait;
     pub use super::calibration;
-    #[cfg(feature = "full")]
     pub use super::cancellation;
     pub use super::capabilities;
-    #[cfg(feature = "full")]
     pub use super::compatibility;
     pub use super::credentials;
-    #[cfg(feature = "full")]
     pub use super::device_registry;
-    #[cfg(feature = "full")]
     pub use super::discovery;
-    #[cfg(feature = "full")]
     pub use super::emulator;
-    #[cfg(feature = "full")]
     pub use super::errors;
-    #[cfg(feature = "full")]
     pub use super::execution;
-    #[cfg(feature = "full")]
     pub use super::health;
     pub use super::identity;
     pub use super::instruction_set;
-    #[cfg(feature = "full")]
     pub use super::job;
-    #[cfg(feature = "full")]
     pub use super::logical;
     pub use super::provider;
-    #[cfg(feature = "full")]
     pub use super::provider_registry;
     pub use super::pulse;
     pub use super::queue;
-    #[cfg(feature = "full")]
     pub use super::resource_estimator;
-    #[cfg(feature = "full")]
     pub use super::result;
-    #[cfg(feature = "full")]
     pub use super::routing;
-    #[cfg(feature = "full")]
     pub use super::scheduling;
-    #[cfg(feature = "full")]
     pub use super::serialization;
-    #[cfg(feature = "full")]
     pub use super::simulator;
     pub use super::technology;
-    #[cfg(feature = "full")]
     pub use super::telemetry;
-    #[cfg(feature = "full")]
     pub use super::timing;
-    #[cfg(feature = "full")]
     pub use super::topology;
-    #[cfg(feature = "full")]
     pub use super::validation;
 }
 
@@ -835,6 +786,7 @@ mod tests {
         let _ = &prelude::logical;
         let _ = &prelude::simulator;
         let _ = &prelude::emulator;
+        #[cfg(feature = "full")]
         let _ = &prelude::adapters;
     }
 }

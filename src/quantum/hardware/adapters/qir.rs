@@ -776,8 +776,7 @@ impl QirExporter {
 
         let declarations = collect_declarations(circuit)?;
 
-        let measurement_count = circuit
-            .operations()
+        let measurement_count = circuit_gates(circuit)?
             .iter()
             .filter(|gate| gate.kind() == GateKind::Measure)
             .count();
@@ -831,7 +830,7 @@ impl QirExporter {
         let mut measurement_started = false;
         let mut classical_destinations = BTreeSet::new();
 
-        for gate in circuit.operations() {
+        for gate in &circuit_gates(circuit)? {
             self.validate_gate(
                 gate,
                 circuit,
@@ -875,7 +874,7 @@ impl QirExporter {
                     reason: "measurement payload is missing",
                 })?;
 
-                if measurement.basis() != MeasurementBasis::Z {
+                if measurement.basis() != Some(&MeasurementBasis::Z) {
                     return Err(QirError::UnsupportedMeasurement {
                         reason: "QIR Base Profile adapter emits only Z-basis measurement",
                     });
@@ -900,7 +899,7 @@ impl QirExporter {
                     return Err(QirError::DuplicateClassicalDestination { bit: classical });
                 }
 
-                if measurement.requests_reset_after() {
+                if measurement.reset_after() {
                     return Err(QirError::UnsupportedMeasurement {
                         reason: "reset-after-measurement is not part of this Base Profile mapping",
                     });
@@ -1005,8 +1004,7 @@ impl QirExporter {
 
         output.line(&format!(
             "; required_num_results = {}",
-            circuit
-                .operations()
+            circuit_gates(circuit)?
                 .iter()
                 .filter(|gate| gate.kind() == GateKind::Measure)
                 .count()
@@ -1073,7 +1071,7 @@ impl QirExporter {
          */
         let mut measurement_index = 0usize;
 
-        for gate in circuit.operations() {
+        for gate in &circuit_gates(circuit)? {
             if gate.kind() == GateKind::Measure {
                 break;
             }
@@ -1086,7 +1084,7 @@ impl QirExporter {
 
         output.line("measurements:")?;
 
-        for gate in circuit.operations() {
+        for gate in &circuit_gates(circuit)? {
             if gate.kind() != GateKind::Measure {
                 continue;
             }
@@ -1109,7 +1107,7 @@ impl QirExporter {
         if self.options.emit_output_recording {
             measurement_index = 0;
 
-            for gate in circuit.operations() {
+            for gate in &circuit_gates(circuit)? {
                 if gate.kind() != GateKind::Measure {
                     continue;
                 }
@@ -1137,8 +1135,7 @@ impl QirExporter {
         output: &mut BoundedOutput,
         circuit: &QuantumCircuit,
     ) -> Result<(), QirError> {
-        let measurement_count = circuit
-            .operations()
+        let measurement_count = circuit_gates(circuit)?
             .iter()
             .filter(|gate| gate.kind() == GateKind::Measure)
             .count();
@@ -1380,10 +1377,33 @@ struct DeclarationSet {
     qis: BTreeSet<String>,
 }
 
+/// Reads the circuit as the gate list this exporter works on.
+///
+/// Measurements, resets and barriers become their gate forms; any other
+/// operation has no QIR Base Profile mapping and is refused.
+fn circuit_gates(circuit: &QuantumCircuit) -> Result<Vec<Gate>, QirError> {
+    circuit
+        .operations()
+        .map(|operation| {
+            operation
+                .to_gate()
+                .map_err(|error| QirError::InvalidCircuit {
+                    reason: error.to_string(),
+                })?
+                .ok_or_else(|| QirError::InvalidCircuit {
+                    reason: format!(
+                        "operation {} has no QIR Base Profile mapping",
+                        operation.id()
+                    ),
+                })
+        })
+        .collect()
+}
+
 fn collect_declarations(circuit: &QuantumCircuit) -> Result<DeclarationSet, QirError> {
     let mut declarations = DeclarationSet::default();
 
-    for gate in circuit.operations() {
+    for gate in &circuit_gates(circuit)? {
         let declaration = match gate.kind() {
             GateKind::X => "declare void @__quantum__qis__x__body(ptr)",
             GateKind::Y => "declare void @__quantum__qis__y__body(ptr)",

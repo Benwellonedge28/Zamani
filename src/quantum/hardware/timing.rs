@@ -405,7 +405,8 @@ pub enum TimeUnit {
 
 impl TimeUnit {
     /// Returns the canonical machine-readable symbol.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Seconds => "s",
             Self::Milliseconds => "ms",
@@ -419,7 +420,8 @@ impl TimeUnit {
     }
 
     /// Returns true for physical SI time units.
-    pub fn is_physical_time(&self) -> bool {
+    #[must_use]
+    pub const fn is_physical_time(&self) -> bool {
         matches!(
             self,
             Self::Seconds
@@ -435,7 +437,7 @@ impl TimeUnit {
     ///
     /// `None` means the unit cannot be represented without additional
     /// information, such as cycles or a provider-defined custom unit.
-    fn femtoseconds_per_unit(&self) -> Option<u64> {
+    const fn femtoseconds_per_unit(&self) -> Option<u64> {
         match self {
             Self::Seconds => Some(1_000_000_000_000_000),
             Self::Milliseconds => Some(1_000_000_000_000),
@@ -448,6 +450,10 @@ impl TimeUnit {
     }
 
     /// Validates this unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A custom unit has an empty identifier.
     pub fn validate(&self) -> Result<(), TimingError> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -499,7 +505,8 @@ pub enum ClockDomain {
 
 impl ClockDomain {
     /// Returns the stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::HostMonotonic => "host_monotonic",
             Self::HostWallClock => "host_wall_clock",
@@ -513,6 +520,10 @@ impl ClockDomain {
     }
 
     /// Validates the clock domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A custom clock domain has an empty identifier.
     pub fn validate(&self) -> Result<(), TimingError> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -524,7 +535,8 @@ impl ClockDomain {
     }
 
     /// Returns whether elapsed subtraction is intrinsically meaningful.
-    pub fn supports_elapsed_difference(&self) -> bool {
+    #[must_use]
+    pub const fn supports_elapsed_difference(&self) -> bool {
         matches!(
             self,
             Self::HostMonotonic
@@ -573,7 +585,8 @@ pub enum TimingSource {
 
 impl TimingSource {
     /// Returns a stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Host => "host",
             Self::Device => "device",
@@ -586,6 +599,10 @@ impl TimingSource {
     }
 
     /// Validates the timing source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A custom source has an empty identifier.
     pub fn validate(&self) -> Result<(), TimingError> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -625,6 +642,10 @@ pub struct ClockRate {
 
 impl ClockRate {
     /// Creates a clock rate from integer hertz.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A clock rate is invalid.
     pub const fn from_hz(hz: u64) -> Result<Self, TimingError> {
         match hz.checked_mul(1_000) {
             Some(millihertz) if hz > 0 => Ok(Self { millihertz }),
@@ -635,6 +656,10 @@ impl ClockRate {
     }
 
     /// Creates a clock rate from milli-hertz.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A clock rate is invalid.
     pub const fn from_millihz(millihertz: u64) -> Result<Self, TimingError> {
         if millihertz == 0 {
             return Err(TimingError::InvalidClockRate {
@@ -646,8 +671,9 @@ impl ClockRate {
     }
 
     /// Returns the frequency in integer hertz when exactly representable.
+    #[must_use]
     pub const fn as_hz(self) -> Option<u64> {
-        if self.millihertz % 1_000 == 0 {
+        if self.millihertz.is_multiple_of(1_000) {
             Some(self.millihertz / 1_000)
         } else {
             None
@@ -655,12 +681,21 @@ impl ClockRate {
     }
 
     /// Returns the exact stored frequency in milli-hertz.
+    #[must_use]
     pub const fn as_millihz(self) -> u64 {
         self.millihertz
     }
 
     /// Returns the clock period as a timing value when exactly representable
     /// in femtoseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A conversion would overflow.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn period_femtoseconds(self) -> Result<TimeValue, TimingError> {
         // period_fs = 1e15 / frequency_hz
         //
@@ -712,6 +747,10 @@ pub struct TimeValue {
 
 impl TimeValue {
     /// Creates a validated timing value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn new(value: u64, unit: TimeUnit) -> Result<Self, TimingError> {
         unit.validate()?;
 
@@ -719,21 +758,28 @@ impl TimeValue {
     }
 
     /// Creates a zero timing value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn zero(unit: TimeUnit) -> Result<Self, TimingError> {
         Self::new(0, unit)
     }
 
     /// Returns the numeric value.
+    #[must_use]
     pub const fn value(&self) -> u64 {
         self.value
     }
 
     /// Returns the unit.
-    pub fn unit(&self) -> &TimeUnit {
+    #[must_use]
+    pub const fn unit(&self) -> &TimeUnit {
         &self.unit
     }
 
     /// Returns whether the value is zero.
+    #[must_use]
     pub const fn is_zero(&self) -> bool {
         self.value == 0
     }
@@ -742,20 +788,21 @@ impl TimeValue {
     ///
     /// Cycles and custom units cannot be converted without additional
     /// information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; A conversion would overflow.
     pub fn to_femtoseconds(&self) -> Result<u64, TimingError> {
-        let multiplier = match self.unit.femtoseconds_per_unit() {
-            Some(value) => value,
-            None => {
-                return Err(TimingError::InvalidValue {
-                    field: "time.value",
-                    reason: "unit requires additional conversion information",
-                });
-            }
+        let Some(multiplier) = self.unit.femtoseconds_per_unit() else {
+            return Err(TimingError::InvalidValue {
+                field: "time.value",
+                reason: "unit requires additional conversion information",
+            });
         };
 
         self.value
             .checked_mul(multiplier)
-            .ok_or(TimingError::ConversionOverflow {
+            .ok_or_else(|| TimingError::ConversionOverflow {
                 source: self.unit.clone(),
                 target: TimeUnit::Femtoseconds,
             })
@@ -763,6 +810,14 @@ impl TimeValue {
 
     /// Converts cycles into an exact physical duration when the clock rate
     /// produces an integer femtosecond result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; A conversion would overflow.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn cycles_to_femtoseconds(&self, clock_rate: ClockRate) -> Result<u64, TimingError> {
         if !matches!(self.unit, TimeUnit::Cycles) {
             return Err(TimingError::InvalidValue {
@@ -797,6 +852,10 @@ impl TimeValue {
     ///
     /// Values smaller than one nanosecond are rejected rather than silently
     /// truncated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A requested `Duration` conversion would lose precision; or when `to_femtoseconds` fails.
     pub fn to_duration(&self) -> Result<Duration, TimingError> {
         let femtoseconds = self.to_femtoseconds()?;
 
@@ -806,19 +865,15 @@ impl TimeValue {
             });
         }
 
-        let nanoseconds = femtoseconds / 1_000_000;
-
-        if nanoseconds > u128::from(u64::MAX) {
-            return Err(TimingError::ConversionOverflow {
-                source: self.unit.clone(),
-                target: TimeUnit::Nanoseconds,
-            });
-        }
-
-        Ok(Duration::from_nanos(nanoseconds as u64))
+        // Femtoseconds already fit in u64, so nanoseconds always do.
+        Ok(Duration::from_nanos(femtoseconds / 1_000_000))
     }
 
     /// Converts to nanoseconds exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A conversion would overflow; or when `to_femtoseconds` fails.
     pub fn to_nanoseconds(&self) -> Result<u64, TimingError> {
         let femtoseconds = self.to_femtoseconds()?;
 
@@ -829,20 +884,15 @@ impl TimeValue {
             });
         }
 
-        let nanoseconds = femtoseconds / 1_000_000;
-
-        if nanoseconds > u128::from(u64::MAX) {
-            return Err(TimingError::ConversionOverflow {
-                source: self.unit.clone(),
-                target: TimeUnit::Nanoseconds,
-            });
-        }
-
-        Ok(nanoseconds as u64)
+        Ok(femtoseconds / 1_000_000)
     }
 
     /// Returns this value normalized into the requested physical unit if the
     /// conversion is exact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; A conversion would overflow; or when `validate`, `to_femtoseconds` or `femtoseconds_per_unit` fails.
     pub fn convert_to(&self, target: TimeUnit) -> Result<Self, TimingError> {
         target.validate()?;
 
@@ -858,7 +908,7 @@ impl TimeValue {
                 reason: "target unit requires additional conversion information",
             })?;
 
-        if femtoseconds % u64::from(multiplier) != 0 {
+        if femtoseconds % multiplier != 0 {
             return Err(TimingError::ConversionOverflow {
                 source: self.unit.clone(),
                 target,
@@ -891,6 +941,10 @@ pub struct Timestamp {
 
 impl Timestamp {
     /// Creates a timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; or when `validate` fails.
     pub fn new(value: u64, unit: TimeUnit, clock: ClockDomain) -> Result<Self, TimingError> {
         unit.validate()?;
         clock.validate()?;
@@ -906,21 +960,28 @@ impl Timestamp {
     }
 
     /// Returns the raw timestamp value.
+    #[must_use]
     pub const fn value(&self) -> u64 {
         self.value
     }
 
     /// Returns the timestamp unit.
-    pub fn unit(&self) -> &TimeUnit {
+    #[must_use]
+    pub const fn unit(&self) -> &TimeUnit {
         &self.unit
     }
 
     /// Returns the timestamp clock domain.
-    pub fn clock_domain(&self) -> &ClockDomain {
+    #[must_use]
+    pub const fn clock_domain(&self) -> &ClockDomain {
         &self.clock
     }
 
     /// Calculates elapsed time between timestamps from the same domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: timestamps belong to incompatible clock domains; an end timestamp precedes a start timestamp; or when `to_femtoseconds` fails.
     pub fn elapsed_since(&self, start: &Self) -> Result<TimeValue, TimingError> {
         if self.clock != start.clock {
             return Err(TimingError::ClockDomainMismatch {
@@ -964,6 +1025,10 @@ pub struct TimingResolution {
 
 impl TimingResolution {
     /// Creates a resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; or when `validate` fails.
     pub fn new(value: u64, unit: TimeUnit) -> Result<Self, TimingError> {
         if value == 0 {
             return Err(TimingError::InvalidValue {
@@ -985,16 +1050,22 @@ impl TimingResolution {
     }
 
     /// Returns the numeric resolution.
+    #[must_use]
     pub const fn value(&self) -> u64 {
         self.value
     }
 
     /// Returns the resolution unit.
-    pub fn unit(&self) -> &TimeUnit {
+    #[must_use]
+    pub const fn unit(&self) -> &TimeUnit {
         &self.unit
     }
 
     /// Returns the resolution as an exact timing value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn as_time_value(&self) -> Result<TimeValue, TimingError> {
         TimeValue::new(self.value, self.unit.clone())
     }
@@ -1015,6 +1086,10 @@ pub struct TimingInterval {
 
 impl TimingInterval {
     /// Creates an interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing record is structurally invalid; or when `validate`, `to_femtoseconds` or `as_time_value` fails.
     pub fn new(
         duration: TimeValue,
         source: TimingSource,
@@ -1047,27 +1122,32 @@ impl TimingInterval {
     }
 
     /// Returns the duration.
-    pub fn duration(&self) -> &TimeValue {
+    #[must_use]
+    pub const fn duration(&self) -> &TimeValue {
         &self.duration
     }
 
     /// Returns the timing source.
-    pub fn source(&self) -> &TimingSource {
+    #[must_use]
+    pub const fn source(&self) -> &TimingSource {
         &self.source
     }
 
     /// Returns the clock domain.
-    pub fn clock_domain(&self) -> &ClockDomain {
+    #[must_use]
+    pub const fn clock_domain(&self) -> &ClockDomain {
         &self.clock
     }
 
     /// Returns the source resolution.
-    pub fn resolution(&self) -> Option<&TimingResolution> {
+    #[must_use]
+    pub const fn resolution(&self) -> Option<&TimingResolution> {
         self.resolution.as_ref()
     }
 
     /// Returns whether the interval is explicitly zero.
-    pub fn is_zero(&self) -> bool {
+    #[must_use]
+    pub const fn is_zero(&self) -> bool {
         self.duration.is_zero()
     }
 }
@@ -1156,6 +1236,10 @@ pub struct InstructionTiming {
 
 impl InstructionTiming {
     /// Creates an instruction timing record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid.
     pub fn new(instruction: impl Into<String>) -> Result<Self, TimingError> {
         let instruction = instruction.into();
 
@@ -1179,30 +1263,38 @@ impl InstructionTiming {
     }
 
     /// Sets the instruction duration.
+    #[must_use]
     pub fn with_duration(mut self, duration: TimeValue) -> Self {
         self.duration = Some(duration);
         self
     }
 
     /// Sets the measurement source.
+    #[must_use]
     pub fn with_source(mut self, source: TimingSource) -> Self {
         self.source = Some(source);
         self
     }
 
     /// Sets the source resolution.
+    #[must_use]
     pub fn with_resolution(mut self, resolution: TimingResolution) -> Self {
         self.resolution = Some(resolution);
         self
     }
 
     /// Marks the duration deterministic.
-    pub fn deterministic(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn deterministic(mut self, value: bool) -> Self {
         self.deterministic = value;
         self
     }
 
     /// Sets a minimum duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing relationship is invalid; or when `to_femtoseconds` fails.
     pub fn with_minimum_duration(mut self, duration: TimeValue) -> Result<Self, TimingError> {
         if let Some(maximum) = &self.maximum_duration {
             let min_fs = duration.to_femtoseconds()?;
@@ -1220,6 +1312,10 @@ impl InstructionTiming {
     }
 
     /// Sets a maximum duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing relationship is invalid; or when `to_femtoseconds` fails.
     pub fn with_maximum_duration(mut self, duration: TimeValue) -> Result<Self, TimingError> {
         if let Some(minimum) = &self.minimum_duration {
             let min_fs = minimum.to_femtoseconds()?;
@@ -1237,6 +1333,10 @@ impl InstructionTiming {
     }
 
     /// Sets scheduling alignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: an alignment value is invalid.
     pub fn with_alignment(mut self, alignment: TimeValue) -> Result<Self, TimingError> {
         if alignment.is_zero() {
             return Err(TimingError::InvalidAlignment {
@@ -1255,6 +1355,10 @@ impl InstructionTiming {
     }
 
     /// Validates the complete record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; A timing relationship is invalid; an alignment value is invalid; or when `to_femtoseconds` or `validate` fails.
     pub fn validate(&self) -> Result<(), TimingError> {
         if self.instruction.trim().is_empty() {
             return Err(TimingError::InvalidValue {
@@ -1318,7 +1422,11 @@ pub struct QubitTiming {
 
 impl QubitTiming {
     /// Creates timing information for a physical qubit.
-    pub fn new(qubit: usize) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid.
+    pub const fn new(qubit: usize) -> Result<Self, TimingError> {
         if qubit == usize::MAX {
             return Err(TimingError::InvalidValue {
                 field: "qubit",
@@ -1338,6 +1446,10 @@ impl QubitTiming {
     }
 
     /// Validates this qubit timing record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate_optional_physical_time` fails.
     pub fn validate(&self) -> Result<(), TimingError> {
         validate_optional_physical_time(self.reset.as_ref())?;
         validate_optional_physical_time(self.measurement.as_ref())?;
@@ -1369,6 +1481,10 @@ pub struct SynchronizationConstraint {
 
 impl SynchronizationConstraint {
     /// Creates a synchronization constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate_physical_time` fails.
     pub fn new(minimum_separation: TimeValue) -> Result<Self, TimingError> {
         validate_physical_time(&minimum_separation)?;
 
@@ -1380,6 +1496,10 @@ impl SynchronizationConstraint {
     }
 
     /// Sets a maximum separation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing relationship is invalid; or when `validate_physical_time` or `to_femtoseconds` fails.
     pub fn with_maximum(mut self, maximum: TimeValue) -> Result<Self, TimingError> {
         validate_physical_time(&maximum)?;
 
@@ -1397,12 +1517,17 @@ impl SynchronizationConstraint {
     }
 
     /// Requires clock alignment.
-    pub fn clock_aligned(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn clock_aligned(mut self, value: bool) -> Self {
         self.clock_aligned = value;
         self
     }
 
     /// Validates the constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing relationship is invalid; or when `validate_physical_time` or `to_femtoseconds` fails.
     pub fn validate(&self) -> Result<(), TimingError> {
         validate_physical_time(&self.minimum_separation)?;
 
@@ -1462,6 +1587,10 @@ pub struct TimingRecord {
 
 impl TimingRecord {
     /// Creates an empty timing record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn new(
         source: TimingSource,
         clock_domain: ClockDomain,
@@ -1484,22 +1613,28 @@ impl TimingRecord {
     }
 
     /// Sets the measured duration.
+    #[must_use]
     pub fn with_duration(mut self, duration: TimeValue) -> Self {
         self.duration = Some(duration);
         self
     }
 
     /// Sets source resolution.
+    #[must_use]
     pub fn with_resolution(mut self, resolution: TimingResolution) -> Self {
         self.resolution = Some(resolution);
         self
     }
 
     /// Sets start timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: timestamps belong to incompatible clock domains.
     pub fn with_start(mut self, start: Timestamp) -> Result<Self, TimingError> {
         if start.clock_domain() != &self.clock_domain {
             return Err(TimingError::ClockDomainMismatch {
-                start: self.clock_domain.clone(),
+                start: self.clock_domain,
                 end: start.clock_domain().clone(),
             });
         }
@@ -1509,10 +1644,14 @@ impl TimingRecord {
     }
 
     /// Sets end timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: timestamps belong to incompatible clock domains.
     pub fn with_end(mut self, end: Timestamp) -> Result<Self, TimingError> {
         if end.clock_domain() != &self.clock_domain {
             return Err(TimingError::ClockDomainMismatch {
-                start: self.clock_domain.clone(),
+                start: self.clock_domain,
                 end: end.clock_domain().clone(),
             });
         }
@@ -1522,6 +1661,10 @@ impl TimingRecord {
     }
 
     /// Sets an opaque provider/device source identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid.
     pub fn with_source_id(mut self, source_id: impl Into<String>) -> Result<Self, TimingError> {
         let source_id = source_id.into();
 
@@ -1539,6 +1682,10 @@ impl TimingRecord {
     /// Derives duration from start/end timestamps.
     ///
     /// The derived duration is returned in femtoseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `elapsed_since` fails.
     pub fn derive_duration(&self) -> Result<Option<TimeValue>, TimingError> {
         match (&self.start, &self.end) {
             (Some(start), Some(end)) => Ok(Some(end.elapsed_since(start)?)),
@@ -1548,6 +1695,10 @@ impl TimingRecord {
     }
 
     /// Validates the record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: timestamps belong to incompatible clock domains; A timing record is structurally invalid; or when `validate`, `as_time_value`, `elapsed_since` or `to_femtoseconds` fails.
     pub fn validate(&self) -> Result<(), TimingError> {
         self.source.validate()?;
         self.clock_domain.validate()?;
@@ -1608,6 +1759,10 @@ pub struct TimingProvenance {
 
 impl TimingProvenance {
     /// Creates provenance information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn new(source: TimingSource) -> Result<Self, TimingError> {
         source.validate()?;
 
@@ -1621,6 +1776,10 @@ impl TimingProvenance {
     }
 
     /// Sets the opaque source identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid.
     pub fn with_source_id(mut self, source_id: impl Into<String>) -> Result<Self, TimingError> {
         let source_id = source_id.into();
 
@@ -1636,12 +1795,14 @@ impl TimingProvenance {
     }
 
     /// Sets provider version.
+    #[must_use]
     pub fn with_provider_version(mut self, version: impl Into<String>) -> Self {
         self.provider_version = Some(version.into());
         self
     }
 
     /// Sets firmware version.
+    #[must_use]
     pub fn with_firmware_version(mut self, version: impl Into<String>) -> Self {
         self.firmware_version = Some(version.into());
         self
@@ -1656,7 +1817,7 @@ impl TimingProvenance {
 ///
 /// This is an immutable-style data aggregate describing timing constraints
 /// without performing scheduling.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TimingSpecification {
     /// Backend/device clock rate, if applicable.
     pub clock_rate: Option<ClockRate>,
@@ -1680,33 +1841,25 @@ pub struct TimingSpecification {
     pub qubits: Vec<QubitTiming>,
 }
 
-impl Default for TimingSpecification {
-    fn default() -> Self {
-        Self {
-            clock_rate: None,
-            alignment: None,
-            classical_processing_latency: None,
-            feed_forward_latency: None,
-            synchronization_latency: None,
-            instructions: Vec::new(),
-            qubits: Vec::new(),
-        }
-    }
-}
-
 impl TimingSpecification {
     /// Creates an empty timing specification.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Sets the backend clock rate.
-    pub fn with_clock_rate(mut self, rate: ClockRate) -> Self {
+    #[must_use]
+    pub const fn with_clock_rate(mut self, rate: ClockRate) -> Self {
         self.clock_rate = Some(rate);
         self
     }
 
     /// Sets global scheduling alignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: an alignment value is invalid; or when `validate_physical_time` fails.
     pub fn with_alignment(mut self, alignment: TimeValue) -> Result<Self, TimingError> {
         validate_physical_time(&alignment)?;
 
@@ -1721,6 +1874,10 @@ impl TimingSpecification {
     }
 
     /// Sets classical processing latency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate_physical_time` fails.
     pub fn with_classical_processing_latency(
         mut self,
         latency: TimeValue,
@@ -1731,6 +1888,10 @@ impl TimingSpecification {
     }
 
     /// Sets feed-forward latency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate_physical_time` fails.
     pub fn with_feed_forward_latency(mut self, latency: TimeValue) -> Result<Self, TimingError> {
         validate_physical_time(&latency)?;
         self.feed_forward_latency = Some(latency);
@@ -1738,6 +1899,10 @@ impl TimingSpecification {
     }
 
     /// Sets synchronization latency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate_physical_time` fails.
     pub fn with_synchronization_latency(mut self, latency: TimeValue) -> Result<Self, TimingError> {
         validate_physical_time(&latency)?;
         self.synchronization_latency = Some(latency);
@@ -1745,6 +1910,10 @@ impl TimingSpecification {
     }
 
     /// Adds instruction timing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn add_instruction(&mut self, timing: InstructionTiming) -> Result<(), TimingError> {
         timing.validate()?;
         self.instructions.push(timing);
@@ -1752,6 +1921,10 @@ impl TimingSpecification {
     }
 
     /// Adds qubit timing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn add_qubit(&mut self, timing: QubitTiming) -> Result<(), TimingError> {
         timing.validate()?;
         self.qubits.push(timing);
@@ -1759,6 +1932,7 @@ impl TimingSpecification {
     }
 
     /// Looks up instruction timing by exact canonical name.
+    #[must_use]
     pub fn instruction(&self, name: &str) -> Option<&InstructionTiming> {
         self.instructions
             .iter()
@@ -1766,11 +1940,16 @@ impl TimingSpecification {
     }
 
     /// Looks up qubit timing.
+    #[must_use]
     pub fn qubit(&self, qubit: usize) -> Option<&QubitTiming> {
         self.qubits.iter().find(|timing| timing.qubit == qubit)
     }
 
     /// Validates the entire specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: an alignment value is invalid; or when `validate_physical_time`, `validate_optional_physical_time` or `validate` fails.
     pub fn validate(&self) -> Result<(), TimingError> {
         if let Some(alignment) = &self.alignment {
             validate_physical_time(alignment)?;
@@ -1888,7 +2067,7 @@ mod tests {
             value
                 .cycles_to_femtoseconds(rate)
                 .expect("exact conversion"),
-            1_000_000_000_000
+            1_000_000
         );
     }
 

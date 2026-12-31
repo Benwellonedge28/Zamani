@@ -249,7 +249,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::super::ir::circuit::QuantumCircuit;
 use super::super::ir::gate::{Gate, GateKind};
+use super::super::ir::operation::Operation;
 use super::super::ir::parameter::Parameter;
+
+/// Returns the gate form of an operation, or refuses an operation the
+/// simulator cannot run.
+fn simulation_gate(operation: &Operation) -> Result<Gate, SimulationError> {
+    let unsupported = || SimulationError::UnsupportedOperation {
+        operation: format!("{} ({:?})", operation.id(), operation.class()),
+    };
+
+    operation
+        .to_gate()
+        .map_err(|_| unsupported())?
+        .ok_or_else(unsupported)
+}
 
 // =============================================================================
 // Schema
@@ -307,6 +321,7 @@ pub struct SimulatorVersion {
 
 impl SimulatorVersion {
     /// Creates a simulator version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -316,6 +331,7 @@ impl SimulatorVersion {
     }
 
     /// Returns the canonical version string.
+    #[must_use]
     pub fn as_str(self) -> String {
         format!("{}.{}.{}", self.major, self.minor, self.patch)
     }
@@ -356,6 +372,7 @@ impl Default for SimulatorLimits {
 
 impl SimulatorLimits {
     /// Creates production-safe simulator limits.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_qubits: DEFAULT_MAX_QUBITS,
@@ -366,6 +383,7 @@ impl SimulatorLimits {
     }
 
     /// Creates explicit simulator limits.
+    #[must_use]
     pub const fn new(
         max_qubits: usize,
         max_amplitudes: usize,
@@ -381,7 +399,11 @@ impl SimulatorLimits {
     }
 
     /// Validates the limit configuration.
-    pub fn validate(&self) -> Result<(), SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: simulator limits are invalid.
+    pub const fn validate(&self) -> Result<(), SimulationError> {
         if self.max_qubits == 0 {
             return Err(SimulationError::InvalidLimits {
                 field: "max_qubits",
@@ -406,7 +428,7 @@ impl SimulatorLimits {
         if self.max_shots == 0 {
             return Err(SimulationError::InvalidLimits {
                 field: "max_shots",
-                value: self.max_shots,
+                value: 0,
             });
         }
 
@@ -414,6 +436,10 @@ impl SimulatorLimits {
     }
 
     /// Calculates the state-vector amplitude count for `qubits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: number of qubits exceeds the configured limit; state-vector amplitude count exceeds the configured limit; or when `checked_pow2` fails.
     pub fn amplitude_count(&self, qubits: usize) -> Result<usize, SimulationError> {
         if qubits > self.max_qubits {
             return Err(SimulationError::QubitLimitExceeded {
@@ -441,6 +467,10 @@ impl SimulatorLimits {
 
 /// Configuration controlling a simulator instance.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SimulatorConfig {
     /// Resource limits.
     pub limits: SimulatorLimits,
@@ -479,6 +509,7 @@ impl Default for SimulatorConfig {
 
 impl SimulatorConfig {
     /// Production configuration.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             limits: SimulatorLimits::production(),
@@ -493,6 +524,7 @@ impl SimulatorConfig {
     }
 
     /// Creates a configuration with an explicit seed.
+    #[must_use]
     pub const fn with_seed(seed: u64) -> Self {
         Self {
             seed: Some(seed),
@@ -501,11 +533,16 @@ impl SimulatorConfig {
     }
 
     /// Returns a deterministic configuration using `seed`.
+    #[must_use]
     pub const fn deterministic(seed: u64) -> Self {
         Self::with_seed(seed)
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: numerical tolerance is invalid; shot count is invalid; shot count exceeds the configured limit; or when `validate` fails.
     pub fn validate(&self) -> Result<(), SimulationError> {
         self.limits.validate()?;
 
@@ -602,6 +639,13 @@ pub enum SimulationError {
 
     /// Circuit is empty when an execution requires operations.
     EmptyCircuit,
+
+    /// The circuit holds an operation with no gate form (for example a
+    /// pulse or a conditional), which this simulator does not run.
+    UnsupportedOperation {
+        /// The operation, as text.
+        operation: String,
+    },
 
     /// The circuit contains an unsupported gate.
     UnsupportedGate {
@@ -732,6 +776,10 @@ impl fmt::Display for SimulationError {
 
             Self::EmptyCircuit => formatter.write_str("cannot execute an empty circuit"),
 
+            Self::UnsupportedOperation { operation } => {
+                write!(formatter, "the simulator cannot run operation {operation}")
+            }
+
             Self::UnsupportedGate { gate } => {
                 write!(
                     formatter,
@@ -812,7 +860,8 @@ pub struct MeasurementCounts {
 
 impl MeasurementCounts {
     /// Creates an empty count collection.
-    pub fn new(num_bits: usize) -> Self {
+    #[must_use]
+    pub const fn new(num_bits: usize) -> Self {
         Self {
             num_bits,
             counts: BTreeMap::new(),
@@ -820,31 +869,37 @@ impl MeasurementCounts {
     }
 
     /// Returns the number of represented bits.
+    #[must_use]
     pub const fn num_bits(&self) -> usize {
         self.num_bits
     }
 
     /// Returns the number of distinct outcomes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.counts.len()
     }
 
     /// Returns true if no outcomes have been recorded.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.counts.is_empty()
     }
 
     /// Returns the count for an exact bit string.
+    #[must_use]
     pub fn get(&self, bit_string: &str) -> Option<u64> {
         self.counts.get(bit_string).copied()
     }
 
     /// Returns all counts in deterministic lexicographic order.
-    pub fn as_map(&self) -> &BTreeMap<String, u64> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, u64> {
         &self.counts
     }
 
     /// Returns the total number of samples.
+    #[must_use]
     pub fn total_shots(&self) -> u64 {
         self.counts.values().copied().sum()
     }
@@ -901,10 +956,10 @@ impl SimulationStatistics {
             .try_fold(0.0_f64, |accumulator, value| {
                 let next = accumulator + *value;
 
-                if !next.is_finite() {
-                    Err(SimulationError::InvalidProbabilityDistribution)
-                } else {
+                if next.is_finite() {
                     Ok(next)
+                } else {
+                    Err(SimulationError::InvalidProbabilityDistribution)
                 }
             })?;
 
@@ -970,6 +1025,7 @@ pub struct SimulationResult {
 
 impl SimulationResult {
     /// Returns the probability of a basis-state index.
+    #[must_use]
     pub fn probability(&self, index: usize) -> Option<f64> {
         self.probabilities
             .as_ref()
@@ -977,6 +1033,7 @@ impl SimulationResult {
     }
 
     /// Returns the probability of a bit string.
+    #[must_use]
     pub fn probability_of(&self, bit_string: &str) -> Option<f64> {
         let index = bit_string_to_basis_index(bit_string).ok()?;
 
@@ -986,6 +1043,7 @@ impl SimulationResult {
     /// Returns the state-vector amplitude at `index`.
     ///
     /// The tuple is `(real, imaginary)`.
+    #[must_use]
     pub fn amplitude(&self, index: usize) -> Option<(f64, f64)> {
         self.state_vector
             .as_ref()
@@ -993,6 +1051,7 @@ impl SimulationResult {
     }
 
     /// Returns the most frequently observed measurement outcome.
+    #[must_use]
     pub fn most_frequent_outcome(&self) -> Option<(&str, u64)> {
         self.counts
             .as_map()
@@ -1026,13 +1085,18 @@ impl Default for StateVectorSimulator {
 
 impl StateVectorSimulator {
     /// Creates a production-configured simulator.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             config: SimulatorConfig::production(),
         }
     }
 
     /// Creates a simulator from validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate` fails.
     pub fn with_config(config: SimulatorConfig) -> Result<Self, SimulationError> {
         config.validate()?;
 
@@ -1040,16 +1104,25 @@ impl StateVectorSimulator {
     }
 
     /// Returns the simulator configuration.
+    #[must_use]
     pub const fn config(&self) -> &SimulatorConfig {
         &self.config
     }
 
     /// Creates a deterministic simulator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when the input violates this function's preconditions.
     pub fn deterministic(seed: u64) -> Result<Self, SimulationError> {
         Self::with_config(SimulatorConfig::deterministic(seed))
     }
 
     /// Validates whether a circuit can be simulated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: circuit is empty when an execution requires operations; circuit operation count exceeds the simulator limit; or when `validate`, `amplitude_count` or `validate_gate` fails.
     pub fn validate(&self, circuit: &QuantumCircuit) -> Result<(), SimulationError> {
         self.config.validate()?;
 
@@ -1066,32 +1139,68 @@ impl StateVectorSimulator {
 
         self.config.limits.amplitude_count(circuit.num_qubits())?;
 
-        for gate in circuit.operations() {
-            self.validate_gate(gate, circuit.num_qubits())?;
+        for operation in circuit.operations() {
+            self.validate_gate(&simulation_gate(operation)?, circuit.num_qubits())?;
         }
 
         Ok(())
     }
 
     /// Executes a circuit using the configured shot count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate`, `execute_once`, `needs_per_shot_execution` or `probabilities_from_state` fails.
     pub fn run(&self, circuit: &QuantumCircuit) -> Result<SimulationResult, SimulationError> {
         self.validate(circuit)?;
 
         let seed = self.effective_seed(circuit);
 
-        let final_state = self.execute_once(circuit)?;
-
-        let probabilities = probabilities_from_state(&final_state.amplitudes, self.config.epsilon)?;
+        let final_state = self.execute_once(circuit, None)?;
 
         let mut rng = SplitMix64::new(seed);
 
         let mut counts = MeasurementCounts::new(circuit.num_qubits());
 
-        for _ in 0..self.config.shots {
-            let index = sample_distribution(&probabilities, &mut rng, self.config.epsilon)?;
+        let probabilities = if needs_per_shot_execution(circuit)? {
+            // Mid-circuit measurement or reset makes each shot's evolution
+            // depend on random outcomes, so every shot runs the circuit
+            // itself. The reported distribution is the average over shots.
+            let mut average = vec![0.0_f64; final_state.amplitudes.len()];
 
-            counts.increment(index)?;
-        }
+            for _ in 0..self.config.shots {
+                let shot_state = self.execute_once(circuit, Some(&mut rng))?;
+                let shot_probabilities =
+                    probabilities_from_state(&shot_state.amplitudes, self.config.epsilon)?;
+
+                let index =
+                    sample_distribution(&shot_probabilities, &mut rng, self.config.epsilon)?;
+                counts.increment(index)?;
+
+                for (total, probability) in average.iter_mut().zip(&shot_probabilities) {
+                    *total += probability;
+                }
+            }
+
+            let shots = f64::from(u32::try_from(self.config.shots).unwrap_or(u32::MAX));
+
+            for total in &mut average {
+                *total /= shots;
+            }
+
+            average
+        } else {
+            let probabilities =
+                probabilities_from_state(&final_state.amplitudes, self.config.epsilon)?;
+
+            for _ in 0..self.config.shots {
+                let index = sample_distribution(&probabilities, &mut rng, self.config.epsilon)?;
+
+                counts.increment(index)?;
+            }
+
+            probabilities
+        };
 
         let statistics = SimulationStatistics::from_state(
             &probabilities,
@@ -1137,13 +1246,17 @@ impl StateVectorSimulator {
     ///
     /// This is useful for internal integrations and future expectation-value
     /// or observable engines.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate` or `execute_once` fails.
     pub fn state_vector(
         &self,
         circuit: &QuantumCircuit,
     ) -> Result<Vec<(f64, f64)>, SimulationError> {
         self.validate(circuit)?;
 
-        let state = self.execute_once(circuit)?;
+        let state = self.execute_once(circuit, None)?;
 
         Ok(state
             .amplitudes
@@ -1153,23 +1266,29 @@ impl StateVectorSimulator {
     }
 
     /// Computes computational-basis probabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate` or `execute_once` fails.
     pub fn probabilities(&self, circuit: &QuantumCircuit) -> Result<Vec<f64>, SimulationError> {
         self.validate(circuit)?;
 
-        let state = self.execute_once(circuit)?;
+        let state = self.execute_once(circuit, None)?;
 
         probabilities_from_state(&state.amplitudes, self.config.epsilon)
     }
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn effective_seed(&self, circuit: &QuantumCircuit) -> u64 {
-        match self.config.seed {
-            Some(seed) => seed,
+        if let Some(seed) = self.config.seed {
+            seed
+        } else {
+            let counter = SEED_COUNTER.fetch_add(1, Ordering::Relaxed);
 
-            None => {
-                let counter = SEED_COUNTER.fetch_add(1, Ordering::Relaxed);
-
-                mix_seed(counter, circuit.num_qubits() as u64, circuit.len() as u64)
-            }
+            mix_seed(counter, circuit.num_qubits() as u64, circuit.len() as u64)
         }
     }
 
@@ -1253,21 +1372,51 @@ impl StateVectorSimulator {
         Ok(())
     }
 
-    fn execute_once(&self, circuit: &QuantumCircuit) -> Result<StateVector, SimulationError> {
+    fn execute_once(
+        &self,
+        circuit: &QuantumCircuit,
+        mut rng: Option<&mut SplitMix64>,
+    ) -> Result<StateVector, SimulationError> {
         let amplitudes = self.config.limits.amplitude_count(circuit.num_qubits())?;
 
         let mut state = StateVector::zero(circuit.num_qubits(), amplitudes)?;
 
         state.amplitudes[0] = Complex64::one();
 
-        for gate in circuit.operations() {
-            apply_gate(&mut state, gate, self.config.epsilon)?;
+        for operation in circuit.operations() {
+            apply_gate(
+                &mut state,
+                &simulation_gate(operation)?,
+                self.config.epsilon,
+                rng.as_deref_mut(),
+            )?;
         }
 
         state.normalize(self.config.epsilon)?;
 
         Ok(state)
     }
+}
+
+/// Whether a circuit needs one evolution per shot.
+///
+/// A reset always does. A measurement does when any non-measurement,
+/// non-barrier operation follows it; terminal measurements are sampled from
+/// the final state instead, which gives the same distribution far faster.
+fn needs_per_shot_execution(circuit: &QuantumCircuit) -> Result<bool, SimulationError> {
+    let mut measured = false;
+
+    for operation in circuit.operations() {
+        match simulation_gate(operation)?.kind() {
+            GateKind::Reset => return Ok(true),
+            GateKind::Measure => measured = true,
+            GateKind::Barrier => {}
+            _ if measured => return Ok(true),
+            _ => {}
+        }
+    }
+
+    Ok(false)
 }
 
 // =============================================================================
@@ -1323,7 +1472,7 @@ impl StateVector {
         Ok(())
     }
 
-    fn check_qubit(&self, qubit: usize) -> Result<(), SimulationError> {
+    const fn check_qubit(&self, qubit: usize) -> Result<(), SimulationError> {
         if qubit >= self.num_qubits {
             return Err(SimulationError::QubitOutOfRange {
                 qubit,
@@ -1363,6 +1512,10 @@ impl Complex64 {
         self.re.mul_add(self.re, self.im * self.im)
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn conj(self) -> Self {
         Self::new(self.re, -self.im)
     }
@@ -1395,6 +1548,10 @@ impl std::ops::Sub for Complex64 {
 impl std::ops::Mul for Complex64 {
     type Output = Self;
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, rhs: Self) -> Self {
         Self::new(
             self.re * rhs.re - self.im * rhs.im,
@@ -1422,7 +1579,20 @@ impl std::ops::DivAssign<f64> for Complex64 {
 // Gate application
 // =============================================================================
 
-fn apply_gate(state: &mut StateVector, gate: &Gate, epsilon: f64) -> Result<(), SimulationError> {
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+fn apply_gate(
+    state: &mut StateVector,
+    gate: &Gate,
+    epsilon: f64,
+    rng: Option<&mut SplitMix64>,
+) -> Result<(), SimulationError> {
     match gate.kind() {
         GateKind::I => {}
 
@@ -1668,11 +1838,19 @@ fn apply_gate(state: &mut StateVector, gate: &Gate, epsilon: f64) -> Result<(), 
         }
 
         GateKind::Measure => {
-            measure_in_place(state, epsilon)?;
+            let mut rng = rng;
+
+            for qubit in gate.qubits() {
+                measure_qubit(state, qubit.index(), epsilon, rng.as_deref_mut())?;
+            }
         }
 
         GateKind::Reset => {
-            reset_qubit(state, gate.qubits()[0].index(), epsilon)?;
+            let mut rng = rng;
+
+            for qubit in gate.qubits() {
+                reset_qubit(state, qubit.index(), epsilon, rng.as_deref_mut())?;
+            }
         }
 
         GateKind::Barrier => {
@@ -1689,6 +1867,10 @@ fn apply_gate(state: &mut StateVector, gate: &Gate, epsilon: f64) -> Result<(), 
 // Single-qubit operations
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn apply_single_qubit_matrix(
     state: &mut StateVector,
     qubit: usize,
@@ -2043,6 +2225,10 @@ fn apply_ecr(state: &mut StateVector, first: usize, second: usize) -> Result<(),
 // Three-qubit operations
 // =============================================================================
 
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn apply_toffoli(
     state: &mut StateVector,
     control_a: usize,
@@ -2178,87 +2364,61 @@ fn apply_two_qubit_matrix(
 // Measurement and reset
 // =============================================================================
 
-fn measure_in_place(state: &mut StateVector, epsilon: f64) -> Result<(), SimulationError> {
-    let probabilities = probabilities_from_state(&state.amplitudes, epsilon)?;
-
-    // Measurement gates in the canonical IR do not encode a measurement
-    // destination in the state-vector itself. Therefore this operation uses a
-    // deterministic representative outcome: the most probable basis state.
-    //
-    // Shot sampling is performed by `run()` from the final state and does not
-    // depend on this helper.
-    let index = probabilities
-        .iter()
-        .enumerate()
-        .max_by(|left, right| {
-            left.1
-                .partial_cmp(right.1)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then_with(|| right.0.cmp(&left.0))
-        })
-        .map(|(index, _)| index)
-        .ok_or(SimulationError::SamplingFailure)?;
-
-    collapse_to_basis_state(state, index, epsilon)
-}
-
-fn reset_qubit(state: &mut StateVector, qubit: usize, epsilon: f64) -> Result<(), SimulationError> {
+/// Measures one qubit in the computational basis and collapses it.
+///
+/// With a random source the outcome is drawn with its Born probability,
+/// which is what per-shot simulation needs. Without one (a single
+/// representative run, as used for returned state vectors) the more likely
+/// outcome is taken, with ties resolved to `0`. Only the measured qubit is
+/// collapsed; the rest of the register keeps its superposition.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+fn measure_qubit(
+    state: &mut StateVector,
+    qubit: usize,
+    epsilon: f64,
+    rng: Option<&mut SplitMix64>,
+) -> Result<bool, SimulationError> {
     state.check_qubit(qubit)?;
 
-    let probabilities = qubit_probabilities(state, qubit)?;
-
-    let probability_one = probabilities[1];
-
-    let probability_zero = probabilities[0];
+    let [probability_zero, probability_one] = qubit_probabilities(state, qubit)?;
 
     if probability_zero < epsilon && probability_one < epsilon {
         return Err(SimulationError::InvalidProbabilityDistribution);
     }
 
-    if probability_one > probability_zero {
-        project_qubit(state, qubit, true)?;
-    } else {
-        project_qubit(state, qubit, false)?;
-    }
+    let total = probability_zero + probability_one;
 
-    // Reset maps |1> -> |0> and leaves |0> unchanged.
-    let mask = bit_mask(qubit)?;
+    let one = match rng {
+        Some(rng) => rng.next_f64() * total < probability_one,
+        None => probability_one > probability_zero,
+    };
 
-    for index in 0..state.amplitudes.len() {
-        if index & mask != 0 {
-            state.amplitudes[index] = Complex64::zero();
-        }
-    }
-
+    project_qubit(state, qubit, one)?;
     state.normalize(epsilon)?;
 
-    Ok(())
+    Ok(one)
 }
 
-fn collapse_to_basis_state(
+/// Resets one qubit to `|0>`.
+///
+/// The qubit is measured first (see [`measure_qubit`]); an outcome of `1` is
+/// then flipped, so every branch of the state ends with the qubit in `|0>`.
+fn reset_qubit(
     state: &mut StateVector,
-    basis_index: usize,
+    qubit: usize,
     epsilon: f64,
+    rng: Option<&mut SplitMix64>,
 ) -> Result<(), SimulationError> {
-    if basis_index >= state.amplitudes.len() {
-        return Err(SimulationError::SamplingFailure);
-    }
+    if measure_qubit(state, qubit, epsilon, rng)? {
+        let mask = bit_mask(qubit)?;
 
-    let amplitude = state.amplitudes[basis_index];
-
-    let probability = amplitude.norm_squared();
-
-    if !probability.is_finite() || probability <= epsilon * epsilon {
-        return Err(SimulationError::SamplingFailure);
-    }
-
-    let inverse = 1.0 / probability.sqrt();
-
-    for (index, value) in state.amplitudes.iter_mut().enumerate() {
-        if index == basis_index {
-            *value = value.scale(inverse);
-        } else {
-            *value = Complex64::zero();
+        for index in 0..state.amplitudes.len() {
+            if index & mask != 0 {
+                state.amplitudes.swap(index, index & !mask);
+            }
         }
     }
 
@@ -2287,7 +2447,7 @@ fn qubit_probabilities(state: &StateVector, qubit: usize) -> Result<[f64; 2], Si
     let mut probabilities = [0.0_f64; 2];
 
     for (index, amplitude) in state.amplitudes.iter().enumerate() {
-        let bucket = if index & mask != 0 { 1 } else { 0 };
+        let bucket = usize::from(index & mask != 0);
 
         probabilities[bucket] += amplitude.norm_squared();
     }
@@ -2381,7 +2541,7 @@ fn sample_distribution(
 // Parameter handling
 // =============================================================================
 
-fn parameter_value(
+const fn parameter_value(
     gate: GateKind,
     index: usize,
     parameter: &Parameter,
@@ -2406,7 +2566,7 @@ fn parameter_value(
 fn required_parameter(gate: &Gate, index: usize) -> Result<f64, SimulationError> {
     gate.parameters()
         .get(index)
-        .ok_or(SimulationError::InvalidGate {
+        .ok_or_else(|| SimulationError::InvalidGate {
             gate: gate.kind(),
             reason: "missing required parameter",
         })
@@ -2417,6 +2577,10 @@ fn required_parameter(gate: &Gate, index: usize) -> Result<f64, SimulationError>
 // Bit/index helpers
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_pow2(qubits: usize) -> Result<usize, SimulationError> {
     if qubits >= usize::BITS as usize {
         return Err(SimulationError::ArithmeticOverflow {
@@ -2431,6 +2595,10 @@ fn checked_pow2(qubits: usize) -> Result<usize, SimulationError> {
         })
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn bit_mask(qubit: usize) -> Result<usize, SimulationError> {
     if qubit >= usize::BITS as usize {
         return Err(SimulationError::ArithmeticOverflow {
@@ -2511,7 +2679,7 @@ fn bit_string_to_basis_index(bit_string: &str) -> Result<usize, SimulationError>
 // Deterministic pseudo-random generator
 // =============================================================================
 
-/// Small deterministic SplitMix64 generator.
+/// Small deterministic `SplitMix64` generator.
 ///
 /// This is intentionally private. The simulator exposes only the seed as part
 /// of its reproducibility contract and does not expose the PRNG as public API.
@@ -2521,33 +2689,41 @@ struct SplitMix64 {
 }
 
 impl SplitMix64 {
-    fn new(seed: u64) -> Self {
+    const fn new(seed: u64) -> Self {
         Self { state: seed }
     }
 
-    fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E3779B97F4A7C15);
+    const fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut value = self.state;
 
-        value = (value ^ (value >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value = (value ^ (value >> 27)).wrapping_mul(0x94D049BB133111EB);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn next_f64(&mut self) -> f64 {
         let value = self.next_u64();
 
         let mantissa = value >> 11;
 
-        (mantissa as f64) * (1.0 / 9007199254740992.0)
+        (mantissa as f64) * (1.0 / 9_007_199_254_740_992.0)
     }
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn mix_seed(a: u64, b: u64, c: u64) -> u64 {
-    let mut value = a ^ 0x9E3779B97F4A7C15;
+    let mut value = a ^ 0x9E37_79B9_7F4A_7C15;
 
     value = value.wrapping_add(b.rotate_left(17));
 
@@ -2588,12 +2764,31 @@ mod tests {
         )
         .expect("test gate must be valid");
 
-        QuantumCircuit::from_operations(
+        circuit_from_gates(
             num_qubits,
-            if kind == GateKind::Measure { 1 } else { 0 },
+            usize::from(kind == GateKind::Measure),
             vec![gate],
         )
         .expect("test circuit must be valid")
+    }
+
+    /// A circuit over the given namespace with the gates appended in order.
+    fn circuit_from_gates(
+        num_qubits: usize,
+        num_classical_bits: usize,
+        gates: Vec<Gate>,
+    ) -> Result<QuantumCircuit, crate::quantum::ir::CircuitError> {
+        let mut circuit = QuantumCircuit::new(
+            crate::quantum::ir::CircuitId::new(1),
+            num_qubits,
+            num_classical_bits,
+        )?;
+
+        for gate in gates {
+            circuit.append_gate(gate)?;
+        }
+
+        Ok(circuit)
     }
 
     fn qubit(index: usize) -> QubitId {
@@ -2672,7 +2867,7 @@ mod tests {
 
         let cx = Gate::new(GateKind::CX, vec![qubit(0), qubit(1)], vec![], None, None).unwrap();
 
-        let circuit = QuantumCircuit::from_operations(2, 0, vec![h, cx]).unwrap();
+        let circuit = circuit_from_gates(2, 0, vec![h, cx]).unwrap();
 
         let simulator = StateVectorSimulator::deterministic(123).unwrap();
 
@@ -2701,7 +2896,7 @@ mod tests {
 
         let swap = Gate::new(GateKind::SWAP, vec![qubit(0), qubit(1)], vec![], None, None).unwrap();
 
-        let circuit = QuantumCircuit::from_operations(2, 0, vec![x, swap]).unwrap();
+        let circuit = circuit_from_gates(2, 0, vec![x, swap]).unwrap();
 
         let simulator = StateVectorSimulator::deterministic(1).unwrap();
 
@@ -2716,7 +2911,7 @@ mod tests {
 
         let reset = Gate::new(GateKind::Reset, vec![qubit(0)], vec![], None, None).unwrap();
 
-        let circuit = QuantumCircuit::from_operations(1, 0, vec![x, reset]).unwrap();
+        let circuit = circuit_from_gates(1, 0, vec![x, reset]).unwrap();
 
         let simulator = StateVectorSimulator::deterministic(5).unwrap();
 
@@ -2725,13 +2920,121 @@ mod tests {
         assert_eq!(result.counts.get("0"), Some(1024));
     }
 
+    /// A one-qubit gate; a measurement writes classical bit 0.
+    fn one_qubit_gate(kind: GateKind, index: usize) -> Gate {
+        if kind == GateKind::Measure {
+            return Gate::measure_to(qubit(index), 0).unwrap();
+        }
+
+        Gate::new(kind, vec![qubit(index)], vec![], None, None).unwrap()
+    }
+
+    #[test]
+    fn reset_of_superposition_always_ends_in_zero() {
+        let circuit = circuit_from_gates(
+            1,
+            0,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::Reset, 0),
+            ],
+        )
+        .unwrap();
+
+        let result = StateVectorSimulator::deterministic(11)
+            .unwrap()
+            .run(&circuit)
+            .unwrap();
+
+        assert_eq!(result.counts.get("0"), Some(1024));
+    }
+
+    #[test]
+    fn mid_circuit_measurement_collapses_only_its_qubit() {
+        // H on both, measure qubit 0, then H on qubit 1 again. Qubit 1 was
+        // never measured, so the second H returns it to |0> exactly.
+        let circuit = circuit_from_gates(
+            2,
+            1,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::H, 1),
+                one_qubit_gate(GateKind::Measure, 0),
+                one_qubit_gate(GateKind::H, 1),
+            ],
+        )
+        .unwrap();
+
+        let result = StateVectorSimulator::deterministic(3)
+            .unwrap()
+            .run(&circuit)
+            .unwrap();
+
+        // Bit strings put qubit 1 first.
+        assert_eq!(result.counts.get("10"), None);
+        assert_eq!(result.counts.get("11"), None);
+
+        let zero = result.counts.get("00").unwrap_or(0);
+        let one = result.counts.get("01").unwrap_or(0);
+
+        assert_eq!(zero + one, 1024);
+        assert!(zero > 400 && one > 400, "uneven split {zero}/{one}");
+    }
+
+    #[test]
+    fn per_shot_execution_is_seeded() {
+        let circuit = circuit_from_gates(
+            2,
+            1,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::Measure, 0),
+                one_qubit_gate(GateKind::X, 1),
+            ],
+        )
+        .unwrap();
+
+        let first = StateVectorSimulator::deterministic(42)
+            .unwrap()
+            .run(&circuit)
+            .unwrap();
+        let second = StateVectorSimulator::deterministic(42)
+            .unwrap()
+            .run(&circuit)
+            .unwrap();
+
+        assert_eq!(first.counts, second.counts);
+
+        let ten = first.counts.get("10").unwrap_or(0);
+        let eleven = first.counts.get("11").unwrap_or(0);
+
+        assert_eq!(ten + eleven, 1024);
+        assert!(ten > 400 && eleven > 400, "uneven split {ten}/{eleven}");
+    }
+
+    #[test]
+    fn terminal_measurement_keeps_single_evolution() {
+        let circuit = circuit_from_gates(
+            1,
+            1,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::Measure, 0),
+                one_qubit_gate(GateKind::Barrier, 0),
+            ],
+        )
+        .unwrap();
+
+        assert!(!needs_per_shot_execution(&circuit).unwrap());
+    }
+
     #[test]
     fn barrier_has_no_state_vector_effect() {
         let x = Gate::new(GateKind::X, vec![qubit(0)], vec![], None, None).unwrap();
 
         let barrier = Gate::new(GateKind::Barrier, vec![qubit(0)], vec![], None, None).unwrap();
 
-        let circuit = QuantumCircuit::from_operations(1, 0, vec![x, barrier]).unwrap();
+        let circuit = circuit_from_gates(1, 0, vec![x, barrier]).unwrap();
 
         let simulator = StateVectorSimulator::deterministic(10).unwrap();
 
@@ -2752,7 +3055,7 @@ mod tests {
 
         let simulator = StateVectorSimulator::with_config(config).unwrap();
 
-        let circuit = QuantumCircuit::new(3, 0).unwrap();
+        let circuit = circuit_from_gates(3, 0, vec![]).unwrap();
 
         let result = simulator.run(&circuit);
 

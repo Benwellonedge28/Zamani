@@ -219,6 +219,7 @@ pub enum ValidationSeverity {
 
 impl ValidationSeverity {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -229,6 +230,7 @@ impl ValidationSeverity {
     }
 
     /// Returns whether this severity prevents execution.
+    #[must_use]
     pub const fn blocks_execution(self) -> bool {
         matches!(self, Self::Error | Self::Fatal)
     }
@@ -305,6 +307,7 @@ pub enum ValidationCode {
 
 impl ValidationCode {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::BackendIdEmpty => "backend.id.empty",
@@ -425,42 +428,49 @@ impl ValidationDiagnostic {
     }
 
     /// Associates a field name.
+    #[must_use]
     pub fn with_field(mut self, field: impl Into<String>) -> Self {
         self.field = Some(field.into());
         self
     }
 
     /// Associates an observed value.
-    pub fn with_value(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_value(mut self, value: usize) -> Self {
         self.value = Some(value);
         self
     }
 
     /// Associates an expected value.
-    pub fn with_expected(mut self, expected: usize) -> Self {
+    #[must_use]
+    pub const fn with_expected(mut self, expected: usize) -> Self {
         self.expected = Some(expected);
         self
     }
 
     /// Associates a backend.
+    #[must_use]
     pub fn with_backend(mut self, backend_id: impl Into<String>) -> Self {
         self.backend_id = Some(backend_id.into());
         self
     }
 
     /// Associates a qubit/resource.
-    pub fn with_qubit(mut self, qubit: usize) -> Self {
+    #[must_use]
+    pub const fn with_qubit(mut self, qubit: usize) -> Self {
         self.qubit = Some(qubit);
         self
     }
 
     /// Associates a target resource.
-    pub fn with_target(mut self, target: usize) -> Self {
+    #[must_use]
+    pub const fn with_target(mut self, target: usize) -> Self {
         self.target = Some(target);
         self
     }
 
     /// Returns whether the diagnostic blocks execution.
+    #[must_use]
     pub const fn blocks_execution(&self) -> bool {
         self.severity.blocks_execution()
     }
@@ -503,7 +513,8 @@ pub struct ValidationReport {
 
 impl ValidationReport {
     /// Creates an empty report.
-    pub fn new(backend_id: Option<String>) -> Self {
+    #[must_use]
+    pub const fn new(backend_id: Option<String>) -> Self {
         Self {
             schema_version: VALIDATION_SCHEMA_VERSION,
             schema_id: VALIDATION_SCHEMA_ID,
@@ -518,11 +529,13 @@ impl ValidationReport {
     }
 
     /// Returns whether there are no diagnostics at all.
-    pub fn is_clean(&self) -> bool {
+    #[must_use]
+    pub const fn is_clean(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
     /// Returns whether the workload is executable.
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         !self.has_blocking_errors()
     }
@@ -535,6 +548,7 @@ impl ValidationReport {
     }
 
     /// Returns whether at least one warning exists.
+    #[must_use]
     pub fn has_warnings(&self) -> bool {
         self.diagnostics
             .iter()
@@ -542,6 +556,7 @@ impl ValidationReport {
     }
 
     /// Returns the number of diagnostics at the requested severity.
+    #[must_use]
     pub fn count_severity(&self, severity: ValidationSeverity) -> usize {
         self.diagnostics
             .iter()
@@ -564,6 +579,7 @@ impl ValidationReport {
     }
 
     /// Returns a stable list of diagnostic codes.
+    #[must_use]
     pub fn codes(&self) -> Vec<ValidationCode> {
         self.diagnostics.iter().map(|item| item.code).collect()
     }
@@ -583,6 +599,14 @@ impl ValidationReport {
 
     /// Returns `Ok(())` when valid, otherwise returns the first compatible
     /// backend error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn into_result(self) -> Result<(), BackendError> {
         match self.first_backend_error() {
             Some(error) => Err(error),
@@ -602,7 +626,7 @@ impl fmt::Display for ValidationReport {
                 formatter.write_str("\n")?;
             }
 
-            write!(formatter, "{}", diagnostic)?;
+            write!(formatter, "{diagnostic}")?;
         }
 
         Ok(())
@@ -617,6 +641,10 @@ impl fmt::Display for ValidationReport {
 ///
 /// The default policy is intentionally conservative.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ValidationPolicy {
     /// Report unused backend capacity as informational diagnostics.
     pub report_unused_capacity: bool,
@@ -645,6 +673,7 @@ impl Default for ValidationPolicy {
 
 impl ValidationPolicy {
     /// Strict production policy.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             report_unused_capacity: false,
@@ -658,6 +687,7 @@ impl ValidationPolicy {
     ///
     /// This policy still blocks unsafe execution but provides additional
     /// information useful to compilers and IDEs.
+    #[must_use]
     pub const fn analysis() -> Self {
         Self {
             report_unused_capacity: true,
@@ -668,6 +698,7 @@ impl ValidationPolicy {
     }
 
     /// Returns the default production policy.
+    #[must_use]
     pub const fn production() -> Self {
         Self::strict()
     }
@@ -683,6 +714,10 @@ impl ValidationPolicy {
 ///
 /// It returns the existing `BackendError` vocabulary so current callers can
 /// migrate without changing their error handling immediately.
+///
+/// # Errors
+///
+/// Returns a [`BackendError`] when validation finds a violated invariant.
 pub fn validate(
     backend: &QuantumBackend,
     requirements: &CircuitRequirements,
@@ -691,6 +726,7 @@ pub fn validate(
 }
 
 /// Validates a workload and returns the complete diagnostic report.
+#[must_use]
 pub fn validate_with_report(
     backend: &QuantumBackend,
     requirements: &CircuitRequirements,
@@ -699,6 +735,7 @@ pub fn validate_with_report(
 }
 
 /// Validates using an explicit policy.
+#[must_use]
 pub fn validate_with_policy(
     backend: &QuantumBackend,
     requirements: &CircuitRequirements,
@@ -710,7 +747,7 @@ pub fn validate_with_policy(
     validate_backend_metadata(&backend.metadata, &mut report);
 
     validate_backend_status(
-        &backend.metadata.status,
+        backend.metadata.status,
         &backend.metadata.id,
         policy,
         &mut report,
@@ -739,6 +776,7 @@ pub fn validate_with_policy(
 ///
 /// This function is useful for backend discovery/registration before a
 /// topology or workload exists.
+#[must_use]
 pub fn validate_metadata(metadata: &BackendMetadata) -> ValidationReport {
     let mut report = ValidationReport::new(Some(metadata.id.clone()));
 
@@ -752,6 +790,7 @@ pub fn validate_metadata(metadata: &BackendMetadata) -> ValidationReport {
 /// This is deliberately separate from workload validation so provider
 /// discovery can reject malformed topology snapshots before they are exposed
 /// to compilers or schedulers.
+#[must_use]
 pub fn validate_topology(topology: &HardwareTopology) -> ValidationReport {
     let mut report = ValidationReport::new(None);
 
@@ -763,6 +802,7 @@ pub fn validate_topology(topology: &HardwareTopology) -> ValidationReport {
 /// Validates a workload independently of a backend.
 ///
 /// This catches malformed requirements before backend selection.
+#[must_use]
 pub fn validate_workload(requirements: &CircuitRequirements) -> ValidationReport {
     let mut report = ValidationReport::new(None);
 
@@ -830,7 +870,7 @@ fn validate_backend_metadata(metadata: &BackendMetadata, report: &mut Validation
 }
 
 fn validate_backend_status(
-    status: &BackendStatus,
+    status: BackendStatus,
     backend_id: &str,
     policy: ValidationPolicy,
     report: &mut ValidationReport,
@@ -844,10 +884,7 @@ fn validate_backend_status(
             ValidationDiagnostic::new(
                 ValidationCode::BackendUnavailable,
                 ValidationSeverity::Error,
-                format!(
-                    "backend '{}' is not available for execution ({:?})",
-                    backend_id, status
-                ),
+                format!("backend '{backend_id}' is not available for execution ({status:?})"),
             )
             .with_field("metadata.status")
             .with_backend(backend_id.to_owned()),
@@ -899,6 +936,10 @@ fn validate_backend_topology(
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn validate_topology_invariants(topology: &HardwareTopology, report: &mut ValidationReport) {
     if topology.qubit_count() == 0 {
         report.push(
@@ -918,7 +959,7 @@ fn validate_topology_invariants(topology: &HardwareTopology, report: &mut Valida
             ValidationDiagnostic::new(
                 ValidationCode::BackendTopologyInvalid,
                 ValidationSeverity::Fatal,
-                format!("hardware topology invariant violation: {}", error),
+                format!("hardware topology invariant violation: {error}"),
             )
             .with_field("topology"),
         );
@@ -933,10 +974,7 @@ fn validate_topology_invariants(topology: &HardwareTopology, report: &mut Valida
                 ValidationDiagnostic::new(
                     ValidationCode::BackendTopologyInvalid,
                     ValidationSeverity::Fatal,
-                    format!(
-                        "cannot inspect outgoing topology for resource {}: {}",
-                        resource, error
-                    ),
+                    format!("cannot inspect outgoing topology for resource {resource}: {error}"),
                 )
                 .with_qubit(resource),
             );
@@ -947,10 +985,7 @@ fn validate_topology_invariants(topology: &HardwareTopology, report: &mut Valida
                 ValidationDiagnostic::new(
                     ValidationCode::BackendTopologyInvalid,
                     ValidationSeverity::Fatal,
-                    format!(
-                        "cannot inspect physical topology for resource {}: {}",
-                        resource, error
-                    ),
+                    format!("cannot inspect physical topology for resource {resource}: {error}"),
                 )
                 .with_qubit(resource),
             );
@@ -1268,6 +1303,10 @@ fn validate_capabilities(
 // Gate validation
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn validate_gate_set(
     capabilities: &BackendCapabilities,
     requirements: &CircuitRequirements,
@@ -1298,9 +1337,8 @@ fn validate_gate_set(
                     ValidationCode::DuplicateGateDeclaration,
                     ValidationSeverity::Info,
                     format!(
-                        "gate '{}' appears more than once in the declared \
-                         gate-kind list",
-                        normalized
+                        "gate '{normalized}' appears more than once in the declared \
+                         gate-kind list"
                     ),
                 )
                 .with_field("gates"),
@@ -1313,7 +1351,7 @@ fn validate_gate_set(
                     ValidationDiagnostic::new(
                         ValidationCode::NativeGate,
                         ValidationSeverity::Info,
-                        format!("gate '{}' is natively supported by the backend", normalized),
+                        format!("gate '{normalized}' is natively supported by the backend"),
                     )
                     .with_field("gates"),
                 );
@@ -1330,9 +1368,8 @@ fn validate_gate_set(
                             ValidationCode::NativeGate,
                             ValidationSeverity::Info,
                             format!(
-                                "rotation gate '{}' is accepted through \
-                                 arbitrary single-qubit rotation support",
-                                normalized
+                                "rotation gate '{normalized}' is accepted through \
+                                 arbitrary single-qubit rotation support"
                             ),
                         )
                         .with_field("gates"),
@@ -1347,9 +1384,8 @@ fn validate_gate_set(
                     ValidationCode::ArbitraryRotationUnsupported,
                     ValidationSeverity::Error,
                     format!(
-                        "gate '{}' requires arbitrary single-qubit rotation \
-                         support, which the backend does not advertise",
-                        normalized
+                        "gate '{normalized}' requires arbitrary single-qubit rotation \
+                         support, which the backend does not advertise"
                     ),
                 )
                 .with_field("gates"),
@@ -1366,9 +1402,8 @@ fn validate_gate_set(
                             ValidationCode::NativeGate,
                             ValidationSeverity::Info,
                             format!(
-                                "parameterized gate '{}' is accepted by \
-                                 backend parameterized-gate support",
-                                normalized
+                                "parameterized gate '{normalized}' is accepted by \
+                                 backend parameterized-gate support"
                             ),
                         )
                         .with_field("gates"),
@@ -1383,9 +1418,8 @@ fn validate_gate_set(
                     ValidationCode::ParameterizedGateUnsupported,
                     ValidationSeverity::Error,
                     format!(
-                        "parameterized gate '{}' is not supported by the \
-                         backend",
-                        normalized
+                        "parameterized gate '{normalized}' is not supported by the \
+                         backend"
                     ),
                 )
                 .with_field("gates"),
@@ -1398,7 +1432,7 @@ fn validate_gate_set(
             ValidationDiagnostic::new(
                 ValidationCode::GateUnsupported,
                 ValidationSeverity::Error,
-                format!("backend does not support gate '{}'", normalized),
+                format!("backend does not support gate '{normalized}'"),
             )
             .with_field("gates"),
         );
@@ -1465,9 +1499,8 @@ fn validate_qubit_references(
                     ValidationCode::SelfConnection,
                     ValidationSeverity::Error,
                     format!(
-                        "two-qubit operation cannot connect qubit {} to \
-                         itself",
-                        source
+                        "two-qubit operation cannot connect qubit {source} to \
+                         itself"
                     ),
                 )
                 .with_field("two_qubit_edges")
@@ -1503,10 +1536,7 @@ fn validate_connections(
                     ValidationDiagnostic::new(
                         ValidationCode::InvalidConnection,
                         ValidationSeverity::Error,
-                        format!(
-                            "cannot validate connection {} -> {}: {}",
-                            source, target, error
-                        ),
+                        format!("cannot validate connection {source} -> {target}: {error}"),
                     )
                     .with_field("two_qubit_edges")
                     .with_qubit(source)
@@ -1529,8 +1559,7 @@ fn validate_connections(
                         ValidationCode::InvalidConnection,
                         ValidationSeverity::Error,
                         format!(
-                            "cannot inspect physical connection {} <-> {}: {}",
-                            source, target, error
+                            "cannot inspect physical connection {source} <-> {target}: {error}"
                         ),
                     )
                     .with_field("two_qubit_edges")
@@ -1549,10 +1578,9 @@ fn validate_connections(
                         ValidationCode::DirectionalRoutingRequired,
                         ValidationSeverity::Warning,
                         format!(
-                            "physical coupling exists between {} and {}, \
-                             but the requested native direction {} -> {} is \
-                             not directly supported",
-                            source, target, source, target
+                            "physical coupling exists between {source} and {target}, \
+                             but the requested native direction {source} -> {target} is \
+                             not directly supported"
                         ),
                     )
                     .with_field("two_qubit_edges")
@@ -1574,9 +1602,8 @@ fn validate_connections(
                     ValidationCode::RoutingRequired,
                     ValidationSeverity::Warning,
                     format!(
-                        "qubits {} and {} are not directly coupled; \
-                         routing is required before execution",
-                        source, target
+                        "qubits {source} and {target} are not directly coupled; \
+                         routing is required before execution"
                     ),
                 )
                 .with_field("two_qubit_edges")
@@ -1590,8 +1617,7 @@ fn validate_connections(
                     ValidationSeverity::Error,
                     format!(
                         "no physical connection path exists between qubits \
-                         {} and {}",
-                        source, target
+                         {source} and {target}"
                     ),
                 )
                 .with_field("two_qubit_edges")
@@ -1663,12 +1689,14 @@ fn validate_semantic_consistency(
 ///
 /// Unicode case folding is deliberately not performed because quantum gate
 /// identifiers are protocol identifiers, not natural-language strings.
+#[must_use]
 pub fn normalize_gate_name(gate: &str) -> String {
     gate.trim().to_ascii_uppercase()
 }
 
 /// Returns whether the gate is one of the currently recognized arbitrary
 /// single-qubit rotation families.
+#[must_use]
 pub fn is_single_qubit_rotation(gate: &str) -> bool {
     matches!(gate, "RX" | "RY" | "RZ" | "U" | "U1" | "U2" | "U3")
 }
@@ -1678,6 +1706,7 @@ pub fn is_single_qubit_rotation(gate: &str) -> bool {
 ///
 /// The distinction is intentionally conservative. A provider adapter may
 /// support additional parameterized gates through its native gate set.
+#[must_use]
 pub fn is_parameterized_gate(gate: &str) -> bool {
     matches!(gate, "RX" | "RY" | "RZ" | "U" | "U1" | "U2" | "U3")
 }
@@ -1705,7 +1734,9 @@ fn diagnostic_to_backend_error(diagnostic: &ValidationDiagnostic) -> Option<Back
         | ValidationCode::BackendProviderEmpty
         | ValidationCode::BackendVersionEmpty => Some(BackendError::InvalidBackendId),
 
-        ValidationCode::BackendTopologyEmpty => Some(BackendError::EmptyTopology),
+        ValidationCode::BackendTopologyEmpty => Some(BackendError::InvalidTopology(
+            "topology is empty".to_owned(),
+        )),
 
         ValidationCode::BackendTopologyInvalid => {
             Some(BackendError::InvalidTopology(diagnostic.message.clone()))
@@ -1838,6 +1869,7 @@ mod tests {
             requires_mid_circuit_measurement: false,
             requires_classical_control: false,
             requires_dynamic_circuits: false,
+            ..CircuitRequirements::default()
         }
     }
 

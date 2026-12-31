@@ -212,12 +212,13 @@ pub const DEFAULT_MAX_ROUTES: usize = 100_000;
 // =============================================================================
 
 /// Direction semantics used while searching a physical route.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RoutingDirection {
     /// Respect native hardware coupling direction.
     ///
     /// A directed coupling `A -> B` can be traversed from A to B but not
     /// from B to A.
+    #[default]
     Native,
 
     /// Treat physical couplings as undirected physical adjacency.
@@ -231,14 +232,9 @@ pub enum RoutingDirection {
     Physical,
 }
 
-impl Default for RoutingDirection {
-    fn default() -> Self {
-        Self::Native
-    }
-}
-
 impl RoutingDirection {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Native => "native",
@@ -247,6 +243,7 @@ impl RoutingDirection {
     }
 
     /// Returns whether native directionality is enforced.
+    #[must_use]
     pub const fn respects_native_direction(self) -> bool {
         matches!(self, Self::Native)
     }
@@ -263,11 +260,12 @@ impl fmt::Display for RoutingDirection {
 // =============================================================================
 
 /// Primary objective used by a routing search.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RoutingObjective {
     /// Minimize the number of physical edges.
     ///
     /// This is the default deterministic shortest-path objective.
+    #[default]
     HopCount,
 
     /// Minimize a provider/calibration supplied integer cost.
@@ -277,14 +275,9 @@ pub enum RoutingObjective {
     WeightedThenHops,
 }
 
-impl Default for RoutingObjective {
-    fn default() -> Self {
-        Self::HopCount
-    }
-}
-
 impl RoutingObjective {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HopCount => "hop_count",
@@ -335,6 +328,7 @@ pub struct RoutingCost {
 
 impl RoutingCost {
     /// Creates a zero cost.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             primary: 0,
@@ -345,6 +339,7 @@ impl RoutingCost {
     }
 
     /// Creates a one-hop structural cost.
+    #[must_use]
     pub const fn one_hop() -> Self {
         Self {
             primary: 1,
@@ -355,6 +350,7 @@ impl RoutingCost {
     }
 
     /// Creates a weighted edge cost.
+    #[must_use]
     pub const fn weighted(primary: u64) -> Self {
         Self {
             primary,
@@ -367,25 +363,22 @@ impl RoutingCost {
     /// Adds another edge cost using checked arithmetic.
     ///
     /// Returns `None` on overflow.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
-        let primary = match self.primary.checked_add(rhs.primary) {
-            Some(value) => value,
-            None => return None,
+        let Some(primary) = self.primary.checked_add(rhs.primary) else {
+            return None;
         };
 
-        let secondary = match self.secondary.checked_add(rhs.secondary) {
-            Some(value) => value,
-            None => return None,
+        let Some(secondary) = self.secondary.checked_add(rhs.secondary) else {
+            return None;
         };
 
-        let tertiary = match self.tertiary.checked_add(rhs.tertiary) {
-            Some(value) => value,
-            None => return None,
+        let Some(tertiary) = self.tertiary.checked_add(rhs.tertiary) else {
+            return None;
         };
 
-        let hops = match self.hops.checked_add(rhs.hops) {
-            Some(value) => value,
-            None => return None,
+        let Some(hops) = self.hops.checked_add(rhs.hops) else {
+            return None;
         };
 
         Some(Self {
@@ -397,6 +390,7 @@ impl RoutingCost {
     }
 
     /// Returns a cost suitable for the hop-count objective.
+    #[must_use]
     pub const fn hop_count(self) -> u64 {
         self.hops
     }
@@ -552,6 +546,7 @@ impl Default for RoutingPolicy {
 
 impl RoutingPolicy {
     /// Creates the default production policy.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             direction: RoutingDirection::Native,
@@ -562,11 +557,13 @@ impl RoutingPolicy {
     }
 
     /// Creates a native shortest-path policy.
+    #[must_use]
     pub const fn native_shortest_path() -> Self {
         Self::new()
     }
 
     /// Creates a physical-connectivity shortest-path policy.
+    #[must_use]
     pub const fn physical_shortest_path() -> Self {
         Self {
             direction: RoutingDirection::Physical,
@@ -575,6 +572,7 @@ impl RoutingPolicy {
     }
 
     /// Uses weighted routing while preserving native directionality.
+    #[must_use]
     pub const fn native_weighted() -> Self {
         Self {
             direction: RoutingDirection::Native,
@@ -584,6 +582,10 @@ impl RoutingPolicy {
     }
 
     /// Validates policy configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] in these cases: policy configuration is invalid.
     pub fn validate(&self) -> Result<(), RoutingError> {
         if self.max_route_edges == 0 {
             return Err(RoutingError::InvalidPolicy {
@@ -614,6 +616,7 @@ pub struct RoutingRequest {
 
 impl RoutingRequest {
     /// Creates a request using the default native shortest-path policy.
+    #[must_use]
     pub const fn new(source: ResourceId, target: ResourceId) -> Self {
         Self {
             source,
@@ -623,6 +626,7 @@ impl RoutingRequest {
     }
 
     /// Creates a request with an explicit policy.
+    #[must_use]
     pub const fn with_policy(
         source: ResourceId,
         target: ResourceId,
@@ -658,14 +662,16 @@ pub struct RouteEdge {
 
 impl RouteEdge {
     /// Creates a route edge from a coupling and traversal direction.
+    #[must_use]
     pub const fn from_coupling(
         coupling: Coupling,
         source: ResourceId,
         target: ResourceId,
     ) -> Option<Self> {
-        if !coupling.permits_native_direction(source, target)
-            && coupling.connectivity == Connectivity::Directed
-        {
+        // Physical routing may cross a directed coupling against its native
+        // direction; the edge records that through `native_direction`, so the
+        // only requirement here is that the coupling joins the two resources.
+        if source == target || !coupling.contains(source) || !coupling.contains(target) {
             return None;
         }
 
@@ -680,6 +686,7 @@ impl RouteEdge {
     }
 
     /// Returns the unordered physical pair.
+    #[must_use]
     pub const fn physical_pair(self) -> (ResourceId, ResourceId) {
         if self.source <= self.target {
             (self.source, self.target)
@@ -794,31 +801,41 @@ impl RoutePlan {
     }
 
     /// Returns all physical resources in traversal order.
+    #[must_use]
     pub fn resources(&self) -> &[ResourceId] {
         &self.resources
     }
 
     /// Returns all physical edges in traversal order.
+    #[must_use]
     pub fn edges(&self) -> &[RouteEdge] {
         &self.edges
     }
 
     /// Returns the number of physical hops.
-    pub fn hop_count(&self) -> usize {
+    #[must_use]
+    pub const fn hop_count(&self) -> usize {
         self.edges.len()
     }
 
     /// Returns whether this is a source-to-source route.
-    pub fn is_trivial(&self) -> bool {
+    #[must_use]
+    pub const fn is_trivial(&self) -> bool {
         self.source == self.target
     }
 
     /// Returns whether this route contains at least one physical traversal.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_nontrivial(&self) -> bool {
         !self.is_trivial()
     }
 
     /// Returns whether the route visits a physical resource.
+    #[must_use]
     pub fn contains_resource(&self, resource: ResourceId) -> bool {
         self.resources.contains(&resource)
     }
@@ -833,12 +850,17 @@ impl RoutePlan {
     ///
     /// This is deliberately a local deterministic fingerprint, not a
     /// cryptographic identity or security primitive.
+    #[must_use]
     pub fn fingerprint(&self) -> String {
-        let mut hash: u64 = 0xcbf29ce484222325;
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
 
-        fn mix(hash: &mut u64, value: u64) {
+        #[allow(
+            clippy::items_after_statements,
+            reason = "the helper is local to this step and reads best next to it"
+        )]
+        const fn mix(hash: &mut u64, value: u64) {
             *hash ^= value;
-            *hash = hash.wrapping_mul(0x100000001b3);
+            *hash = hash.wrapping_mul(0x0100_0000_01b3);
         }
 
         mix(&mut hash, self.source as u64);
@@ -929,9 +951,8 @@ impl fmt::Display for RoutingError {
             } => {
                 write!(
                     formatter,
-                    "hardware routing: source resource {} is outside \
-                     topology containing {} resources",
-                    source, resource_count
+                    "hardware routing: source resource {source} is outside \
+                     topology containing {resource_count} resources"
                 )
             }
 
@@ -941,9 +962,8 @@ impl fmt::Display for RoutingError {
             } => {
                 write!(
                     formatter,
-                    "hardware routing: target resource {} is outside \
-                     topology containing {} resources",
-                    target, resource_count
+                    "hardware routing: target resource {target} is outside \
+                     topology containing {resource_count} resources"
                 )
             }
 
@@ -951,8 +971,7 @@ impl fmt::Display for RoutingError {
                 write!(
                     formatter,
                     "hardware routing: source and target are both \
-                     resource {}, but trivial routes are disabled",
-                    resource
+                     resource {resource}, but trivial routes are disabled"
                 )
             }
 
@@ -964,8 +983,7 @@ impl fmt::Display for RoutingError {
                 write!(
                     formatter,
                     "hardware routing: no {direction} route exists from \
-                     resource {} to {}",
-                    source, target
+                     resource {source} to {target}"
                 )
             }
 
@@ -977,9 +995,8 @@ impl fmt::Display for RoutingError {
             } => {
                 write!(
                     formatter,
-                    "hardware routing: route from {} to {} requires {} \
-                     hops, exceeding configured maximum {}",
-                    source, target, hops, maximum
+                    "hardware routing: route from {source} to {target} requires {hops} \
+                     hops, exceeding configured maximum {maximum}"
                 )
             }
 
@@ -987,17 +1004,15 @@ impl fmt::Display for RoutingError {
                 write!(
                     formatter,
                     "hardware routing: accumulated cost overflowed while \
-                     traversing {} -> {}",
-                    source, target
+                     traversing {source} -> {target}"
                 )
             }
 
             Self::EdgeRejected { source, target } => {
                 write!(
                     formatter,
-                    "hardware routing: edge {} -> {} was rejected by \
-                     the active edge-cost/constraint model",
-                    source, target
+                    "hardware routing: edge {source} -> {target} was rejected by \
+                     the active edge-cost/constraint model"
                 )
             }
 
@@ -1015,8 +1030,7 @@ impl fmt::Display for RoutingError {
             Self::TooManyRoutes { requested, maximum } => {
                 write!(
                     formatter,
-                    "hardware routing: requested {} routes, maximum is {}",
-                    requested, maximum
+                    "hardware routing: requested {requested} routes, maximum is {maximum}"
                 )
             }
         }
@@ -1049,7 +1063,8 @@ pub struct RoutingRequirements {
 
 impl RoutingRequirements {
     /// Creates an empty requirement set.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             interactions: Vec::new(),
             require_all: true,
@@ -1063,17 +1078,20 @@ impl RoutingRequirements {
     }
 
     /// Returns all required interactions.
+    #[must_use]
     pub fn interactions(&self) -> &[(ResourceId, ResourceId)] {
         &self.interactions
     }
 
     /// Returns the number of interactions.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.interactions.len()
     }
 
     /// Returns whether no interactions were requested.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.interactions.is_empty()
     }
 
@@ -1118,17 +1136,20 @@ pub struct RoutingReport {
 
 impl RoutingReport {
     /// Returns true if every requested interaction was successfully routed.
-    pub fn is_complete(&self) -> bool {
+    #[must_use]
+    pub const fn is_complete(&self) -> bool {
         self.unroutable.is_empty()
     }
 
     /// Returns the number of successful routes.
-    pub fn route_count(&self) -> usize {
+    #[must_use]
+    pub const fn route_count(&self) -> usize {
         self.routes.len()
     }
 
     /// Returns the number of failed interactions.
-    pub fn unroutable_count(&self) -> usize {
+    #[must_use]
+    pub const fn unroutable_count(&self) -> usize {
         self.unroutable.len()
     }
 }
@@ -1151,11 +1172,16 @@ pub struct HardwareRouter;
 
 impl HardwareRouter {
     /// Creates a hardware router.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Routes a pair using the default hop-count cost model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn route(
         &self,
         topology: &HardwareTopology,
@@ -1168,6 +1194,10 @@ impl HardwareRouter {
     ///
     /// This is the primary extensibility point for future calibration-aware
     /// and instruction-aware routing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] in these cases: source resource does not exist; target resource does not exist; source equals target while trivial routes are disabled; no route exists under the selected constraints; the route exceeds the configured maximum length; or when `validate`, `validate_topology` or `dijkstra` fails.
     pub fn route_with_models<C, X>(
         &self,
         topology: &HardwareTopology,
@@ -1214,7 +1244,28 @@ impl HardwareRouter {
             );
         }
 
-        let route = self.dijkstra(topology, request, cost_model, constraint_model)?;
+        let route = match self.dijkstra(topology, request, cost_model, constraint_model) {
+            Ok(route) => route,
+            Err(RoutingError::NoRoute { .. })
+                if request.policy.max_route_edges < topology.resource_count() =>
+            {
+                // The search prunes paths longer than the limit, so a missing
+                // route may only be a long one. Search again without the
+                // limit to tell the caller which it is.
+                let mut unbounded = request;
+                unbounded.policy.max_route_edges = topology.resource_count();
+
+                let longer = self.dijkstra(topology, unbounded, cost_model, constraint_model)?;
+
+                return Err(RoutingError::RouteTooLong {
+                    source: request.source,
+                    target: request.target,
+                    hops: longer.edges().len(),
+                    maximum: request.policy.max_route_edges,
+                });
+            }
+            Err(error) => return Err(error),
+        };
 
         if route.edges().len() > request.policy.max_route_edges {
             return Err(RoutingError::RouteTooLong {
@@ -1235,6 +1286,10 @@ impl HardwareRouter {
     ///
     /// This is intentional: global token-swapping / circuit routing is the
     /// responsibility of `quantum::routing`, not this hardware abstraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] in these cases: an edge cost overflowed; no route exists under the selected constraints; A cost model rejected an otherwise topologically valid edge; the route exceeds the configured maximum length; or when `validate` or `validate_topology` fails.
     pub fn route_requirements<C, X>(
         &self,
         topology: &HardwareTopology,
@@ -1275,9 +1330,11 @@ impl HardwareRouter {
                     routes.push(route);
                 }
 
-                Err(RoutingError::NoRoute { .. })
-                | Err(RoutingError::EdgeRejected { .. })
-                | Err(RoutingError::RouteTooLong { .. }) => {
+                Err(
+                    RoutingError::NoRoute { .. }
+                    | RoutingError::EdgeRejected { .. }
+                    | RoutingError::RouteTooLong { .. },
+                ) => {
                     unroutable.push((source, target));
 
                     if requirements.require_all {
@@ -1319,6 +1376,10 @@ impl HardwareRouter {
     }
 
     /// Checks whether a route exists without materializing a route plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] in these cases: no route exists under the selected constraints.
     pub fn is_reachable(
         &self,
         topology: &HardwareTopology,
@@ -1337,6 +1398,10 @@ impl HardwareRouter {
     }
 
     /// Returns the deterministic physical distance between two resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `route` fails.
     pub fn distance(
         &self,
         topology: &HardwareTopology,
@@ -1362,8 +1427,12 @@ impl HardwareRouter {
     // Dijkstra
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn dijkstra<C, X>(
-        &self,
+        self,
         topology: &HardwareTopology,
         request: RoutingRequest,
         cost_model: &C,
@@ -1394,14 +1463,12 @@ impl HardwareRouter {
         });
 
         while let Some(state) = heap.pop() {
-            let current_best_cost = match best_cost[state.node] {
-                Some(value) => value,
-                None => continue,
+            let Some(current_best_cost) = best_cost[state.node] else {
+                continue;
             };
 
-            let current_best_path = match &best_path[state.node] {
-                Some(value) => value,
-                None => continue,
+            let Some(current_best_path) = &best_path[state.node] else {
+                continue;
             };
 
             if state.cost != current_best_cost || &state.path != current_best_path {
@@ -1423,9 +1490,8 @@ impl HardwareRouter {
                     continue;
                 }
 
-                let edge_cost = match cost_model.edge_cost(topology, state.node, neighbour) {
-                    Some(cost) => cost,
-                    None => continue,
+                let Some(edge_cost) = cost_model.edge_cost(topology, state.node, neighbour) else {
+                    continue;
                 };
 
                 let next_cost =
@@ -1437,16 +1503,13 @@ impl HardwareRouter {
                             target: neighbour,
                         })?;
 
-                let next_hops = match usize::try_from(next_cost.hops) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(RoutingError::RouteTooLong {
-                            source: request.source,
-                            target: request.target,
-                            hops: usize::MAX,
-                            maximum: request.policy.max_route_edges,
-                        });
-                    }
+                let Ok(next_hops) = usize::try_from(next_cost.hops) else {
+                    return Err(RoutingError::RouteTooLong {
+                        source: request.source,
+                        target: request.target,
+                        hops: usize::MAX,
+                        maximum: request.policy.max_route_edges,
+                    });
                 };
 
                 if next_hops > request.policy.max_route_edges {
@@ -1496,8 +1559,12 @@ impl HardwareRouter {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_route_from_path(
-        &self,
+        self,
         topology: &HardwareTopology,
         request: RoutingRequest,
         path: &[ResourceId],
@@ -1666,7 +1733,7 @@ fn is_better_state(
 ///
 /// `hops` remains part of every key so equal weighted costs prefer shorter
 /// physical routes.
-fn objective_key(cost: RoutingCost, objective: RoutingObjective) -> (u64, u64, u64, u64) {
+const fn objective_key(cost: RoutingCost, objective: RoutingObjective) -> (u64, u64, u64, u64) {
     match objective {
         RoutingObjective::HopCount => (cost.hops, cost.primary, cost.secondary, cost.tertiary),
 
@@ -1706,6 +1773,7 @@ pub struct FixedEdgeCostModel {
 
 impl FixedEdgeCostModel {
     /// Creates a fixed cost model.
+    #[must_use]
     pub const fn new(primary_per_hop: u64, secondary_per_hop: u64, tertiary_per_hop: u64) -> Self {
         Self {
             primary_per_hop,
@@ -1738,6 +1806,7 @@ impl EdgeCostModel for FixedEdgeCostModel {
 /// Returns the set of physical resources occupied by one or more routes.
 ///
 /// The result is deterministic.
+#[must_use]
 pub fn route_resources(routes: &[RoutePlan]) -> BTreeSet<ResourceId> {
     let mut resources = BTreeSet::new();
 
@@ -1751,6 +1820,7 @@ pub fn route_resources(routes: &[RoutePlan]) -> BTreeSet<ResourceId> {
 /// Returns the set of physical edges used by one or more routes.
 ///
 /// Direction is preserved in the tuple.
+#[must_use]
 pub fn route_edges(routes: &[RoutePlan]) -> BTreeSet<(ResourceId, ResourceId)> {
     let mut edges = BTreeSet::new();
 
@@ -1766,8 +1836,9 @@ pub fn route_edges(routes: &[RoutePlan]) -> BTreeSet<(ResourceId, ResourceId)> {
 /// This is a structural utility for future scheduling/crosstalk analysis.
 /// It does not claim that shared physical edges can or cannot execute in
 /// parallel.
+#[must_use]
 pub fn shared_edge_counts(routes: &[RoutePlan]) -> BTreeMap<(ResourceId, ResourceId), usize> {
-    let mut counts = BTreeMap::new();
+    let mut counts: BTreeMap<_, usize> = BTreeMap::new();
 
     for route in routes {
         for edge in route.edge_pairs() {
@@ -1986,6 +2057,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn weighted_model_can_change_route_selection() {
         let topology = HardwareTopology::from_couplings(
             4,

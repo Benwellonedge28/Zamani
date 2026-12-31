@@ -305,7 +305,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 // =============================================================================
@@ -397,16 +397,19 @@ pub enum ResultStatus {
 
 impl ResultStatus {
     /// Returns true if the result is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         true
     }
 
     /// Returns true if quantum payloads may be consumed as authoritative.
+    #[must_use]
     pub const fn is_usable(self) -> bool {
         matches!(self, Self::Complete)
     }
 
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Complete => "complete",
@@ -445,7 +448,11 @@ pub struct Complex64 {
 
 impl Complex64 {
     /// Creates a complex value after validating both components.
-    pub fn new(real: f64, imaginary: f64) -> Result<Self, ResultError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: floating-point value is NaN or infinite.
+    pub const fn new(real: f64, imaginary: f64) -> Result<Self, ResultError> {
         if !real.is_finite() || !imaginary.is_finite() {
             return Err(ResultError::NonFiniteValue);
         }
@@ -454,6 +461,7 @@ impl Complex64 {
     }
 
     /// Complex zero.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             real: 0.0,
@@ -462,6 +470,7 @@ impl Complex64 {
     }
 
     /// Complex one.
+    #[must_use]
     pub const fn one() -> Self {
         Self {
             real: 1.0,
@@ -470,17 +479,20 @@ impl Complex64 {
     }
 
     /// Returns squared magnitude.
+    #[must_use]
     pub fn norm_squared(self) -> f64 {
         self.real
             .mul_add(self.real, self.imaginary * self.imaginary)
     }
 
     /// Returns magnitude.
+    #[must_use]
     pub fn magnitude(self) -> f64 {
         self.norm_squared().sqrt()
     }
 
     /// Returns the complex conjugate.
+    #[must_use]
     pub const fn conjugate(self) -> Self {
         Self {
             real: self.real,
@@ -509,6 +521,10 @@ pub struct MeasurementCounts {
 
 impl MeasurementCounts {
     /// Creates a validated count distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; shot count arithmetic overflowed; or when `validate_measurement_outcome` fails.
     pub fn new(counts: BTreeMap<String, u64>) -> Result<Self, ResultError> {
         if counts.len() > MAX_MEASUREMENT_OUTCOMES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -534,7 +550,8 @@ impl MeasurementCounts {
     }
 
     /// Creates an empty distribution.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             counts: BTreeMap::new(),
             total_shots: 0,
@@ -542,6 +559,10 @@ impl MeasurementCounts {
     }
 
     /// Adds one outcome count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; shot count arithmetic overflowed; or when `validate_measurement_outcome` fails.
     pub fn insert(&mut self, outcome: impl Into<String>, count: u64) -> Result<(), ResultError> {
         let outcome = outcome.into();
 
@@ -572,26 +593,38 @@ impl MeasurementCounts {
     }
 
     /// Returns counts in deterministic order.
-    pub fn as_map(&self) -> &BTreeMap<String, u64> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, u64> {
         &self.counts
     }
 
     /// Returns the number of distinct outcomes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.counts.len()
     }
 
     /// Returns whether no outcomes were observed.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.counts.is_empty()
     }
 
     /// Returns total shots represented by the distribution.
+    #[must_use]
     pub const fn total_shots(&self) -> u64 {
         self.total_shots
     }
 
     /// Converts counts to probabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probabilities(&self) -> Result<ProbabilityDistribution, ResultError> {
         if self.total_shots == 0 {
             return Ok(ProbabilityDistribution::empty());
@@ -620,6 +653,10 @@ pub struct ProbabilityDistribution {
 
 impl ProbabilityDistribution {
     /// Creates a validated probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; probability distribution is not normalized; or when `validate_measurement_outcome` or `validate_probability` fails.
     pub fn new(probabilities: BTreeMap<String, f64>) -> Result<Self, ResultError> {
         if probabilities.len() > MAX_MEASUREMENT_OUTCOMES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -646,33 +683,39 @@ impl ProbabilityDistribution {
     }
 
     /// Creates an empty distribution.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             probabilities: BTreeMap::new(),
         }
     }
 
     /// Returns probabilities in deterministic order.
-    pub fn as_map(&self) -> &BTreeMap<String, f64> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, f64> {
         &self.probabilities
     }
 
     /// Returns the probability of one outcome.
+    #[must_use]
     pub fn get(&self, outcome: &str) -> Option<f64> {
         self.probabilities.get(outcome).copied()
     }
 
     /// Returns the number of outcomes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.probabilities.len()
     }
 
     /// Returns whether the distribution is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.probabilities.is_empty()
     }
 
     /// Returns the sum of all probabilities.
+    #[must_use]
     pub fn total_probability(&self) -> f64 {
         self.probabilities.values().copied().sum()
     }
@@ -692,6 +735,10 @@ pub struct MeasurementSamples {
 
 impl MeasurementSamples {
     /// Creates validated samples.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; or when `validate_measurement_outcome` fails.
     pub fn new(samples: Vec<String>) -> Result<Self, ResultError> {
         if samples.len() > MAX_SAMPLES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -708,21 +755,28 @@ impl MeasurementSamples {
     }
 
     /// Returns samples in original execution order.
+    #[must_use]
     pub fn as_slice(&self) -> &[String] {
         &self.samples
     }
 
     /// Returns number of samples.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.samples.len()
     }
 
     /// Returns whether no samples exist.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
 
     /// Converts samples into deterministic counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `insert` fails.
     pub fn counts(&self) -> Result<MeasurementCounts, ResultError> {
         let mut counts = MeasurementCounts::empty();
 
@@ -753,6 +807,10 @@ pub struct ExpectationValue {
 
 impl ExpectationValue {
     /// Creates a validated expectation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_named_value` or `validate_finite` fails.
     pub fn new(observable: impl Into<String>, value: f64) -> Result<Self, ResultError> {
         let observable = validate_named_value("observable", observable.into())?;
 
@@ -766,6 +824,10 @@ impl ExpectationValue {
     }
 
     /// Adds a validated standard error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: invalid expectation-value uncertainty.
     pub fn with_standard_error(mut self, standard_error: f64) -> Result<Self, ResultError> {
         if !standard_error.is_finite() || standard_error < 0.0 {
             return Err(ResultError::InvalidStandardError);
@@ -785,13 +847,18 @@ pub struct ExpectationValues {
 
 impl ExpectationValues {
     /// Creates an empty expectation-value collection.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             values: BTreeMap::new(),
         }
     }
 
     /// Creates a validated collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; duplicate observable.
     pub fn new(values: Vec<ExpectationValue>) -> Result<Self, ResultError> {
         if values.len() > MAX_OBSERVABLES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -812,6 +879,10 @@ impl ExpectationValues {
     }
 
     /// Inserts an expectation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; duplicate observable.
     pub fn insert(&mut self, value: ExpectationValue) -> Result<(), ResultError> {
         if !self.values.contains_key(&value.observable) && self.values.len() >= MAX_OBSERVABLES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -832,16 +903,19 @@ impl ExpectationValues {
     }
 
     /// Returns all expectation values.
-    pub fn as_map(&self) -> &BTreeMap<String, ExpectationValue> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, ExpectationValue> {
         &self.values
     }
 
     /// Returns number of expectation values.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
@@ -863,6 +937,10 @@ pub struct Amplitude {
 
 impl Amplitude {
     /// Creates a validated amplitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_named_value` fails.
     pub fn new(basis_state: impl Into<String>, value: Complex64) -> Result<Self, ResultError> {
         let basis_state = validate_named_value("basis_state", basis_state.into())?;
 
@@ -873,11 +951,15 @@ impl Amplitude {
 /// Deterministically ordered amplitude collection.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Amplitudes {
-    values: BTreeMap<String, Complex64>,
+    values: BTreeMap<String, Amplitude>,
 }
 
 impl Amplitudes {
     /// Creates an amplitude collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; duplicate amplitude basis state.
     pub fn new(values: Vec<Amplitude>) -> Result<Self, ResultError> {
         if values.len() > MAX_AMPLITUDES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -901,11 +983,13 @@ impl Amplitudes {
     }
 
     /// Returns amplitudes.
-    pub fn as_map(&self) -> &BTreeMap<String, Amplitude> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, Amplitude> {
         &self.values
     }
 
     /// Returns squared norm.
+    #[must_use]
     pub fn norm_squared(&self) -> f64 {
         self.values
             .values()
@@ -914,6 +998,10 @@ impl Amplitudes {
     }
 
     /// Validates state normalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: state vector is not normalized.
     pub fn validate_normalized(&self) -> Result<(), ResultError> {
         let norm = self.norm_squared();
 
@@ -925,11 +1013,13 @@ impl Amplitudes {
     }
 
     /// Number of amplitudes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Whether empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
@@ -952,6 +1042,10 @@ pub struct StateVector {
 
 impl StateVector {
     /// Creates a validated state vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: state-vector dimension does not match qubit count; too many values in a collection; or when `checked_power_of_two` or `validate` fails.
     pub fn new(qubit_count: usize, amplitudes: Vec<Complex64>) -> Result<Self, ResultError> {
         let expected = checked_power_of_two(qubit_count)?;
 
@@ -980,16 +1074,19 @@ impl StateVector {
     }
 
     /// Returns qubit count.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Returns amplitudes.
+    #[must_use]
     pub fn amplitudes(&self) -> &[Complex64] {
         &self.amplitudes
     }
 
     /// Returns squared norm.
+    #[must_use]
     pub fn norm_squared(&self) -> f64 {
         self.amplitudes
             .iter()
@@ -998,6 +1095,10 @@ impl StateVector {
     }
 
     /// Validates the state vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: floating-point value is NaN or infinite; state vector is not normalized.
     pub fn validate(&self) -> Result<(), ResultError> {
         let norm = self.norm_squared();
 
@@ -1029,6 +1130,10 @@ pub struct DensityMatrix {
 
 impl DensityMatrix {
     /// Creates a validated density matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: state-vector dimension overflow; density-matrix dimension is invalid; too many values in a collection; or when `checked_power_of_two` or `validate` fails.
     pub fn new(qubit_count: usize, elements: Vec<Complex64>) -> Result<Self, ResultError> {
         let dimension = checked_power_of_two(qubit_count)?;
 
@@ -1062,21 +1167,25 @@ impl DensityMatrix {
     }
 
     /// Returns qubit count.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Returns matrix dimension.
+    #[must_use]
     pub const fn dimension(&self) -> usize {
         self.dimension
     }
 
     /// Returns row-major matrix elements.
+    #[must_use]
     pub fn elements(&self) -> &[Complex64] {
         &self.elements
     }
 
     /// Returns an element by row and column.
+    #[must_use]
     pub fn get(&self, row: usize, column: usize) -> Option<Complex64> {
         if row >= self.dimension || column >= self.dimension {
             return None;
@@ -1089,6 +1198,10 @@ impl DensityMatrix {
     ///
     /// This deliberately checks the mathematical invariants that can be
     /// verified without introducing an external linear-algebra dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: matrix indexing failed; density matrix is not Hermitian; density-matrix trace contains an invalid imaginary component; density-matrix trace is not one.
     pub fn validate(&self) -> Result<(), ResultError> {
         for row in 0..self.dimension {
             for column in 0..self.dimension {
@@ -1142,6 +1255,10 @@ pub struct ClassicalRegister {
 
 impl ClassicalRegister {
     /// Creates a validated register.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; or when `validate_named_value` fails.
     pub fn new(name: impl Into<String>, values: Vec<u64>) -> Result<Self, ResultError> {
         if values.len() > MAX_CLASSICAL_REGISTER_VALUES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -1164,13 +1281,18 @@ pub struct ClassicalRegisters {
 
 impl ClassicalRegisters {
     /// Creates an empty collection.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             registers: BTreeMap::new(),
         }
     }
 
     /// Inserts a register.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: duplicate classical register.
     pub fn insert(&mut self, register: ClassicalRegister) -> Result<(), ResultError> {
         if self
             .registers
@@ -1184,16 +1306,19 @@ impl ClassicalRegisters {
     }
 
     /// Returns registers.
-    pub fn as_map(&self) -> &BTreeMap<String, ClassicalRegister> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, ClassicalRegister> {
         &self.registers
     }
 
     /// Returns number of registers.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.registers.len()
     }
 
     /// Returns whether empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.registers.is_empty()
     }
@@ -1218,7 +1343,11 @@ pub struct LogicalMeasurement {
 
 impl LogicalMeasurement {
     /// Creates a logical measurement.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when the arguments are invalid.
+    pub const fn new(
         logical_qubit: u64,
         value: bool,
         physical_qubits: Vec<u64>,
@@ -1253,6 +1382,10 @@ pub struct AnalogObservable {
 
 impl AnalogObservable {
     /// Creates an analog observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_named_value` or `validate_finite` fails.
     pub fn new(name: impl Into<String>, value: f64) -> Result<Self, ResultError> {
         let name = validate_named_value("analog_observable", name.into())?;
 
@@ -1267,6 +1400,10 @@ impl AnalogObservable {
     }
 
     /// Sets uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: invalid expectation-value uncertainty.
     pub fn with_uncertainty(mut self, uncertainty: f64) -> Result<Self, ResultError> {
         if !uncertainty.is_finite() || uncertainty < 0.0 {
             return Err(ResultError::InvalidStandardError);
@@ -1278,6 +1415,10 @@ impl AnalogObservable {
     }
 
     /// Sets the unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_named_value` fails.
     pub fn with_unit(mut self, unit: impl Into<String>) -> Result<Self, ResultError> {
         self.unit = Some(validate_named_value("unit", unit.into())?);
 
@@ -1304,6 +1445,10 @@ pub struct AnnealingSample {
 
 impl AnnealingSample {
     /// Creates a validated annealing sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: empty annealing assignment; annealing variable is not binary or spin-valued; or when `validate_finite` fails.
     pub fn new(
         assignment: BTreeMap<String, i8>,
         energy: f64,
@@ -1337,6 +1482,10 @@ pub struct AnnealingResults {
 
 impl AnnealingResults {
     /// Creates validated annealing results.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection.
     pub fn new(samples: Vec<AnnealingSample>) -> Result<Self, ResultError> {
         if samples.len() > MAX_ANNEALING_SAMPLES {
             return Err(ResultError::CollectionLimitExceeded {
@@ -1349,17 +1498,20 @@ impl AnnealingResults {
     }
 
     /// Returns samples.
+    #[must_use]
     pub fn samples(&self) -> &[AnnealingSample] {
         &self.samples
     }
 
     /// Returns number of samples.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.samples.len()
     }
 
     /// Returns whether empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
 }
@@ -1383,6 +1535,10 @@ pub struct AcquisitionSample {
 
 impl AcquisitionSample {
     /// Creates a validated acquisition sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_finite` fails.
     pub fn new(time: f64, real: f64, imaginary: f64) -> Result<Self, ResultError> {
         validate_finite(time)?;
         validate_finite(real)?;
@@ -1411,6 +1567,10 @@ pub struct PulseAcquisition {
 
 impl PulseAcquisition {
     /// Creates a pulse acquisition result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; or when `validate_named_value` fails.
     pub fn new(
         channel: impl Into<String>,
         samples: Vec<AcquisitionSample>,
@@ -1432,6 +1592,10 @@ impl PulseAcquisition {
     }
 
     /// Sets the sample rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: invalid pulse sample rate.
     pub fn with_sample_rate(mut self, sample_rate_hz: f64) -> Result<Self, ResultError> {
         if !sample_rate_hz.is_finite() || sample_rate_hz <= 0.0 {
             return Err(ResultError::InvalidSampleRate);
@@ -1501,6 +1665,7 @@ pub enum ResultPayload {
 
 impl ResultPayload {
     /// Stable payload kind identifier.
+    #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Counts(_) => "counts",
@@ -1519,6 +1684,11 @@ impl ResultPayload {
     }
 
     /// Returns the represented shot count where meaningful.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn shot_count(&self) -> Option<u64> {
         match self {
             Self::Counts(counts) => Some(counts.total_shots()),
@@ -1580,6 +1750,10 @@ pub struct ResultProvenance {
 
 impl ResultProvenance {
     /// Creates provenance with mandatory backend identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` fails.
     pub fn new(backend_id: impl Into<String>) -> Result<Self, ResultError> {
         let backend_id = validate_identifier("backend_id", backend_id.into())?;
 
@@ -1602,6 +1776,10 @@ impl ResultProvenance {
     }
 
     /// Sets provider identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` fails.
     pub fn with_provider(mut self, provider_id: impl Into<String>) -> Result<Self, ResultError> {
         self.provider_id = Some(validate_identifier("provider_id", provider_id.into())?);
 
@@ -1609,6 +1787,10 @@ impl ResultProvenance {
     }
 
     /// Sets job identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` fails.
     pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, ResultError> {
         self.job_id = Some(validate_identifier("job_id", job_id.into())?);
 
@@ -1616,6 +1798,10 @@ impl ResultProvenance {
     }
 
     /// Sets request identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` fails.
     pub fn with_request_id(mut self, request_id: impl Into<String>) -> Result<Self, ResultError> {
         self.request_id = Some(validate_identifier("request_id", request_id.into())?);
 
@@ -1623,6 +1809,10 @@ impl ResultProvenance {
     }
 
     /// Sets calibration snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` fails.
     pub fn with_calibration_snapshot(mut self, id: impl Into<String>) -> Result<Self, ResultError> {
         self.calibration_snapshot_id =
             Some(validate_identifier("calibration_snapshot_id", id.into())?);
@@ -1631,13 +1821,15 @@ impl ResultProvenance {
     }
 
     /// Sets deterministic seed.
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    #[must_use]
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = Some(seed);
         self
     }
 
     /// Returns whether the provenance contains the mandatory backend.
-    pub fn is_valid(&self) -> bool {
+    #[must_use]
+    pub const fn is_valid(&self) -> bool {
         !self.backend_id.is_empty()
     }
 }
@@ -1657,13 +1849,18 @@ pub struct ResultMetadata {
 
 impl ResultMetadata {
     /// Creates empty metadata.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             values: BTreeMap::new(),
         }
     }
 
     /// Inserts safe metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many values in a collection; metadata key/value contains a secret-like field; or when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1692,16 +1889,19 @@ impl ResultMetadata {
     }
 
     /// Returns metadata.
-    pub fn as_map(&self) -> &BTreeMap<String, String> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, String> {
         &self.values
     }
 
     /// Returns number of entries.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
@@ -1747,6 +1947,11 @@ pub struct QuantumExecutionResult {
 
 impl QuantumExecutionResult {
     /// Creates a complete result with mandatory provenance.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new(provenance: ResultProvenance) -> Self {
         Self {
             schema_id: RESULT_SCHEMA_ID,
@@ -1761,24 +1966,31 @@ impl QuantumExecutionResult {
     }
 
     /// Sets requested shot count.
-    pub fn with_requested_shots(mut self, shots: u64) -> Self {
+    #[must_use]
+    pub const fn with_requested_shots(mut self, shots: u64) -> Self {
         self.requested_shots = Some(shots);
         self
     }
 
     /// Sets completed shot count.
-    pub fn with_completed_shots(mut self, shots: u64) -> Self {
+    #[must_use]
+    pub const fn with_completed_shots(mut self, shots: u64) -> Self {
         self.completed_shots = Some(shots);
         self
     }
 
     /// Sets result status.
-    pub fn with_status(mut self, status: ResultStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: ResultStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds a payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: too many distinct payload kinds.
     pub fn add_payload(&mut self, payload: ResultPayload) -> Result<(), ResultError> {
         if self.payloads.len() >= 128 {
             return Err(ResultError::TooManyPayloadKinds);
@@ -1790,6 +2002,10 @@ impl QuantumExecutionResult {
     }
 
     /// Adds safe metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when the item cannot be added, for example because it is already present.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1799,16 +2015,19 @@ impl QuantumExecutionResult {
     }
 
     /// Returns all payloads.
+    #[must_use]
     pub fn payloads(&self) -> &[ResultPayload] {
         &self.payloads
     }
 
     /// Returns first payload of the requested type.
+    #[must_use]
     pub fn find_payload(&self, kind: &str) -> Option<&ResultPayload> {
         self.payloads.iter().find(|payload| payload.kind() == kind)
     }
 
     /// Returns measurement counts if present.
+    #[must_use]
     pub fn counts(&self) -> Option<&MeasurementCounts> {
         self.payloads.iter().find_map(|payload| match payload {
             ResultPayload::Counts(value) => Some(value),
@@ -1817,6 +2036,7 @@ impl QuantumExecutionResult {
     }
 
     /// Returns probabilities if present.
+    #[must_use]
     pub fn probabilities(&self) -> Option<&ProbabilityDistribution> {
         self.payloads.iter().find_map(|payload| match payload {
             ResultPayload::Probabilities(value) => Some(value),
@@ -1825,6 +2045,7 @@ impl QuantumExecutionResult {
     }
 
     /// Returns expectation values if present.
+    #[must_use]
     pub fn expectation_values(&self) -> Option<&ExpectationValues> {
         self.payloads.iter().find_map(|payload| match payload {
             ResultPayload::ExpectationValues(value) => Some(value),
@@ -1833,6 +2054,7 @@ impl QuantumExecutionResult {
     }
 
     /// Returns state vector if present.
+    #[must_use]
     pub fn state_vector(&self) -> Option<&StateVector> {
         self.payloads.iter().find_map(|payload| match payload {
             ResultPayload::StateVector(value) => Some(value),
@@ -1841,6 +2063,7 @@ impl QuantumExecutionResult {
     }
 
     /// Returns density matrix if present.
+    #[must_use]
     pub fn density_matrix(&self) -> Option<&DensityMatrix> {
         self.payloads.iter().find_map(|payload| match payload {
             ResultPayload::DensityMatrix(value) => Some(value),
@@ -1864,6 +2087,10 @@ impl QuantumExecutionResult {
     ///
     /// This should be called by provider adapters before returning the result
     /// to `execution.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: schema identifier did not match the canonical schema; result schema version is unsupported; required backend provenance is absent; completed shots exceed requested shots; payload contains more shots than requested; or when `validate_payload` fails.
     pub fn validate(&self) -> Result<(), ResultError> {
         if self.schema_id != RESULT_SCHEMA_ID {
             return Err(ResultError::SchemaMismatch);
@@ -1927,11 +2154,13 @@ impl QuantumExecutionResult {
     }
 
     /// Returns whether the result passes all integrity checks.
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         self.validate().is_ok()
     }
 
     /// Returns whether this is a complete usable result.
+    #[must_use]
     pub fn is_complete(&self) -> bool {
         self.status == ResultStatus::Complete && self.is_valid()
     }
@@ -2256,6 +2485,14 @@ pub enum ResultError {
 }
 
 impl fmt::Display for ResultError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SchemaMismatch => formatter.write_str("result schema mismatch"),
@@ -2426,7 +2663,7 @@ impl std::error::Error for ResultError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_finite(value: f64) -> Result<(), ResultError> {
+const fn validate_finite(value: f64) -> Result<(), ResultError> {
     if !value.is_finite() {
         return Err(ResultError::NonFiniteValue);
     }
@@ -2551,6 +2788,10 @@ fn contains_secret_indicator(value: &str) -> bool {
     indicators.iter().any(|indicator| value.contains(indicator))
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_power_of_two(qubit_count: usize) -> Result<usize, ResultError> {
     if qubit_count >= usize::BITS as usize {
         return Err(ResultError::DimensionOverflow);

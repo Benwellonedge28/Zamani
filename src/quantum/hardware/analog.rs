@@ -518,6 +518,10 @@ pub enum AnalogError {
 }
 
 impl fmt::Display for AnalogError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyField { field } => {
@@ -671,7 +675,7 @@ impl Error for AnalogError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_finite(field: &'static str, value: f64) -> Result<(), AnalogError> {
+const fn validate_finite(field: &'static str, value: f64) -> Result<(), AnalogError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -721,7 +725,7 @@ fn validate_string(field: &'static str, value: &str, maximum: usize) -> Result<(
 // =============================================================================
 
 /// Semantics used between consecutive time-series samples.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum Interpolation {
     /// Value remains constant until the next sample.
     ///
@@ -730,6 +734,7 @@ pub enum Interpolation {
     Step,
 
     /// Value changes linearly between samples.
+    #[default]
     Linear,
 
     /// Value is held at the last sample after the final timestamp.
@@ -737,12 +742,6 @@ pub enum Interpolation {
     /// This mode is only valid when the consumer explicitly permits
     /// extrapolation/hold semantics.
     HoldLast,
-}
-
-impl Default for Interpolation {
-    fn default() -> Self {
-        Self::Linear
-    }
 }
 
 impl fmt::Display for Interpolation {
@@ -771,6 +770,10 @@ pub struct TimePoint {
 
 impl TimePoint {
     /// Creates a time-series point.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate_non_negative` or `validate_finite` fails.
     pub fn new(time_seconds: f64, value: f64) -> Result<Self, AnalogError> {
         validate_non_negative("time_seconds", time_seconds)?;
         validate_finite("value", value)?;
@@ -794,7 +797,8 @@ pub struct TimeSeries {
 
 impl TimeSeries {
     /// Creates an empty time series with the requested interpolation mode.
-    pub fn new(interpolation: Interpolation) -> Self {
+    #[must_use]
+    pub const fn new(interpolation: Interpolation) -> Self {
         Self {
             interpolation,
             points: Vec::new(),
@@ -802,6 +806,10 @@ impl TimeSeries {
     }
 
     /// Creates a time series from points and validates ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` fails.
     pub fn from_points(
         interpolation: Interpolation,
         points: Vec<TimePoint>,
@@ -816,6 +824,10 @@ impl TimeSeries {
     }
 
     /// Appends one point while enforcing strict temporal ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A collection exceeds its production safety limit; A time series is not strictly ordered.
     pub fn push(&mut self, point: TimePoint) -> Result<(), AnalogError> {
         if self.points.len() >= MAX_TIME_SERIES_POINTS {
             return Err(AnalogError::CollectionLimitExceeded {
@@ -840,21 +852,28 @@ impl TimeSeries {
     }
 
     /// Returns the first timestamp, if any.
+    #[must_use]
     pub fn start_time(&self) -> Option<f64> {
         self.points.first().map(|point| point.time_seconds)
     }
 
     /// Returns the final timestamp, if any.
+    #[must_use]
     pub fn end_time(&self) -> Option<f64> {
         self.points.last().map(|point| point.time_seconds)
     }
 
     /// Returns true if the series contains no samples.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.points.is_empty()
     }
 
     /// Validates all samples and temporal invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A required collection is empty; A collection exceeds its production safety limit; A time series is not strictly ordered; or when `validate_non_negative` or `validate_finite` fails.
     pub fn validate(&self) -> Result<(), AnalogError> {
         if self.points.is_empty() {
             return Err(AnalogError::EmptyField {
@@ -910,6 +929,10 @@ pub struct Position {
 
 impl Position {
     /// Creates a 3-D position.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate_finite` fails.
     pub fn new(x_meters: f64, y_meters: f64, z_meters: f64) -> Result<Self, AnalogError> {
         validate_finite("position.x_meters", x_meters)?;
         validate_finite("position.y_meters", y_meters)?;
@@ -923,11 +946,20 @@ impl Position {
     }
 
     /// Creates a two-dimensional position.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the input violates this function's preconditions.
     pub fn xy(x_meters: f64, y_meters: f64) -> Result<Self, AnalogError> {
         Self::new(x_meters, y_meters, 0.0)
     }
 
     /// Euclidean distance to another position in metres.
+    #[must_use]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn distance_meters(self, other: Self) -> f64 {
         let dx = self.x_meters - other.x_meters;
         let dy = self.y_meters - other.y_meters;
@@ -937,6 +969,10 @@ impl Position {
     }
 
     /// Validates coordinate finiteness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate_finite` fails.
     pub fn validate(&self) -> Result<(), AnalogError> {
         validate_finite("position.x_meters", self.x_meters)?;
         validate_finite("position.y_meters", self.y_meters)?;
@@ -967,6 +1003,10 @@ pub struct AnalogResource {
 
 impl AnalogResource {
     /// Creates a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A register resource refers to an invalid identifier; or when `validate` fails.
     pub fn new(id: u32, position: Position) -> Result<Self, AnalogError> {
         if id == u32::MAX {
             return Err(AnalogError::InvalidResourceId { id });
@@ -982,6 +1022,10 @@ impl AnalogResource {
     }
 
     /// Assigns a human-readable label.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A string exceeds a safety limit; invalid metadata value.
     pub fn with_label(mut self, label: impl Into<String>) -> Result<Self, AnalogError> {
         let label = label.into();
 
@@ -1014,13 +1058,18 @@ pub struct AnalogRegister {
 
 impl AnalogRegister {
     /// Creates an empty register.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             resources: Vec::new(),
         }
     }
 
     /// Creates a register from resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` fails.
     pub fn from_resources(resources: Vec<AnalogResource>) -> Result<Self, AnalogError> {
         let register = Self { resources };
         register.validate()?;
@@ -1028,6 +1077,10 @@ impl AnalogRegister {
     }
 
     /// Adds a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A collection exceeds its production safety limit; A duplicate resource identifier exists.
     pub fn push(&mut self, resource: AnalogResource) -> Result<(), AnalogError> {
         if self.resources.len() >= MAX_REGISTER_RESOURCES {
             return Err(AnalogError::CollectionLimitExceeded {
@@ -1050,21 +1103,28 @@ impl AnalogRegister {
     }
 
     /// Number of physical resources.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.resources.len()
     }
 
     /// Returns true when there are no resources.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.resources.is_empty()
     }
 
     /// Gets a resource by workload-local index.
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<&AnalogResource> {
         self.resources.get(index)
     }
 
     /// Validates resource IDs, positions and geometric uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A required collection is empty; A collection exceeds its production safety limit; A register resource refers to an invalid identifier; A string exceeds a safety limit; A duplicate resource identifier exists; or when `validate` fails.
     pub fn validate(&self) -> Result<(), AnalogError> {
         if self.resources.is_empty() {
             return Err(AnalogError::EmptyField {
@@ -1158,6 +1218,10 @@ pub struct DrivingField {
 
 impl DrivingField {
     /// Creates a driving field.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` fails.
     pub fn new(
         amplitude: TimeSeries,
         phase: TimeSeries,
@@ -1174,6 +1238,10 @@ impl DrivingField {
     }
 
     /// Validates all component series.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` or `validate_equal_end_time` fails.
     pub fn validate(&self) -> Result<(), AnalogError> {
         self.amplitude.validate()?;
         self.phase.validate()?;
@@ -1195,6 +1263,11 @@ impl DrivingField {
     }
 
     /// Returns the final control time.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn end_time(&self) -> f64 {
         self.amplitude
             .end_time()
@@ -1216,6 +1289,10 @@ pub struct LocalDetuningField {
 
 impl LocalDetuningField {
     /// Creates a local detuning field.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A required collection is empty; or when `validate` fails.
     pub fn new(resource_mask: Vec<bool>, detuning: TimeSeries) -> Result<Self, AnalogError> {
         if resource_mask.is_empty() {
             return Err(AnalogError::EmptyField {
@@ -1232,6 +1309,10 @@ impl LocalDetuningField {
     }
 
     /// Validates against a register size.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A local field has a resource mask with the wrong length.
     pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         if self.resource_mask.len() != register_size {
             return Err(AnalogError::InvalidResourceMask {
@@ -1245,6 +1326,11 @@ impl LocalDetuningField {
     }
 
     /// Returns the final control time.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn end_time(&self) -> f64 {
         self.detuning
             .end_time()
@@ -1252,6 +1338,7 @@ impl LocalDetuningField {
     }
 
     /// Returns true if at least one resource is affected.
+    #[must_use]
     pub fn affects_resources(&self) -> bool {
         self.resource_mask.iter().any(|value| *value)
     }
@@ -1278,6 +1365,10 @@ pub struct SpatialControlField {
 
 impl SpatialControlField {
     /// Creates a spatial control field.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A required collection is empty; or when `validate_string` or `validate` fails.
     pub fn new(
         name: impl Into<String>,
         resource_mask: Vec<bool>,
@@ -1304,12 +1395,17 @@ impl SpatialControlField {
     }
 
     /// Marks the control as experimental.
-    pub fn experimental(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn experimental(mut self, value: bool) -> Self {
         self.experimental = value;
         self
     }
 
     /// Validates against a register size.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A local field has a resource mask with the wrong length.
     pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         if self.resource_mask.len() != register_size {
             return Err(AnalogError::InvalidResourceMask {
@@ -1323,6 +1419,11 @@ impl SpatialControlField {
     }
 
     /// Returns the final control time.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn end_time(&self) -> f64 {
         self.values
             .end_time()
@@ -1335,7 +1436,7 @@ impl SpatialControlField {
 // =============================================================================
 
 /// Provider-neutral pair-interaction model.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum PairInteraction {
     /// Inverse-power-law interaction:
     ///
@@ -1378,6 +1479,14 @@ pub enum PairInteraction {
 
 impl PairInteraction {
     /// Validates interaction parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A floating-point value is outside a permitted range; or when `validate_finite` or `validate_string` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn validate(&self) -> Result<(), AnalogError> {
         match self {
             Self::InversePower { strength, power } => {
@@ -1424,6 +1533,10 @@ pub struct PairInteractionTerm {
 
 impl PairInteractionTerm {
     /// Creates a pair interaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A pair interaction references the same resource twice; or when `validate` fails.
     pub fn new(
         first: usize,
         second: usize,
@@ -1443,6 +1556,10 @@ impl PairInteractionTerm {
     }
 
     /// Validates resource indices.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A pair interaction references invalid resources; A pair interaction references the same resource twice.
     pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         if self.first >= register_size || self.second >= register_size {
             return Err(AnalogError::InvalidInteractionResource {
@@ -1484,6 +1601,7 @@ pub enum HamiltonianTerm {
 
 impl HamiltonianTerm {
     /// Returns a stable semantic identifier.
+    #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::DrivingField(_) => "driving_field",
@@ -1494,6 +1612,7 @@ impl HamiltonianTerm {
     }
 
     /// Returns the final time of the term, when applicable.
+    #[must_use]
     pub fn end_time(&self) -> Option<f64> {
         match self {
             Self::DrivingField(field) => Some(field.end_time()),
@@ -1504,6 +1623,10 @@ impl HamiltonianTerm {
     }
 
     /// Validates this term against a register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when validation finds a violated invariant.
     pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         match self {
             Self::DrivingField(field) => field.validate(),
@@ -1514,12 +1637,14 @@ impl HamiltonianTerm {
     }
 
     /// Whether this term requires spatially selective control.
-    pub fn requires_spatial_control(&self) -> bool {
+    #[must_use]
+    pub const fn requires_spatial_control(&self) -> bool {
         matches!(self, Self::LocalDetuning(_) | Self::SpatialControl(_))
     }
 
     /// Whether this term is experimental by declaration.
-    pub fn is_experimental(&self) -> bool {
+    #[must_use]
+    pub const fn is_experimental(&self) -> bool {
         matches!(
             self,
             Self::SpatialControl(SpatialControlField {
@@ -1580,6 +1705,10 @@ pub struct ObservableTerm {
 
 impl ObservableTerm {
     /// Creates an observable term.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate_finite` fails.
     pub fn new(
         resource: usize,
         operator: ObservableOperator,
@@ -1607,6 +1736,10 @@ pub struct AnalogObservable {
 
 impl AnalogObservable {
     /// Creates an observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate_string` or `validate` fails.
     pub fn new(name: impl Into<String>, terms: Vec<ObservableTerm>) -> Result<Self, AnalogError> {
         let name = name.into();
 
@@ -1620,6 +1753,10 @@ impl AnalogObservable {
     }
 
     /// Validates observable semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: an observable has no terms; or when `validate_finite` fails.
     pub fn validate(&self) -> Result<(), AnalogError> {
         if self.terms.is_empty() {
             return Err(AnalogError::EmptyObservable {
@@ -1635,6 +1772,10 @@ impl AnalogObservable {
     }
 
     /// Validates resource indices against a register.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: an observable references an invalid resource; or when `validate` fails.
     pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         self.validate()?;
 
@@ -1667,13 +1808,18 @@ pub struct AnalogMetadata {
 
 impl AnalogMetadata {
     /// Creates empty metadata.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             values: BTreeMap::new(),
         }
     }
 
     /// Inserts metadata after validating limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A collection exceeds its production safety limit; invalid metadata key; A string exceeds a safety limit; invalid metadata value; duplicate metadata key.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1718,6 +1864,10 @@ impl AnalogMetadata {
     }
 
     /// Validates metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A collection exceeds its production safety limit; invalid metadata key; A string exceeds a safety limit; invalid metadata value.
     pub fn validate(&self) -> Result<(), AnalogError> {
         if self.values.len() > MAX_METADATA_ENTRIES {
             return Err(AnalogError::CollectionLimitExceeded {
@@ -1764,9 +1914,10 @@ impl Default for AnalogMetadata {
 // =============================================================================
 
 /// Measurement/sampling policy for an analog workload.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum AnalogSamplingMode {
     /// Return sampled computational outcomes.
+    #[default]
     Samples,
 
     /// Return probabilities where supported.
@@ -1776,14 +1927,8 @@ pub enum AnalogSamplingMode {
     ExpectationValues,
 }
 
-impl Default for AnalogSamplingMode {
-    fn default() -> Self {
-        Self::Samples
-    }
-}
-
 /// Execution policy independent of provider APIs.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnalogExecutionOptions {
     /// Number of repetitions/shots.
     pub shots: u64,
@@ -1811,7 +1956,15 @@ impl Default for AnalogExecutionOptions {
 
 impl AnalogExecutionOptions {
     /// Validates execution options.
-    pub fn validate(&self) -> Result<(), AnalogError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A floating-point value is outside a permitted range.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub const fn validate(&self) -> Result<(), AnalogError> {
         if self.shots == 0 {
             return Err(AnalogError::ValueOutOfRange {
                 field: "execution.shots",
@@ -1865,6 +2018,10 @@ pub struct AnalogProgram {
 
 impl AnalogProgram {
     /// Creates a new analog program.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` fails.
     pub fn new(
         register: AnalogRegister,
         terms: Vec<HamiltonianTerm>,
@@ -1887,6 +2044,10 @@ impl AnalogProgram {
     }
 
     /// Assigns a human-readable name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate_string` fails.
     pub fn with_name(mut self, name: impl Into<String>) -> Result<Self, AnalogError> {
         let name = name.into();
 
@@ -1897,6 +2058,10 @@ impl AnalogProgram {
     }
 
     /// Adds an observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A collection exceeds its production safety limit; duplicate observable identifier; or when `validate_for_register` fails.
     pub fn add_observable(&mut self, observable: AnalogObservable) -> Result<(), AnalogError> {
         if self.observables.len() >= MAX_OBSERVABLES {
             return Err(AnalogError::CollectionLimitExceeded {
@@ -1923,6 +2088,10 @@ impl AnalogProgram {
     }
 
     /// Adds a Hamiltonian/control term.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A collection exceeds its production safety limit; or when `validate_for_register` fails.
     pub fn add_term(&mut self, term: HamiltonianTerm) -> Result<(), AnalogError> {
         if self.terms.len() >= MAX_HAMILTONIAN_TERMS {
             return Err(AnalogError::CollectionLimitExceeded {
@@ -1954,6 +2123,7 @@ impl AnalogProgram {
     /// workload.
     ///
     /// These strings are intentionally stable and provider-neutral.
+    #[must_use]
     pub fn required_capabilities(&self) -> BTreeSet<String> {
         let mut capabilities = BTreeSet::new();
 
@@ -1989,11 +2159,20 @@ impl AnalogProgram {
     }
 
     /// Returns the largest number of physical resources used.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn resource_count(&self) -> usize {
         self.register.len()
     }
 
     /// Validates the complete workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: A program cannot be canonicalized because its semantic representation is inconsistent; A workload has no controls or Hamiltonian terms; A collection exceeds its production safety limit; A program duration is invalid; duplicate observable identifier; or when `validate_string`, `validate`, `validate_non_negative` or `validate_for_register` fails.
     pub fn validate(&self) -> Result<(), AnalogError> {
         if self.schema != ANALOG_SCHEMA_ID {
             return Err(AnalogError::CanonicalizationFailed {
@@ -2067,6 +2246,10 @@ impl AnalogProgram {
     ///
     /// Canonicalization sorts semantically unordered collections while
     /// preserving resource order and time-series order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` fails.
     pub fn canonicalize(&self) -> Result<Self, AnalogError> {
         self.validate()?;
 
@@ -2090,6 +2273,10 @@ impl AnalogProgram {
     /// The method deliberately does not hash itself; callers can serialize
     /// this canonical structure using their chosen repository-wide hashing
     /// mechanism.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the input violates this function's preconditions.
     pub fn canonical_serializable(&self) -> Result<Self, AnalogError> {
         self.canonicalize()
     }
@@ -2146,6 +2333,10 @@ pub struct AnalogResourceEstimate {
 
 impl AnalogProgram {
     /// Computes a deterministic hardware-independent resource estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` fails.
     pub fn estimate_resources(&self) -> Result<AnalogResourceEstimate, AnalogError> {
         self.validate()?;
 
@@ -2181,47 +2372,58 @@ pub struct AnalogProgramBuilder {
 
 impl AnalogProgramBuilder {
     /// Creates an empty builder.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Sets the workload name.
+    #[must_use]
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
     }
 
     /// Sets the physical register.
+    #[must_use]
     pub fn register(mut self, register: AnalogRegister) -> Self {
         self.register = Some(register);
         self
     }
 
     /// Adds a Hamiltonian term.
+    #[must_use]
     pub fn term(mut self, term: HamiltonianTerm) -> Self {
         self.terms.push(term);
         self
     }
 
     /// Adds an observable.
+    #[must_use]
     pub fn observable(mut self, observable: AnalogObservable) -> Self {
         self.observables.push(observable);
         self
     }
 
     /// Sets total execution duration in seconds.
-    pub fn duration_seconds(mut self, duration_seconds: f64) -> Self {
+    #[must_use]
+    pub const fn duration_seconds(mut self, duration_seconds: f64) -> Self {
         self.duration_seconds = Some(duration_seconds);
         self
     }
 
     /// Sets execution options.
-    pub fn execution(mut self, execution: AnalogExecutionOptions) -> Self {
+    #[must_use]
+    pub const fn execution(mut self, execution: AnalogExecutionOptions) -> Self {
         self.execution = execution;
         self
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `insert` fails.
     pub fn metadata(
         mut self,
         key: impl Into<String>,
@@ -2232,6 +2434,10 @@ impl AnalogProgramBuilder {
     }
 
     /// Builds and fully validates the analog program.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: an analog program has no physical register; A required collection is empty; or when `with_name`, `add_observable` or `validate` fails.
     pub fn build(self) -> Result<AnalogProgram, AnalogError> {
         let register = self.register.ok_or(AnalogError::MissingRegister)?;
 
@@ -2261,6 +2467,10 @@ impl AnalogProgramBuilder {
 // Helpers
 // =============================================================================
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn validate_equal_end_time(
     field_a: &'static str,
     end_a: Option<f64>,
@@ -2279,6 +2489,10 @@ fn validate_equal_end_time(
     Ok(())
 }
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn validate_equal_duration(
     field: &'static str,
     end_time: f64,
@@ -2300,6 +2514,10 @@ fn validate_equal_duration(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

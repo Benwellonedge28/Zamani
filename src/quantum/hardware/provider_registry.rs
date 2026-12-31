@@ -380,31 +380,25 @@ impl fmt::Display for ProviderRegistryError {
             }
 
             Self::AlreadyRegistered { provider_id } => {
-                write!(
-                    formatter,
-                    "provider '{}' is already registered",
-                    provider_id
-                )
+                write!(formatter, "provider '{provider_id}' is already registered")
             }
 
             Self::NotFound { provider_id } => {
-                write!(formatter, "provider '{}' is not registered", provider_id)
+                write!(formatter, "provider '{provider_id}' is not registered")
             }
 
             Self::CapacityExceeded { maximum } => {
                 write!(
                     formatter,
-                    "provider registry capacity of {} has been exceeded",
-                    maximum
+                    "provider registry capacity of {maximum} has been exceeded"
                 )
             }
 
             Self::GenerationMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "provider registry generation mismatch: expected {}, \
-                     actual {}",
-                    expected, actual
+                    "provider registry generation mismatch: expected {expected}, \
+                     actual {actual}"
                 )
             }
 
@@ -415,16 +409,14 @@ impl fmt::Display for ProviderRegistryError {
             Self::QueryLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "provider query requested {} results; maximum is {}",
-                    requested, maximum
+                    "provider query requested {requested} results; maximum is {maximum}"
                 )
             }
 
             Self::InvariantViolation { message } => {
                 write!(
                     formatter,
-                    "provider registry invariant violation: {}",
-                    message
+                    "provider registry invariant violation: {message}"
                 )
             }
         }
@@ -458,6 +450,7 @@ impl RegistryGeneration {
     pub const INITIAL: Self = Self(0);
 
     /// Returns the raw generation number.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -512,16 +505,19 @@ pub struct ProviderRegistrySnapshot {
 
 impl ProviderRegistrySnapshot {
     /// Returns the number of registered providers in the snapshot.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.providers.len()
     }
 
     /// Returns true when the snapshot contains no providers.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.providers.is_empty()
     }
 
     /// Returns a provider by canonical identity.
+    #[must_use]
     pub fn get(&self, provider_id: &ProviderId) -> Option<&ProviderDescriptor> {
         self.providers.get(provider_id)
     }
@@ -531,6 +527,7 @@ impl ProviderRegistrySnapshot {
     /// The representation is intended as stable input to an external
     /// cryptographic hash function. This method itself is NOT a cryptographic
     /// hash.
+    #[must_use]
     pub fn canonical_representation(&self) -> String {
         let mut output = String::new();
 
@@ -542,7 +539,7 @@ impl ProviderRegistrySnapshot {
         output.push('|');
 
         for (provider_id, descriptor) in &self.providers {
-            output.push_str(provider_id.as_str());
+            output.push_str(&provider_id.as_str());
             output.push('=');
             output.push_str(&descriptor.canonical_representation());
             output.push(';');
@@ -556,6 +553,7 @@ impl ProviderRegistrySnapshot {
     /// This is suitable for cache invalidation and diagnostics.
     ///
     /// It MUST NOT be used as a security/authentication primitive.
+    #[must_use]
     pub fn fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
 
@@ -615,59 +613,72 @@ pub struct ProviderQuery {
 
 impl ProviderQuery {
     /// Creates an unconstrained query.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Restricts the query to a provider kind.
-    pub fn with_kind(mut self, kind: ProviderKind) -> Self {
+    #[must_use]
+    pub const fn with_kind(mut self, kind: ProviderKind) -> Self {
         self.kind = Some(kind);
         self
     }
 
     /// Restricts the query to a provider status.
-    pub fn with_status(mut self, status: ProviderStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: ProviderStatus) -> Self {
         self.status = Some(status);
         self
     }
 
     /// Requires physical quantum hardware.
-    pub fn requiring_physical_hardware(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_physical_hardware(mut self) -> Self {
         self.physical_quantum_hardware = Some(true);
         self
     }
 
     /// Requires simulators.
-    pub fn requiring_simulators(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_simulators(mut self) -> Self {
         self.simulators = Some(true);
         self
     }
 
     /// Requires emulators.
-    pub fn requiring_emulators(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_emulators(mut self) -> Self {
         self.emulators = Some(true);
         self
     }
 
     /// Requires a technology.
+    #[must_use]
     pub fn requiring_technology(mut self, technology: TechnologyId) -> Self {
         self.technologies.insert(technology);
         self
     }
 
     /// Requires an execution model.
+    #[must_use]
     pub fn requiring_execution_model(mut self, model: ExecutionModelId) -> Self {
         self.execution_models.insert(model);
         self
     }
 
     /// Requires an interoperability format.
+    #[must_use]
     pub fn requiring_format(mut self, format: FormatId) -> Self {
         self.formats.insert(format);
         self
     }
 
     /// Requires a stable provider feature.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `normalize_query_identifier` fails.
     pub fn requiring_feature(
         mut self,
         feature: impl Into<String>,
@@ -678,6 +689,10 @@ impl ProviderQuery {
     }
 
     /// Requires an experimental provider feature.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `normalize_query_identifier` fails.
     pub fn requiring_experimental_feature(
         mut self,
         feature: impl Into<String>,
@@ -688,6 +703,7 @@ impl ProviderQuery {
     }
 
     /// Returns true when the descriptor satisfies this query.
+    #[must_use]
     pub fn matches(&self, provider: &ProviderDescriptor) -> bool {
         if let Some(kind) = self.kind {
             if provider.kind != kind {
@@ -787,7 +803,8 @@ impl Default for ProviderRegistry {
 
 impl ProviderRegistry {
     /// Creates an empty provider registry.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             providers: RwLock::new(BTreeMap::new()),
             generation: RwLock::new(RegistryGeneration::INITIAL),
@@ -837,11 +854,19 @@ impl ProviderRegistry {
     // -------------------------------------------------------------------------
 
     /// Returns the current registry generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_generation` fails.
     pub fn generation(&self) -> Result<RegistryGeneration, ProviderRegistryError> {
         Ok(*self.read_generation()?)
     }
 
     /// Advances the generation after a successful structural mutation.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn advance_generation(&self) -> Result<RegistryGeneration, ProviderRegistryError> {
         let mut generation = self.write_generation()?;
         let next = generation.checked_next()?;
@@ -859,6 +884,10 @@ impl ProviderRegistry {
     /// exists.
     ///
     /// The descriptor is fully validated before insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: A provider with the same canonical identity already exists; registry capacity has been reached; or when `validate`, `validate_provider_id` or `write_providers` fails.
     pub fn register(
         &self,
         provider: ProviderDescriptor,
@@ -895,6 +924,14 @@ impl ProviderRegistry {
     ///
     /// This gives callers an optimistic-concurrency mechanism without
     /// exposing the internal locks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: optimistic-concurrency generation does not match; A provider with the same canonical identity already exists; registry capacity has been reached; or when `validate`, `validate_provider_id`, `write_providers` or `write_generation` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn register_if_generation(
         &self,
         expected_generation: RegistryGeneration,
@@ -940,6 +977,10 @@ impl ProviderRegistry {
     ///
     /// Replacement is explicit so accidental duplicate registration can never
     /// silently overwrite provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: the requested provider does not exist; or when `validate`, `validate_provider_id` or `write_providers` fails.
     pub fn replace(
         &self,
         provider: ProviderDescriptor,
@@ -967,6 +1008,14 @@ impl ProviderRegistry {
 
     /// Replaces an existing provider only when the registry generation matches
     /// `expected_generation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: optimistic-concurrency generation does not match; the requested provider does not exist; or when `validate`, `validate_provider_id`, `write_providers` or `write_generation` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn replace_if_generation(
         &self,
         expected_generation: RegistryGeneration,
@@ -1005,6 +1054,10 @@ impl ProviderRegistry {
     /// Removes a provider.
     ///
     /// Returns the removed descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: the requested provider does not exist; or when `validate_provider_id`, `write_providers`, `remove` or `advance_generation` fails.
     pub fn remove(
         &self,
         provider_id: &ProviderId,
@@ -1029,6 +1082,14 @@ impl ProviderRegistry {
 
     /// Removes a provider only when the registry generation matches
     /// `expected_generation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: optimistic-concurrency generation does not match; the requested provider does not exist; or when `validate_provider_id`, `write_providers`, `write_generation` or `remove` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn remove_if_generation(
         &self,
         expected_generation: RegistryGeneration,
@@ -1064,6 +1125,10 @@ impl ProviderRegistry {
     /// Returns the number removed.
     ///
     /// Clearing an already-empty registry does not advance the generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `write_providers` or `advance_generation` fails.
     pub fn clear(&self) -> Result<usize, ProviderRegistryError> {
         let mut providers = self.write_providers()?;
 
@@ -1089,6 +1154,10 @@ impl ProviderRegistry {
     ///
     /// The registry lock is released before the returned descriptor reaches
     /// the caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: the requested provider does not exist; or when `validate_provider_id` or `read_providers` fails.
     pub fn get(
         &self,
         provider_id: &ProviderId,
@@ -1106,6 +1175,10 @@ impl ProviderRegistry {
     }
 
     /// Returns whether a provider is registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `validate_provider_id` or `read_providers` fails.
     pub fn contains(&self, provider_id: &ProviderId) -> Result<bool, ProviderRegistryError> {
         validate_provider_id(provider_id)?;
 
@@ -1113,11 +1186,19 @@ impl ProviderRegistry {
     }
 
     /// Returns the number of registered providers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_providers` fails.
     pub fn len(&self) -> Result<usize, ProviderRegistryError> {
         Ok(self.read_providers()?.len())
     }
 
     /// Returns whether the registry contains no providers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_providers` fails.
     pub fn is_empty(&self) -> Result<bool, ProviderRegistryError> {
         Ok(self.read_providers()?.is_empty())
     }
@@ -1127,16 +1208,28 @@ impl ProviderRegistry {
     // -------------------------------------------------------------------------
 
     /// Returns all provider IDs in deterministic canonical order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_providers` fails.
     pub fn provider_ids(&self) -> Result<Vec<ProviderId>, ProviderRegistryError> {
         Ok(self.read_providers()?.keys().cloned().collect())
     }
 
     /// Returns all provider descriptors in deterministic provider-ID order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_providers` fails.
     pub fn providers(&self) -> Result<Vec<ProviderDescriptor>, ProviderRegistryError> {
         Ok(self.read_providers()?.values().cloned().collect())
     }
 
     /// Returns all registered provider IDs as a deterministic set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_providers` fails.
     pub fn provider_id_set(&self) -> Result<BTreeSet<ProviderId>, ProviderRegistryError> {
         Ok(self.read_providers()?.keys().cloned().collect())
     }
@@ -1148,6 +1241,10 @@ impl ProviderRegistry {
     /// Returns providers matching a metadata query.
     ///
     /// Results are deterministic and ordered by canonical provider identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn query(
         &self,
         query: &ProviderQuery,
@@ -1157,6 +1254,10 @@ impl ProviderRegistry {
 
     /// Returns providers matching a metadata query with an explicit result
     /// limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] in these cases: A query requested more results than the registry contract permits; or when `read_providers` fails.
     pub fn query_with_limit(
         &self,
         query: &ProviderQuery,
@@ -1184,6 +1285,10 @@ impl ProviderRegistry {
     }
 
     /// Returns the first provider matching a query in deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_providers` fails.
     pub fn first_match(
         &self,
         query: &ProviderQuery,
@@ -1200,6 +1305,10 @@ impl ProviderRegistry {
     // -------------------------------------------------------------------------
 
     /// Returns providers supporting a technology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn providers_supporting_technology(
         &self,
         technology: &TechnologyId,
@@ -1208,6 +1317,10 @@ impl ProviderRegistry {
     }
 
     /// Returns providers supporting an execution model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn providers_supporting_execution_model(
         &self,
         model: &ExecutionModelId,
@@ -1216,6 +1329,10 @@ impl ProviderRegistry {
     }
 
     /// Returns providers supporting an interoperability format.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn providers_supporting_format(
         &self,
         format: &FormatId,
@@ -1227,11 +1344,19 @@ impl ProviderRegistry {
     ///
     /// This uses provider metadata only. It does NOT perform a health check or
     /// network operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn reachable_providers(&self) -> Result<Vec<ProviderDescriptor>, ProviderRegistryError> {
         self.query(&ProviderQuery::new().with_status(ProviderStatus::Available))
     }
 
     /// Returns providers advertising physical quantum hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn physical_quantum_providers(
         &self,
     ) -> Result<Vec<ProviderDescriptor>, ProviderRegistryError> {
@@ -1239,11 +1364,19 @@ impl ProviderRegistry {
     }
 
     /// Returns providers advertising simulators.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn simulator_providers(&self) -> Result<Vec<ProviderDescriptor>, ProviderRegistryError> {
         self.query(&ProviderQuery::new().requiring_simulators())
     }
 
     /// Returns providers advertising emulators.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when the input violates this function's preconditions.
     pub fn emulator_providers(&self) -> Result<Vec<ProviderDescriptor>, ProviderRegistryError> {
         self.query(&ProviderQuery::new().requiring_emulators())
     }
@@ -1256,6 +1389,10 @@ impl ProviderRegistry {
     ///
     /// The snapshot contains cloned descriptors and therefore does not retain
     /// the registry lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `read_providers` or `read_generation` fails.
     pub fn snapshot(&self) -> Result<ProviderRegistrySnapshot, ProviderRegistryError> {
         let providers = self.read_providers()?.clone();
         let generation = *self.read_generation()?;
@@ -1274,11 +1411,19 @@ impl ProviderRegistry {
     /// invalidation and diagnostics.
     ///
     /// It MUST NOT be used as a security primitive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `snapshot` fails.
     pub fn fingerprint(&self) -> Result<u64, ProviderRegistryError> {
         Ok(self.snapshot()?.fingerprint())
     }
 
     /// Returns the deterministic canonical representation of the registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderRegistryError`] when `snapshot` fails.
     pub fn canonical_representation(&self) -> Result<String, ProviderRegistryError> {
         Ok(self.snapshot()?.canonical_representation())
     }
@@ -1305,8 +1450,7 @@ fn validate_provider_id(provider_id: &ProviderId) -> Result<(), ProviderRegistry
     if value.len() > MAX_PROVIDER_ID_LENGTH {
         return Err(ProviderRegistryError::InvariantViolation {
             message: format!(
-                "provider ID exceeds maximum length of {} bytes",
-                MAX_PROVIDER_ID_LENGTH
+                "provider ID exceeds maximum length of {MAX_PROVIDER_ID_LENGTH} bytes"
             ),
         });
     }
@@ -1457,7 +1601,7 @@ mod tests {
             .register(provider("provider://test"))
             .expect("registration");
 
-        let id = provider("provider://test").id.clone();
+        let id = provider("provider://test").id;
 
         let removed = registry.remove(&id).expect("removal");
 
@@ -1470,7 +1614,7 @@ mod tests {
     fn removing_missing_provider_is_rejected() {
         let registry = ProviderRegistry::new();
 
-        let id = provider("provider://missing").id.clone();
+        let id = provider("provider://missing").id;
 
         let result = registry.remove(&id);
 

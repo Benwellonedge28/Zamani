@@ -294,6 +294,10 @@ pub struct LogicalQubitId(String);
 
 impl LogicalQubitId {
     /// Creates a validated logical-qubit identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, LogicalHardwareError> {
         let value = value.into();
 
@@ -348,6 +352,10 @@ pub struct HardwareReference(String);
 
 impl HardwareReference {
     /// Creates a validated hardware reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, LogicalHardwareError> {
         let value = value.into();
 
@@ -380,6 +388,10 @@ pub struct Probability(f64);
 
 impl Probability {
     /// Creates a validated probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] when `validate_probability` fails.
     pub fn new(value: f64) -> Result<Self, LogicalHardwareError> {
         validate_probability(value, "probability")?;
         Ok(Self(value))
@@ -403,11 +415,33 @@ impl fmt::Display for Probability {
 /// This is represented separately from `Probability` to make the semantic
 /// meaning explicit to callers.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "f64", into = "f64")]
 pub struct LogicalErrorRate(f64);
+
+// Every constructor, deserialization included, validates the value as a
+// probability, so it is never NaN and equality is an equivalence.
+impl Eq for LogicalErrorRate {}
+
+impl TryFrom<f64> for LogicalErrorRate {
+    type Error = LogicalHardwareError;
+
+    fn try_from(value: f64) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<LogicalErrorRate> for f64 {
+    fn from(rate: LogicalErrorRate) -> Self {
+        rate.0
+    }
+}
 
 impl LogicalErrorRate {
     /// Creates a validated logical error rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] when `validate_probability` fails.
     pub fn new(value: f64) -> Result<Self, LogicalHardwareError> {
         validate_probability(value, "logical error rate")?;
         Ok(Self(value))
@@ -439,7 +473,11 @@ pub struct PhysicalQubitCount(u64);
 
 impl PhysicalQubitCount {
     /// Creates a validated physical-qubit count.
-    pub fn new(value: u64) -> Result<Self, LogicalHardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: resource exceeds the production safety limit.
+    pub const fn new(value: u64) -> Result<Self, LogicalHardwareError> {
         if value > MAX_PHYSICAL_QUBITS {
             return Err(LogicalHardwareError::ResourceLimitExceeded {
                 resource: "physical qubits",
@@ -465,7 +503,11 @@ pub struct LogicalQubitCount(u64);
 
 impl LogicalQubitCount {
     /// Creates a validated logical-qubit count.
-    pub fn new(value: u64) -> Result<Self, LogicalHardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: resource exceeds the production safety limit.
+    pub const fn new(value: u64) -> Result<Self, LogicalHardwareError> {
         if value > MAX_LOGICAL_QUBITS {
             return Err(LogicalHardwareError::ResourceLimitExceeded {
                 resource: "logical qubits",
@@ -493,7 +535,11 @@ pub struct CodeDistance(u32);
 
 impl CodeDistance {
     /// Creates a validated code distance.
-    pub fn new(value: u32) -> Result<Self, LogicalHardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: code distance is zero; code distance exceeds the safety limit.
+    pub const fn new(value: u32) -> Result<Self, LogicalHardwareError> {
         if value == 0 {
             return Err(LogicalHardwareError::InvalidCodeDistance { value });
         }
@@ -703,6 +749,10 @@ impl LogicalOperationKind {
 
     /// Returns the minimum logical arity.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn minimum_arity(self) -> u32 {
         match self {
             Self::Identity
@@ -765,6 +815,10 @@ impl fmt::Display for LogicalOperationKind {
 
 /// Provider-neutral description of one logical operation supported by hardware.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct LogicalOperation {
     /// Stable operation name.
     name: String,
@@ -794,6 +848,10 @@ pub struct LogicalOperation {
 
 impl LogicalOperation {
     /// Creates a validated logical operation descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: operation arity is zero; operation arity is smaller than its semantic minimum; or when `normalize_name` fails.
     pub fn new(
         name: impl Into<String>,
         kind: LogicalOperationKind,
@@ -862,7 +920,8 @@ impl LogicalOperation {
     }
 
     /// Sets the estimated logical error rate.
-    pub fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
+    #[must_use]
+    pub const fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.logical_error_rate = Some(rate);
         self
     }
@@ -922,6 +981,10 @@ impl LogicalOperation {
 
 /// Provider-neutral description of an encoding/error-correction code.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct LogicalCodeDescriptor {
     /// Code family.
     family: LogicalCodeFamily,
@@ -962,7 +1025,11 @@ pub struct LogicalCodeDescriptor {
 
 impl LogicalCodeDescriptor {
     /// Creates a code descriptor.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: logical capacity is zero; physical capacity is zero.
+    pub const fn new(
         family: LogicalCodeFamily,
         encoding: LogicalEncoding,
         logical_qubits_per_block: LogicalQubitCount,
@@ -994,7 +1061,7 @@ impl LogicalCodeDescriptor {
 
     /// Sets code distance.
     #[must_use]
-    pub fn with_distance(mut self, distance: CodeDistance) -> Self {
+    pub const fn with_distance(mut self, distance: CodeDistance) -> Self {
         self.distance = Some(distance);
         self
     }
@@ -1036,12 +1103,16 @@ impl LogicalCodeDescriptor {
 
     /// Sets the logical error rate.
     #[must_use]
-    pub fn with_logical_error_rate(mut self, rate: LogicalErrorRate) -> Self {
+    pub const fn with_logical_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.logical_error_rate = Some(rate);
         self
     }
 
     /// Adds a deterministic code parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: too many metadata entries; or when `normalize_name` fails.
     pub fn with_parameter(
         mut self,
         key: impl Into<String>,
@@ -1133,7 +1204,7 @@ impl LogicalCodeDescriptor {
 
     /// Returns code parameters.
     #[must_use]
-    pub fn parameters(&self) -> &BTreeMap<String, String> {
+    pub const fn parameters(&self) -> &BTreeMap<String, String> {
         &self.parameters
     }
 }
@@ -1144,6 +1215,10 @@ impl LogicalCodeDescriptor {
 
 /// Complete logical/fault-tolerant capability advertisement of one backend.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct LogicalHardwareCapabilities {
     /// Whether the backend exposes logical qubits.
     logical_qubits: bool,
@@ -1249,6 +1324,14 @@ impl LogicalHardwareCapabilities {
     }
 
     /// Creates a capability profile for a logical backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: logical capacity is zero.
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     pub fn with_capacity(capacity: LogicalQubitCount) -> Result<Self, LogicalHardwareError> {
         if capacity.get() == 0 {
             return Err(LogicalHardwareError::ZeroLogicalCapacity);
@@ -1387,6 +1470,10 @@ impl LogicalHardwareCapabilities {
     }
 
     /// Adds a code descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: code descriptor count limit exceeded.
     pub fn add_code(&mut self, code: LogicalCodeDescriptor) -> Result<(), LogicalHardwareError> {
         if self.codes.len() >= 1024 {
             return Err(LogicalHardwareError::CodeDescriptorLimitExceeded { maximum: 1024 });
@@ -1397,6 +1484,10 @@ impl LogicalHardwareCapabilities {
     }
 
     /// Adds a logical operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: too many logical operations; duplicate operation.
     pub fn add_operation(
         &mut self,
         operation: LogicalOperation,
@@ -1547,7 +1638,7 @@ impl LogicalHardwareCapabilities {
 
     /// Returns advertised logical operations.
     #[must_use]
-    pub fn operations(&self) -> &BTreeMap<String, LogicalOperation> {
+    pub const fn operations(&self) -> &BTreeMap<String, LogicalOperation> {
         &self.operations
     }
 
@@ -1558,6 +1649,10 @@ impl LogicalHardwareCapabilities {
     }
 
     /// Validates the entire capability advertisement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: capability fields contradict one another; code descriptor is invalid; operation arity is zero.
     pub fn validate(&self) -> Result<(), LogicalHardwareError> {
         if self.logical_qubits && self.logical_qubit_capacity.get() == 0 {
             return Err(LogicalHardwareError::CapabilityContradiction {
@@ -1668,7 +1763,11 @@ pub struct LogicalQubitResource {
 
 impl LogicalQubitResource {
     /// Creates a validated logical resource.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] when the arguments are invalid.
+    pub const fn new(
         id: LogicalQubitId,
         hardware: HardwareReference,
         code: LogicalCodeDescriptor,
@@ -1692,6 +1791,10 @@ impl LogicalQubitResource {
     /// This method does not validate topology semantics. It only validates
     /// identifiers and count consistency. Physical connectivity remains owned
     /// by `topology.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: physical resource list count does not match code metadata; or when `normalize_name` fails.
     pub fn with_physical_resource_ids(
         mut self,
         ids: Vec<String>,
@@ -1717,7 +1820,7 @@ impl LogicalQubitResource {
 
     /// Sets the current logical error rate.
     #[must_use]
-    pub fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
+    pub const fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.logical_error_rate = Some(rate);
         self
     }
@@ -1738,19 +1841,19 @@ impl LogicalQubitResource {
 
     /// Returns the logical identifier.
     #[must_use]
-    pub fn id(&self) -> &LogicalQubitId {
+    pub const fn id(&self) -> &LogicalQubitId {
         &self.id
     }
 
     /// Returns the hardware reference.
     #[must_use]
-    pub fn hardware(&self) -> &HardwareReference {
+    pub const fn hardware(&self) -> &HardwareReference {
         &self.hardware
     }
 
     /// Returns the code descriptor.
     #[must_use]
-    pub fn code(&self) -> &LogicalCodeDescriptor {
+    pub const fn code(&self) -> &LogicalCodeDescriptor {
         &self.code
     }
 
@@ -1791,7 +1894,11 @@ impl LogicalQubitResource {
     }
 
     /// Validates the complete resource.
-    pub fn validate(&self) -> Result<(), LogicalHardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: logical capacity is zero; physical capacity is zero; physical resource list count does not match code metadata.
+    pub const fn validate(&self) -> Result<(), LogicalHardwareError> {
         if self.code.logical_qubits_per_block().get() == 0 {
             return Err(LogicalHardwareError::ZeroLogicalCapacity);
         }
@@ -1846,6 +1953,10 @@ pub struct LogicalResourceEstimate {
 
 impl LogicalResourceEstimate {
     /// Creates an estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: logical capacity is zero; physical capacity is zero; or when `normalize_name` fails.
     pub fn new(
         required_logical_qubits: LogicalQubitCount,
         estimated_physical_resources: PhysicalQubitCount,
@@ -1878,14 +1989,14 @@ impl LogicalResourceEstimate {
 
     /// Adds code-distance information.
     #[must_use]
-    pub fn with_code_distance(mut self, distance: CodeDistance) -> Self {
+    pub const fn with_code_distance(mut self, distance: CodeDistance) -> Self {
         self.code_distance = Some(distance);
         self
     }
 
     /// Adds an estimated logical error rate.
     #[must_use]
-    pub fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
+    pub const fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.estimated_logical_error_rate = Some(rate);
         self
     }
@@ -1935,6 +2046,10 @@ impl LogicalResourceEstimate {
 ///
 /// This type is deliberately independent of any backend implementation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct LogicalWorkloadRequirements {
     /// Required logical qubit count.
     logical_qubits: LogicalQubitCount,
@@ -1987,7 +2102,11 @@ pub struct LogicalWorkloadRequirements {
 
 impl LogicalWorkloadRequirements {
     /// Creates requirements for a logical workload.
-    pub fn new(logical_qubits: LogicalQubitCount) -> Result<Self, LogicalHardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: logical capacity is zero.
+    pub const fn new(logical_qubits: LogicalQubitCount) -> Result<Self, LogicalHardwareError> {
         if logical_qubits.get() == 0 {
             return Err(LogicalHardwareError::ZeroLogicalCapacity);
         }
@@ -2104,6 +2223,10 @@ impl LogicalWorkloadRequirements {
     }
 
     /// Requires a logical operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: too many logical operations; or when `normalize_name` fails.
     pub fn require_operation(
         mut self,
         name: impl Into<String>,
@@ -2257,19 +2380,19 @@ pub enum LogicalCompatibility {
 impl LogicalCompatibility {
     /// Returns whether execution is directly possible.
     #[must_use]
-    pub const fn is_compatible(self) -> bool {
+    pub const fn is_compatible(&self) -> bool {
         matches!(self, Self::Compatible | Self::CompatibleWithWarnings)
     }
 
     /// Returns whether transformation is required.
     #[must_use]
-    pub const fn requires_transformation(self) -> bool {
+    pub const fn requires_transformation(&self) -> bool {
         matches!(self, Self::RequiresTransformation)
     }
 
     /// Returns whether execution is impossible under the supplied contract.
     #[must_use]
-    pub const fn is_incompatible(self) -> bool {
+    pub const fn is_incompatible(&self) -> bool {
         matches!(self, Self::Incompatible)
     }
 }
@@ -2278,7 +2401,7 @@ impl LogicalCompatibility {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalCompatibilityDiagnostic {
     /// Stable diagnostic code.
-    pub code: &'static str,
+    pub code: std::borrow::Cow<'static, str>,
 
     /// Human-readable explanation.
     pub message: String,
@@ -2290,7 +2413,7 @@ pub struct LogicalCompatibilityDiagnostic {
 impl LogicalCompatibilityDiagnostic {
     fn blocking(code: &'static str, message: impl Into<String>) -> Self {
         Self {
-            code,
+            code: std::borrow::Cow::Borrowed(code),
             message: message.into(),
             blocking: true,
         }
@@ -2298,7 +2421,7 @@ impl LogicalCompatibilityDiagnostic {
 
     fn warning(code: &'static str, message: impl Into<String>) -> Self {
         Self {
-            code,
+            code: std::borrow::Cow::Borrowed(code),
             message: message.into(),
             blocking: false,
         }
@@ -2324,7 +2447,7 @@ impl LogicalCompatibilityReport {
     ) -> Self {
         diagnostics.sort_by(|left, right| {
             left.code
-                .cmp(right.code)
+                .cmp(&right.code)
                 .then_with(|| left.message.cmp(&right.message))
         });
 
@@ -2343,6 +2466,10 @@ impl LogicalCompatibilityReport {
 
 /// Checks logical workload requirements against hardware capabilities.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn check_compatibility(
     requirements: &LogicalWorkloadRequirements,
     capabilities: &LogicalHardwareCapabilities,
@@ -2455,10 +2582,7 @@ pub fn check_compatibility(
         if !found {
             diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
                 "LOGICAL-CODE-FAMILY",
-                format!(
-                    "required code family '{}' is not advertised",
-                    required_family
-                ),
+                format!("required code family '{required_family}' is not advertised"),
             ));
         }
     }
@@ -2466,8 +2590,7 @@ pub fn check_compatibility(
     if let Some(required_distance) = requirements.minimum_code_distance() {
         let found = capabilities.codes().iter().any(|code| {
             code.distance()
-                .map(|distance| distance.get() >= required_distance.get())
-                .unwrap_or(false)
+                .is_some_and(|distance| distance.get() >= required_distance.get())
         });
 
         if !found {
@@ -2486,7 +2609,7 @@ pub fn check_compatibility(
             Some(_) => {}
             None => diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
                 "LOGICAL-OPERATION",
-                format!("required logical operation '{}' is unsupported", operation),
+                format!("required logical operation '{operation}' is unsupported"),
             )),
         }
     }
@@ -2495,7 +2618,7 @@ pub fn check_compatibility(
         let advertised_rates: Vec<LogicalErrorRate> = capabilities
             .codes()
             .iter()
-            .filter_map(|code| code.logical_error_rate())
+            .filter_map(LogicalCodeDescriptor::logical_error_rate)
             .collect();
 
         if advertised_rates.is_empty() {
@@ -2559,7 +2682,11 @@ pub struct LogicalExecutionRequest {
 
 impl LogicalExecutionRequest {
     /// Creates a request.
-    pub fn new(hardware: HardwareReference, requirements: LogicalWorkloadRequirements) -> Self {
+    #[must_use]
+    pub const fn new(
+        hardware: HardwareReference,
+        requirements: LogicalWorkloadRequirements,
+    ) -> Self {
         Self {
             hardware,
             requirements,
@@ -2570,6 +2697,10 @@ impl LogicalExecutionRequest {
     }
 
     /// Adds an explicit logical-qubit allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: logical allocation count mismatch.
     pub fn with_logical_qubits(
         mut self,
         ids: Vec<LogicalQubitId>,
@@ -2605,13 +2736,13 @@ impl LogicalExecutionRequest {
 
     /// Returns hardware.
     #[must_use]
-    pub fn hardware(&self) -> &HardwareReference {
+    pub const fn hardware(&self) -> &HardwareReference {
         &self.hardware
     }
 
     /// Returns requirements.
     #[must_use]
-    pub fn requirements(&self) -> &LogicalWorkloadRequirements {
+    pub const fn requirements(&self) -> &LogicalWorkloadRequirements {
         &self.requirements
     }
 
@@ -2634,6 +2765,10 @@ impl LogicalExecutionRequest {
     }
 
     /// Validates request-level invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: an identifier is empty; logical allocation count mismatch.
     pub fn validate(&self) -> Result<(), LogicalHardwareError> {
         if self.hardware.as_str().is_empty() {
             return Err(LogicalHardwareError::EmptyIdentifier {
@@ -2679,6 +2814,10 @@ pub struct LogicalHardwareInventory {
 
 impl LogicalHardwareInventory {
     /// Creates an inventory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] when `validate` fails.
     pub fn new(
         hardware: HardwareReference,
         capabilities: LogicalHardwareCapabilities,
@@ -2695,6 +2834,10 @@ impl LogicalHardwareInventory {
     }
 
     /// Adds a logical resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: backend reference mismatch; duplicate logical resource; logical resource capacity exceeded; or when `validate` fails.
     pub fn add_resource(
         &mut self,
         resource: LogicalQubitResource,
@@ -2736,19 +2879,19 @@ impl LogicalHardwareInventory {
 
     /// Returns the hardware reference.
     #[must_use]
-    pub fn hardware(&self) -> &HardwareReference {
+    pub const fn hardware(&self) -> &HardwareReference {
         &self.hardware
     }
 
     /// Returns logical capabilities.
     #[must_use]
-    pub fn capabilities(&self) -> &LogicalHardwareCapabilities {
+    pub const fn capabilities(&self) -> &LogicalHardwareCapabilities {
         &self.capabilities
     }
 
     /// Returns all resources in deterministic ID order.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<LogicalQubitId, LogicalQubitResource> {
+    pub const fn resources(&self) -> &BTreeMap<LogicalQubitId, LogicalQubitResource> {
         &self.resources
     }
 
@@ -2768,6 +2911,10 @@ impl LogicalHardwareInventory {
     }
 
     /// Validates the inventory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalHardwareError`] in these cases: schema identifier differs; schema version is unsupported; logical resource capacity exceeded; or when `validate` fails.
     pub fn validate(&self) -> Result<(), LogicalHardwareError> {
         if self.schema_id != LOGICAL_HARDWARE_SCHEMA_ID {
             return Err(LogicalHardwareError::SchemaMismatch {
@@ -2812,6 +2959,10 @@ impl LogicalHardwareInventory {
 // =============================================================================
 
 /// Estimates physical resources from a logical code and workload.
+///
+/// # Errors
+///
+/// Returns a [`LogicalHardwareError`] in these cases: logical capacity is zero; physical capacity is zero; or when `ceil_div` fails.
 pub fn estimate_resources(
     requirements: &LogicalWorkloadRequirements,
     code: &LogicalCodeDescriptor,
@@ -2861,7 +3012,8 @@ pub fn estimate_resources(
 // =============================================================================
 
 /// Structured error boundary for logical hardware operations.
-#[derive(Debug, Clone, PartialEq, Eq)]
+// Not `Eq`: an invalid probability may be NaN.
+#[derive(Debug, Clone, PartialEq)]
 pub enum LogicalHardwareError {
     /// An identifier is empty.
     EmptyIdentifier {
@@ -3063,6 +3215,14 @@ pub enum LogicalHardwareError {
 }
 
 impl fmt::Display for LogicalHardwareError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
@@ -3289,6 +3449,10 @@ fn normalize_name(
     Ok(normalized.to_owned())
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn normalize_instruction_name(value: &str) -> String {
     value.trim().to_ascii_lowercase()
 }

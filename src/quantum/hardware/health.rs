@@ -357,6 +357,7 @@ pub enum HealthStatus {
 
 impl HealthStatus {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -369,17 +370,20 @@ impl HealthStatus {
     }
 
     /// Returns true only when the health state is fully healthy.
+    #[must_use]
     pub const fn is_healthy(self) -> bool {
         matches!(self, Self::Healthy)
     }
 
     /// Returns true when execution may potentially proceed, subject to
     /// operation-specific policy.
+    #[must_use]
     pub const fn is_operational(self) -> bool {
         matches!(self, Self::Healthy | Self::Degraded)
     }
 
     /// Returns true when the state represents a terminal condition.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Retired)
     }
@@ -387,6 +391,7 @@ impl HealthStatus {
     /// Returns a deterministic severity rank.
     ///
     /// Higher values represent more serious states.
+    #[must_use]
     pub const fn severity_rank(self) -> u8 {
         match self {
             Self::Healthy => 0,
@@ -399,6 +404,7 @@ impl HealthStatus {
     }
 
     /// Returns the more severe of two statuses.
+    #[must_use]
     pub const fn max_severity(self, other: Self) -> Self {
         if self.severity_rank() >= other.severity_rank() {
             self
@@ -437,6 +443,7 @@ pub enum HealthSeverity {
 
 impl HealthSeverity {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -447,6 +454,7 @@ impl HealthSeverity {
     }
 
     /// Deterministic severity rank.
+    #[must_use]
     pub const fn rank(self) -> u8 {
         match self {
             Self::Info => 0,
@@ -457,6 +465,7 @@ impl HealthSeverity {
     }
 
     /// Returns the more severe level.
+    #[must_use]
     pub const fn max(self, other: Self) -> Self {
         if self.rank() >= other.rank() {
             self
@@ -531,6 +540,7 @@ pub enum HealthCheck {
 
 impl HealthCheck {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Reachability => "reachability",
@@ -555,6 +565,7 @@ impl HealthCheck {
     /// Returns the canonical check order.
     ///
     /// This is used to guarantee deterministic report ordering.
+    #[must_use]
     pub const fn canonical_order() -> &'static [Self] {
         &[
             Self::Reachability,
@@ -598,11 +609,13 @@ pub struct HealthTimestamp {
 
 impl HealthTimestamp {
     /// Creates a timestamp from Unix nanoseconds.
+    #[must_use]
     pub const fn from_unix_nanos(nanos_since_epoch: u64) -> Self {
         Self { nanos_since_epoch }
     }
 
     /// Returns Unix nanoseconds.
+    #[must_use]
     pub const fn as_unix_nanos(self) -> u64 {
         self.nanos_since_epoch
     }
@@ -611,6 +624,10 @@ impl HealthTimestamp {
     ///
     /// This is an explicit convenience method. Core health validation never
     /// obtains the system clock implicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: system clock predates Unix epoch; timestamp arithmetic overflowed; or when `duration_since` fails.
     pub fn now() -> Result<Self, HealthError> {
         let duration = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -630,7 +647,8 @@ impl HealthTimestamp {
     ///
     /// A timestamp in the future has age zero rather than producing a negative
     /// duration.
-    pub const fn age_since(self, now: HealthTimestamp) -> u64 {
+    #[must_use]
+    pub const fn age_since(self, now: Self) -> u64 {
         now.as_unix_nanos().saturating_sub(self.as_unix_nanos())
     }
 }
@@ -657,6 +675,10 @@ pub struct HealthTarget {
 
 impl HealthTarget {
     /// Creates and validates a target reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] when `validate_identifier` fails.
     pub fn new(
         provider_id: impl Into<String>,
         target_id: impl Into<String>,
@@ -705,6 +727,10 @@ pub struct HealthDiagnostic {
 
 impl HealthDiagnostic {
     /// Creates a diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] when the arguments are invalid.
     pub fn new(
         code: impl Into<String>,
         severity: HealthSeverity,
@@ -714,6 +740,10 @@ impl HealthDiagnostic {
     }
 
     /// Creates a fully specified diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: required field was empty; field exceeded its permitted size; or when `validate_identifier` or `reject_secret_like_text` fails.
     pub fn with_details(
         code: impl Into<String>,
         severity: HealthSeverity,
@@ -803,6 +833,10 @@ pub struct HealthObservation {
 
 impl HealthObservation {
     /// Creates a basic observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] when the arguments are invalid.
     pub fn new(
         target: HealthTarget,
         check: HealthCheck,
@@ -821,6 +855,10 @@ impl HealthObservation {
     }
 
     /// Creates a complete observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: too many diagnostics; observation contains logically contradictory state; failed/unavailable state did not contain an explanation; or when `validate_diagnostics` or `validate_metadata` fails.
     pub fn with_details(
         target: HealthTarget,
         check: HealthCheck,
@@ -872,6 +910,7 @@ impl HealthObservation {
     }
 
     /// Returns the highest diagnostic severity in the observation.
+    #[must_use]
     pub fn diagnostic_severity(&self) -> HealthSeverity {
         self.diagnostics
             .iter()
@@ -881,6 +920,7 @@ impl HealthObservation {
     }
 
     /// Returns true when this observation is older than `maximum_age_ns`.
+    #[must_use]
     pub const fn is_stale(&self, now: HealthTimestamp, maximum_age_ns: u64) -> bool {
         self.observed_at.age_since(now) > maximum_age_ns
     }
@@ -903,6 +943,7 @@ pub struct HealthFreshnessPolicy {
 
 impl HealthFreshnessPolicy {
     /// Creates a freshness policy.
+    #[must_use]
     pub const fn new(maximum_age_ns: u64, stale_is_blocking: bool) -> Self {
         Self {
             maximum_age_ns,
@@ -911,21 +952,32 @@ impl HealthFreshnessPolicy {
     }
 
     /// Policy requiring observations to be no older than one minute.
+    #[must_use]
     pub const fn one_minute() -> Self {
         Self::new(60 * NANOS_PER_SECOND, true)
     }
 
     /// Policy requiring observations to be no older than five minutes.
+    #[must_use]
     pub const fn five_minutes() -> Self {
         Self::new(5 * 60 * NANOS_PER_SECOND, true)
     }
 
     /// Policy requiring observations to be no older than one hour.
+    #[must_use]
     pub const fn one_hour() -> Self {
         Self::new(60 * 60 * NANOS_PER_SECOND, true)
     }
 
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: freshness policy is invalid.
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub const fn validate(self) -> Result<(), HealthError> {
         if self.maximum_age_ns > MAX_FRESHNESS_AGE_NS {
             return Err(HealthError::InvalidFreshnessPolicy);
@@ -935,6 +987,10 @@ impl HealthFreshnessPolicy {
     }
 
     /// Checks an observation for freshness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: observation is stale.
     pub const fn check(
         self,
         observation: &HealthObservation,
@@ -993,6 +1049,7 @@ impl HealthReport {
     ///
     /// Empty reports are intentionally `Unknown`; callers must add actual
     /// observations before treating health as authoritative.
+    #[must_use]
     pub fn empty(target: HealthTarget, generated_at: HealthTimestamp) -> Self {
         Self {
             schema_id: HEALTH_SCHEMA_ID.to_owned(),
@@ -1008,6 +1065,10 @@ impl HealthReport {
     }
 
     /// Creates a report from validated observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: empty report; too many observations; observation belongs to another target; same health check appeared more than once; or when `aggregate_diagnostics` or `validate` fails.
     pub fn from_observations(
         target: HealthTarget,
         generated_at: HealthTimestamp,
@@ -1066,6 +1127,10 @@ impl HealthReport {
     }
 
     /// Validates the complete report.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: schema ID does not match; schema version is not supported; empty report; too many observations; observation map key differs from observation check; or when `validate_diagnostics` or `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), HealthError> {
         if self.schema_id != HEALTH_SCHEMA_ID {
             return Err(HealthError::InvalidSchemaId {
@@ -1117,37 +1182,47 @@ impl HealthReport {
     }
 
     /// Returns whether all recorded checks are healthy.
-    pub fn is_healthy(&self) -> bool {
+    #[must_use]
+    pub const fn is_healthy(&self) -> bool {
         self.status.is_healthy()
     }
 
     /// Returns whether the target is operational according to this report.
-    pub fn is_operational(&self) -> bool {
+    #[must_use]
+    pub const fn is_operational(&self) -> bool {
         self.status.is_operational()
     }
 
     /// Returns whether this report contains a particular check.
+    #[must_use]
     pub fn contains_check(&self, check: HealthCheck) -> bool {
         self.observations.contains_key(&check)
     }
 
     /// Returns one observation.
+    #[must_use]
     pub fn observation(&self, check: HealthCheck) -> Option<&HealthObservation> {
         self.observations.get(&check)
     }
 
     /// Returns the age of the newest observation.
+    #[must_use]
     pub const fn age_ns(&self, now: HealthTimestamp) -> u64 {
         self.observed_at.age_since(now)
     }
 
     /// Returns whether this entire report is stale according to a policy.
+    #[must_use]
     pub const fn is_stale(&self, now: HealthTimestamp, policy: HealthFreshnessPolicy) -> bool {
         self.age_ns(now) > policy.maximum_age_ns
     }
 
     /// Validates freshness.
-    pub const fn require_fresh(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] when the input violates this function's preconditions.
+    pub fn require_fresh(
         &self,
         now: HealthTimestamp,
         policy: HealthFreshnessPolicy,
@@ -1167,6 +1242,7 @@ impl HealthReport {
     }
 
     /// Returns all failed/degraded/unavailable checks in deterministic order.
+    #[must_use]
     pub fn unhealthy_checks(&self) -> Vec<HealthCheck> {
         self.observations
             .iter()
@@ -1184,6 +1260,10 @@ impl HealthReport {
     ///
     /// This consumes and returns the report, keeping the public report
     /// effectively immutable once shared.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthError`] in these cases: too many metadata entries; or when `validate_metadata_entry` or `validate` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1237,6 +1317,7 @@ pub struct HealthPolicy {
 
 impl HealthPolicy {
     /// Creates a conservative production policy.
+    #[must_use]
     pub fn production() -> Self {
         let mut required_checks = BTreeSet::new();
 
@@ -1258,6 +1339,7 @@ impl HealthPolicy {
     }
 
     /// Creates a discovery-oriented policy.
+    #[must_use]
     pub fn discovery() -> Self {
         let mut required_checks = BTreeSet::new();
 
@@ -1278,8 +1360,9 @@ impl HealthPolicy {
     ///
     /// Benchmarking itself remains outside this module. This policy merely
     /// describes the health evidence required before a benchmark may execute.
+    #[must_use]
     pub fn benchmarking() -> Self {
-        let mut required_checks = HealthPolicy::production().required_checks;
+        let mut required_checks = Self::production().required_checks;
 
         required_checks.insert(HealthCheck::Calibration);
         required_checks.insert(HealthCheck::Timing);
@@ -1294,6 +1377,11 @@ impl HealthPolicy {
     }
 
     /// Evaluates a report against this policy.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn evaluate(&self, report: &HealthReport, now: HealthTimestamp) -> HealthEvaluation {
         let mut diagnostics = Vec::new();
 
@@ -1423,6 +1511,7 @@ pub struct HealthEvaluation {
 
 impl HealthEvaluation {
     /// Returns true if execution is permitted.
+    #[must_use]
     pub const fn is_allowed(&self) -> bool {
         self.allowed
     }
@@ -1650,7 +1739,7 @@ fn validate_identifier(
         });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(HealthError::InvalidIdentifier { field });
     }
 
@@ -1722,7 +1811,7 @@ fn validate_metadata_entry(key: &str, value: &str) -> Result<(), HealthError> {
         });
     }
 
-    if key.chars().any(|character| character.is_control()) {
+    if key.chars().any(char::is_control) {
         return Err(HealthError::InvalidMetadata {
             key: key.to_owned(),
         });
@@ -1741,6 +1830,10 @@ fn validate_metadata_entry(key: &str, value: &str) -> Result<(), HealthError> {
     Ok(())
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn reject_secret_like_text(value: &str) -> Result<(), HealthError> {
     let normalized = value.to_ascii_lowercase();
 
@@ -2024,7 +2117,10 @@ mod tests {
         )
         .expect("report must be valid");
 
-        assert!(report.is_stale(timestamp(10_000_000_000), 1_000_000,));
+        assert!(report.is_stale(
+            timestamp(10_000_000_000),
+            HealthFreshnessPolicy::new(1_000_000, true),
+        ));
     }
 
     #[test]
@@ -2036,7 +2132,16 @@ mod tests {
         )
         .expect("report must be valid");
 
-        assert!(!report.is_stale(timestamp(2_500_000_000), 1_000_000_000,));
+        // Freshness is measured from the oldest observation (taken at 1 s),
+        // not from when the report was assembled.
+        assert!(!report.is_stale(
+            timestamp(1_500_000_000),
+            HealthFreshnessPolicy::new(1_000_000_000, true),
+        ));
+        assert!(report.is_stale(
+            timestamp(2_500_000_000),
+            HealthFreshnessPolicy::new(1_000_000_000, true),
+        ));
     }
 
     #[test]

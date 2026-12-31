@@ -351,6 +351,7 @@ pub enum FailurePhase {
 
 impl FailurePhase {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Preflight => "preflight",
@@ -486,6 +487,7 @@ pub enum FailureKind {
 
 impl FailureKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidRequest => "invalid_request",
@@ -523,6 +525,7 @@ impl FailureKind {
     }
 
     /// Returns the conservative default permanence classification.
+    #[must_use]
     pub const fn default_permanence(self) -> FailurePermanence {
         match self {
             Self::BackendUnavailable
@@ -588,6 +591,7 @@ pub enum FailurePermanence {
 
 impl FailurePermanence {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Transient => "transient",
@@ -598,6 +602,7 @@ impl FailurePermanence {
 
     /// Returns whether the failure is potentially retryable based on
     /// permanence alone.
+    #[must_use]
     pub const fn may_retry(self) -> bool {
         matches!(self, Self::Transient)
     }
@@ -631,6 +636,7 @@ pub enum FailureSeverity {
 
 impl FailureSeverity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -641,6 +647,11 @@ impl FailureSeverity {
     }
 
     /// Conservative default severity for a failure kind.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn default_for(kind: FailureKind) -> Self {
         match kind {
             FailureKind::InternalInvariant
@@ -687,6 +698,7 @@ pub enum RetrySafety {
 
 impl RetrySafety {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Safe => "safe",
@@ -723,6 +735,7 @@ pub enum Idempotency {
 
 impl Idempotency {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Idempotent => "idempotent",
@@ -732,6 +745,7 @@ impl Idempotency {
     }
 
     /// Converts idempotency to the conservative retry-safety model.
+    #[must_use]
     pub const fn retry_safety(self) -> RetrySafety {
         match self {
             Self::Idempotent => RetrySafety::Safe,
@@ -769,6 +783,7 @@ pub enum RetryDecision {
 
 impl RetryDecision {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Retry => "retry",
@@ -779,11 +794,13 @@ impl RetryDecision {
     }
 
     /// Returns whether retry is allowed without additional caller policy.
+    #[must_use]
     pub const fn is_retry(self) -> bool {
         matches!(self, Self::Retry)
     }
 
     /// Returns whether the decision permits a retry under some condition.
+    #[must_use]
     pub const fn may_retry(self) -> bool {
         matches!(self, Self::Retry | Self::RetryConditional)
     }
@@ -835,6 +852,7 @@ pub enum RetryReason {
 
 impl RetryReason {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::PermanentFailure => "permanent_failure",
@@ -871,7 +889,11 @@ pub struct RetryAfter {
 
 impl RetryAfter {
     /// Creates a retry-after hint.
-    pub fn from_millis(milliseconds: u64) -> Result<Self, RetryAfterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RetryAfterError`] in these cases: delay exceeded the safety bound.
+    pub const fn from_millis(milliseconds: u64) -> Result<Self, RetryAfterError> {
         if milliseconds > MAX_RETRY_DELAY_MS {
             return Err(RetryAfterError::TooLarge {
                 milliseconds,
@@ -883,6 +905,7 @@ impl RetryAfter {
     }
 
     /// Returns the delay in milliseconds.
+    #[must_use]
     pub const fn as_millis(self) -> u64 {
         self.milliseconds
     }
@@ -903,8 +926,7 @@ impl fmt::Display for RetryAfterError {
                 maximum,
             } => write!(
                 f,
-                "retry-after delay {} ms exceeds maximum {} ms",
-                milliseconds, maximum
+                "retry-after delay {milliseconds} ms exceeds maximum {maximum} ms"
             ),
         }
     }
@@ -931,7 +953,11 @@ pub struct BackoffPolicy {
 
 impl BackoffPolicy {
     /// Creates and validates a backoff policy.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackoffPolicyError`] in these cases: initial delay is too large; maximum delay is too large; maximum delay cannot be smaller than initial delay; multiplier cannot be zero; multiplier exceeds safety limit.
+    pub const fn new(
         initial_delay_ms: u64,
         maximum_delay_ms: u64,
         multiplier: u32,
@@ -968,6 +994,7 @@ impl BackoffPolicy {
     }
 
     /// Returns a conservative production default.
+    #[must_use]
     pub const fn default_production() -> Self {
         Self {
             initial_delay_ms: 100,
@@ -982,6 +1009,7 @@ impl BackoffPolicy {
     ///
     /// Overflow saturates safely and is then clamped to the configured
     /// maximum.
+    #[must_use]
     pub fn delay_for_attempt(self, attempt: u32) -> u64 {
         let mut delay = self.initial_delay_ms;
         let mut remaining = attempt;
@@ -1023,17 +1051,17 @@ impl fmt::Display for BackoffPolicyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InitialDelayTooLarge { value } => {
-                write!(f, "initial retry delay {} ms is too large", value)
+                write!(f, "initial retry delay {value} ms is too large")
             }
             Self::MaximumDelayTooLarge { value } => {
-                write!(f, "maximum retry delay {} ms is too large", value)
+                write!(f, "maximum retry delay {value} ms is too large")
             }
             Self::MaximumBelowInitial => {
                 f.write_str("maximum retry delay cannot be below initial delay")
             }
             Self::ZeroMultiplier => f.write_str("retry backoff multiplier cannot be zero"),
             Self::MultiplierTooLarge { value } => {
-                write!(f, "retry backoff multiplier {} is too large", value)
+                write!(f, "retry backoff multiplier {value} is too large")
             }
         }
     }
@@ -1049,6 +1077,10 @@ impl std::error::Error for BackoffPolicyError {}
 ///
 /// This structure contains policy only. It never performs the retry itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RetryPolicy {
     /// Whether retries are globally enabled.
     pub enabled: bool,
@@ -1076,6 +1108,7 @@ pub struct RetryPolicy {
 
 impl RetryPolicy {
     /// Conservative production policy.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             enabled: true,
@@ -1088,6 +1121,7 @@ impl RetryPolicy {
     }
 
     /// Policy that completely disables automatic retry.
+    #[must_use]
     pub const fn disabled() -> Self {
         Self {
             enabled: false,
@@ -1100,6 +1134,10 @@ impl RetryPolicy {
     }
 
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RetryPolicyError`] in these cases: retry count exceeds the hard safety limit; retries are enabled but zero retries are configured.
     pub const fn validate(self) -> Result<(), RetryPolicyError> {
         if self.maximum_retries > MAX_RETRY_ATTEMPTS {
             return Err(RetryPolicyError::TooManyRetries {
@@ -1121,7 +1159,8 @@ impl RetryPolicy {
     /// - attempt 0 = first execution;
     /// - attempt 1 = first retry;
     /// - attempt 2 = second retry.
-    pub const fn decide(self, failure: &FailureRecord, attempt: u32) -> RetryDecisionResult {
+    #[must_use]
+    pub fn decide(self, failure: &FailureRecord, attempt: u32) -> RetryDecisionResult {
         if !self.enabled {
             return RetryDecisionResult::new(
                 RetryDecision::DoNotRetry,
@@ -1189,6 +1228,7 @@ impl RetryPolicy {
     }
 
     /// Calculates the deterministic backoff delay for a retry attempt.
+    #[must_use]
     pub fn delay_for_attempt(self, attempt: u32) -> u64 {
         self.backoff.delay_for_attempt(attempt)
     }
@@ -1208,7 +1248,7 @@ impl fmt::Display for RetryPolicyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::TooManyRetries { value } => {
-                write!(f, "retry count {} exceeds safety limit", value)
+                write!(f, "retry count {value} exceeds safety limit")
             }
             Self::EnabledWithoutRetries => {
                 f.write_str("retry policy is enabled but maximum retries is zero")
@@ -1235,6 +1275,7 @@ pub struct RetryDecisionResult {
 
 impl RetryDecisionResult {
     /// Creates a decision result.
+    #[must_use]
     pub const fn new(decision: RetryDecision, reason: RetryReason) -> Self {
         Self { decision, reason }
     }
@@ -1260,13 +1301,18 @@ impl Default for FailureContext {
 
 impl FailureContext {
     /// Creates an empty context.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             fields: BTreeMap::new(),
         }
     }
 
     /// Inserts a safe diagnostic field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureContextError`] in these cases: key appears to contain secret material; context field limit was exceeded; or when `validate_context_key` or `validate_context_value` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1296,11 +1342,13 @@ impl FailureContext {
     }
 
     /// Returns the number of fields.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns whether the context is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }
@@ -1409,12 +1457,16 @@ pub struct FailureRecord {
     context: FailureContext,
 
     /// Optional causal parent.
-    cause: Option<Box<FailureRecord>>,
+    cause: Option<Box<Self>>,
 }
 
 impl FailureRecord {
     /// Creates a failure record using the conservative default permanence and
     /// severity for the supplied kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureRecordError`] when `validate_message` fails.
     pub fn new(
         phase: FailurePhase,
         kind: FailureKind,
@@ -1448,12 +1500,14 @@ impl FailureRecord {
     }
 
     /// Overrides permanence explicitly.
+    #[must_use]
     pub const fn with_permanence(mut self, permanence: FailurePermanence) -> Self {
         self.permanence = permanence;
         self
     }
 
     /// Overrides severity explicitly.
+    #[must_use]
     pub const fn with_severity(mut self, severity: FailureSeverity) -> Self {
         self.severity = severity;
         self
@@ -1463,12 +1517,17 @@ impl FailureRecord {
     ///
     /// This should only be used when the caller has stronger evidence than the
     /// idempotency classification.
+    #[must_use]
     pub const fn with_retry_safety(mut self, retry_safety: RetrySafety) -> Self {
         self.retry_safety = retry_safety;
         self
     }
 
     /// Adds a provider-native code after validating it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureRecordError`] in these cases: provider code is empty; provider code is too long; provider code contains invalid characters; provider code appears sensitive.
     pub fn with_provider_code(
         mut self,
         code: impl Into<String>,
@@ -1496,6 +1555,10 @@ impl FailureRecord {
     }
 
     /// Adds a backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureRecordError`] in these cases: backend identifier is invalid; backend identifier is too long; or when `validate_identifier` fails.
     pub fn with_backend_id(
         mut self,
         backend_id: impl Into<String>,
@@ -1514,6 +1577,10 @@ impl FailureRecord {
     }
 
     /// Adds a job identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureRecordError`] in these cases: job identifier is invalid; job identifier is too long; or when `validate_identifier` fails.
     pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, FailureRecordError> {
         let job_id = job_id.into();
 
@@ -1529,6 +1596,10 @@ impl FailureRecord {
     }
 
     /// Adds a request identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureRecordError`] in these cases: request identifier is invalid; request identifier is too long; or when `validate_identifier` fails.
     pub fn with_request_id(
         mut self,
         request_id: impl Into<String>,
@@ -1547,12 +1618,17 @@ impl FailureRecord {
     }
 
     /// Adds a retry-after hint.
-    pub fn with_retry_after(mut self, retry_after: RetryAfter) -> Self {
+    #[must_use]
+    pub const fn with_retry_after(mut self, retry_after: RetryAfter) -> Self {
         self.retry_after = Some(retry_after);
         self
     }
 
     /// Adds structured diagnostic context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureRecordError`] in these cases: structured context failed validation; or when `insert` fails.
     pub fn with_context(
         mut self,
         key: impl Into<String>,
@@ -1569,63 +1645,75 @@ impl FailureRecord {
     /// The causal record is bounded through the same validation rules as an
     /// ordinary failure record. Callers should avoid constructing excessively
     /// deep chains.
-    pub fn with_cause(mut self, cause: FailureRecord) -> Self {
+    #[must_use]
+    pub fn with_cause(mut self, cause: Self) -> Self {
         self.cause = Some(Box::new(cause));
         self
     }
 
     /// Returns the safe human-readable message.
+    #[must_use]
     pub fn message(&self) -> &str {
         &self.message
     }
 
     /// Returns the provider code, if present.
+    #[must_use]
     pub fn provider_code(&self) -> Option<&str> {
         self.provider_code.as_deref()
     }
 
     /// Returns the backend identifier, if present.
+    #[must_use]
     pub fn backend_id(&self) -> Option<&str> {
         self.backend_id.as_deref()
     }
 
     /// Returns the job identifier, if present.
+    #[must_use]
     pub fn job_id(&self) -> Option<&str> {
         self.job_id.as_deref()
     }
 
     /// Returns the request identifier, if present.
+    #[must_use]
     pub fn request_id(&self) -> Option<&str> {
         self.request_id.as_deref()
     }
 
     /// Returns the retry-after hint.
+    #[must_use]
     pub const fn retry_after(&self) -> Option<RetryAfter> {
         self.retry_after
     }
 
     /// Returns diagnostic context.
-    pub fn context(&self) -> &FailureContext {
+    #[must_use]
+    pub const fn context(&self) -> &FailureContext {
         &self.context
     }
 
     /// Returns the causal failure.
-    pub fn cause(&self) -> Option<&FailureRecord> {
+    #[must_use]
+    pub fn cause(&self) -> Option<&Self> {
         self.cause.as_deref()
     }
 
     /// Returns whether this record represents a critical failure.
+    #[must_use]
     pub const fn is_critical(&self) -> bool {
         matches!(self.severity, FailureSeverity::Critical)
     }
 
     /// Returns whether this record is terminal by permanence.
+    #[must_use]
     pub const fn is_terminal(&self) -> bool {
         matches!(self.permanence, FailurePermanence::Permanent)
     }
 
     /// Calculates a deterministic retry decision.
-    pub const fn retry_decision(&self, policy: RetryPolicy, attempt: u32) -> RetryDecisionResult {
+    #[must_use]
+    pub fn retry_decision(&self, policy: RetryPolicy, attempt: u32) -> RetryDecisionResult {
         policy.decide(self, attempt)
     }
 
@@ -1634,6 +1722,7 @@ impl FailureRecord {
     /// The fingerprint deliberately excludes the free-form human-readable
     /// message and arbitrary context so that changing diagnostic wording does
     /// not create a different failure class.
+    #[must_use]
     pub fn fingerprint(&self) -> u64 {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
 
@@ -1742,6 +1831,7 @@ impl FailureChain {
     pub const MAX_DEPTH: usize = 32;
 
     /// Creates a chain containing the supplied failure.
+    #[must_use]
     pub fn new(root: FailureRecord) -> Self {
         Self {
             failures: vec![root],
@@ -1749,6 +1839,10 @@ impl FailureChain {
     }
 
     /// Appends a failure if the depth limit has not been reached.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailureChainError`] in these cases: causal chain exceeded its hard depth bound.
     pub fn push(&mut self, failure: FailureRecord) -> Result<(), FailureChainError> {
         if self.failures.len() >= Self::MAX_DEPTH {
             return Err(FailureChainError::TooDeep);
@@ -1759,12 +1853,14 @@ impl FailureChain {
     }
 
     /// Returns the chain depth.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.failures.len()
     }
 
     /// Returns whether the chain is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.failures.is_empty()
     }
 
@@ -1774,11 +1870,13 @@ impl FailureChain {
     }
 
     /// Returns the root failure.
+    #[must_use]
     pub fn root(&self) -> Option<&FailureRecord> {
         self.failures.first()
     }
 
     /// Returns the most recent failure.
+    #[must_use]
     pub fn latest(&self) -> Option<&FailureRecord> {
         self.failures.last()
     }
@@ -1818,6 +1916,7 @@ pub struct FailureStatistics {
 
 impl FailureStatistics {
     /// Creates empty statistics.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -1839,36 +1938,43 @@ impl FailureStatistics {
     }
 
     /// Number of recorded failures.
+    #[must_use]
     pub fn total(&self) -> u64 {
         self.by_kind.values().copied().sum()
     }
 
     /// Number of potentially retryable failures.
+    #[must_use]
     pub const fn retryable(&self) -> u64 {
         self.retryable
     }
 
     /// Number of non-retryable/unknown-safety failures.
+    #[must_use]
     pub const fn non_retryable(&self) -> u64 {
         self.non_retryable
     }
 
     /// Count by phase.
+    #[must_use]
     pub fn phase_count(&self, phase: FailurePhase) -> u64 {
         self.by_phase.get(&phase).copied().unwrap_or(0)
     }
 
     /// Count by failure kind.
+    #[must_use]
     pub fn kind_count(&self, kind: FailureKind) -> u64 {
         self.by_kind.get(&kind).copied().unwrap_or(0)
     }
 
     /// Count by permanence.
+    #[must_use]
     pub fn permanence_count(&self, permanence: FailurePermanence) -> u64 {
         self.by_permanence.get(&permanence).copied().unwrap_or(0)
     }
 
     /// Count by severity.
+    #[must_use]
     pub fn severity_count(&self, severity: FailureSeverity) -> u64 {
         self.by_severity.get(&severity).copied().unwrap_or(0)
     }
@@ -1887,6 +1993,7 @@ where
 // =============================================================================
 
 /// Classifies a failure using the conservative default policy.
+#[must_use]
 pub const fn classify_failure(
     kind: FailureKind,
     idempotency: Idempotency,
@@ -1918,21 +2025,15 @@ fn validate_message(message: &str) -> Result<(), FailureRecordError> {
     Ok(())
 }
 
-fn validate_identifier<E1, E2>(
-    value: &str,
-    maximum: usize,
-    invalid: E1,
-    too_long: E2,
-) -> Result<(), E1>
-where
-    E1: From<E2>,
-{
+/// Checks an identifier, returning `too_long` for an over-long value and
+/// `invalid` for any other problem.
+fn validate_identifier<E>(value: &str, maximum: usize, invalid: E, too_long: E) -> Result<(), E> {
     if value.is_empty() {
         return Err(invalid);
     }
 
     if value.len() > maximum {
-        return Err(invalid);
+        return Err(too_long);
     }
 
     if contains_control(value) {
@@ -1978,6 +2079,10 @@ fn contains_control(value: &str) -> bool {
     value.chars().any(char::is_control)
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn is_secret_like(value: &str) -> bool {
     let normalized = value.to_ascii_lowercase();
 
@@ -2016,19 +2121,19 @@ impl fmt::Display for FailureRecord {
         )?;
 
         if let Some(provider_code) = &self.provider_code {
-            write!(f, " provider_code={}", provider_code)?;
+            write!(f, " provider_code={provider_code}")?;
         }
 
         if let Some(backend_id) = &self.backend_id {
-            write!(f, " backend_id={}", backend_id)?;
+            write!(f, " backend_id={backend_id}")?;
         }
 
         if let Some(job_id) = &self.job_id {
-            write!(f, " job_id={}", job_id)?;
+            write!(f, " job_id={job_id}")?;
         }
 
         if let Some(request_id) = &self.request_id {
-            write!(f, " request_id={}", request_id)?;
+            write!(f, " request_id={request_id}")?;
         }
 
         write!(f, ": {}", self.message)
@@ -2186,10 +2291,57 @@ mod tests {
     }
 
     #[test]
-    fn backoff_saturates_without_overflow() {
-        let policy = BackoffPolicy::new(u64::MAX / 2, u64::MAX, 1024).expect("valid policy");
+    fn over_long_identifiers_report_too_long() {
+        let record = FailureRecord::new(
+            FailurePhase::Validation,
+            FailureKind::InvalidRequest,
+            "invalid workload",
+            Idempotency::Idempotent,
+        )
+        .expect("valid record");
 
-        assert_eq!(policy.delay_for_attempt(100), u64::MAX);
+        assert_eq!(
+            record
+                .clone()
+                .with_backend_id("b".repeat(MAX_BACKEND_ID_LENGTH + 1))
+                .unwrap_err(),
+            FailureRecordError::BackendIdTooLong
+        );
+        assert_eq!(
+            record
+                .clone()
+                .with_job_id("j".repeat(MAX_JOB_ID_LENGTH + 1))
+                .unwrap_err(),
+            FailureRecordError::JobIdTooLong
+        );
+        assert_eq!(
+            record.with_job_id(" padded ").unwrap_err(),
+            FailureRecordError::InvalidJobId
+        );
+    }
+
+    #[test]
+    fn backoff_saturates_without_overflow() {
+        // The largest policy `new` accepts reaches its ceiling and stays there.
+        let policy = BackoffPolicy::new(
+            MAX_RETRY_DELAY_MS / 2,
+            MAX_RETRY_DELAY_MS,
+            MAX_BACKOFF_MULTIPLIER,
+        )
+        .expect("valid policy");
+
+        assert_eq!(policy.delay_for_attempt(100), MAX_RETRY_DELAY_MS);
+        assert_eq!(policy.delay_for_attempt(u32::MAX), MAX_RETRY_DELAY_MS);
+
+        // The fields are public, so the arithmetic itself must saturate even
+        // for a policy built without validation.
+        let unchecked = BackoffPolicy {
+            initial_delay_ms: u64::MAX / 2,
+            maximum_delay_ms: u64::MAX,
+            multiplier: MAX_BACKOFF_MULTIPLIER,
+        };
+
+        assert_eq!(unchecked.delay_for_attempt(100), u64::MAX);
     }
 
     #[test]

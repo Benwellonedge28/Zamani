@@ -133,8 +133,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
 
-use super::backend::{BackendCapabilities, BackendKind, CircuitRequirements, QuantumBackend};
-use super::topology::HardwareTopology;
+use super::backend::{BackendKind, CircuitRequirements, QuantumBackend};
 
 // =============================================================================
 // Schema
@@ -174,21 +173,25 @@ pub enum CompatibilityStatus {
 
 impl CompatibilityStatus {
     /// Returns true when direct execution is permitted.
+    #[must_use]
     pub const fn is_direct(self) -> bool {
         matches!(self, Self::Compatible | Self::CompatibleWithWarnings)
     }
 
     /// Returns true when a transformation plan is required.
+    #[must_use]
     pub const fn is_transformable(self) -> bool {
         matches!(self, Self::RequiresTransformation)
     }
 
     /// Returns true when the workload cannot safely execute.
+    #[must_use]
     pub const fn is_incompatible(self) -> bool {
         matches!(self, Self::Incompatible)
     }
 
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Compatible => "compatible",
@@ -226,6 +229,7 @@ pub enum DiagnosticSeverity {
 }
 
 impl DiagnosticSeverity {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -302,6 +306,7 @@ pub enum CompatibilityCode {
 }
 
 impl CompatibilityCode {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::BackendUnavailable => "backend_unavailable",
@@ -379,6 +384,7 @@ pub enum TransformationRequirement {
 }
 
 impl TransformationRequirement {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateDecomposition => "gate_decomposition",
@@ -413,6 +419,7 @@ pub enum WorkloadKind {
 }
 
 impl WorkloadKind {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Circuit => "circuit",
@@ -445,6 +452,7 @@ pub enum ExecutionModel {
 }
 
 impl ExecutionModel {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -481,6 +489,7 @@ pub struct CalibrationFreshness {
 }
 
 impl CalibrationFreshness {
+    #[must_use]
     pub const fn fresh(age_ns: u64, maximum_age_ns: u64) -> Self {
         Self {
             age_ns,
@@ -489,6 +498,7 @@ impl CalibrationFreshness {
         }
     }
 
+    #[must_use]
     pub const fn stale(age_ns: u64, maximum_age_ns: u64) -> Self {
         Self {
             age_ns,
@@ -497,6 +507,7 @@ impl CalibrationFreshness {
         }
     }
 
+    #[must_use]
     pub const fn is_fresh(self) -> bool {
         self.usable && self.age_ns <= self.maximum_age_ns
     }
@@ -520,6 +531,10 @@ pub trait CalibrationView {
 /// pulse, analog, annealing, logical, simulator, emulator, and distributed
 /// hardware models can be integrated without redesigning compatibility.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CompatibilityRequirements {
     pub workload_kind: WorkloadKind,
     pub execution_model: ExecutionModel,
@@ -594,6 +609,7 @@ impl Default for CompatibilityRequirements {
 impl CompatibilityRequirements {
     /// Converts the repository's current circuit requirement contract into the
     /// production compatibility contract.
+    #[must_use]
     pub fn from_circuit(circuit: &CircuitRequirements) -> Self {
         Self {
             workload_kind: if circuit.requires_dynamic_circuits {
@@ -626,7 +642,8 @@ impl CompatibilityRequirements {
     }
 
     /// Whether the request contains no executable requirements.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.qubit_count == 0
             && self.operation_count == 0
             && self.instructions.is_empty()
@@ -639,6 +656,10 @@ impl CompatibilityRequirements {
     }
 
     /// Validate requirement-internal invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         if self.max_diagnostics == 0 {
             return Err(CompatibilityError::InvalidRequirement(
@@ -702,7 +723,7 @@ impl CompatibilityDiagnostic {
         self
     }
 
-    fn with_transformation(mut self, transformation: TransformationRequirement) -> Self {
+    const fn with_transformation(mut self, transformation: TransformationRequirement) -> Self {
         self.transformation = Some(transformation);
         self
     }
@@ -788,7 +809,7 @@ pub struct TransformationPlan {
 }
 
 impl TransformationPlan {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             requirements: Vec::new(),
         }
@@ -802,14 +823,17 @@ impl TransformationPlan {
     }
 
     /// Required transformations in deterministic order.
+    #[must_use]
     pub fn requirements(&self) -> &[TransformationRequirement] {
         &self.requirements
     }
 
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty()
     }
 
+    #[must_use]
     pub fn contains(&self, requirement: TransformationRequirement) -> bool {
         self.requirements.contains(&requirement)
     }
@@ -837,25 +861,30 @@ pub struct CompatibilityReport {
 }
 
 impl CompatibilityReport {
-    pub fn is_compatible(&self) -> bool {
+    #[must_use]
+    pub const fn is_compatible(&self) -> bool {
         matches!(
             self.status,
             CompatibilityStatus::Compatible | CompatibilityStatus::CompatibleWithWarnings
         )
     }
 
-    pub fn is_directly_executable(&self) -> bool {
+    #[must_use]
+    pub const fn is_directly_executable(&self) -> bool {
         self.status.is_direct()
     }
 
-    pub fn requires_transformation(&self) -> bool {
+    #[must_use]
+    pub const fn requires_transformation(&self) -> bool {
         self.status.is_transformable()
     }
 
-    pub fn is_incompatible(&self) -> bool {
+    #[must_use]
+    pub const fn is_incompatible(&self) -> bool {
         self.status.is_incompatible()
     }
 
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.diagnostics.iter().any(|diagnostic| {
             matches!(
@@ -865,6 +894,7 @@ impl CompatibilityReport {
         })
     }
 
+    #[must_use]
     pub fn has_fatal_errors(&self) -> bool {
         self.diagnostics
             .iter()
@@ -887,6 +917,10 @@ impl CompatibilityReport {
 
 /// Policy controlling compatibility analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CompatibilityPolicy {
     pub reject_empty_workloads: bool,
     pub allow_routing: bool,
@@ -930,6 +964,7 @@ pub struct CompatibilityAnalyzer {
 
 impl CompatibilityAnalyzer {
     /// Creates the production-safe default analyzer.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             policy: CompatibilityPolicy {
@@ -945,15 +980,21 @@ impl CompatibilityAnalyzer {
         }
     }
 
+    #[must_use]
     pub const fn with_policy(policy: CompatibilityPolicy) -> Self {
         Self { policy }
     }
 
+    #[must_use]
     pub const fn policy(self) -> CompatibilityPolicy {
         self.policy
     }
 
     /// Analyze a workload without calibration evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when the analysis input is invalid.
     pub fn analyze(
         &self,
         backend: &QuantumBackend,
@@ -963,6 +1004,10 @@ impl CompatibilityAnalyzer {
     }
 
     /// Analyze a workload with optional calibration evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate` or `check_connectivity` fails.
     pub fn analyze_with_calibration<C: CalibrationView>(
         &self,
         backend: &QuantumBackend,
@@ -1031,6 +1076,10 @@ impl CompatibilityAnalyzer {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_backend_state(
         &self,
         backend: &QuantumBackend,
@@ -1065,6 +1114,10 @@ impl CompatibilityAnalyzer {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_execution_model(
         &self,
         backend: &QuantumBackend,
@@ -1140,6 +1193,14 @@ impl CompatibilityAnalyzer {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_resource_limits(
         &self,
         backend: &QuantumBackend,
@@ -1266,6 +1327,10 @@ impl CompatibilityAnalyzer {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_features(
         &self,
         backend: &QuantumBackend,
@@ -1328,6 +1393,10 @@ impl CompatibilityAnalyzer {
         );
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_instructions(
         &self,
         backend: &QuantumBackend,
@@ -1491,6 +1560,10 @@ impl CompatibilityAnalyzer {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_connectivity(
         &self,
         backend: &QuantumBackend,
@@ -1625,6 +1698,10 @@ impl CompatibilityAnalyzer {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_optional_capabilities(
         &self,
         _backend: &QuantumBackend,
@@ -1815,6 +1892,10 @@ impl CalibrationView for NoCalibration {
 // =============================================================================
 
 /// Check the current repository `CircuitRequirements` contract.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] when the check fails.
 pub fn check_circuit_compatibility(
     backend: &QuantumBackend,
     requirements: &CircuitRequirements,
@@ -1826,6 +1907,10 @@ pub fn check_circuit_compatibility(
 }
 
 /// Check generalized hardware compatibility.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] when the check fails.
 pub fn check_compatibility(
     backend: &QuantumBackend,
     requirements: &CompatibilityRequirements,
@@ -1834,6 +1919,7 @@ pub fn check_compatibility(
 }
 
 /// Map the current backend kind to its default execution model.
+#[must_use]
 pub const fn execution_model_for_backend_kind(kind: BackendKind) -> ExecutionModel {
     match kind {
         BackendKind::Simulator => ExecutionModel::Simulator,
@@ -1847,6 +1933,7 @@ pub const fn execution_model_for_backend_kind(kind: BackendKind) -> ExecutionMod
 }
 
 /// Stable human-readable report summary.
+#[must_use]
 pub fn summarize(report: &CompatibilityReport) -> String {
     format!(
         "backend={} workload={} status={} diagnostics={} transformations={}",
@@ -1980,6 +2067,7 @@ mod tests {
             requires_mid_circuit_measurement: false,
             requires_classical_control: false,
             requires_dynamic_circuits: false,
+            ..CircuitRequirements::default()
         };
 
         let requirements = CompatibilityRequirements::from_circuit(&circuit);

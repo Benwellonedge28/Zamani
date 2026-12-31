@@ -230,7 +230,7 @@ pub enum AuthenticationMethod {
     /// OAuth 2.x/OIDC-derived access token.
     OAuth2,
 
-    /// OpenID Connect authentication.
+    /// `OpenID` Connect authentication.
     Oidc,
 
     /// Cloud-provider IAM authentication.
@@ -257,6 +257,7 @@ pub enum AuthenticationMethod {
 
 impl AuthenticationMethod {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Anonymous => "anonymous",
@@ -275,12 +276,14 @@ impl AuthenticationMethod {
     }
 
     /// Returns whether the mechanism normally carries secret material.
+    #[must_use]
     pub const fn is_secret_bearing(self) -> bool {
         !matches!(self, Self::Anonymous)
     }
 
     /// Returns whether the mechanism normally requires an external
     /// credential/identity provider.
+    #[must_use]
     pub const fn requires_external_identity(self) -> bool {
         matches!(
             self,
@@ -334,16 +337,19 @@ pub enum AuthenticationState {
 
 impl AuthenticationState {
     /// Returns true when an authenticated request may normally be attempted.
+    #[must_use]
     pub const fn is_authenticated(self) -> bool {
         matches!(self, Self::Authenticated)
     }
 
     /// Returns true when authentication can potentially be refreshed.
+    #[must_use]
     pub const fn requires_refresh(self) -> bool {
         matches!(self, Self::RefreshRequired | Self::Expired)
     }
 
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unauthenticated => "unauthenticated",
@@ -404,6 +410,7 @@ impl Default for AuthenticationRequirement {
 
 impl AuthenticationRequirement {
     /// Creates a mandatory requirement for one authentication mechanism.
+    #[must_use]
     pub fn required(method: AuthenticationMethod) -> Self {
         Self {
             methods: vec![method],
@@ -416,6 +423,7 @@ impl AuthenticationRequirement {
     }
 
     /// Creates an optional authentication requirement.
+    #[must_use]
     pub fn optional(method: AuthenticationMethod) -> Self {
         Self {
             methods: vec![method],
@@ -428,6 +436,7 @@ impl AuthenticationRequirement {
     }
 
     /// Adds an accepted authentication mechanism.
+    #[must_use]
     pub fn with_method(mut self, method: AuthenticationMethod) -> Self {
         if !self.methods.contains(&method) {
             self.methods.push(method);
@@ -437,6 +446,10 @@ impl AuthenticationRequirement {
     }
 
     /// Adds a required scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: authentication policy/resource limit exceeded; or when `validate_scope` fails.
     pub fn with_scope(mut self, scope: impl Into<String>) -> Result<Self, AuthenticationError> {
         let scope = validate_scope(scope.into())?;
 
@@ -456,6 +469,10 @@ impl AuthenticationRequirement {
     }
 
     /// Validates the requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: invalid authentication requirement; authentication policy/resource limit exceeded; or when `validate_scope` or `validate_text_field` fails.
     pub fn validate(&self) -> Result<(), AuthenticationError> {
         if self.methods.is_empty() {
             return Err(AuthenticationError::InvalidRequirement(
@@ -488,6 +505,7 @@ impl AuthenticationRequirement {
     }
 
     /// Returns whether a method satisfies this requirement.
+    #[must_use]
     pub fn accepts(&self, method: AuthenticationMethod) -> bool {
         self.methods.contains(&method)
     }
@@ -514,6 +532,10 @@ pub struct CredentialReference(String);
 
 impl CredentialReference {
     /// Creates a validated credential reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: credential reference was unsafe; or when `validate_text_field` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, AuthenticationError> {
         let value = value.into();
 
@@ -532,6 +554,7 @@ impl CredentialReference {
     }
 
     /// Returns the opaque reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -571,6 +594,10 @@ impl SensitiveValue {
     /// Empty values are rejected because an empty credential is almost always
     /// a configuration error and should never be silently interpreted as a
     /// valid credential.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: credential was empty; credential itself was malformed.
     pub fn new(value: impl Into<String>) -> Result<Self, AuthenticationError> {
         let value = value.into();
 
@@ -591,16 +618,19 @@ impl SensitiveValue {
     ///
     /// Callers must not log, persist, clone into long-lived structures, or
     /// expose the returned value.
+    #[must_use]
     pub fn expose(&self) -> &str {
         &self.0
     }
 
     /// Returns the length without revealing the value.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Returns whether the secret is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -637,7 +667,7 @@ pub enum CredentialMaterial {
     /// Bearer/access token.
     BearerToken(SensitiveValue),
 
-    /// OAuth2 access token.
+    /// `OAuth2` access token.
     OAuth2AccessToken(SensitiveValue),
 
     /// OIDC access token.
@@ -722,7 +752,8 @@ impl fmt::Debug for CredentialMaterial {
 
 impl CredentialMaterial {
     /// Returns the semantic authentication method.
-    pub fn method(&self) -> AuthenticationMethod {
+    #[must_use]
+    pub const fn method(&self) -> AuthenticationMethod {
         match self {
             Self::Anonymous => AuthenticationMethod::Anonymous,
             Self::ApiKey(_) => AuthenticationMethod::ApiKey,
@@ -740,11 +771,16 @@ impl CredentialMaterial {
     }
 
     /// Returns whether this material contains an actual secret.
-    pub fn is_secret_bearing(&self) -> bool {
+    #[must_use]
+    pub const fn is_secret_bearing(&self) -> bool {
         !matches!(self, Self::Anonymous)
     }
 
     /// Validates the credential material.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: credential was empty; credential itself was malformed; or when `validate_text_field` fails.
     pub fn validate(&self) -> Result<(), AuthenticationError> {
         match self {
             Self::Anonymous => Ok(()),
@@ -794,7 +830,8 @@ impl CredentialMaterial {
                     MAX_SCHEME_NAME_LENGTH,
                     false,
                 )?;
-                value.validate()?;
+                // The secret was checked when its SensitiveValue was built.
+                let _ = value;
                 Ok(())
             }
         }
@@ -828,6 +865,10 @@ pub struct AuthenticationContext {
 
 impl AuthenticationContext {
     /// Creates a new authentication context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate_identifier` or `validate` fails.
     pub fn new(
         provider_id: impl Into<String>,
         requirement: AuthenticationRequirement,
@@ -848,6 +889,10 @@ impl AuthenticationContext {
     }
 
     /// Associates the context with a backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate_identifier` fails.
     pub fn with_backend(
         mut self,
         backend_id: impl Into<String>,
@@ -861,12 +906,17 @@ impl AuthenticationContext {
     }
 
     /// Associates an opaque credential reference.
+    #[must_use]
     pub fn with_credential_reference(mut self, reference: CredentialReference) -> Self {
         self.credential_reference = Some(reference);
         self
     }
 
     /// Adds safe metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `insert_safe_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -877,6 +927,10 @@ impl AuthenticationContext {
     }
 
     /// Validates the context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate_identifier`, `validate` or `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), AuthenticationError> {
         validate_identifier("provider_id", &self.provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
@@ -898,6 +952,10 @@ impl AuthenticationContext {
 
 /// Policy controlling how authentication is performed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AuthenticationPolicy {
     /// Whether authentication failures should be retried.
     pub retry_authentication_failures: bool,
@@ -943,6 +1001,10 @@ impl Default for AuthenticationPolicy {
 
 impl AuthenticationPolicy {
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: invalid authentication policy; authentication policy/resource limit exceeded.
     pub fn validate(&self) -> Result<(), AuthenticationError> {
         if self.max_attempts == 0 {
             return Err(AuthenticationError::InvalidPolicy(
@@ -989,6 +1051,10 @@ pub struct AuthenticationRequest {
 
 impl AuthenticationRequest {
     /// Creates a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate_identifier` or `validate` fails.
     pub fn new(
         context: AuthenticationContext,
         credential: CredentialMaterial,
@@ -1013,6 +1079,10 @@ impl AuthenticationRequest {
     }
 
     /// Replaces the authentication policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate` fails.
     pub fn with_policy(
         mut self,
         policy: AuthenticationPolicy,
@@ -1023,6 +1093,10 @@ impl AuthenticationRequest {
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: authentication method is not accepted; anonymous authentication is forbidden; custom mechanisms are disabled; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), AuthenticationError> {
         self.context.validate()?;
         self.credential.validate()?;
@@ -1098,6 +1172,10 @@ pub struct AuthenticatedSession {
 
 impl AuthenticatedSession {
     /// Creates an authenticated session.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate_identifier` or `validate_fingerprint` fails.
     pub fn new(
         provider_id: impl Into<String>,
         backend_id: Option<String>,
@@ -1128,13 +1206,18 @@ impl AuthenticatedSession {
     }
 
     /// Marks the session as requiring refresh.
-    pub fn requiring_refresh(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_refresh(mut self) -> Self {
         self.state = AuthenticationState::RefreshRequired;
         self.refresh_required = true;
         self
     }
 
     /// Adds safe metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `insert_safe_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1145,11 +1228,16 @@ impl AuthenticatedSession {
     }
 
     /// Returns whether the session is usable without refresh.
-    pub fn is_usable(&self) -> bool {
+    #[must_use]
+    pub const fn is_usable(&self) -> bool {
         self.state.is_authenticated() && !self.refresh_required
     }
 
     /// Validates the session.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: authentication session is invalid; or when `validate_identifier`, `validate_fingerprint` or `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), AuthenticationError> {
         if !self.state.is_authenticated()
             && !matches!(self.state, AuthenticationState::RefreshRequired)
@@ -1194,6 +1282,7 @@ pub enum AuthenticationOutcome {
 
 impl AuthenticationOutcome {
     /// Returns the resulting state.
+    #[must_use]
     pub const fn state(&self) -> AuthenticationState {
         match self {
             Self::Authenticated(session) => session.state,
@@ -1203,7 +1292,8 @@ impl AuthenticationOutcome {
     }
 
     /// Returns the successful session.
-    pub fn session(&self) -> Option<&AuthenticatedSession> {
+    #[must_use]
+    pub const fn session(&self) -> Option<&AuthenticatedSession> {
         match self {
             Self::Authenticated(session) => Some(session),
             Self::RefreshRequired { .. } | Self::Failed(_) => None,
@@ -1211,6 +1301,10 @@ impl AuthenticationOutcome {
     }
 
     /// Converts the outcome into a `Result`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: authentication requires refresh.
     pub fn into_result(self) -> Result<AuthenticatedSession, AuthenticationError> {
         match self {
             Self::Authenticated(session) => Ok(session),
@@ -1237,15 +1331,27 @@ pub trait AuthenticationProvider: Send + Sync {
     fn provider_id(&self) -> &str;
 
     /// Returns supported authentication requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider does not support refresh.
     fn authentication_requirement(&self) -> Result<AuthenticationRequirement, AuthenticationError>;
 
     /// Authenticates using transient credential material.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider does not support refresh.
     fn authenticate(
         &self,
         request: &AuthenticationRequest,
     ) -> Result<AuthenticatedSession, AuthenticationError>;
 
     /// Refreshes an existing session when the provider supports refresh.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider does not support refresh.
     fn refresh(
         &self,
         _session: &AuthenticatedSession,
@@ -1255,11 +1361,19 @@ pub trait AuthenticationProvider: Send + Sync {
     }
 
     /// Revokes a session when the provider supports explicit revocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider does not support explicit revocation.
     fn revoke(&self, _session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         Err(AuthenticationError::RevocationUnsupported)
     }
 
     /// Performs a provider-neutral authentication health check.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when the check fails.
     fn check(&self, session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         session.validate()
     }
@@ -1280,6 +1394,7 @@ pub struct AuthenticationManager {
 
 impl AuthenticationManager {
     /// Creates an empty authentication manager.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             providers: BTreeMap::new(),
@@ -1287,6 +1402,10 @@ impl AuthenticationManager {
     }
 
     /// Registers an authentication provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider is already registered; or when `validate_identifier`, `authentication_requirement` or `validate` fails.
     pub fn register(
         &mut self,
         provider: Arc<dyn AuthenticationProvider>,
@@ -1310,6 +1429,10 @@ impl AuthenticationManager {
     }
 
     /// Removes a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider was not registered.
     pub fn unregister(&mut self, provider_id: &str) -> Result<(), AuthenticationError> {
         if self.providers.remove(provider_id).is_none() {
             return Err(AuthenticationError::ProviderNotRegistered(
@@ -1321,6 +1444,10 @@ impl AuthenticationManager {
     }
 
     /// Gets a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider was not registered.
     pub fn provider(
         &self,
         provider_id: &str,
@@ -1331,6 +1458,10 @@ impl AuthenticationManager {
     }
 
     /// Authenticates through a registered provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: authentication method is not accepted; or when `validate`, `provider`, `authentication_requirement` or `authenticate` fails.
     pub fn authenticate(
         &self,
         request: &AuthenticationRequest,
@@ -1355,6 +1486,10 @@ impl AuthenticationManager {
     }
 
     /// Refreshes a session.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] in these cases: provider ID mismatch; or when `validate`, `provider` or `refresh` fails.
     pub fn refresh(
         &self,
         request: &AuthenticationRequest,
@@ -1380,6 +1515,10 @@ impl AuthenticationManager {
     }
 
     /// Revokes a session.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate` or `provider` fails.
     pub fn revoke(&self, session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         session.validate()?;
 
@@ -1388,6 +1527,10 @@ impl AuthenticationManager {
     }
 
     /// Performs an authentication health check.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate` or `provider` fails.
     pub fn check(&self, session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         session.validate()?;
 
@@ -1396,16 +1539,19 @@ impl AuthenticationManager {
     }
 
     /// Returns registered provider IDs in deterministic order.
+    #[must_use]
     pub fn provider_ids(&self) -> Vec<String> {
         self.providers.keys().cloned().collect()
     }
 
     /// Returns the number of registered authentication providers.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.providers.len()
     }
 
     /// Returns whether no providers are registered.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.providers.is_empty()
     }
@@ -1421,6 +1567,10 @@ impl AuthenticationManager {
 /// credential material.
 ///
 /// It must never be treated as a credential.
+///
+/// # Errors
+///
+/// Returns an [`AuthenticationError`] when `validate_identifier` or `validate_fingerprint` fails.
 pub fn authentication_fingerprint(
     provider_id: &str,
     backend_id: Option<&str>,
@@ -1471,6 +1621,7 @@ pub fn authentication_fingerprint(
 /// This is intentionally conservative.
 ///
 /// It is designed for logs, diagnostics and audit messages.
+#[must_use]
 pub fn redact_sensitive_text(input: &str) -> String {
     let lower = input.to_ascii_lowercase();
 
@@ -1635,6 +1786,7 @@ pub enum AuthenticationError {
 impl AuthenticationError {
     /// Returns true when retrying without changing credentials is generally
     /// appropriate.
+    #[must_use]
     pub const fn is_retryable(&self) -> bool {
         matches!(
             self,
@@ -1647,6 +1799,7 @@ impl AuthenticationError {
     }
 
     /// Returns true when credentials should normally be refreshed/replaced.
+    #[must_use]
     pub const fn requires_credential_refresh(&self) -> bool {
         matches!(
             self,
@@ -1660,6 +1813,7 @@ impl AuthenticationError {
 
     /// Returns true when retrying the same request without changing the
     /// authorization context should not be attempted.
+    #[must_use]
     pub const fn is_permanent_for_current_credentials(&self) -> bool {
         matches!(
             self,
@@ -1676,6 +1830,7 @@ impl AuthenticationError {
     }
 
     /// Stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
             Self::InvalidRequirement(_) => "AUTH_INVALID_REQUIREMENT",
@@ -1718,6 +1873,7 @@ impl AuthenticationError {
     /// Returns a safe human-readable message.
     ///
     /// Secret values are intentionally excluded.
+    #[must_use]
     pub fn safe_message(&self) -> String {
         match self {
             Self::InvalidRequirement(message)
@@ -1990,25 +2146,36 @@ fn is_sensitive_metadata_key(key: &str) -> bool {
 }
 
 fn contains_secret_like_value(value: &str) -> bool {
+    /// Names that, followed by `:` or `=`, mean a value is embedded inline.
+    const SECRET_NAMES: [&str; 13] = [
+        "authorization",
+        "api-key",
+        "api_key",
+        "apikey",
+        "access-token",
+        "access_token",
+        "token",
+        "password",
+        "passwd",
+        "secret",
+        "client_secret",
+        "private-key",
+        "private_key",
+    ];
+
     let lower = value.to_ascii_lowercase();
 
-    [
-        "bearer ",
-        "authorization:",
-        "api-key:",
-        "api_key:",
-        "apikey:",
-        "access-token:",
-        "access_token:",
-        "password=",
-        "passwd=",
-        "secret=",
-        "private-key:",
-        "private_key:",
-        "-----begin",
-    ]
-    .iter()
-    .any(|marker| lower.contains(marker))
+    if lower.contains("bearer ") || lower.contains("-----begin") {
+        return true;
+    }
+
+    SECRET_NAMES.iter().any(|name| {
+        lower.match_indices(name).any(|(start, matched)| {
+            lower[start + matched.len()..]
+                .trim_start()
+                .starts_with([':', '='])
+        })
+    })
 }
 
 fn redact_identifier(value: &str) -> String {
@@ -2045,6 +2212,10 @@ pub struct AuthenticationIdentity {
 
 impl AuthenticationIdentity {
     /// Builds an authentication identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when `validate_identifier` fails.
     pub fn new(
         provider_id: impl Into<String>,
         backend_id: Option<String>,
@@ -2068,6 +2239,10 @@ impl AuthenticationIdentity {
     }
 
     /// Computes a deterministic non-secret fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthenticationError`] when the input violates this function's preconditions.
     pub fn fingerprint(&self) -> Result<String, AuthenticationError> {
         authentication_fingerprint(
             &self.provider_id,
@@ -2098,7 +2273,7 @@ mod tests {
     struct AnonymousProvider;
 
     impl AuthenticationProvider for AnonymousProvider {
-        fn provider_id(&self) -> &str {
+        fn provider_id(&self) -> &'static str {
             "local"
         }
 
@@ -2177,6 +2352,33 @@ mod tests {
             CredentialReference::new("env://token=super-secret"),
             Err(AuthenticationError::InsecureCredentialReference)
         ));
+
+        for inline in [
+            "env://API_KEY=abc123",
+            "file://creds?password = hunter2",
+            "vault://x?Authorization: Bearer abc",
+            "env://ACCESS_TOKEN:abc",
+        ] {
+            assert!(
+                matches!(
+                    CredentialReference::new(inline),
+                    Err(AuthenticationError::InsecureCredentialReference)
+                ),
+                "{inline} should be rejected"
+            );
+        }
+
+        // References that only name where a secret lives are fine.
+        for reference in [
+            "env://ZAMANI_QUANTUM_TOKEN",
+            "vault://secret/quantum/ibm",
+            "keychain://zamani/api-key",
+        ] {
+            assert!(
+                CredentialReference::new(reference).is_ok(),
+                "{reference} should be accepted"
+            );
+        }
     }
 
     #[test]

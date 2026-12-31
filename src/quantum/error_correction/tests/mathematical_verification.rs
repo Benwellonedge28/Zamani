@@ -65,13 +65,11 @@ use crate::quantum::error_correction::{Pauli, PauliString, QubitIndex, SurfaceCo
 
 use crate::quantum::error_correction::decoder::{DecoderId, IdentityDecoder, StabilizerDecoder};
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 use crate::quantum::hardware::backend::{
     BackendCapabilities, BackendKind, BackendLimits, BackendMetadata, BackendStatus,
     CircuitRequirements, QuantumBackend,
 };
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 use crate::quantum::hardware::topology::HardwareTopology;
 
 // ============================================================================
@@ -867,7 +865,6 @@ fn logical_x_and_z_have_the_expected_symplectic_relationship() {
 // 8. QPU mathematical/backend contract
 // ============================================================================
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 fn qpu_backend() -> QuantumBackend {
     let topology = HardwareTopology::linear(9).expect("9-qubit QPU topology must construct");
 
@@ -895,7 +892,6 @@ fn qpu_backend() -> QuantumBackend {
     .expect("test QPU backend must construct")
 }
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_is_explicitly_identified_as_qpu() {
     let backend = qpu_backend();
@@ -907,7 +903,6 @@ fn qpu_backend_is_explicitly_identified_as_qpu() {
     );
 }
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_topology_has_expected_qubit_count() {
     let backend = qpu_backend();
@@ -919,7 +914,6 @@ fn qpu_backend_topology_has_expected_qubit_count() {
     );
 }
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_validates_qec_sized_circuit_requirements() {
     let backend = qpu_backend();
@@ -945,15 +939,15 @@ fn qpu_backend_validates_qec_sized_circuit_requirements() {
         requires_mid_circuit_measurement: false,
         requires_classical_control: false,
         requires_dynamic_circuits: false,
+        ..CircuitRequirements::default()
     };
 
     assert!(
-        backend.validate(&requirements).is_ok(),
+        backend.validate_circuit(&requirements).is_ok(),
         "valid QPU circuit requirements must pass backend validation"
     );
 }
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_rejects_resource_overflow_before_execution() {
     let backend = qpu_backend();
@@ -963,7 +957,7 @@ fn qpu_backend_rejects_resource_overflow_before_execution() {
         ..CircuitRequirements::default()
     };
 
-    let result = backend.validate(&requirements);
+    let result = backend.validate_circuit(&requirements);
 
     assert!(
         result.is_err(),
@@ -971,7 +965,6 @@ fn qpu_backend_rejects_resource_overflow_before_execution() {
     );
 }
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_math_is_independent_of_hardware_identity() {
     let code = code_d3();
@@ -986,11 +979,11 @@ fn qpu_backend_math_is_independent_of_hardware_identity() {
     );
 
     assert!(
-        code.stabilizer_group()
+        !code
+            .stabilizer_group()
             .expect("stabilizer group must exist")
             .contains(logical_x)
-            .expect("membership must be computable")
-            == false,
+            .expect("membership must be computable"),
         "hardware backend identity must not turn a logical operator into a stabilizer"
     );
 
@@ -1002,7 +995,6 @@ fn qpu_backend_math_is_independent_of_hardware_identity() {
     );
 }
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_status_is_respected() {
     let mut backend = qpu_backend();
@@ -1014,7 +1006,7 @@ fn qpu_status_is_respected() {
         ..CircuitRequirements::default()
     };
 
-    let result = backend.validate(&requirements);
+    let result = backend.validate_circuit(&requirements);
 
     assert!(
         result.is_err(),
@@ -1022,7 +1014,6 @@ fn qpu_status_is_respected() {
     );
 }
 
-#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_capability_metadata_cannot_override_qec_mathematics() {
     let backend = qpu_backend();

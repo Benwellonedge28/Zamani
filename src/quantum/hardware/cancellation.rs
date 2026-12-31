@@ -365,7 +365,7 @@ fn validate_identifier(
         });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(CancellationValidationError::ControlCharacter { field });
     }
 
@@ -407,6 +407,10 @@ pub enum CancellationTarget {
 
 impl CancellationTarget {
     /// Creates a job cancellation target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when `validate_identifier` fails.
     pub fn job(job_id: impl Into<String>) -> Result<Self, CancellationValidationError> {
         let job_id = job_id.into();
 
@@ -416,6 +420,10 @@ impl CancellationTarget {
     }
 
     /// Creates a provider execution target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when `validate_identifier` fails.
     pub fn provider_execution(
         backend_id: impl Into<String>,
         execution_id: impl Into<String>,
@@ -434,7 +442,8 @@ impl CancellationTarget {
     }
 
     /// Returns the canonical job ID when this target represents a Zamani job.
-    pub fn job_id(&self) -> Option<&str> {
+    #[must_use]
+    pub const fn job_id(&self) -> Option<&str> {
         match self {
             Self::Job { job_id } => Some(job_id.as_str()),
             Self::ProviderExecution { .. } => None,
@@ -442,7 +451,8 @@ impl CancellationTarget {
     }
 
     /// Returns the provider execution ID when present.
-    pub fn execution_id(&self) -> Option<&str> {
+    #[must_use]
+    pub const fn execution_id(&self) -> Option<&str> {
         match self {
             Self::Job { .. } => None,
             Self::ProviderExecution { execution_id, .. } => Some(execution_id.as_str()),
@@ -450,6 +460,10 @@ impl CancellationTarget {
     }
 
     /// Validates the target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CancellationValidationError> {
         match self {
             Self::Job { job_id } => validate_identifier(job_id, "job_id", MAX_JOB_ID_LENGTH),
@@ -518,6 +532,7 @@ pub enum CancellationReason {
 
 impl CancellationReason {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::UserRequested => "user_requested",
@@ -549,9 +564,10 @@ impl fmt::Display for CancellationReason {
 // =============================================================================
 
 /// Policy controlling how aggressively cancellation should be attempted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum CancellationMode {
     /// Request cancellation and return without requiring terminal confirmation.
+    #[default]
     BestEffort,
 
     /// Request cancellation and require the adapter to report whether the
@@ -563,14 +579,9 @@ pub enum CancellationMode {
     RequireConfirmation,
 }
 
-impl Default for CancellationMode {
-    fn default() -> Self {
-        Self::BestEffort
-    }
-}
-
 impl CancellationMode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::BestEffort => "best_effort",
@@ -625,6 +636,7 @@ impl Default for CancellationPolicy {
 
 impl CancellationPolicy {
     /// Creates the conservative production default.
+    #[must_use]
     pub const fn production_default() -> Self {
         Self {
             mode: CancellationMode::BestEffort,
@@ -635,6 +647,7 @@ impl CancellationPolicy {
     }
 
     /// Creates a best-effort policy.
+    #[must_use]
     pub const fn best_effort() -> Self {
         Self {
             mode: CancellationMode::BestEffort,
@@ -645,6 +658,7 @@ impl CancellationPolicy {
     }
 
     /// Creates a policy requiring provider acceptance.
+    #[must_use]
     pub const fn require_acceptance(timeout_ms: u64) -> Self {
         Self {
             mode: CancellationMode::RequireAcceptance,
@@ -655,6 +669,7 @@ impl CancellationPolicy {
     }
 
     /// Creates a policy requiring terminal cancellation confirmation.
+    #[must_use]
     pub const fn require_confirmation(timeout_ms: u64) -> Self {
         Self {
             mode: CancellationMode::RequireConfirmation,
@@ -665,7 +680,11 @@ impl CancellationPolicy {
     }
 
     /// Validates the policy.
-    pub fn validate(&self) -> Result<(), CancellationValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] in these cases: cancellation timeout exceeds the contract maximum; confirmation policy has no confirmation deadline; policy disables cancellation for both queued and running states.
+    pub const fn validate(&self) -> Result<(), CancellationValidationError> {
         if let Some(timeout_ms) = self.timeout_ms {
             if timeout_ms > MAX_CANCELLATION_TIMEOUT_MS {
                 return Err(CancellationValidationError::TimeoutTooLarge {
@@ -691,11 +710,13 @@ impl CancellationPolicy {
     }
 
     /// Returns whether a cancellation request is permitted for a queued job.
+    #[must_use]
     pub const fn permits_queued(self) -> bool {
         self.allow_queued
     }
 
     /// Returns whether a cancellation request is permitted for a running job.
+    #[must_use]
     pub const fn permits_running(self) -> bool {
         self.allow_running
     }
@@ -712,7 +733,7 @@ impl CancellationPolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CancellationRequest {
     /// Schema identifier.
-    pub schema_id: &'static str,
+    pub schema_id: std::borrow::Cow<'static, str>,
 
     /// Schema version.
     pub schema_version: u16,
@@ -743,6 +764,10 @@ pub struct CancellationRequest {
 
 impl CancellationRequest {
     /// Creates a cancellation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when the arguments are invalid.
     pub fn new(
         request_id: impl Into<String>,
         target: CancellationTarget,
@@ -753,6 +778,10 @@ impl CancellationRequest {
     }
 
     /// Creates a cancellation request with a human-readable reason.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when `validate_identifier`, `validate` or `validate_reason_message` fails.
     pub fn with_message(
         request_id: impl Into<String>,
         target: CancellationTarget,
@@ -776,7 +805,7 @@ impl CancellationRequest {
         }
 
         Ok(Self {
-            schema_id: CANCELLATION_SCHEMA_ID,
+            schema_id: std::borrow::Cow::Borrowed(CANCELLATION_SCHEMA_ID),
             schema_version: CANCELLATION_SCHEMA_VERSION,
             request_id,
             target,
@@ -790,17 +819,22 @@ impl CancellationRequest {
     /// Adds an externally supplied request timestamp.
     ///
     /// This method does not access the system clock.
+    #[must_use]
     pub const fn with_requested_at_unix_ms(mut self, timestamp_ms: u64) -> Self {
         self.requested_at_unix_ms = Some(timestamp_ms);
         self
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] in these cases: schema identifier does not match; schema version is not supported; or when `validate_identifier`, `validate` or `validate_reason_message` fails.
     pub fn validate(&self) -> Result<(), CancellationValidationError> {
         if self.schema_id != CANCELLATION_SCHEMA_ID {
             return Err(CancellationValidationError::SchemaMismatch {
                 expected: CANCELLATION_SCHEMA_ID,
-                actual: self.schema_id,
+                actual: self.schema_id.to_string(),
             });
         }
 
@@ -836,7 +870,7 @@ fn validate_reason_message(message: &str) -> Result<(), CancellationValidationEr
         });
     }
 
-    if message.chars().any(|character| character.is_control()) {
+    if message.chars().any(char::is_control) {
         return Err(CancellationValidationError::ReasonContainsControlCharacter);
     }
 
@@ -886,6 +920,7 @@ pub enum CancellationState {
 
 impl CancellationState {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NotRequested => "not_requested",
@@ -903,6 +938,7 @@ impl CancellationState {
     }
 
     /// Returns true when the cancellation operation itself is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
@@ -917,11 +953,13 @@ impl CancellationState {
     }
 
     /// Returns true when cancellation has been confirmed successfully.
+    #[must_use]
     pub const fn is_successful(self) -> bool {
         matches!(self, Self::Cancelled | Self::AlreadyCancelled)
     }
 
     /// Returns true when the cancellation operation can reasonably be retried.
+    #[must_use]
     pub const fn is_retryable(self) -> bool {
         matches!(
             self,
@@ -958,6 +996,7 @@ pub enum CancellationRetryability {
 
 impl CancellationRetryability {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Retryable => "retryable",
@@ -1031,6 +1070,7 @@ pub enum CancellationError {
 
 impl CancellationError {
     /// Returns explicit retryability.
+    #[must_use]
     pub const fn retryability(&self) -> CancellationRetryability {
         match self {
             Self::InvalidRequest { .. }
@@ -1052,11 +1092,13 @@ impl CancellationError {
     }
 
     /// Returns whether a retry is normally safe.
+    #[must_use]
     pub const fn is_retryable(&self) -> bool {
         matches!(self.retryability(), CancellationRetryability::Retryable)
     }
 
     /// Stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
             Self::InvalidRequest { .. } => "cancellation.invalid_request",
@@ -1076,6 +1118,10 @@ impl CancellationError {
 }
 
 impl fmt::Display for CancellationError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRequest { message } => {
@@ -1202,18 +1248,25 @@ pub enum CancellationValidationError {
     /// Schema identifier does not match.
     SchemaMismatch {
         expected: &'static str,
-        actual: &'static str,
+        actual: String,
     },
 
     /// Schema version is not supported.
     UnsupportedSchemaVersion { expected: u16, actual: u16 },
+
+    /// A metadata key is repeated or not allowed.
+    InvalidMetadataKey { key: String },
 }
 
 impl fmt::Display for CancellationValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
-                write!(formatter, "{} cannot be empty", field)
+                write!(formatter, "{field} cannot be empty")
+            }
+
+            Self::InvalidMetadataKey { key } => {
+                write!(formatter, "metadata key `{key}` is repeated or not allowed")
             }
 
             Self::IdentifierTooLong {
@@ -1223,28 +1276,25 @@ impl fmt::Display for CancellationValidationError {
             } => {
                 write!(
                     formatter,
-                    "{} exceeds maximum length {} (actual {})",
-                    field, maximum, actual
+                    "{field} exceeds maximum length {maximum} (actual {actual})"
                 )
             }
 
             Self::ControlCharacter { field } => {
-                write!(formatter, "{} contains a control character", field)
+                write!(formatter, "{field} contains a control character")
             }
 
             Self::Whitespace { field } => {
                 write!(
                     formatter,
-                    "{} must not contain leading or trailing whitespace",
-                    field
+                    "{field} must not contain leading or trailing whitespace"
                 )
             }
 
             Self::ReasonTooLong { maximum, actual } => {
                 write!(
                     formatter,
-                    "cancellation reason exceeds maximum length {} (actual {})",
-                    maximum, actual
+                    "cancellation reason exceeds maximum length {maximum} (actual {actual})"
                 )
             }
 
@@ -1258,8 +1308,7 @@ impl fmt::Display for CancellationValidationError {
             Self::TimeoutTooLarge { maximum, actual } => {
                 write!(
                     formatter,
-                    "cancellation timeout {} ms exceeds maximum {} ms",
-                    actual, maximum
+                    "cancellation timeout {actual} ms exceeds maximum {maximum} ms"
                 )
             }
 
@@ -1280,16 +1329,14 @@ impl fmt::Display for CancellationValidationError {
             Self::SchemaMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "cancellation schema mismatch: expected {}, got {}",
-                    expected, actual
+                    "cancellation schema mismatch: expected {expected}, got {actual}"
                 )
             }
 
             Self::UnsupportedSchemaVersion { expected, actual } => {
                 write!(
                     formatter,
-                    "unsupported cancellation schema version: expected {}, got {}",
-                    expected, actual
+                    "unsupported cancellation schema version: expected {expected}, got {actual}"
                 )
             }
         }
@@ -1309,7 +1356,7 @@ impl std::error::Error for CancellationValidationError {}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CancellationOutcome {
     /// Schema identifier.
-    pub schema_id: &'static str,
+    pub schema_id: std::borrow::Cow<'static, str>,
 
     /// Schema version.
     pub schema_version: u16,
@@ -1338,6 +1385,10 @@ pub struct CancellationOutcome {
 
 impl CancellationOutcome {
     /// Creates an outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when `validate` fails.
     pub fn new(
         request: &CancellationRequest,
         state: CancellationState,
@@ -1346,7 +1397,7 @@ impl CancellationOutcome {
         request.validate()?;
 
         Ok(Self {
-            schema_id: CANCELLATION_SCHEMA_ID,
+            schema_id: std::borrow::Cow::Borrowed(CANCELLATION_SCHEMA_ID),
             schema_version: CANCELLATION_SCHEMA_VERSION,
             request_id: request.request_id.clone(),
             target: request.target.clone(),
@@ -1359,6 +1410,10 @@ impl CancellationOutcome {
     }
 
     /// Adds a stable error code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when `validate_identifier` fails.
     pub fn with_error_code(
         mut self,
         error_code: impl Into<String>,
@@ -1373,6 +1428,10 @@ impl CancellationOutcome {
     }
 
     /// Adds a diagnostic message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] when `validate_reason_message` fails.
     pub fn with_message(
         mut self,
         message: impl Into<String>,
@@ -1387,27 +1446,34 @@ impl CancellationOutcome {
     }
 
     /// Adds an externally supplied completion timestamp.
+    #[must_use]
     pub const fn with_completed_at_unix_ms(mut self, timestamp_ms: u64) -> Self {
         self.completed_at_unix_ms = Some(timestamp_ms);
         self
     }
 
     /// Returns whether cancellation succeeded.
+    #[must_use]
     pub const fn is_successful(&self) -> bool {
         self.state.is_successful()
     }
 
     /// Returns whether the cancellation operation is terminal.
+    #[must_use]
     pub const fn is_terminal(&self) -> bool {
         self.state.is_terminal()
     }
 
     /// Validates the outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] in these cases: schema identifier does not match; schema version is not supported; or when `validate_identifier`, `validate` or `validate_reason_message` fails.
     pub fn validate(&self) -> Result<(), CancellationValidationError> {
         if self.schema_id != CANCELLATION_SCHEMA_ID {
             return Err(CancellationValidationError::SchemaMismatch {
                 expected: CANCELLATION_SCHEMA_ID,
-                actual: self.schema_id,
+                actual: self.schema_id.to_string(),
             });
         }
 
@@ -1448,6 +1514,7 @@ impl CancellationOutcome {
 ///
 /// The provider/job layer remains responsible for maintaining the actual
 /// lifecycle state.
+#[must_use]
 pub const fn is_valid_transition(from: CancellationState, to: CancellationState) -> bool {
     match from {
         CancellationState::NotRequested => matches!(
@@ -1507,6 +1574,10 @@ pub const fn is_valid_transition(from: CancellationState, to: CancellationState)
 }
 
 /// Validates a requested state transition.
+///
+/// # Errors
+///
+/// Returns a [`CancellationError`] in these cases: cancellation state violated the canonical lifecycle.
 pub const fn validate_transition(
     from: CancellationState,
     to: CancellationState,
@@ -1551,6 +1622,7 @@ impl Default for CancellationToken {
 
 impl CancellationToken {
     /// Creates a non-cancelled token.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             cancelled: Arc::new(AtomicBool::new(false)),
@@ -1560,7 +1632,11 @@ impl CancellationToken {
     /// Requests local cancellation.
     ///
     /// Returns `true` if this call changed the token from non-cancelled to
-    /// cancelled.
+    /// cancelled. Callers that only need the token cancelled may ignore it.
+    #[allow(
+        clippy::must_use_candidate,
+        reason = "cancelling is the point of the call; the flag is optional information"
+    )]
     pub fn cancel(&self) -> bool {
         self.cancelled
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -1568,11 +1644,13 @@ impl CancellationToken {
     }
 
     /// Returns whether cancellation has been requested.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
     }
 
     /// Returns whether cancellation has not been requested.
+    #[must_use]
     pub fn is_active(&self) -> bool {
         !self.is_cancelled()
     }
@@ -1601,6 +1679,7 @@ pub struct CancellationMetadata {
 
 impl CancellationMetadata {
     /// Creates empty metadata.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             entries: Vec::new(),
@@ -1610,6 +1689,10 @@ impl CancellationMetadata {
     /// Inserts metadata.
     ///
     /// Duplicate keys are rejected to preserve deterministic semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationValidationError`] in these cases: identifier exceeded its permitted size; identifier contained a control character; A metadata key is repeated or not allowed; or when `validate_identifier` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1628,7 +1711,7 @@ impl CancellationMetadata {
             });
         }
 
-        if value.chars().any(|character| character.is_control()) {
+        if value.chars().any(char::is_control) {
             return Err(CancellationValidationError::ControlCharacter {
                 field: "metadata_value",
             });
@@ -1653,6 +1736,7 @@ impl CancellationMetadata {
     }
 
     /// Gets metadata by key.
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&str> {
         self.entries
             .binary_search_by(|entry| entry.0.as_str().cmp(key))
@@ -1661,17 +1745,20 @@ impl CancellationMetadata {
     }
 
     /// Returns deterministic metadata entries.
+    #[must_use]
     pub fn entries(&self) -> &[(String, String)] {
         &self.entries
     }
 
     /// Returns the number of metadata entries.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns whether no metadata exists.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 }
@@ -1681,7 +1768,11 @@ impl CancellationMetadata {
 // =============================================================================
 
 impl CancellationValidationError {
-    fn invalid_metadata_key(key: String) -> Self {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn invalid_metadata_key(key: String) -> Self {
         Self::InvalidMetadataKey { key }
     }
 }
@@ -1689,7 +1780,7 @@ impl CancellationValidationError {
 impl CancellationValidationError {
     // Kept private to the implementation except through `insert`.
     #[allow(dead_code)]
-    fn _private_marker() {}
+    const fn _private_marker() {}
 }
 
 // =============================================================================

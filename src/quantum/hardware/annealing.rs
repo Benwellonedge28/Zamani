@@ -347,6 +347,7 @@ pub enum VariableDomain {
 
 impl VariableDomain {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Binary => "binary",
@@ -392,6 +393,10 @@ pub struct QuboTerm {
 
 impl QuboTerm {
     /// Creates a linear QUBO term.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn linear(i: usize, coefficient: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(coefficient, "qubo linear coefficient")?;
 
@@ -405,6 +410,10 @@ impl QuboTerm {
     /// Creates a quadratic QUBO term.
     ///
     /// The indices are canonicalized so callers may supply either order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: interaction is diagonal; or when `validate_finite` fails.
     pub fn quadratic(
         i: usize,
         j: usize,
@@ -426,16 +435,22 @@ impl QuboTerm {
     }
 
     /// Returns true if this is a linear term.
+    #[must_use]
     pub const fn is_linear(&self) -> bool {
         self.j.is_none()
     }
 
     /// Returns true if this is a quadratic term.
+    #[must_use]
     pub const fn is_quadratic(&self) -> bool {
         self.j.is_some()
     }
 
     /// Validates the term against a variable count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: variable index is outside the declared domain; interaction is not in canonical `i < j` form; or when `validate_variable_count` or `validate_finite` fails.
     pub fn validate(&self, variable_count: usize) -> Result<(), AnnealingValidationError> {
         validate_variable_count(variable_count)?;
 
@@ -507,6 +522,10 @@ pub struct QuboProblem {
 
 impl QuboProblem {
     /// Creates an empty QUBO with the requested number of variables.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_variable_count` fails.
     pub fn new(variable_count: usize) -> Result<Self, AnnealingValidationError> {
         validate_variable_count(variable_count)?;
 
@@ -521,6 +540,10 @@ impl QuboProblem {
     }
 
     /// Creates a QUBO from a constant offset and terms.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when the input is invalid.
     pub fn from_terms(
         variable_count: usize,
         offset: f64,
@@ -560,6 +583,10 @@ impl QuboProblem {
     }
 
     /// Sets the constant offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn with_offset(mut self, offset: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(offset, "qubo offset")?;
         self.offset = offset;
@@ -567,6 +594,10 @@ impl QuboProblem {
     }
 
     /// Sets a stable problem identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_text_identifier` fails.
     pub fn with_problem_id(
         mut self,
         problem_id: impl Into<String>,
@@ -580,6 +611,10 @@ impl QuboProblem {
     }
 
     /// Adds or accumulates a linear coefficient.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: variable index is outside the declared domain; or when `validate_finite` fails.
     pub fn add_linear(
         &mut self,
         index: usize,
@@ -605,6 +640,10 @@ impl QuboProblem {
     }
 
     /// Adds or accumulates a quadratic coefficient.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: variable index is outside the declared domain; or when `validate_finite` fails.
     pub fn add_quadratic(
         &mut self,
         i: usize,
@@ -644,6 +683,10 @@ impl QuboProblem {
     }
 
     /// Adds arbitrary metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when the item cannot be added, for example because it is already present.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -653,6 +696,14 @@ impl QuboProblem {
     }
 
     /// Evaluates the QUBO objective for a binary assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: assignment has incorrect dimensionality; invalid binary value; or when `validate` or `validate_finite` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn evaluate(&self, assignment: &[u8]) -> Result<f64, AnnealingValidationError> {
         self.validate()?;
 
@@ -685,6 +736,10 @@ impl QuboProblem {
     }
 
     /// Converts this QUBO to the canonical Ising representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate` fails.
     pub fn to_ising(&self) -> Result<IsingModel, AnnealingValidationError> {
         self.validate()?;
 
@@ -720,21 +775,28 @@ impl QuboProblem {
     }
 
     /// Returns the number of non-zero linear terms.
+    #[must_use]
     pub fn linear_term_count(&self) -> usize {
         self.linear.len()
     }
 
     /// Returns the number of non-zero quadratic terms.
+    #[must_use]
     pub fn quadratic_term_count(&self) -> usize {
         self.quadratic.len()
     }
 
     /// Returns total number of non-zero terms.
+    #[must_use]
     pub fn term_count(&self) -> usize {
         self.linear.len() + self.quadratic.len()
     }
 
     /// Validates the complete QUBO.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: too many interaction terms; variable index is outside the declared domain; interaction is not in canonical `i < j` form; or when `validate_variable_count`, `validate_finite`, `validate_metadata` or `validate_text_identifier` fails.
     pub fn validate(&self) -> Result<(), AnnealingValidationError> {
         validate_variable_count(self.variable_count)?;
         validate_finite(self.offset, "qubo offset")?;
@@ -789,6 +851,7 @@ impl QuboProblem {
     }
 
     /// Returns all terms in deterministic order.
+    #[must_use]
     pub fn terms(&self) -> Vec<QuboTerm> {
         let mut terms = Vec::with_capacity(self.term_count());
 
@@ -831,6 +894,10 @@ pub struct IsingTerm {
 
 impl IsingTerm {
     /// Creates an Ising coupling and canonicalizes its indices.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: interaction is diagonal; or when `validate_finite` fails.
     pub fn new(i: usize, j: usize, coefficient: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(coefficient, "ising coupling coefficient")?;
 
@@ -848,6 +915,10 @@ impl IsingTerm {
     }
 
     /// Validates this term.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: variable index is outside the declared domain; interaction is not in canonical `i < j` form.
     pub fn validate(&self, variable_count: usize) -> Result<(), AnnealingValidationError> {
         if self.i >= variable_count {
             return Err(AnnealingValidationError::VariableOutOfRange {
@@ -916,6 +987,10 @@ pub struct IsingModel {
 
 impl IsingModel {
     /// Creates an empty Ising model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_variable_count` fails.
     pub fn new(variable_count: usize) -> Result<Self, AnnealingValidationError> {
         validate_variable_count(variable_count)?;
 
@@ -930,6 +1005,10 @@ impl IsingModel {
     }
 
     /// Creates a complete Ising model from its canonical components.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate` fails.
     pub fn from_parts(
         variable_count: usize,
         offset: f64,
@@ -953,6 +1032,10 @@ impl IsingModel {
     }
 
     /// Adds or accumulates a local field.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: variable index is outside the declared domain; or when `validate_finite` fails.
     pub fn add_linear(
         &mut self,
         index: usize,
@@ -978,6 +1061,10 @@ impl IsingModel {
     }
 
     /// Adds or accumulates an Ising coupling.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: variable index is outside the declared domain; interaction is diagonal; or when `validate_finite` fails.
     pub fn add_quadratic(
         &mut self,
         i: usize,
@@ -1017,6 +1104,14 @@ impl IsingModel {
     }
 
     /// Evaluates the Ising energy for a spin assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: assignment has incorrect dimensionality; invalid spin value; or when `validate` or `validate_finite` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn evaluate(&self, assignment: &[i8]) -> Result<f64, AnnealingValidationError> {
         self.validate()?;
 
@@ -1055,6 +1150,10 @@ impl IsingModel {
     /// ```text
     /// s_i = 2*x_i - 1
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate`, `add_linear` or `add_quadratic` fails.
     pub fn to_qubo(&self) -> Result<QuboProblem, AnnealingValidationError> {
         self.validate()?;
 
@@ -1074,7 +1173,7 @@ impl IsingModel {
             qubo.add_quadratic(i, j, 4.0 * coefficient)?;
         }
 
-        qubo.problem_id = self.problem_id.clone();
+        qubo.problem_id.clone_from(&self.problem_id);
         qubo.metadata = self.metadata.clone();
 
         qubo.validate()?;
@@ -1083,6 +1182,10 @@ impl IsingModel {
     }
 
     /// Validates the complete model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: too many interaction terms; variable index is outside the declared domain; interaction is not in canonical `i < j` form; or when `validate_variable_count`, `validate_finite`, `validate_metadata` or `validate_text_identifier` fails.
     pub fn validate(&self) -> Result<(), AnnealingValidationError> {
         validate_variable_count(self.variable_count)?;
         validate_finite(self.offset, "ising offset")?;
@@ -1139,16 +1242,19 @@ impl IsingModel {
     }
 
     /// Returns the number of local fields.
+    #[must_use]
     pub fn linear_term_count(&self) -> usize {
         self.linear.len()
     }
 
     /// Returns the number of couplings.
+    #[must_use]
     pub fn quadratic_term_count(&self) -> usize {
         self.quadratic.len()
     }
 
     /// Returns total number of non-zero terms.
+    #[must_use]
     pub fn term_count(&self) -> usize {
         self.linear.len() + self.quadratic.len()
     }
@@ -1176,13 +1282,17 @@ pub struct AnnealingSchedulePoint {
 
 impl AnnealingSchedulePoint {
     /// Creates a schedule point.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: A numeric value is negative where only non-negative values are allowed; or when `validate_finite` fails.
     pub fn new(time: f64, value: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(time, "schedule time")?;
         validate_finite(value, "schedule value")?;
 
         if time < 0.0 {
             return Err(AnnealingValidationError::NegativeValue {
-                field: "schedule time",
+                field: "schedule time".to_owned(),
                 value: time,
             });
         }
@@ -1203,6 +1313,10 @@ pub struct AnnealingSchedule {
 
 impl AnnealingSchedule {
     /// Creates a schedule from validated points.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when `validate` fails.
     pub fn new(points: Vec<AnnealingSchedulePoint>) -> Result<Self, AnnealingValidationErrors> {
         let schedule = Self {
             points,
@@ -1217,12 +1331,16 @@ impl AnnealingSchedule {
     /// Creates the canonical two-point linear schedule.
     ///
     /// The schedule starts at `(0, 0)` and finishes at `(duration, 1)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: A numeric value must be greater than zero; or when `validate_finite` fails.
     pub fn linear(duration: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(duration, "annealing duration")?;
 
         if duration <= 0.0 {
             return Err(AnnealingValidationError::NonPositiveValue {
-                field: "annealing duration",
+                field: "annealing duration".to_owned(),
                 value: duration,
             });
         }
@@ -1243,17 +1361,23 @@ impl AnnealingSchedule {
     }
 
     /// Sets interpolation mode.
-    pub fn with_linear_interpolation(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn with_linear_interpolation(mut self, enabled: bool) -> Self {
         self.linear_interpolation = enabled;
         self
     }
 
     /// Returns the final schedule time.
+    #[must_use]
     pub fn duration(&self) -> Option<f64> {
         self.points.last().map(|point| point.time)
     }
 
     /// Validates the schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1283,7 +1407,7 @@ impl AnnealingSchedule {
 
             if point.time < 0.0 {
                 errors.push(AnnealingValidationError::NegativeValue {
-                    field: "schedule time",
+                    field: "schedule time".to_owned(),
                     value: point.time,
                 });
             }
@@ -1368,6 +1492,10 @@ impl Default for AnnealingControls {
 
 impl AnnealingControls {
     /// Validates all controls.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1429,7 +1557,8 @@ pub enum AnnealingProblem {
 
 impl AnnealingProblem {
     /// Returns the number of variables.
-    pub fn variable_count(&self) -> usize {
+    #[must_use]
+    pub const fn variable_count(&self) -> usize {
         match self {
             Self::Qubo(problem) => problem.variable_count,
             Self::Ising(problem) => problem.variable_count,
@@ -1437,6 +1566,7 @@ impl AnnealingProblem {
     }
 
     /// Returns the variable domain.
+    #[must_use]
     pub const fn domain(&self) -> VariableDomain {
         match self {
             Self::Qubo(_) => VariableDomain::Binary,
@@ -1445,6 +1575,10 @@ impl AnnealingProblem {
     }
 
     /// Validates the problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationError> {
         match self {
             Self::Qubo(problem) => problem.validate(),
@@ -1453,6 +1587,10 @@ impl AnnealingProblem {
     }
 
     /// Converts the workload into an Ising model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate` fails.
     pub fn to_ising(&self) -> Result<IsingModel, AnnealingValidationError> {
         match self {
             Self::Qubo(problem) => problem.to_ising(),
@@ -1464,6 +1602,10 @@ impl AnnealingProblem {
     }
 
     /// Converts the workload into a QUBO.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate` fails.
     pub fn to_qubo(&self) -> Result<QuboProblem, AnnealingValidationError> {
         match self {
             Self::Qubo(problem) => {
@@ -1493,6 +1635,10 @@ pub struct AnnealingWorkload {
 
 impl AnnealingWorkload {
     /// Creates a workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when `validate` fails.
     pub fn new(
         problem: AnnealingProblem,
         controls: AnnealingControls,
@@ -1510,6 +1656,10 @@ impl AnnealingWorkload {
     }
 
     /// Sets a workload identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_text_identifier` fails.
     pub fn with_workload_id(
         mut self,
         workload_id: impl Into<String>,
@@ -1523,6 +1673,10 @@ impl AnnealingWorkload {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when the item cannot be added, for example because it is already present.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1532,6 +1686,10 @@ impl AnnealingWorkload {
     }
 
     /// Validates the complete workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1561,11 +1719,17 @@ impl AnnealingWorkload {
     }
 
     /// Returns the problem domain.
+    #[must_use]
     pub const fn domain(&self) -> VariableDomain {
         self.problem.domain()
     }
 
     /// Returns the number of variables.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn variable_count(&self) -> usize {
         self.problem.variable_count()
     }
@@ -1579,7 +1743,11 @@ impl AnnealingWorkload {
 ///
 /// This is deliberately provider-neutral and can later be mapped into the
 /// authoritative hardware capability model.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AnnealingRequirements {
     /// Required number of variables.
     pub minimum_variables: usize,
@@ -1614,6 +1782,7 @@ pub struct AnnealingRequirements {
 
 impl AnnealingRequirements {
     /// Derives requirements from a workload.
+    #[must_use]
     pub fn from_workload(workload: &AnnealingWorkload) -> Self {
         Self {
             minimum_variables: workload.variable_count(),
@@ -1660,6 +1829,10 @@ pub struct AnnealingSample {
 
 impl AnnealingSample {
     /// Creates a sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: A sample has zero occurrences; or when `validate_finite` fails.
     pub fn new(
         assignment: Vec<i8>,
         energy: f64,
@@ -1680,6 +1853,10 @@ impl AnnealingSample {
     }
 
     /// Adds optional timing information.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_non_negative_finite` fails.
     pub fn with_timing(mut self, timing: f64) -> Result<Self, AnnealingValidationError> {
         validate_non_negative_finite(timing, "sample timing")?;
         self.timing = Some(timing);
@@ -1687,6 +1864,14 @@ impl AnnealingSample {
     }
 
     /// Validates the sample against a workload domain and variable count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: assignment has incorrect dimensionality; A sample has zero occurrences; invalid binary value; invalid spin value; or when `validate_finite` or `validate_non_negative_finite` fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn validate(
         &self,
         variable_count: usize,
@@ -1773,6 +1958,10 @@ pub struct AnnealingResult {
 
 impl AnnealingResult {
     /// Creates an empty result for a workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: workload validation failed; or when `validate` fails.
     pub fn new(workload: &AnnealingWorkload) -> Result<Self, AnnealingValidationError> {
         workload
             .validate()
@@ -1796,6 +1985,10 @@ impl AnnealingResult {
     }
 
     /// Adds a sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: too many result samples; or when `validate` fails.
     pub fn push_sample(&mut self, sample: AnnealingSample) -> Result<(), AnnealingValidationError> {
         if self.samples.len() >= MAX_RESULT_SAMPLES {
             return Err(AnnealingValidationError::TooManySamples {
@@ -1812,6 +2005,10 @@ impl AnnealingResult {
     }
 
     /// Sets an opaque job identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_text_identifier` fails.
     pub fn with_job_id(
         mut self,
         job_id: impl Into<String>,
@@ -1825,6 +2022,10 @@ impl AnnealingResult {
     }
 
     /// Sets an opaque backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_text_identifier` fails.
     pub fn with_backend_id(
         mut self,
         backend_id: impl Into<String>,
@@ -1838,6 +2039,10 @@ impl AnnealingResult {
     }
 
     /// Sets execution time.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_non_negative_finite` fails.
     pub fn with_execution_time(
         mut self,
         execution_time: f64,
@@ -1848,6 +2053,10 @@ impl AnnealingResult {
     }
 
     /// Sets queue time.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_non_negative_finite` fails.
     pub fn with_queue_time(mut self, queue_time: f64) -> Result<Self, AnnealingValidationError> {
         validate_non_negative_finite(queue_time, "queue_time")?;
         self.queue_time = Some(queue_time);
@@ -1855,6 +2064,10 @@ impl AnnealingResult {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when the item cannot be added, for example because it is already present.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1864,6 +2077,7 @@ impl AnnealingResult {
     }
 
     /// Returns the sample with minimum energy.
+    #[must_use]
     pub fn best_sample(&self) -> Option<&AnnealingSample> {
         self.samples.iter().min_by(|left, right| {
             left.energy
@@ -1873,16 +2087,22 @@ impl AnnealingResult {
     }
 
     /// Returns the minimum observed energy.
+    #[must_use]
     pub fn best_energy(&self) -> Option<f64> {
         self.best_sample().map(|sample| sample.energy)
     }
 
     /// Returns total reported occurrences.
+    #[must_use]
     pub fn total_occurrences(&self) -> u64 {
         self.samples.iter().map(|sample| sample.occurrences).sum()
     }
 
     /// Validates the complete result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1954,6 +2174,14 @@ impl AnnealingResult {
     /// Evaluates the canonical objective represented by the result's domain.
     ///
     /// This is useful for independently verifying provider-reported energies.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: A numeric value is negative where only non-negative values are allowed; assignment has incorrect dimensionality; or when `validate_finite` or `evaluate` fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn verify_sample_energy(
         &self,
         sample: &AnnealingSample,
@@ -1964,7 +2192,7 @@ impl AnnealingResult {
 
         if tolerance < 0.0 {
             return Err(AnnealingValidationError::NegativeValue {
-                field: "energy tolerance",
+                field: "energy tolerance".to_owned(),
                 value: tolerance,
             });
         }
@@ -2182,6 +2410,10 @@ pub enum AnnealingValidationError {
 }
 
 impl fmt::Display for AnnealingValidationError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidVariableCount { count, maximum } => {
@@ -2345,11 +2577,13 @@ pub struct AnnealingValidationErrors {
 
 impl AnnealingValidationErrors {
     /// Creates an empty collection.
+    #[must_use]
     pub const fn new() -> Self {
         Self { errors: Vec::new() }
     }
 
     /// Creates a collection containing one error.
+    #[must_use]
     pub fn single(error: AnnealingValidationError) -> Self {
         Self {
             errors: vec![error],
@@ -2367,12 +2601,14 @@ impl AnnealingValidationErrors {
     }
 
     /// Returns whether there are no errors.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
 
     /// Returns the number of errors.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.errors.len()
     }
 }
@@ -2403,7 +2639,7 @@ impl Error for AnnealingValidationErrors {}
 // Internal validation helpers
 // =============================================================================
 
-fn validate_variable_count(count: usize) -> Result<(), AnnealingValidationError> {
+const fn validate_variable_count(count: usize) -> Result<(), AnnealingValidationError> {
     if count == 0 {
         return Err(AnnealingValidationError::InvalidVariableCount {
             count,
@@ -2563,6 +2799,10 @@ fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), Annealin
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2645,9 +2885,9 @@ mod tests {
         let spin = [1_i8, -1_i8, 1_i8];
 
         let binary = [
-            if spin[0] == -1 { 0 } else { 1 },
-            if spin[1] == -1 { 0 } else { 1 },
-            if spin[2] == -1 { 0 } else { 1 },
+            u8::from(spin[0] != -1),
+            u8::from(spin[1] != -1),
+            u8::from(spin[2] != -1),
         ];
 
         let ising_energy = ising.evaluate(&spin).expect("valid Ising energy");
@@ -2705,6 +2945,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn zero_reads_are_rejected() {
         let mut controls = AnnealingControls::default();
         controls.reads = 0;
@@ -2794,6 +3038,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn workload_requirements_follow_workload() {
         let problem = QuboProblem::new(5).expect("valid problem");
 

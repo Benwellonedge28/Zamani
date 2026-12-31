@@ -578,53 +578,42 @@
 /// Provider-neutral generic adapter foundation.
 ///
 /// This module must remain independent from all concrete providers.
-#[cfg(feature = "full")]
 pub mod generic;
 
 /// OpenQASM interoperability adapter.
 ///
 /// This is not a provider implementation.
-#[cfg(feature = "full")]
 pub mod openqasm;
 
 /// QIR interoperability adapter.
 ///
 /// This is not a provider implementation.
-#[cfg(feature = "full")]
 pub mod qir;
 
 /// Local execution adapter.
 ///
 /// Provides credential-free local execution/testing infrastructure.
-#[cfg(feature = "full")]
 pub mod local;
 
 /// IBM Quantum adapter.
-#[cfg(feature = "full")]
 pub mod ibm;
 
 /// IonQ adapter.
-#[cfg(feature = "full")]
 pub mod ionq;
 
 /// Amazon Braket adapter.
-#[cfg(feature = "full")]
 pub mod aws_braket;
 
 /// Rigetti adapter.
-#[cfg(feature = "full")]
 pub mod rigetti;
 
 /// IQM adapter.
-#[cfg(feature = "full")]
 pub mod iqm;
 
 /// Quantinuum adapter.
-#[cfg(feature = "full")]
 pub mod quantinuum;
 
 /// QuEra adapter.
-#[cfg(feature = "full")]
 pub mod quera;
 
 /// Stable provider-neutral adapter prelude.
@@ -632,13 +621,11 @@ pub mod quera;
 /// This prelude intentionally exposes contracts rather than provider-specific
 /// implementation details.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::generic::{
         AdapterIdentity, AdapterMetadata, GenericAdapterError, ProviderOperation,
         ProviderTransport, TransportMethod,
     };
 
-    #[cfg(feature = "full")]
     pub use super::super::backend_trait::{
         BackendHealth, BackendJob, BackendJobId, BackendJobState, BackendJobStatus, BackendProgram,
         BackendQueueInfo, QuantumBackendAdapter,

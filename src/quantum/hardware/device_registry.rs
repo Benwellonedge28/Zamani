@@ -309,7 +309,7 @@ struct RegistryState {
 }
 
 impl RegistryState {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             devices: BTreeMap::new(),
             provider_index: BTreeMap::new(),
@@ -317,6 +317,10 @@ impl RegistryState {
         }
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn rebuild_provider_index(&mut self) -> Result<(), DeviceRegistryError> {
         let mut provider_index: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
 
@@ -528,7 +532,11 @@ pub struct DeviceRegistryConfig {
 
 impl DeviceRegistryConfig {
     /// Creates a validated registry configuration.
-    pub fn new(max_devices: usize) -> Result<Self, DeviceRegistryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: registry capacity is invalid.
+    pub const fn new(max_devices: usize) -> Result<Self, DeviceRegistryError> {
         if max_devices == 0 || max_devices > MAX_MAX_DEVICES {
             return Err(DeviceRegistryError::InvalidCapacity {
                 capacity: max_devices,
@@ -540,6 +548,7 @@ impl DeviceRegistryConfig {
     }
 
     /// Returns the production default configuration.
+    #[must_use]
     pub const fn default_const() -> Self {
         Self {
             max_devices: DEFAULT_MAX_DEVICES,
@@ -606,11 +615,16 @@ pub struct DeviceQuery {
 impl DeviceQuery {
     /// Creates an empty query that matches all registered non-retired
     /// devices.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Restricts the query to a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_provider_id` fails.
     pub fn with_provider(
         mut self,
         provider_id: impl Into<String>,
@@ -625,30 +639,35 @@ impl DeviceQuery {
     }
 
     /// Restricts the query to a backend kind.
-    pub fn with_backend_kind(mut self, kind: BackendKind) -> Self {
+    #[must_use]
+    pub const fn with_backend_kind(mut self, kind: BackendKind) -> Self {
         self.backend_kind = Some(kind);
         self
     }
 
     /// Restricts the query to an exact status.
-    pub fn with_status(mut self, status: BackendStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: BackendStatus) -> Self {
         self.status = Some(status);
         self
     }
 
     /// Requires a minimum number of physical qubits/resources.
-    pub fn with_minimum_qubits(mut self, count: usize) -> Self {
+    #[must_use]
+    pub const fn with_minimum_qubits(mut self, count: usize) -> Self {
         self.minimum_qubits = Some(count);
         self
     }
 
     /// Requires a minimum number of logical qubits.
-    pub fn with_minimum_logical_qubits(mut self, count: usize) -> Self {
+    #[must_use]
+    pub const fn with_minimum_logical_qubits(mut self, count: usize) -> Self {
         self.minimum_logical_qubits = Some(count);
         self
     }
 
     /// Requires one stable backend capability.
+    #[must_use]
     pub fn require_capability(mut self, capability: impl Into<String>) -> Self {
         let capability = normalize_name(&capability.into());
 
@@ -660,6 +679,7 @@ impl DeviceQuery {
     }
 
     /// Requires one native instruction.
+    #[must_use]
     pub fn require_instruction(mut self, instruction: impl Into<String>) -> Self {
         let instruction = normalize_name(&instruction.into());
 
@@ -671,6 +691,10 @@ impl DeviceQuery {
     }
 
     /// Requires a non-secret backend metadata property.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_property` fails.
     pub fn require_property(
         mut self,
         key: impl Into<String>,
@@ -687,6 +711,10 @@ impl DeviceQuery {
     }
 
     /// Restricts the query to an exact region.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: backend descriptor failed registry validation.
     pub fn with_region(mut self, region: impl Into<String>) -> Result<Self, DeviceRegistryError> {
         let region = region.into();
 
@@ -703,12 +731,17 @@ impl DeviceQuery {
     }
 
     /// Includes retired devices.
-    pub fn including_retired(mut self) -> Self {
+    #[must_use]
+    pub const fn including_retired(mut self) -> Self {
         self.include_retired = true;
         self
     }
 
     /// Sets a maximum result count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_query_limit` fails.
     pub fn with_limit(mut self, limit: usize) -> Result<Self, DeviceRegistryError> {
         validate_query_limit(limit)?;
 
@@ -718,6 +751,10 @@ impl DeviceQuery {
     }
 
     /// Validates query invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: backend descriptor failed registry validation; or when `validate_provider_id`, `validate_query_limit`, `validate_name` or `validate_property` fails.
     pub fn validate(&self) -> Result<(), DeviceRegistryError> {
         if let Some(provider_id) = &self.provider_id {
             validate_provider_id(provider_id)?;
@@ -816,12 +853,25 @@ pub struct DeviceRegistry {
 
 impl DeviceRegistry {
     /// Creates an empty registry using the production default configuration.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
         Self::with_config(DeviceRegistryConfig::default())
             .expect("default device registry configuration is valid")
     }
 
     /// Creates an empty registry with explicit capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: registry capacity is invalid.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_config(config: DeviceRegistryConfig) -> Result<Self, DeviceRegistryError> {
         if config.max_devices == 0 || config.max_devices > MAX_MAX_DEVICES {
             return Err(DeviceRegistryError::InvalidCapacity {
@@ -842,11 +892,19 @@ impl DeviceRegistry {
     }
 
     /// Returns the current registry generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn generation(&self) -> Result<u64, DeviceRegistryError> {
         Ok(self.read_state()?.generation)
     }
 
     /// Returns an immutable registry snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn snapshot(&self) -> Result<DeviceRegistrySnapshot, DeviceRegistryError> {
         let state = self.read_state()?;
 
@@ -868,6 +926,10 @@ impl DeviceRegistry {
     /// Registration fails if the backend ID already exists.
     ///
     /// The backend is validated before it enters the registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: device already exists; registry capacity was reached; or when `validate_backend` or `write_state` fails.
     pub fn register(&self, backend: QuantumBackend) -> Result<u64, DeviceRegistryError> {
         validate_backend(&backend)?;
 
@@ -901,6 +963,10 @@ impl DeviceRegistry {
     /// Atomically replaces an existing backend snapshot.
     ///
     /// Replacement is permitted only when the backend ID already exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: device was not found; or when `validate_backend` or `write_state` fails.
     pub fn replace(&self, backend: QuantumBackend) -> Result<u64, DeviceRegistryError> {
         validate_backend(&backend)?;
 
@@ -940,6 +1006,10 @@ impl DeviceRegistry {
     ///
     /// This is the preferred operation for discovery refresh loops where the
     /// caller does not want a race between "check" and "insert/replace".
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: registry capacity was reached; or when `validate_backend` or `write_state` fails.
     pub fn upsert(&self, backend: QuantumBackend) -> Result<u64, DeviceRegistryError> {
         validate_backend(&backend)?;
 
@@ -980,6 +1050,14 @@ impl DeviceRegistry {
     /// Removes a registered backend/device.
     ///
     /// Returns the removed immutable backend snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: device was not found; or when `validate_device_id`, `write_state`, `remove` or `increment_generation` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn remove(&self, device_id: &str) -> Result<Arc<QuantumBackend>, DeviceRegistryError> {
         validate_device_id(device_id)?;
 
@@ -1003,6 +1081,14 @@ impl DeviceRegistry {
     /// Removes all devices belonging to one provider.
     ///
     /// Returns the number of removed devices and the resulting generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: provider was not found; or when `validate_provider_id`, `write_state` or `increment_generation` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn remove_provider(&self, provider_id: &str) -> Result<(usize, u64), DeviceRegistryError> {
         validate_provider_id(provider_id)?;
 
@@ -1033,6 +1119,10 @@ impl DeviceRegistry {
     ///
     /// This operation is intentionally explicit and cannot accidentally be
     /// triggered by a discovery refresh.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `write_state` fails.
     pub fn clear(&self) -> Result<u64, DeviceRegistryError> {
         let mut state = self.write_state()?;
 
@@ -1051,6 +1141,10 @@ impl DeviceRegistry {
     // =========================================================================
 
     /// Returns an immutable backend snapshot by ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: device was not found; or when `validate_device_id` or `read_state` fails.
     pub fn get(&self, device_id: &str) -> Result<Arc<QuantumBackend>, DeviceRegistryError> {
         validate_device_id(device_id)?;
 
@@ -1066,6 +1160,10 @@ impl DeviceRegistry {
     }
 
     /// Returns an immutable backend snapshot when present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_device_id` or `read_state` fails.
     pub fn get_optional(
         &self,
         device_id: &str,
@@ -1076,6 +1174,10 @@ impl DeviceRegistry {
     }
 
     /// Returns whether a device is registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_device_id` or `read_state` fails.
     pub fn contains(&self, device_id: &str) -> Result<bool, DeviceRegistryError> {
         validate_device_id(device_id)?;
 
@@ -1083,21 +1185,37 @@ impl DeviceRegistry {
     }
 
     /// Returns the number of registered devices.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn len(&self) -> Result<usize, DeviceRegistryError> {
         Ok(self.read_state()?.devices.len())
     }
 
     /// Returns true when no devices are registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn is_empty(&self) -> Result<bool, DeviceRegistryError> {
         Ok(self.read_state()?.devices.is_empty())
     }
 
     /// Returns all registered device IDs in deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn device_ids(&self) -> Result<Vec<String>, DeviceRegistryError> {
         Ok(self.read_state()?.devices.keys().cloned().collect())
     }
 
     /// Returns all registered backend snapshots in deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
         Ok(self.read_state()?.devices.values().cloned().collect())
     }
@@ -1107,6 +1225,14 @@ impl DeviceRegistry {
     // =========================================================================
 
     /// Returns all device IDs belonging to a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: provider was not found; or when `validate_provider_id` or `read_state` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn device_ids_for_provider(
         &self,
         provider_id: &str,
@@ -1125,6 +1251,14 @@ impl DeviceRegistry {
     }
 
     /// Returns all devices belonging to a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: internal registry index is inconsistent; or when `device_ids_for_provider` or `read_state` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn devices_for_provider(
         &self,
         provider_id: &str,
@@ -1149,11 +1283,19 @@ impl DeviceRegistry {
     }
 
     /// Returns all provider IDs represented in the registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn provider_ids(&self) -> Result<Vec<String>, DeviceRegistryError> {
         Ok(self.read_state()?.provider_index.keys().cloned().collect())
     }
 
     /// Returns the number of registered devices for a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_provider_id` or `read_state` fails.
     pub fn provider_device_count(&self, provider_id: &str) -> Result<usize, DeviceRegistryError> {
         validate_provider_id(provider_id)?;
 
@@ -1161,8 +1303,7 @@ impl DeviceRegistry {
             .read_state()?
             .provider_index
             .get(provider_id)
-            .map(BTreeSet::len)
-            .unwrap_or(0))
+            .map_or(0, BTreeSet::len))
     }
 
     // =========================================================================
@@ -1172,6 +1313,14 @@ impl DeviceRegistry {
     /// Finds devices matching all query predicates.
     ///
     /// The returned list is deterministic and bounded by `query.limit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate` or `read_state` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn query(
         &self,
         query: DeviceQuery,
@@ -1214,6 +1363,10 @@ impl DeviceRegistry {
     }
 
     /// Returns the first deterministic device matching a query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `query` fails.
     pub fn find_one(
         &self,
         query: DeviceQuery,
@@ -1226,6 +1379,10 @@ impl DeviceRegistry {
 
     /// Finds all available devices with at least the requested number of
     /// qubits and required capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when the input violates this function's preconditions.
     pub fn find_compatible_candidates(
         &self,
         minimum_qubits: usize,
@@ -1249,12 +1406,20 @@ impl DeviceRegistry {
     /// `Available` and `Degraded` are considered usable according to the
     /// backend status contract. Degraded devices remain visible so higher
     /// layers can make an explicit policy decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when the input violates this function's preconditions.
     pub fn available_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
         self.query(DeviceQuery::new().with_status(BackendStatus::Available))
     }
 
     /// Returns all operational devices, including busy, maintenance and
     /// degraded targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn operational_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
         let state = self.read_state()?;
 
@@ -1267,11 +1432,19 @@ impl DeviceRegistry {
     }
 
     /// Returns all degraded devices.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when the input violates this function's preconditions.
     pub fn degraded_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
         self.query(DeviceQuery::new().with_status(BackendStatus::Degraded))
     }
 
     /// Returns all retired devices.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when the input violates this function's preconditions.
     pub fn retired_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
         self.query(
             DeviceQuery::new()
@@ -1285,6 +1458,10 @@ impl DeviceRegistry {
     // =========================================================================
 
     /// Returns devices supporting one stable capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_name` fails.
     pub fn devices_supporting_capability(
         &self,
         capability: &str,
@@ -1297,6 +1474,10 @@ impl DeviceRegistry {
     }
 
     /// Returns devices supporting one native instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `validate_name` fails.
     pub fn devices_supporting_instruction(
         &self,
         instruction: &str,
@@ -1316,6 +1497,14 @@ impl DeviceRegistry {
     ///
     /// This performs a full consistency check between the primary device map
     /// and the provider reverse index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] in these cases: internal registry index is inconsistent; or when `read_state` or `validate_backend` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn validate_integrity(&self) -> Result<(), DeviceRegistryError> {
         let state = self.read_state()?;
 
@@ -1393,6 +1582,10 @@ impl DeviceRegistry {
     ///
     /// The returned `Arc`s keep their backend snapshots alive even if the
     /// registry is subsequently modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceRegistryError`] when `read_state` fails.
     pub fn snapshot_devices(&self) -> Result<DeviceRegistryDeviceSnapshot, DeviceRegistryError> {
         let state = self.read_state()?;
 
@@ -1442,16 +1635,19 @@ pub struct DeviceRegistryDeviceSnapshot {
 
 impl DeviceRegistryDeviceSnapshot {
     /// Number of devices in the snapshot.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.devices.len()
     }
 
     /// Returns true when the snapshot contains no devices.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.devices.is_empty()
     }
 
     /// Finds a device by canonical ID inside this immutable snapshot.
+    #[must_use]
     pub fn get(&self, device_id: &str) -> Option<Arc<QuantumBackend>> {
         self.devices
             .binary_search_by(|backend| backend.id().cmp(device_id))
@@ -1624,7 +1820,7 @@ fn validate_property(key: &str, value: &str) -> Result<(), DeviceRegistryError> 
     Ok(())
 }
 
-fn validate_query_limit(limit: usize) -> Result<(), DeviceRegistryError> {
+const fn validate_query_limit(limit: usize) -> Result<(), DeviceRegistryError> {
     if limit == 0 || limit > MAX_QUERY_RESULTS {
         return Err(DeviceRegistryError::QueryResultLimitExceeded {
             requested: limit,
@@ -1639,6 +1835,10 @@ fn normalize_name(value: &str) -> String {
     value.trim().to_ascii_lowercase()
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn remove_from_provider_index(
     provider_index: &mut BTreeMap<String, BTreeSet<String>>,
     provider_id: &str,

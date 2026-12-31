@@ -333,8 +333,10 @@ pub const MAX_CONFIDENCE_SCORE: u16 = 100;
 /// conditions belong in [`StatusCondition`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum BackendStatus {
     /// No trustworthy operational observation exists.
+    #[default]
     Unknown,
 
     /// Backend is being initialized or brought online.
@@ -368,6 +370,7 @@ pub enum BackendStatus {
 
 impl BackendStatus {
     /// Returns the stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -387,11 +390,13 @@ impl BackendStatus {
     /// alone.
     ///
     /// This does NOT mean that a workload is compatible with the backend.
+    #[must_use]
     pub const fn is_submission_eligible(self) -> bool {
         matches!(self, Self::Available | Self::Degraded)
     }
 
     /// Returns whether the backend is operational in the broad sense.
+    #[must_use]
     pub const fn is_operational(self) -> bool {
         matches!(
             self,
@@ -400,11 +405,13 @@ impl BackendStatus {
     }
 
     /// Returns whether the backend is permanently retired.
+    #[must_use]
     pub const fn is_retired(self) -> bool {
         matches!(self, Self::Retired)
     }
 
     /// Returns whether the backend is unavailable for normal execution.
+    #[must_use]
     pub const fn is_unavailable(self) -> bool {
         matches!(
             self,
@@ -419,11 +426,13 @@ impl BackendStatus {
     }
 
     /// Returns whether the state normally permits queue placement.
+    #[must_use]
     pub const fn may_accept_queue_submission(self) -> bool {
         matches!(self, Self::Available | Self::Busy | Self::Degraded)
     }
 
     /// Returns whether the status represents an abnormal condition.
+    #[must_use]
     pub const fn is_abnormal(self) -> bool {
         matches!(
             self,
@@ -432,6 +441,11 @@ impl BackendStatus {
     }
 
     /// Returns a conservative severity classification.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn severity(self) -> StatusSeverity {
         match self {
             Self::Unknown => StatusSeverity::Unknown,
@@ -451,7 +465,8 @@ impl BackendStatus {
     /// status according to the provider-neutral lifecycle model.
     ///
     /// This validates lifecycle sanity, not provider-specific policy.
-    pub const fn can_transition_to(self, target: Self) -> bool {
+    #[must_use]
+    pub fn can_transition_to(self, target: Self) -> bool {
         if self == target {
             return true;
         }
@@ -551,12 +566,6 @@ impl BackendStatus {
     }
 }
 
-impl Default for BackendStatus {
-    fn default() -> Self {
-        Self::Unknown
-    }
-}
-
 impl fmt::Display for BackendStatus {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -592,6 +601,7 @@ pub enum StatusSeverity {
 
 impl StatusSeverity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -604,11 +614,13 @@ impl StatusSeverity {
     }
 
     /// Returns true if this severity indicates a problem.
+    #[must_use]
     pub const fn is_problematic(self) -> bool {
         matches!(self, Self::Warning | Self::Error | Self::Critical)
     }
 
     /// Returns a numeric ordering suitable for deterministic comparisons.
+    #[must_use]
     pub const fn rank(self) -> u8 {
         match self {
             Self::Unknown => 0,
@@ -701,6 +713,7 @@ pub enum StatusConditionKind {
 
 impl StatusConditionKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::QueueActive => "queue_active",
@@ -747,16 +760,19 @@ pub struct StatusTimestamp(u64);
 
 impl StatusTimestamp {
     /// Creates a timestamp from Unix nanoseconds.
+    #[must_use]
     pub const fn from_unix_nanos(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns Unix nanoseconds.
+    #[must_use]
     pub const fn as_unix_nanos(self) -> u64 {
         self.0
     }
 
     /// Returns Unix seconds, truncating sub-second precision.
+    #[must_use]
     pub const fn as_unix_seconds(self) -> u64 {
         self.0 / 1_000_000_000
     }
@@ -790,6 +806,7 @@ pub struct QueueStatus {
 
 impl QueueStatus {
     /// Creates an empty queue observation.
+    #[must_use]
     pub const fn unknown() -> Self {
         Self {
             depth: None,
@@ -800,7 +817,11 @@ impl QueueStatus {
     }
 
     /// Validates queue information.
-    pub fn validate(&self) -> Result<(), BackendStatusError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: queue depth is beyond the normalized limit; queue position is beyond the normalized limit; queue position is inconsistent with queue depth.
+    pub const fn validate(&self) -> Result<(), BackendStatusError> {
         if let Some(depth) = self.depth {
             if depth > MAX_QUEUE_DEPTH {
                 return Err(BackendStatusError::QueueDepthTooLarge {
@@ -833,6 +854,7 @@ impl QueueStatus {
     }
 
     /// Returns true if at least one queue field is known.
+    #[must_use]
     pub const fn is_known(&self) -> bool {
         self.depth.is_some() || self.position.is_some() || self.estimated_wait_ms.is_some()
     }
@@ -869,7 +891,8 @@ pub struct StatusCondition {
 
 impl StatusCondition {
     /// Creates an active condition.
-    pub fn active(kind: StatusConditionKind, severity: StatusSeverity) -> Self {
+    #[must_use]
+    pub const fn active(kind: StatusConditionKind, severity: StatusSeverity) -> Self {
         Self {
             kind,
             severity,
@@ -880,7 +903,8 @@ impl StatusCondition {
     }
 
     /// Creates an inactive condition.
-    pub fn inactive(kind: StatusConditionKind, severity: StatusSeverity) -> Self {
+    #[must_use]
+    pub const fn inactive(kind: StatusConditionKind, severity: StatusSeverity) -> Self {
         Self {
             kind,
             severity,
@@ -891,6 +915,10 @@ impl StatusCondition {
     }
 
     /// Adds a stable condition identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] when `validate_identifier` fails.
     pub fn with_condition_id(
         mut self,
         condition_id: impl Into<String>,
@@ -908,6 +936,10 @@ impl StatusCondition {
     }
 
     /// Adds a sanitized message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: message exceeds its maximum length; sensitive information was detected in a status field.
     pub fn with_message(mut self, message: impl Into<String>) -> Result<Self, BackendStatusError> {
         let message = message.into();
 
@@ -927,6 +959,10 @@ impl StatusCondition {
     }
 
     /// Validates this condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: message exceeds its maximum length; sensitive information was detected in a status field; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), BackendStatusError> {
         if let Some(condition_id) = &self.condition_id {
             validate_identifier("condition_id", condition_id, MAX_STATUS_METADATA_KEY_LENGTH)?;
@@ -1007,6 +1043,10 @@ pub struct BackendStatusSnapshot {
 
 impl BackendStatusSnapshot {
     /// Creates a new status snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] when `validate_identifier` fails.
     pub fn new(
         backend_id: impl Into<String>,
         status: BackendStatus,
@@ -1036,6 +1076,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Adds a provider identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] when `validate_identifier` fails.
     pub fn with_provider_id(
         mut self,
         provider_id: impl Into<String>,
@@ -1049,6 +1093,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Adds a device identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] when `validate_identifier` fails.
     pub fn with_device_id(
         mut self,
         device_id: impl Into<String>,
@@ -1062,18 +1110,24 @@ impl BackendStatusSnapshot {
     }
 
     /// Sets an explicit source timestamp.
-    pub fn with_source_timestamp(mut self, timestamp: StatusTimestamp) -> Self {
+    #[must_use]
+    pub const fn with_source_timestamp(mut self, timestamp: StatusTimestamp) -> Self {
         self.source_timestamp = Some(timestamp);
         self
     }
 
     /// Marks the observation as authoritative or non-authoritative.
-    pub fn with_authoritative(mut self, authoritative: bool) -> Self {
+    #[must_use]
+    pub const fn with_authoritative(mut self, authoritative: bool) -> Self {
         self.authoritative = authoritative;
         self
     }
 
     /// Adds a source identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] when `validate_identifier` fails.
     pub fn with_source(mut self, source: impl Into<String>) -> Result<Self, BackendStatusError> {
         let source = source.into();
 
@@ -1084,6 +1138,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Sets queue information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] when `validate` fails.
     pub fn with_queue(mut self, queue: QueueStatus) -> Result<Self, BackendStatusError> {
         queue.validate()?;
         self.queue = queue;
@@ -1091,6 +1149,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Sets health score.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: health score is greater than 100.
     pub fn with_health_score(mut self, score: u16) -> Result<Self, BackendStatusError> {
         if score > MAX_HEALTH_SCORE {
             return Err(BackendStatusError::HealthScoreOutOfRange { value: score });
@@ -1101,6 +1163,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Sets observation confidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: confidence is greater than 100.
     pub fn with_confidence(mut self, confidence: u16) -> Result<Self, BackendStatusError> {
         if confidence > MAX_CONFIDENCE_SCORE {
             return Err(BackendStatusError::ConfidenceOutOfRange { value: confidence });
@@ -1111,6 +1177,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Adds an operational condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: too many conditions were supplied; or when `validate` fails.
     pub fn with_condition(
         mut self,
         condition: StatusCondition,
@@ -1128,6 +1198,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Adds sanitized metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: too many metadata fields were supplied; or when `validate_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1151,6 +1225,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Validates the entire snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: schema identifier does not match this module; serialized schema version is unsupported; health score is greater than 100; confidence is greater than 100; too many conditions were supplied; or when `validate_identifier`, `validate` or `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), BackendStatusError> {
         if self.schema_id != BACKEND_STATUS_SCHEMA_ID {
             return Err(BackendStatusError::InvalidSchemaId {
@@ -1227,12 +1305,14 @@ impl BackendStatusSnapshot {
     /// This performs status-only evaluation. Capability compatibility,
     /// calibration validity, authorization, queue policy, and workload
     /// validation must be performed elsewhere.
+    #[must_use]
     pub const fn is_submission_eligible(&self) -> bool {
         self.status.is_submission_eligible()
     }
 
     /// Returns true if the snapshot contains an active condition of the
     /// requested type.
+    #[must_use]
     pub fn has_active_condition(&self, kind: StatusConditionKind) -> bool {
         self.conditions
             .iter()
@@ -1241,6 +1321,7 @@ impl BackendStatusSnapshot {
 
     /// Returns the highest severity among the primary status and active
     /// conditions.
+    #[must_use]
     pub fn effective_severity(&self) -> StatusSeverity {
         self.conditions
             .iter()
@@ -1258,6 +1339,7 @@ impl BackendStatusSnapshot {
     /// Returns true when the status is potentially unsafe for execution.
     ///
     /// This is intentionally conservative.
+    #[must_use]
     pub fn requires_attention(&self) -> bool {
         self.effective_severity().is_problematic() || self.confidence < 50
     }
@@ -1267,6 +1349,10 @@ impl BackendStatusSnapshot {
     ///
     /// If `now` precedes the observation timestamp, an error is returned
     /// instead of silently producing an invalid age.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: observation occurs after the supplied reference timestamp.
     pub fn age_at(&self, now: StatusTimestamp) -> Result<u64, BackendStatusError> {
         now.as_unix_nanos()
             .checked_sub(self.observed_at.as_unix_nanos())
@@ -1275,6 +1361,10 @@ impl BackendStatusSnapshot {
 
     /// Determines whether this observation is stale at the supplied
     /// timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] when `age_at` fails.
     pub fn is_stale_at(
         &self,
         now: StatusTimestamp,
@@ -1285,6 +1375,10 @@ impl BackendStatusSnapshot {
     }
 
     /// Validates freshness against a maximum allowed age.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: status is older than the permitted age; or when `age_at` fails.
     pub fn require_fresh_at(
         &self,
         now: StatusTimestamp,
@@ -1305,6 +1399,10 @@ impl BackendStatusSnapshot {
     /// Creates a transition from this snapshot to a new status.
     ///
     /// The old snapshot remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStatusError`] in these cases: requested transition violates lifecycle semantics; current observation precedes previous observation; or when `validate` fails.
     pub fn transition(
         &self,
         status: BackendStatus,
@@ -1344,6 +1442,7 @@ impl BackendStatusSnapshot {
     ///
     /// This is NOT a cryptographic signature and does not authenticate the
     /// provider.
+    #[must_use]
     pub fn canonical_summary(&self) -> String {
         let mut output = String::new();
 
@@ -1451,6 +1550,10 @@ pub enum BackendStatusError {
 }
 
 impl fmt::Display for BackendStatusError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
@@ -1657,6 +1760,10 @@ fn validate_metadata(key: &str, value: &str) -> Result<(), BackendStatusError> {
 ///
 /// This is deliberately not a secret scanner. Authentication belongs to the
 /// credential/authentication subsystem.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_like_content(value: &str) -> bool {
     let normalized = value.to_ascii_lowercase();
 
@@ -1897,7 +2004,9 @@ mod tests {
 
         assert!(snapshot.validate().is_ok());
         assert!(!snapshot.is_submission_eligible());
-        assert_eq!(snapshot.effective_severity(), StatusSeverity::Normal);
+        // A busy backend reports `Info`, and the active queue condition is
+        // `Info` too.
+        assert_eq!(snapshot.effective_severity(), StatusSeverity::Info);
     }
 
     #[test]
@@ -1923,7 +2032,9 @@ mod tests {
 
         assert!(snapshot.is_stale_at(T2, 1_000).expect("valid age"));
 
-        assert!(snapshot.is_stale_at(T1, 1_000).expect("valid age"));
+        // Exactly at the limit is still fresh, matching `require_fresh_at`.
+        assert!(!snapshot.is_stale_at(T1, 1_000).expect("valid age"));
+        assert!(snapshot.is_stale_at(T1, 999).expect("valid age"));
     }
 
     #[test]

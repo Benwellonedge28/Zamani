@@ -331,6 +331,7 @@ pub enum HardwareErrorCategory {
 
 impl HardwareErrorCategory {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Identity => "identity",
@@ -390,6 +391,7 @@ pub enum HardwareErrorSeverity {
 
 impl HardwareErrorSeverity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -400,6 +402,7 @@ impl HardwareErrorSeverity {
     }
 
     /// Returns whether this severity represents an unsuccessful operation.
+    #[must_use]
     pub const fn is_failure(self) -> bool {
         matches!(self, Self::Error | Self::Critical)
     }
@@ -434,6 +437,7 @@ pub enum Retryability {
 
 impl Retryability {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Never => "never",
@@ -444,6 +448,7 @@ impl Retryability {
     }
 
     /// Returns whether automatic retry may be considered.
+    #[must_use]
     pub const fn may_retry(self) -> bool {
         matches!(self, Self::Conditional | Self::Recommended)
     }
@@ -491,6 +496,7 @@ pub enum HardwareErrorSource {
 
 impl HardwareErrorSource {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Zamani => "zamani",
@@ -830,6 +836,7 @@ pub enum HardwareErrorCode {
 
 impl HardwareErrorCode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidBackendId => "hardware.backend.invalid_id",
@@ -940,6 +947,11 @@ impl HardwareErrorCode {
     }
 
     /// Returns the category associated with this code.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn category(self) -> HardwareErrorCategory {
         match self {
             Self::InvalidBackendId
@@ -1006,7 +1018,6 @@ impl HardwareErrorCode {
 
             Self::ExecutionUnavailable
             | Self::ExecutionRejected
-            | Self::InvalidExecutionRequest
             | Self::SubmissionRejected
             | Self::SubmissionFailed => HardwareErrorCategory::Submission,
 
@@ -1054,6 +1065,11 @@ impl HardwareErrorCode {
     }
 
     /// Returns the default severity for this error code.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn default_severity(self) -> HardwareErrorSeverity {
         match self {
             Self::InternalInvariantViolation => HardwareErrorSeverity::Critical,
@@ -1072,6 +1088,11 @@ impl HardwareErrorCode {
     }
 
     /// Returns the conservative default retryability.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn default_retryability(self) -> Retryability {
         match self {
             // Never retry malformed caller input.
@@ -1192,6 +1213,14 @@ pub struct ErrorContext {
 
 impl ErrorContext {
     /// Creates a safe context entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareError`] when `validate_context_field` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new(key: impl Into<String>, value: impl Into<String>) -> Result<Self, HardwareError> {
         let key = key.into();
         let value = value.into();
@@ -1209,11 +1238,13 @@ impl ErrorContext {
     }
 
     /// Returns the context key.
+    #[must_use]
     pub fn key(&self) -> &str {
         &self.key
     }
 
     /// Returns the context value.
+    #[must_use]
     pub fn value(&self) -> &str {
         &self.value
     }
@@ -1316,22 +1347,28 @@ impl HardwareError {
     }
 
     /// Changes the error source.
-    pub fn with_source(mut self, source: HardwareErrorSource) -> Self {
+    #[must_use]
+    pub const fn with_source(mut self, source: HardwareErrorSource) -> Self {
         self.source = source;
         self
     }
 
     /// Adds a safe provider error code.
-    pub fn with_provider_code(
-        mut self,
-        provider_code: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_provider_code` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_provider_code(mut self, provider_code: impl Into<String>) -> Result<Self, Self> {
         let provider_code = provider_code.into();
 
         validate_provider_code(&provider_code)?;
 
         if looks_sensitive(&provider_code) {
-            return Err(HardwareError::new(
+            return Err(Self::new(
                 HardwareErrorCode::SensitiveErrorContext,
                 "provider error code appears to contain sensitive material",
             ));
@@ -1342,7 +1379,15 @@ impl HardwareError {
     }
 
     /// Adds a backend identifier.
-    pub fn with_backend_id(mut self, backend_id: impl Into<String>) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_identifier` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_backend_id(mut self, backend_id: impl Into<String>) -> Result<Self, Self> {
         let backend_id = backend_id.into();
 
         validate_identifier("backend_id", &backend_id, MAX_ERROR_BACKEND_ID_LENGTH)?;
@@ -1352,7 +1397,15 @@ impl HardwareError {
     }
 
     /// Adds a job identifier.
-    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_identifier` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, Self> {
         let job_id = job_id.into();
 
         validate_identifier("job_id", &job_id, MAX_ERROR_JOB_ID_LENGTH)?;
@@ -1362,7 +1415,15 @@ impl HardwareError {
     }
 
     /// Adds a caller request identifier.
-    pub fn with_request_id(mut self, request_id: impl Into<String>) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_identifier` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_request_id(mut self, request_id: impl Into<String>) -> Result<Self, Self> {
         let request_id = request_id.into();
 
         validate_identifier("request_id", &request_id, MAX_ERROR_REQUEST_ID_LENGTH)?;
@@ -1372,9 +1433,17 @@ impl HardwareError {
     }
 
     /// Adds safe structured context.
-    pub fn with_context(mut self, context: ErrorContext) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when the value is rejected.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_context(mut self, context: ErrorContext) -> Result<Self, Self> {
         if self.context.len() >= MAX_ERROR_CONTEXT_FIELDS {
-            return Err(HardwareError::new(
+            return Err(Self::new(
                 HardwareErrorCode::MetadataLimitExceeded,
                 "hardware error context field limit exceeded",
             ));
@@ -1385,7 +1454,7 @@ impl HardwareError {
             .iter()
             .any(|existing| existing.key() == context.key())
         {
-            return Err(HardwareError::new(
+            return Err(Self::new(
                 HardwareErrorCode::InvalidMetadata,
                 "duplicate hardware error context key",
             ));
@@ -1398,57 +1467,74 @@ impl HardwareError {
     }
 
     /// Adds a context key/value pair after security validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when the value is rejected.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn with_context_value(
         self,
         key: impl Into<String>,
         value: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ) -> Result<Self, Self> {
         let context = ErrorContext::new(key, value)?;
         self.with_context(context)
     }
 
     /// Returns true when automatic retry may be considered.
+    #[must_use]
     pub const fn is_retryable(&self) -> bool {
         self.retryability.may_retry()
     }
 
     /// Returns true when the error represents a critical condition.
+    #[must_use]
     pub const fn is_critical(&self) -> bool {
         matches!(self.severity, HardwareErrorSeverity::Critical)
     }
 
     /// Returns the stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> HardwareErrorCode {
         self.code
     }
 
     /// Returns the stable code string.
+    #[must_use]
     pub const fn code_str(&self) -> &'static str {
         self.code.as_str()
     }
 
     /// Returns the category.
+    #[must_use]
     pub const fn category(&self) -> HardwareErrorCategory {
         self.category
     }
 
     /// Returns the severity.
+    #[must_use]
     pub const fn severity(&self) -> HardwareErrorSeverity {
         self.severity
     }
 
     /// Returns retryability.
+    #[must_use]
     pub const fn retryability(&self) -> Retryability {
         self.retryability
     }
 
     /// Returns the safe human-readable message.
+    #[must_use]
     pub fn message(&self) -> &str {
         &self.message
     }
 
     /// Returns whether this error contains a job identifier.
-    pub fn has_job_id(&self) -> bool {
+    #[must_use]
+    pub const fn has_job_id(&self) -> bool {
         self.job_id.is_some()
     }
 
@@ -1456,6 +1542,7 @@ impl HardwareError {
     ///
     /// This intentionally excludes provider credentials and never exposes
     /// arbitrary raw payloads.
+    #[must_use]
     pub fn safe_summary(&self) -> String {
         let mut summary = format!("{} [{}] {}", self.code, self.severity, self.message);
 
@@ -1486,6 +1573,10 @@ impl Error for HardwareError {}
 // =============================================================================
 
 impl From<TopologyError> for HardwareError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn from(error: TopologyError) -> Self {
         let message = error.to_string();
 
@@ -1518,6 +1609,7 @@ impl From<TopologyError> for HardwareError {
 
 impl HardwareError {
     /// Invalid backend identifier.
+    #[must_use]
     pub fn invalid_backend_id() -> Self {
         Self::new(
             HardwareErrorCode::InvalidBackendId,
@@ -1526,6 +1618,7 @@ impl HardwareError {
     }
 
     /// Backend unavailable.
+    #[must_use]
     pub fn backend_unavailable() -> Self {
         Self::classified(
             HardwareErrorCode::BackendUnavailable,
@@ -1541,10 +1634,7 @@ impl HardwareError {
 
         Self::new(
             HardwareErrorCode::UnsupportedCapability,
-            format!(
-                "backend does not support required capability '{}'",
-                capability
-            ),
+            format!("backend does not support required capability '{capability}'"),
         )
     }
 
@@ -1554,7 +1644,7 @@ impl HardwareError {
 
         Self::new(
             HardwareErrorCode::UnsupportedGate,
-            format!("backend does not support gate '{}'", gate),
+            format!("backend does not support gate '{gate}'"),
         )
     }
 
@@ -1593,6 +1683,7 @@ impl HardwareError {
     }
 
     /// Authentication failure.
+    #[must_use]
     pub fn authentication_failed() -> Self {
         Self::classified(
             HardwareErrorCode::AuthenticationFailed,
@@ -1603,6 +1694,7 @@ impl HardwareError {
     }
 
     /// Authorization failure.
+    #[must_use]
     pub fn authorization_denied() -> Self {
         Self::new(
             HardwareErrorCode::AuthorizationDenied,
@@ -1657,6 +1749,7 @@ impl HardwareError {
     }
 
     /// Result unavailable.
+    #[must_use]
     pub fn result_unavailable() -> Self {
         Self::classified(
             HardwareErrorCode::ResultUnavailable,
@@ -1695,6 +1788,10 @@ impl HardwareError {
 // Validation helpers
 // =============================================================================
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn validate_identifier(
     field: &'static str,
     value: &str,
@@ -1705,27 +1802,31 @@ fn validate_identifier(
             HardwareErrorCode::InvalidIdentifier,
             HardwareErrorSeverity::Error,
             Retryability::Never,
-            format!("{} identifier cannot be empty", field),
+            format!("{field} identifier cannot be empty"),
         ));
     }
 
     if value.len() > maximum {
         return Err(HardwareError::new(
             HardwareErrorCode::IdentifierTooLong,
-            format!("{} identifier exceeds maximum length {}", field, maximum),
+            format!("{field} identifier exceeds maximum length {maximum}"),
         ));
     }
 
     if value.chars().any(char::is_control) {
         return Err(HardwareError::new(
             HardwareErrorCode::InvalidIdentifier,
-            format!("{} identifier contains control characters", field),
+            format!("{field} identifier contains control characters"),
         ));
     }
 
     Ok(())
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn validate_provider_code(provider_code: &str) -> Result<(), HardwareError> {
     if provider_code.trim().is_empty() {
         return Err(HardwareError::new(
@@ -1751,6 +1852,10 @@ fn validate_provider_code(provider_code: &str) -> Result<(), HardwareError> {
     Ok(())
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn validate_context_field(key: &str, value: &str) -> Result<(), HardwareError> {
     if key.trim().is_empty() {
         return Err(HardwareError::new(
@@ -1787,6 +1892,10 @@ fn validate_context_field(key: &str, value: &str) -> Result<(), HardwareError> {
 ///
 /// This is deliberately conservative. False positives are preferable to
 /// accidentally placing credentials into logs.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn looks_sensitive(value: &str) -> bool {
     let normalized = value.to_ascii_lowercase();
 

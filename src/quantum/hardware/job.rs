@@ -347,7 +347,7 @@ pub const MAX_PROVENANCE_REFERENCE_LENGTH: usize = 1024;
 /// A `JobId` is opaque. It may represent:
 ///
 /// - an IBM job identifier;
-/// - an IonQ execution identifier;
+/// - an `IonQ` execution identifier;
 /// - an Amazon Braket task identifier/ARN;
 /// - a local execution identifier;
 /// - a simulator task identifier;
@@ -365,6 +365,10 @@ impl JobId {
     /// - not be empty after trimming;
     /// - contain no control characters;
     /// - not exceed `MAX_JOB_ID_LENGTH` bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, JobError> {
         let value = value.into();
 
@@ -374,11 +378,13 @@ impl JobId {
     }
 
     /// Returns the canonical identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the ID and returns its owned string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -472,6 +478,7 @@ pub enum JobState {
 
 impl JobState {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Created => "created",
@@ -488,6 +495,7 @@ impl JobState {
     }
 
     /// Returns true if the state is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
@@ -496,6 +504,7 @@ impl JobState {
     }
 
     /// Returns true if the job is actively progressing.
+    #[must_use]
     pub const fn is_active(self) -> bool {
         matches!(
             self,
@@ -504,22 +513,26 @@ impl JobState {
     }
 
     /// Returns true if cancellation may still be requested.
+    #[must_use]
     pub const fn can_cancel(self) -> bool {
         matches!(self, Self::Created | Self::Queued | Self::Running)
     }
 
     /// Returns true if a normalized result must be available for a successful
     /// terminal state.
+    #[must_use]
     pub const fn requires_result(self) -> bool {
         matches!(self, Self::Completed)
     }
 
     /// Returns true if this state represents successful completion.
+    #[must_use]
     pub const fn is_success(self) -> bool {
         matches!(self, Self::Completed)
     }
 
     /// Returns true if this state represents unsuccessful terminal completion.
+    #[must_use]
     pub const fn is_failure(self) -> bool {
         matches!(self, Self::Failed | Self::Expired | Self::TimedOut)
     }
@@ -563,6 +576,7 @@ pub enum JobTerminalOutcome {
 
 impl JobTerminalOutcome {
     /// Returns the corresponding terminal job state.
+    #[must_use]
     pub const fn state(self) -> JobState {
         match self {
             Self::Succeeded => JobState::Completed,
@@ -574,6 +588,7 @@ impl JobTerminalOutcome {
     }
 
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Succeeded => "succeeded",
@@ -622,6 +637,7 @@ pub enum CancellationState {
 
 impl CancellationState {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NotRequested => "not_requested",
@@ -636,6 +652,7 @@ impl CancellationState {
 
     /// Returns true if cancellation has reached a terminal cancellation
     /// outcome.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
@@ -679,6 +696,7 @@ pub enum RetryClass {
 
 impl RetryClass {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Never => "never",
@@ -689,6 +707,7 @@ impl RetryClass {
     }
 
     /// Returns true if an automatic retry may be considered.
+    #[must_use]
     pub const fn may_retry(self) -> bool {
         matches!(self, Self::Retryable | Self::RetryAfterRecovery)
     }
@@ -712,7 +731,7 @@ impl fmt::Display for RetryClass {
 /// supply deterministic timestamps from their own clock abstraction.
 ///
 /// A value may be absent when the provider does not expose the relevant event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct JobTiming {
     /// Creation timestamp in Unix nanoseconds.
     pub created_at_unix_nanos: Option<i128>,
@@ -733,21 +752,9 @@ pub struct JobTiming {
     pub deadline_at_unix_nanos: Option<i128>,
 }
 
-impl Default for JobTiming {
-    fn default() -> Self {
-        Self {
-            created_at_unix_nanos: None,
-            accepted_at_unix_nanos: None,
-            queued_at_unix_nanos: None,
-            started_at_unix_nanos: None,
-            finished_at_unix_nanos: None,
-            deadline_at_unix_nanos: None,
-        }
-    }
-}
-
 impl JobTiming {
     /// Creates an empty timing record.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             created_at_unix_nanos: None,
@@ -763,6 +770,10 @@ impl JobTiming {
     ///
     /// Missing timestamps are permitted because providers differ in what they
     /// expose.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_timestamp_order` fails.
     pub fn validate(&self) -> Result<(), JobError> {
         validate_timestamp_order(
             "created_at",
@@ -797,18 +808,21 @@ impl JobTiming {
 
     /// Returns queue duration when both queue-entry and execution-start
     /// timestamps are available.
+    #[must_use]
     pub fn queue_duration(&self) -> Option<Duration> {
         duration_between(self.queued_at_unix_nanos, self.started_at_unix_nanos)
     }
 
     /// Returns execution duration when both start and finish timestamps are
     /// available.
+    #[must_use]
     pub fn execution_duration(&self) -> Option<Duration> {
         duration_between(self.started_at_unix_nanos, self.finished_at_unix_nanos)
     }
 
     /// Returns total lifecycle duration when creation and finish timestamps are
     /// available.
+    #[must_use]
     pub fn total_duration(&self) -> Option<Duration> {
         duration_between(self.created_at_unix_nanos, self.finished_at_unix_nanos)
     }
@@ -838,6 +852,7 @@ pub struct QueueSnapshot {
 
 impl QueueSnapshot {
     /// Creates an empty queue observation.
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             position: None,
@@ -848,7 +863,11 @@ impl QueueSnapshot {
     }
 
     /// Validates queue invariants.
-    pub fn validate(&self) -> Result<(), JobError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: queue observation is internally inconsistent.
+    pub const fn validate(&self) -> Result<(), JobError> {
         if let (Some(position), Some(pending)) = (self.position, self.pending_jobs) {
             if position > pending {
                 return Err(JobError::InvalidQueueSnapshot {
@@ -911,6 +930,10 @@ pub struct JobProvenance {
 
 impl JobProvenance {
     /// Creates provenance for one backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier` fails.
     pub fn new(backend_id: impl Into<String>) -> Result<Self, JobError> {
         let backend_id = backend_id.into();
 
@@ -933,6 +956,10 @@ impl JobProvenance {
     }
 
     /// Sets adapter identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier` fails.
     pub fn with_adapter(
         mut self,
         adapter_id: impl Into<String>,
@@ -956,6 +983,10 @@ impl JobProvenance {
     }
 
     /// Sets provider API version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier` fails.
     pub fn with_provider_api_version(
         mut self,
         version: impl Into<String>,
@@ -974,6 +1005,10 @@ impl JobProvenance {
     }
 
     /// Sets backend version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier` fails.
     pub fn with_backend_version(mut self, version: impl Into<String>) -> Result<Self, JobError> {
         let version = version.into();
 
@@ -985,6 +1020,10 @@ impl JobProvenance {
     }
 
     /// Sets a calibration snapshot reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_reference` fails.
     pub fn with_calibration_reference(
         mut self,
         reference: impl Into<String>,
@@ -998,6 +1037,10 @@ impl JobProvenance {
     }
 
     /// Sets a topology reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_reference` fails.
     pub fn with_topology_reference(
         mut self,
         reference: impl Into<String>,
@@ -1008,6 +1051,10 @@ impl JobProvenance {
     }
 
     /// Sets an instruction-set reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_reference` fails.
     pub fn with_instruction_set_reference(
         mut self,
         reference: impl Into<String>,
@@ -1021,6 +1068,10 @@ impl JobProvenance {
     }
 
     /// Sets compiler version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier` fails.
     pub fn with_compiler_version(mut self, version: impl Into<String>) -> Result<Self, JobError> {
         let version = version.into();
 
@@ -1032,6 +1083,10 @@ impl JobProvenance {
     }
 
     /// Sets Quantum IR version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier` fails.
     pub fn with_ir_version(mut self, version: impl Into<String>) -> Result<Self, JobError> {
         let version = version.into();
 
@@ -1043,6 +1098,10 @@ impl JobProvenance {
     }
 
     /// Validates the complete provenance record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_identifier`, `validate_optional_identifier` or `validate_optional_reference` fails.
     pub fn validate(&self) -> Result<(), JobError> {
         validate_identifier("backend_id", &self.backend_id, MAX_BACKEND_ID_LENGTH)?;
 
@@ -1103,6 +1162,7 @@ pub struct JobMetadata {
 
 impl JobMetadata {
     /// Creates an empty metadata set.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             values: BTreeMap::new(),
@@ -1110,11 +1170,13 @@ impl JobMetadata {
     }
 
     /// Returns the number of entries.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns true when there are no entries.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
@@ -1132,6 +1194,10 @@ impl JobMetadata {
     }
 
     /// Inserts validated non-secret metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: metadata key appears to contain secret material; metadata capacity exceeded; or when `validate_metadata` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1161,6 +1227,10 @@ impl JobMetadata {
     }
 
     /// Validates every metadata entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: metadata capacity exceeded; metadata key appears to contain secret material; or when `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), JobError> {
         if self.values.len() > MAX_METADATA_ENTRIES {
             return Err(JobError::MetadataLimitExceeded {
@@ -1203,6 +1273,10 @@ pub struct JobTransition {
 
 impl JobTransition {
     /// Creates a validated transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_transition` or `validate_provider_status` fails.
     pub fn new(from: JobState, to: JobState, reason: Option<String>) -> Result<Self, JobError> {
         validate_transition(from, to)?;
 
@@ -1233,6 +1307,10 @@ pub struct CancellationRecord {
 
 impl CancellationRecord {
     /// Creates a cancellation record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_provider_status` fails.
     pub fn new(
         job_id: JobId,
         state: CancellationState,
@@ -1312,6 +1390,10 @@ pub struct QuantumJob {
 
 impl QuantumJob {
     /// Creates a new local job in the `Created` state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: backend ID and provenance backend ID differ; or when `validate_identifier` or `validate` fails.
     pub fn new(
         id: JobId,
         backend_id: impl Into<String>,
@@ -1352,41 +1434,49 @@ impl QuantumJob {
     }
 
     /// Returns true if the job is terminal.
+    #[must_use]
     pub const fn is_terminal(&self) -> bool {
         self.state.is_terminal()
     }
 
     /// Returns true if the job is active.
+    #[must_use]
     pub const fn is_active(&self) -> bool {
         self.state.is_active()
     }
 
     /// Returns true if cancellation can be requested.
+    #[must_use]
     pub const fn can_cancel(&self) -> bool {
         self.state.can_cancel()
     }
 
     /// Returns true if the job is successfully completed.
+    #[must_use]
     pub const fn is_completed(&self) -> bool {
         matches!(self.state, JobState::Completed)
     }
 
     /// Returns true if the job failed.
+    #[must_use]
     pub const fn is_failed(&self) -> bool {
         self.state.is_failure()
     }
 
     /// Returns the stable job identifier.
-    pub fn job_id(&self) -> &JobId {
+    #[must_use]
+    pub const fn job_id(&self) -> &JobId {
         &self.id
     }
 
     /// Returns the current state.
+    #[must_use]
     pub const fn state(&self) -> JobState {
         self.state
     }
 
     /// Returns the terminal outcome, if terminal.
+    #[must_use]
     pub const fn terminal_outcome(&self) -> Option<JobTerminalOutcome> {
         self.terminal_outcome
     }
@@ -1394,11 +1484,15 @@ impl QuantumJob {
     /// Sets the retry classification.
     ///
     /// Retry policy remains outside this module.
-    pub fn set_retry_class(&mut self, class: RetryClass) {
+    pub const fn set_retry_class(&mut self, class: RetryClass) {
         self.retry_class = class;
     }
 
     /// Adds non-secret metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1412,6 +1506,10 @@ impl QuantumJob {
     /// This does not contact a provider.
     ///
     /// Provider communication belongs to `cancellation.rs` / the adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: cancellation cannot be requested in the current state.
     pub fn request_cancellation(&mut self) -> Result<JobTransition, JobError> {
         if !self.state.can_cancel() {
             return Err(JobError::CancellationNotAllowed { state: self.state });
@@ -1432,6 +1530,10 @@ impl QuantumJob {
     }
 
     /// Marks cancellation as provider-pending.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: cancellation state does not match lifecycle state.
     pub fn mark_cancellation_pending(&mut self) -> Result<JobTransition, JobError> {
         if self.state != JobState::Cancelling {
             return Err(JobError::InvalidCancellationTransition {
@@ -1442,14 +1544,18 @@ impl QuantumJob {
 
         self.cancellation = CancellationState::Pending;
 
-        Ok(JobTransition::new(
+        JobTransition::new(
             JobState::Cancelling,
             JobState::Cancelling,
             Some("provider cancellation pending".to_string()),
-        )?)
+        )
     }
 
     /// Marks the job as cancelled.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: cancellation cannot be requested in the current state.
     pub fn mark_cancelled(&mut self) -> Result<JobTransition, JobError> {
         if !matches!(
             self.state,
@@ -1475,7 +1581,11 @@ impl QuantumJob {
     ///
     /// This does not alter the lifecycle state because the job may still be
     /// running.
-    pub fn mark_cancellation_unsupported(&mut self) -> Result<(), JobError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: cancellation cannot be requested in the current state.
+    pub const fn mark_cancellation_unsupported(&mut self) -> Result<(), JobError> {
         if self.state.is_terminal() {
             return Err(JobError::CancellationNotAllowed { state: self.state });
         }
@@ -1488,12 +1598,20 @@ impl QuantumJob {
     /// Applies a provider-neutral lifecycle transition.
     ///
     /// This is the preferred mechanism for adapters and execution orchestration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when the input violates this function's preconditions.
     pub fn transition(&mut self, next: JobState) -> Result<JobTransition, JobError> {
         self.transition_with_reason(next, None)
     }
 
     /// Applies a provider-neutral lifecycle transition with a non-secret
     /// reason.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: A completed job must have a retrievable result; or when `validate_transition` or `update_terminal_semantics` fails.
     pub fn transition_with_reason(
         &mut self,
         next: JobState,
@@ -1523,6 +1641,10 @@ impl QuantumJob {
     /// Marks the result as available.
     ///
     /// A result may only be declared available for a completed job.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: result availability is inconsistent with job state.
     pub fn mark_result_available(&mut self) -> Result<(), JobError> {
         if self.state != JobState::Completed {
             return Err(JobError::ResultUnavailableForState { state: self.state });
@@ -1533,6 +1655,10 @@ impl QuantumJob {
     }
 
     /// Marks the job completed after a result has been made available.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: A completed job must have a retrievable result.
     pub fn complete(&mut self) -> Result<JobTransition, JobError> {
         if !self.result_available {
             return Err(JobError::CompletionRequiresResult);
@@ -1542,6 +1668,10 @@ impl QuantumJob {
     }
 
     /// Marks the job failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when the input violates this function's preconditions.
     pub fn fail(
         &mut self,
         retry_class: RetryClass,
@@ -1553,6 +1683,10 @@ impl QuantumJob {
     }
 
     /// Marks the job expired.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when the input violates this function's preconditions.
     pub fn expire(&mut self, reason: Option<String>) -> Result<JobTransition, JobError> {
         self.retry_class = RetryClass::RetryAfterRecovery;
 
@@ -1560,6 +1694,10 @@ impl QuantumJob {
     }
 
     /// Marks the job timed out.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when the input violates this function's preconditions.
     pub fn timeout(&mut self, reason: Option<String>) -> Result<JobTransition, JobError> {
         self.retry_class = RetryClass::RetryAfterRecovery;
 
@@ -1567,6 +1705,10 @@ impl QuantumJob {
     }
 
     /// Attaches an explicit timing record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate` fails.
     pub fn set_timing(&mut self, timing: JobTiming) -> Result<(), JobError> {
         timing.validate()?;
         self.timing = timing;
@@ -1574,6 +1716,10 @@ impl QuantumJob {
     }
 
     /// Validates the entire job.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: backend ID and provenance backend ID differ; attempt number must be non-zero; A completed job must have a retrievable result; non-terminal state incorrectly contains a terminal outcome; terminal state has no terminal outcome; or when `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> Result<(), JobError> {
         validate_identifier("backend_id", &self.backend_id, MAX_BACKEND_ID_LENGTH)?;
 
@@ -1590,7 +1736,7 @@ impl QuantumJob {
 
         self.provenance.validate()?;
         self.timing.validate()?;
-        self.metadata.validate();
+        self.metadata.validate()?;
 
         if self.attempt == 0 {
             return Err(JobError::InvalidAttempt);
@@ -1617,7 +1763,11 @@ impl QuantumJob {
         Ok(())
     }
 
-    fn update_terminal_semantics(&mut self, state: JobState) -> Result<(), JobError> {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    const fn update_terminal_semantics(&mut self, state: JobState) -> Result<(), JobError> {
         match state {
             JobState::Completed => {
                 self.terminal_outcome = Some(JobTerminalOutcome::Succeeded);
@@ -1686,6 +1836,7 @@ pub struct QuantumJobStatus {
 
 impl QuantumJobStatus {
     /// Creates a status snapshot from a job.
+    #[must_use]
     pub fn from_job(job: &QuantumJob) -> Self {
         Self {
             job: job.clone(),
@@ -1698,6 +1849,10 @@ impl QuantumJobStatus {
     }
 
     /// Adds a provider status message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate_provider_status` fails.
     pub fn with_provider_status(mut self, message: impl Into<String>) -> Result<Self, JobError> {
         let message = message.into();
 
@@ -1708,6 +1863,10 @@ impl QuantumJobStatus {
     }
 
     /// Adds queue information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate` fails.
     pub fn with_queue(mut self, queue: QueueSnapshot) -> Result<Self, JobError> {
         queue.validate()?;
         self.queue = Some(queue);
@@ -1715,6 +1874,10 @@ impl QuantumJobStatus {
     }
 
     /// Sets timing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] when `validate` fails.
     pub fn with_timing(mut self, timing: JobTiming) -> Result<Self, JobError> {
         timing.validate()?;
         self.timing = timing;
@@ -1722,6 +1885,10 @@ impl QuantumJobStatus {
     }
 
     /// Sets result availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: result availability is inconsistent with job state.
     pub fn with_result_available(mut self, available: bool) -> Result<Self, JobError> {
         if available && self.job.state != JobState::Completed {
             return Err(JobError::ResultUnavailableForState {
@@ -1734,6 +1901,10 @@ impl QuantumJobStatus {
     }
 
     /// Validates the status snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JobError`] in these cases: result availability is inconsistent with job state; or when `validate` or `validate_provider_status` fails.
     pub fn validate(&self) -> Result<(), JobError> {
         self.job.validate()?;
 
@@ -1758,11 +1929,13 @@ impl QuantumJobStatus {
 
     /// Returns true if result retrieval is currently permitted by the normalized
     /// job status.
-    pub const fn can_retrieve_result(&self) -> bool {
+    #[must_use]
+    pub fn can_retrieve_result(&self) -> bool {
         self.result_available && self.job.state == JobState::Completed
     }
 
     /// Returns true if cancellation may still be requested.
+    #[must_use]
     pub const fn can_request_cancellation(&self) -> bool {
         self.job.state.can_cancel()
     }
@@ -1775,6 +1948,10 @@ impl QuantumJobStatus {
 /// Validates one job lifecycle transition.
 ///
 /// This is the authoritative transition table for all provider adapters.
+///
+/// # Errors
+///
+/// Returns a [`JobError`] in these cases: illegal lifecycle transition.
 pub fn validate_transition(from: JobState, to: JobState) -> Result<(), JobError> {
     if from == to {
         return Ok(());
@@ -2165,7 +2342,7 @@ fn looks_like_secret_key(key: &str) -> bool {
     })
 }
 
-fn validate_timestamp_order(
+const fn validate_timestamp_order(
     earlier_name: &'static str,
     earlier: Option<i128>,
     later_name: &'static str,
