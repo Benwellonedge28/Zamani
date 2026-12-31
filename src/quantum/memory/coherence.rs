@@ -226,6 +226,10 @@ pub enum CoherenceLocation {
 
 impl CoherenceLocation {
     /// Creates a provider-defined location.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_name` fails.
     pub fn custom(value: impl Into<String>) -> CoherenceResult<Self> {
         let value = value.into();
 
@@ -236,6 +240,7 @@ impl CoherenceLocation {
 
     /// Returns true if this location is directly addressable by Zamani's
     /// local memory subsystem.
+    #[must_use]
     pub const fn is_locally_addressable(&self) -> bool {
         matches!(
             self,
@@ -244,16 +249,19 @@ impl CoherenceLocation {
     }
 
     /// Returns true if this location can represent an external provider.
+    #[must_use]
     pub const fn is_external(&self) -> bool {
         matches!(self, Self::RemoteProvider | Self::External | Self::Opaque)
     }
 
     /// Returns true if this is distributed memory.
+    #[must_use]
     pub const fn is_distributed(&self) -> bool {
         matches!(self, Self::DistributedNode(_))
     }
 
     /// Returns a stable identifier suitable for diagnostics and telemetry.
+    #[must_use]
     pub fn as_str(&self) -> String {
         match self {
             Self::Host => "host".to_owned(),
@@ -291,6 +299,10 @@ pub struct CoherenceLocationId {
 
 impl CoherenceLocationId {
     /// Creates a location identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_name` fails.
     pub fn new(domain: impl Into<String>, location: CoherenceLocation) -> CoherenceResult<Self> {
         let domain = domain.into();
 
@@ -300,12 +312,14 @@ impl CoherenceLocationId {
     }
 
     /// Returns the coherence domain.
+    #[must_use]
     pub fn domain(&self) -> &str {
         &self.domain
     }
 
     /// Returns the location.
-    pub fn location(&self) -> &CoherenceLocation {
+    #[must_use]
+    pub const fn location(&self) -> &CoherenceLocation {
         &self.location
     }
 }
@@ -341,16 +355,19 @@ pub enum CoherenceAccess {
 
 impl CoherenceAccess {
     /// Returns true if the access can modify state.
+    #[must_use]
     pub const fn is_write_capable(self) -> bool {
         matches!(self, Self::Write | Self::ReadWrite | Self::Execute)
     }
 
     /// Returns true if the access requires a readable local representation.
+    #[must_use]
     pub const fn requires_local_read(self) -> bool {
         matches!(self, Self::Read | Self::ReadWrite)
     }
 
     /// Returns true if this is observation rather than state access.
+    #[must_use]
     pub const fn is_observation(self) -> bool {
         matches!(self, Self::Observe)
     }
@@ -385,6 +402,7 @@ pub enum CoherenceAuthority {
 
 impl CoherenceAuthority {
     /// Returns true if authority is external to Zamani's local memory.
+    #[must_use]
     pub const fn is_external(self) -> bool {
         matches!(self, Self::External | Self::Opaque)
     }
@@ -436,17 +454,20 @@ pub enum CoherenceCopyState {
 
 impl CoherenceCopyState {
     /// Returns true if the copy can safely be read under the current version.
+    #[must_use]
     pub const fn is_readable(self) -> bool {
         matches!(self, Self::Clean | Self::Dirty | Self::ProviderManaged)
     }
 
     /// Returns true if synchronization is required before treating this copy
     /// as current.
+    #[must_use]
     pub const fn requires_refresh(self) -> bool {
         matches!(self, Self::Stale | Self::Invalid)
     }
 
     /// Returns true if the copy is currently unavailable.
+    #[must_use]
     pub const fn is_unavailable(self) -> bool {
         matches!(self, Self::Invalid | Self::Synchronizing | Self::Detached)
     }
@@ -487,21 +508,25 @@ impl CoherenceGeneration {
     pub const INITIAL: Self = Self(1);
 
     /// Creates a generation.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the numeric generation.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns true for the uninitialized generation.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns the next generation.
+    #[must_use]
     pub const fn checked_next(self) -> Option<Self> {
         match self.0.checked_add(1) {
             Some(value) => Some(Self(value)),
@@ -510,11 +535,13 @@ impl CoherenceGeneration {
     }
 
     /// Returns true when `self` is newer than `other`.
+    #[must_use]
     pub const fn is_newer_than(self, other: Self) -> bool {
         self.0 > other.0
     }
 
     /// Returns true when `self` is older than `other`.
+    #[must_use]
     pub const fn is_older_than(self, other: Self) -> bool {
         self.0 < other.0
     }
@@ -542,16 +569,19 @@ impl CoherenceEpoch {
     pub const INITIAL: Self = Self(1);
 
     /// Creates an epoch.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the numeric value.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns the next epoch.
+    #[must_use]
     pub const fn checked_next(self) -> Option<Self> {
         match self.0.checked_add(1) {
             Some(value) => Some(Self(value)),
@@ -587,7 +617,8 @@ pub struct CoherenceToken {
 
 impl CoherenceToken {
     /// Creates a token.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         state_id: StateId,
         memory_id: MemoryId,
         generation: CoherenceGeneration,
@@ -604,27 +635,32 @@ impl CoherenceToken {
     }
 
     /// Returns the state identity.
-    pub fn state_id(&self) -> StateId {
+    #[must_use]
+    pub const fn state_id(&self) -> StateId {
         self.state_id
     }
 
     /// Returns the memory identity.
-    pub fn memory_id(&self) -> MemoryId {
+    #[must_use]
+    pub const fn memory_id(&self) -> MemoryId {
         self.memory_id
     }
 
     /// Returns the generation.
-    pub fn generation(&self) -> CoherenceGeneration {
+    #[must_use]
+    pub const fn generation(&self) -> CoherenceGeneration {
         self.generation
     }
 
     /// Returns the lifecycle epoch.
-    pub fn epoch(&self) -> CoherenceEpoch {
+    #[must_use]
+    pub const fn epoch(&self) -> CoherenceEpoch {
         self.epoch
     }
 
     /// Returns the location.
-    pub fn location(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn location(&self) -> &CoherenceLocationId {
         &self.location
     }
 }
@@ -705,9 +741,10 @@ pub enum SynchronizationReason {
 // =============================================================================
 
 /// Policy used when two participants disagree about the current state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ConflictPolicy {
     /// Reject the operation rather than guessing.
+    #[default]
     Reject,
 
     /// Accept only when the source generation is strictly newer.
@@ -720,12 +757,6 @@ pub enum ConflictPolicy {
     ProviderManaged,
 }
 
-impl Default for ConflictPolicy {
-    fn default() -> Self {
-        Self::Reject
-    }
-}
-
 // =============================================================================
 // Coherence capability
 // =============================================================================
@@ -736,6 +767,10 @@ impl Default for ConflictPolicy {
 /// representation. A QPU can therefore expose execution/coherence capabilities
 /// without exposing amplitudes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CoherenceCapabilities {
     /// Participant can be read by Zamani.
     pub readable: bool,
@@ -767,6 +802,7 @@ pub struct CoherenceCapabilities {
 
 impl CoherenceCapabilities {
     /// Capabilities for ordinary host memory.
+    #[must_use]
     pub const fn host() -> Self {
         Self {
             readable: true,
@@ -782,6 +818,7 @@ impl CoherenceCapabilities {
     }
 
     /// Capabilities for a typical GPU/device memory participant.
+    #[must_use]
     pub const fn device() -> Self {
         Self {
             readable: true,
@@ -800,6 +837,7 @@ impl CoherenceCapabilities {
     ///
     /// Notice that `readable` is false: the QPU need not expose quantum
     /// amplitudes or local quantum memory.
+    #[must_use]
     pub const fn provider_qpu() -> Self {
         Self {
             readable: false,
@@ -815,6 +853,7 @@ impl CoherenceCapabilities {
     }
 
     /// Capabilities for distributed memory.
+    #[must_use]
     pub const fn distributed() -> Self {
         Self {
             readable: true,
@@ -830,6 +869,7 @@ impl CoherenceCapabilities {
     }
 
     /// Determines whether a requested access is permitted.
+    #[must_use]
     pub const fn allows(self, access: CoherenceAccess) -> bool {
         match access {
             CoherenceAccess::Read => self.readable,
@@ -857,7 +897,8 @@ pub struct CoherenceParticipant {
 
 impl CoherenceParticipant {
     /// Creates a participant.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: CoherenceLocationId,
         state: CoherenceCopyState,
         generation: CoherenceGeneration,
@@ -874,32 +915,38 @@ impl CoherenceParticipant {
     }
 
     /// Returns the participant identity.
-    pub fn id(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn id(&self) -> &CoherenceLocationId {
         &self.id
     }
 
     /// Returns the copy state.
+    #[must_use]
     pub const fn state(&self) -> CoherenceCopyState {
         self.state
     }
 
     /// Returns the generation represented by this participant.
+    #[must_use]
     pub const fn generation(&self) -> CoherenceGeneration {
         self.generation
     }
 
     /// Returns its capabilities.
+    #[must_use]
     pub const fn capabilities(&self) -> CoherenceCapabilities {
         self.capabilities
     }
 
     /// Returns reserved bytes.
+    #[must_use]
     pub const fn reserved_bytes(&self) -> ByteCount {
         self.reserved_bytes
     }
 
     /// Returns whether this participant represents the current generation.
-    pub const fn is_current(&self, generation: CoherenceGeneration) -> bool {
+    #[must_use]
+    pub fn is_current(&self, generation: CoherenceGeneration) -> bool {
         self.generation == generation
     }
 }
@@ -965,7 +1012,8 @@ impl CoherenceDomain {
     /// - generation = INITIAL;
     /// - no participants;
     /// - provider-independent consistency.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         state_id: StateId,
         memory_id: MemoryId,
         authority: CoherenceAuthority,
@@ -984,46 +1032,55 @@ impl CoherenceDomain {
     }
 
     /// Returns the state identity.
-    pub fn state_id(&self) -> StateId {
+    #[must_use]
+    pub const fn state_id(&self) -> StateId {
         self.state_id
     }
 
     /// Returns the memory identity.
-    pub fn memory_id(&self) -> MemoryId {
+    #[must_use]
+    pub const fn memory_id(&self) -> MemoryId {
         self.memory_id
     }
 
     /// Returns the lifecycle epoch.
+    #[must_use]
     pub const fn epoch(&self) -> CoherenceEpoch {
         self.epoch
     }
 
     /// Returns the current committed generation.
+    #[must_use]
     pub const fn generation(&self) -> CoherenceGeneration {
         self.generation
     }
 
     /// Returns the authority.
+    #[must_use]
     pub const fn authority(&self) -> CoherenceAuthority {
         self.authority
     }
 
     /// Returns the detailed state consistency model used by `state.rs`.
+    #[must_use]
     pub const fn consistency(&self) -> StateConsistency {
         self.consistency
     }
 
     /// Returns the conflict policy.
+    #[must_use]
     pub const fn conflict_policy(&self) -> ConflictPolicy {
         self.conflict_policy
     }
 
     /// Returns all participants.
+    #[must_use]
     pub fn participants(&self) -> &[CoherenceParticipant] {
         &self.participants
     }
 
     /// Returns a participant by identity.
+    #[must_use]
     pub fn participant(&self, id: &CoherenceLocationId) -> Option<&CoherenceParticipant> {
         self.participants
             .iter()
@@ -1034,6 +1091,10 @@ impl CoherenceDomain {
     ///
     /// Duplicate location identities are rejected because two entries with
     /// the same identity would make coherence decisions ambiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the item cannot be added, for example because it is already present.
     pub fn add_participant(&mut self, participant: CoherenceParticipant) -> CoherenceResult<()> {
         if self
             .participants
@@ -1058,6 +1119,10 @@ impl CoherenceDomain {
     }
 
     /// Removes a participant after it has been detached.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `position` fails.
     pub fn remove_participant(
         &mut self,
         id: &CoherenceLocationId,
@@ -1076,6 +1141,10 @@ impl CoherenceDomain {
     }
 
     /// Creates a coherence token for a participant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant` fails.
     pub fn token(&self, id: &CoherenceLocationId) -> CoherenceResult<CoherenceToken> {
         let participant = self.participant(id).ok_or_else(|| {
             MemoryError::invalid_argument("cannot create coherence token for unknown participant")
@@ -1091,6 +1160,10 @@ impl CoherenceDomain {
     }
 
     /// Validates that a token still represents this coherence domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant` fails.
     pub fn validate_token(&self, token: &CoherenceToken) -> CoherenceResult<()> {
         if token.state_id() != self.state_id || token.memory_id() != self.memory_id {
             return Err(MemoryError::concurrency_conflict(
@@ -1118,6 +1191,10 @@ impl CoherenceDomain {
     }
 
     /// Validates an access request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant` fails.
     pub fn validate_access(
         &self,
         id: &CoherenceLocationId,
@@ -1152,6 +1229,10 @@ impl CoherenceDomain {
     ///
     /// This operation does not commit the write. It only marks the participant
     /// as dirty. The caller must later call `commit_write`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_access` or `participant_mut` fails.
     pub fn begin_write(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         self.validate_access(id, CoherenceAccess::Write)?;
 
@@ -1167,10 +1248,15 @@ impl CoherenceDomain {
     ///
     /// The committed participant becomes authoritative unless the domain is
     /// explicitly provider-managed or opaque.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant_mut` or `checked_next` fails.
     pub fn commit_write(
         &mut self,
         id: &CoherenceLocationId,
     ) -> CoherenceResult<CoherenceGeneration> {
+        let current_generation = self.generation;
         let participant = self.participant_mut(id)?;
 
         if participant.state != CoherenceCopyState::Dirty {
@@ -1179,15 +1265,14 @@ impl CoherenceDomain {
             ));
         }
 
-        let next_generation = self
-            .generation
+        let next_generation = current_generation
             .checked_next()
             .ok_or_else(|| MemoryError::arithmetic_overflow("coherence generation overflow"))?;
 
-        self.generation = next_generation;
-
         participant.generation = next_generation;
         participant.state = CoherenceCopyState::Clean;
+
+        self.generation = next_generation;
 
         for other in &mut self.participants {
             if other.id() != id && other.state() != CoherenceCopyState::Detached {
@@ -1213,6 +1298,10 @@ impl CoherenceDomain {
     }
 
     /// Marks a participant as stale because another participant is newer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant_mut` fails.
     pub fn mark_stale(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
@@ -1234,6 +1323,10 @@ impl CoherenceDomain {
     }
 
     /// Begins synchronization for a participant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant_mut` fails.
     pub fn begin_synchronization(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
@@ -1257,10 +1350,15 @@ impl CoherenceDomain {
     }
 
     /// Completes synchronization against the current committed generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant_mut` fails.
     pub fn complete_synchronization(
         &mut self,
         id: &CoherenceLocationId,
     ) -> CoherenceResult<CoherenceGeneration> {
+        let current_generation = self.generation;
         let participant = self.participant_mut(id)?;
 
         if participant.state() != CoherenceCopyState::Synchronizing {
@@ -1275,7 +1373,7 @@ impl CoherenceDomain {
             ));
         }
 
-        participant.generation = self.generation;
+        participant.generation = current_generation;
 
         participant.state = if participant.capabilities().provider_managed {
             CoherenceCopyState::ProviderManaged
@@ -1289,6 +1387,10 @@ impl CoherenceDomain {
     }
 
     /// Invalidates a participant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant_mut` fails.
     pub fn invalidate(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
@@ -1300,6 +1402,10 @@ impl CoherenceDomain {
     }
 
     /// Detaches a participant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant_mut` fails.
     pub fn detach(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
@@ -1317,7 +1423,12 @@ impl CoherenceDomain {
     }
 
     /// Refreshes a participant to the current generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant_mut` fails.
     pub fn refresh(&mut self, id: &CoherenceLocationId) -> CoherenceResult<CoherenceGeneration> {
+        let current_generation = self.generation;
         let participant = self.participant_mut(id)?;
 
         if !participant.capabilities().synchronization {
@@ -1332,7 +1443,7 @@ impl CoherenceDomain {
             ));
         }
 
-        participant.generation = self.generation;
+        participant.generation = current_generation;
         participant.state = if participant.capabilities().provider_managed {
             CoherenceCopyState::ProviderManaged
         } else {
@@ -1347,6 +1458,10 @@ impl CoherenceDomain {
     /// Advances the execution epoch.
     ///
     /// Epoch advancement invalidates tokens from previous execution phases.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `checked_next` fails.
     pub fn advance_epoch(&mut self) -> CoherenceResult<CoherenceEpoch> {
         let next_epoch = self
             .epoch
@@ -1372,6 +1487,10 @@ impl CoherenceDomain {
 
     /// Checks whether a participant is synchronized with the current
     /// generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant` fails.
     pub fn is_current(&self, id: &CoherenceLocationId) -> CoherenceResult<bool> {
         let participant = self
             .participant(id)
@@ -1381,6 +1500,10 @@ impl CoherenceDomain {
     }
 
     /// Determines whether synchronization is needed for a requested read.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant` fails.
     pub fn needs_synchronization(&self, id: &CoherenceLocationId) -> CoherenceResult<bool> {
         let participant = self
             .participant(id)
@@ -1390,6 +1513,10 @@ impl CoherenceDomain {
     }
 
     /// Validates a proposed synchronization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant` fails.
     pub fn validate_synchronization(
         &self,
         source: &CoherenceLocationId,
@@ -1447,12 +1574,11 @@ impl CoherenceDomain {
             SynchronizationDirection::Bidirectional => {
                 if source_participant.state() == CoherenceCopyState::Dirty
                     && destination_participant.state() == CoherenceCopyState::Dirty
+                    && self.conflict_policy == ConflictPolicy::Reject
                 {
-                    if self.conflict_policy == ConflictPolicy::Reject {
-                        return Err(MemoryError::concurrency_conflict(
-                            "bidirectional synchronization has two dirty participants",
-                        ));
-                    }
+                    return Err(MemoryError::concurrency_conflict(
+                        "bidirectional synchronization has two dirty participants",
+                    ));
                 }
             }
 
@@ -1492,6 +1618,10 @@ impl CoherenceDomain {
 
     /// Returns the synchronization direction that would normally be used to
     /// refresh a destination from the authoritative state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `participant` fails.
     pub fn refresh_direction(
         &self,
         destination: &CoherenceLocationId,
@@ -1517,6 +1647,10 @@ impl CoherenceDomain {
     }
 
     /// Validates that a generation can be committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate_generation(&self, observed: CoherenceGeneration) -> CoherenceResult<()> {
         if observed != self.generation {
             return Err(MemoryError::stale_generation(
@@ -1633,6 +1767,10 @@ pub struct SynchronizationRequest {
 
 impl SynchronizationRequest {
     /// Creates a validated synchronization request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_synchronization` fails.
     pub fn new(
         domain: &CoherenceDomain,
         source: CoherenceLocationId,
@@ -1657,51 +1795,64 @@ impl SynchronizationRequest {
     }
 
     /// Returns the state identity.
-    pub fn state_id(&self) -> StateId {
+    #[must_use]
+    pub const fn state_id(&self) -> StateId {
         self.state_id
     }
 
     /// Returns the memory identity.
-    pub fn memory_id(&self) -> MemoryId {
+    #[must_use]
+    pub const fn memory_id(&self) -> MemoryId {
         self.memory_id
     }
 
     /// Returns the source.
-    pub fn source(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn source(&self) -> &CoherenceLocationId {
         &self.source
     }
 
     /// Returns the destination.
-    pub fn destination(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn destination(&self) -> &CoherenceLocationId {
         &self.destination
     }
 
     /// Returns the direction.
+    #[must_use]
     pub const fn direction(&self) -> SynchronizationDirection {
         self.direction
     }
 
     /// Returns the reason.
+    #[must_use]
     pub const fn reason(&self) -> SynchronizationReason {
         self.reason
     }
 
     /// Returns the generation observed when the request was created.
+    #[must_use]
     pub const fn observed_generation(&self) -> CoherenceGeneration {
         self.observed_generation
     }
 
     /// Returns the epoch observed when the request was created.
+    #[must_use]
     pub const fn epoch(&self) -> CoherenceEpoch {
         self.epoch
     }
 
     /// Returns the optional timeout.
+    #[must_use]
     pub const fn timeout(&self) -> Option<Duration> {
         self.timeout
     }
 
     /// Validates that the request is still current.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_generation` fails.
     pub fn validate(&self, domain: &CoherenceDomain) -> CoherenceResult<()> {
         if self.state_id != domain.state_id() || self.memory_id != domain.memory_id() {
             return Err(MemoryError::concurrency_conflict(
@@ -1744,6 +1895,7 @@ pub struct SynchronizationCompletion {
 
 impl SynchronizationCompletion {
     /// Creates completion metadata.
+    #[must_use]
     pub fn new(
         request: &SynchronizationRequest,
         generation: CoherenceGeneration,
@@ -1761,36 +1913,43 @@ impl SynchronizationCompletion {
     }
 
     /// Returns the committed generation.
+    #[must_use]
     pub const fn generation(&self) -> CoherenceGeneration {
         self.generation
     }
 
     /// Returns the execution epoch.
+    #[must_use]
     pub const fn epoch(&self) -> CoherenceEpoch {
         self.epoch
     }
 
     /// Returns transferred bytes.
+    #[must_use]
     pub const fn bytes_transferred(&self) -> ByteCount {
         self.bytes_transferred
     }
 
     /// Returns the source.
-    pub fn source(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn source(&self) -> &CoherenceLocationId {
         &self.source
     }
 
     /// Returns the destination.
-    pub fn destination(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn destination(&self) -> &CoherenceLocationId {
         &self.destination
     }
 
     /// Returns state identity.
+    #[must_use]
     pub const fn state_id(&self) -> StateId {
         self.state_id
     }
 
     /// Returns memory identity.
+    #[must_use]
     pub const fn memory_id(&self) -> MemoryId {
         self.memory_id
     }
@@ -1813,14 +1972,26 @@ pub trait CoherenceProvider {
     ///
     /// A provider may return a monotonically increasing execution/version
     /// number without exposing quantum amplitudes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn generation(&self) -> CoherenceResult<CoherenceGeneration>;
 
     /// Validates a provider-owned coherence token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     fn validate_token(&self, token: &CoherenceToken) -> CoherenceResult<()>;
 
     /// Requests provider-managed synchronization.
     ///
     /// Implementations own all network/API interaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn synchronize(
         &mut self,
         request: &SynchronizationRequest,
@@ -1847,7 +2018,7 @@ fn validate_name(value: &str, maximum: usize, description: &'static str) -> Cohe
     Ok(())
 }
 
-fn authority_for_location(location: &CoherenceLocation) -> CoherenceAuthority {
+const fn authority_for_location(location: &CoherenceLocation) -> CoherenceAuthority {
     match location {
         CoherenceLocation::Host | CoherenceLocation::PinnedHost => CoherenceAuthority::Host,
 

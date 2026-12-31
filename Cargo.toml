@@ -60,6 +60,10 @@ required-features = ["full"]
 [lib]
 name = "zamani_compiler"
 path = "src/lib.rs"
+# Unit tests are not benchmarks. Without this, `cargo bench` also rebuilds
+# every unit test with the release profile (fat LTO, one codegen unit),
+# which needs more memory than CI runners have. Benchmarks live in benches/.
+bench = false
 
 [package.metadata.docs.rs]
 all-features = true

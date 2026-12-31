@@ -96,7 +96,7 @@
 //!
 //! - IBM hardware;
 //! - Quantinuum hardware;
-//! - IonQ hardware;
+//! - `IonQ` hardware;
 //! - Rigetti hardware;
 //! - IQM hardware;
 //! - neutral-atom hardware;
@@ -194,31 +194,37 @@ pub enum LifetimeState {
 
 impl LifetimeState {
     /// Returns whether this lifetime state permits normal quantum operations.
+    #[must_use]
     pub const fn is_usable(self) -> bool {
         matches!(self, Self::Allocated | Self::Active)
     }
 
     /// Returns whether this state represents an allocated resource.
+    #[must_use]
     pub const fn is_allocated(self) -> bool {
         matches!(self, Self::Allocated | Self::Active | Self::Quiescent)
     }
 
     /// Returns whether this state is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Released | Self::Invalid)
     }
 
     /// Returns whether the resource has been released.
+    #[must_use]
     pub const fn is_released(self) -> bool {
         matches!(self, Self::Released)
     }
 
     /// Returns whether the resource has been invalidated.
+    #[must_use]
     pub const fn is_invalid(self) -> bool {
         matches!(self, Self::Invalid)
     }
 
     /// Returns whether the resource is temporarily quiescent.
+    #[must_use]
     pub const fn is_quiescent(self) -> bool {
         matches!(self, Self::Quiescent)
     }
@@ -250,9 +256,10 @@ impl fmt::Display for LifetimeState {
 /// A measured qubit can remain allocated.
 /// A reset qubit can return to an active state.
 /// A released allocation cannot have a quantum semantic state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QuantumMemoryState {
     /// Quantum information is available for normal operations.
+    #[default]
     Available,
 
     /// The resource has been measured.
@@ -278,29 +285,27 @@ impl QuantumMemoryState {
     /// memory-level semantics.
     ///
     /// Backend and circuit-level validation may impose additional rules.
+    #[must_use]
     pub const fn is_operational(self) -> bool {
         matches!(self, Self::Available | Self::Measured | Self::Reset)
     }
 
     /// Returns whether this state represents a measurement event.
+    #[must_use]
     pub const fn is_measured(self) -> bool {
         matches!(self, Self::Measured)
     }
 
     /// Returns whether this state represents a reset state.
+    #[must_use]
     pub const fn is_reset(self) -> bool {
         matches!(self, Self::Reset)
     }
 
     /// Returns whether the state is unknown.
+    #[must_use]
     pub const fn is_unknown(self) -> bool {
         matches!(self, Self::Unknown)
-    }
-}
-
-impl Default for QuantumMemoryState {
-    fn default() -> Self {
-        Self::Available
     }
 }
 
@@ -345,16 +350,19 @@ pub enum Ownership {
 
 impl Ownership {
     /// Returns whether local code may directly perform lifecycle operations.
+    #[must_use]
     pub const fn permits_local_lifecycle_control(self) -> bool {
         matches!(self, Self::Exclusive)
     }
 
     /// Returns whether the resource is externally controlled.
+    #[must_use]
     pub const fn is_backend_managed(self) -> bool {
         matches!(self, Self::BackendManaged)
     }
 
     /// Returns whether the resource is distributed.
+    #[must_use]
     pub const fn is_distributed(self) -> bool {
         matches!(self, Self::Distributed)
     }
@@ -368,11 +376,12 @@ impl Ownership {
 ///
 /// This is separate from lifetime because measurement does not inherently
 /// terminate a memory allocation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ReusePolicy {
     /// The allocation may continue to be used after measurement.
     ///
     /// This is appropriate for dynamic circuits and many QEC workflows.
+    #[default]
     AllowAfterMeasurement,
 
     /// Measurement is permitted, but subsequent reuse requires an explicit
@@ -384,12 +393,6 @@ pub enum ReusePolicy {
     ///
     /// The physical resource may still exist under a backend owner.
     ReleaseAfterMeasurement,
-}
-
-impl Default for ReusePolicy {
-    fn default() -> Self {
-        Self::AllowAfterMeasurement
-    }
 }
 
 // =============================================================================
@@ -481,7 +484,7 @@ impl fmt::Display for InvalidationReason {
             Self::CoherenceFailure => "coherence-failure",
             Self::DistributedFailure => "distributed-failure",
             Self::LifecycleViolation => "lifecycle-violation",
-            Self::Mismatch => "state-mismatch",
+            Self::StateMismatch => "state-mismatch",
         };
 
         f.write_str(name)
@@ -737,16 +740,19 @@ impl LifetimeGeneration {
     pub const INITIAL: Self = Self(0);
 
     /// Creates a generation.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the numeric generation.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns the next generation.
+    #[must_use]
     pub const fn checked_next(self) -> Option<Self> {
         match self.0.checked_add(1) {
             Some(value) => Some(Self(value)),
@@ -781,6 +787,7 @@ pub struct QuantumAssociation {
 
 impl QuantumAssociation {
     /// Creates an unassociated memory resource.
+    #[must_use]
     pub const fn unassociated() -> Self {
         Self {
             logical_qubit: None,
@@ -790,6 +797,7 @@ impl QuantumAssociation {
     }
 
     /// Creates an association with a logical qubit.
+    #[must_use]
     pub const fn logical(logical: QubitId) -> Self {
         Self {
             logical_qubit: Some(logical),
@@ -799,6 +807,7 @@ impl QuantumAssociation {
     }
 
     /// Creates an association with a physical qubit.
+    #[must_use]
     pub const fn physical(physical: PhysicalQubitId) -> Self {
         Self {
             logical_qubit: None,
@@ -808,6 +817,7 @@ impl QuantumAssociation {
     }
 
     /// Creates a complete logical/physical association.
+    #[must_use]
     pub const fn mapped(logical: QubitId, physical: PhysicalQubitId) -> Self {
         Self {
             logical_qubit: Some(logical),
@@ -817,21 +827,25 @@ impl QuantumAssociation {
     }
 
     /// Returns the logical-qubit association.
+    #[must_use]
     pub const fn logical_qubit(self) -> Option<QubitId> {
         self.logical_qubit
     }
 
     /// Returns the physical-qubit association.
+    #[must_use]
     pub const fn physical_qubit(self) -> Option<PhysicalQubitId> {
         self.physical_qubit
     }
 
     /// Returns the measurement destination.
+    #[must_use]
     pub const fn measurement_bit(self) -> Option<ClassicalBitId> {
         self.measurement_bit
     }
 
     /// Associates a classical measurement destination.
+    #[must_use]
     pub const fn with_measurement_bit(self, bit: ClassicalBitId) -> Self {
         Self {
             logical_qubit: self.logical_qubit,
@@ -882,6 +896,7 @@ impl LifetimeRecord {
     /// Creates a new exclusive memory lifetime record.
     ///
     /// The resource starts in `Allocated` state.
+    #[must_use]
     pub const fn new(
         allocation_id: AllocationId,
         memory_id: MemoryId,
@@ -901,6 +916,7 @@ impl LifetimeRecord {
     }
 
     /// Creates a backend-managed lifetime record.
+    #[must_use]
     pub const fn backend_managed(
         allocation_id: AllocationId,
         memory_id: MemoryId,
@@ -920,6 +936,7 @@ impl LifetimeRecord {
     }
 
     /// Creates a distributed lifetime record.
+    #[must_use]
     pub const fn distributed(
         allocation_id: AllocationId,
         memory_id: MemoryId,
@@ -939,76 +956,91 @@ impl LifetimeRecord {
     }
 
     /// Returns the allocation identity.
+    #[must_use]
     pub const fn allocation_id(&self) -> AllocationId {
         self.allocation_id
     }
 
     /// Returns the memory identity.
+    #[must_use]
     pub const fn memory_id(&self) -> MemoryId {
         self.memory_id
     }
 
     /// Returns the lifetime generation.
+    #[must_use]
     pub const fn generation(&self) -> LifetimeGeneration {
         self.generation
     }
 
     /// Returns the allocation lifetime state.
+    #[must_use]
     pub const fn lifetime(&self) -> LifetimeState {
         self.lifetime
     }
 
     /// Returns the quantum semantic state.
+    #[must_use]
     pub const fn quantum_state(&self) -> QuantumMemoryState {
         self.quantum_state
     }
 
     /// Returns the ownership mode.
+    #[must_use]
     pub const fn ownership(&self) -> Ownership {
         self.ownership
     }
 
     /// Returns the reuse policy.
+    #[must_use]
     pub const fn reuse_policy(&self) -> ReusePolicy {
         self.reuse_policy
     }
 
     /// Returns the resource association.
+    #[must_use]
     pub const fn association(&self) -> QuantumAssociation {
         self.association
     }
 
     /// Returns the logical qubit, if one is associated.
+    #[must_use]
     pub const fn logical_qubit(&self) -> Option<QubitId> {
         self.association.logical_qubit()
     }
 
     /// Returns the physical qubit, if one is associated.
+    #[must_use]
     pub const fn physical_qubit(&self) -> Option<PhysicalQubitId> {
         self.association.physical_qubit()
     }
 
     /// Returns the measurement bit, if one is associated.
+    #[must_use]
     pub const fn measurement_bit(&self) -> Option<ClassicalBitId> {
         self.association.measurement_bit()
     }
 
     /// Returns how many measurements have been recorded.
+    #[must_use]
     pub const fn measurement_count(&self) -> u64 {
         self.measurement_count
     }
 
     /// Returns whether this resource can be used.
+    #[must_use]
     pub const fn is_usable(&self) -> bool {
         self.lifetime.is_usable()
     }
 
     /// Returns whether this resource is terminal.
+    #[must_use]
     pub const fn is_terminal(&self) -> bool {
         self.lifetime.is_terminal()
     }
 
     /// Changes the reuse policy.
+    #[must_use]
     pub const fn with_reuse_policy(mut self, policy: ReusePolicy) -> Self {
         self.reuse_policy = policy;
         self
@@ -1018,12 +1050,17 @@ impl LifetimeRecord {
     ///
     /// Association changes are metadata-only. They do not perform routing,
     /// physical allocation, or state migration.
+    #[must_use]
     pub const fn with_association(mut self, association: QuantumAssociation) -> Self {
         self.association = association;
         self
     }
 
     /// Activates an allocated resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: operation is not legal in the current lifetime state; or when `ensure_exclusive_lifecycle` fails.
     pub fn activate(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_exclusive_lifecycle("activate")?;
 
@@ -1034,6 +1071,8 @@ impl LifetimeRecord {
             }
 
             LifetimeState::Active => Ok(LifetimeEvent::Activated),
+
+            state if state.is_terminal() => Err(self.terminal_error()),
 
             state => Err(LifetimeError::InvalidTransition {
                 from: state,
@@ -1046,6 +1085,10 @@ impl LifetimeRecord {
     ///
     /// This is useful while a migration, synchronization, backend transition,
     /// or checkpoint is being coordinated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: operation is not legal in the current lifetime state; or when `ensure_exclusive_lifecycle` fails.
     pub fn quiesce(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_exclusive_lifecycle("quiesce")?;
 
@@ -1063,6 +1106,10 @@ impl LifetimeRecord {
     }
 
     /// Resumes an explicitly quiescent resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: operation is not legal in the current lifetime state; or when `ensure_exclusive_lifecycle` fails.
     pub fn resume(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_exclusive_lifecycle("resume")?;
 
@@ -1082,6 +1129,10 @@ impl LifetimeRecord {
     /// Records a measurement event.
     ///
     /// Measurement does not release the allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the requested state operation cannot be performed because the state is unknown; an attempt was made to create an invalid generation; or when `ensure_operational` fails.
     pub fn record_measurement(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_operational("measure")?;
 
@@ -1106,6 +1157,10 @@ impl LifetimeRecord {
     /// Records the beginning of a quantum-memory transition.
     ///
     /// This does not change the allocation lifetime.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_operational` fails.
     pub fn begin_transition(&mut self) -> LifetimeResult<()> {
         self.ensure_operational("begin transition")?;
 
@@ -1115,6 +1170,10 @@ impl LifetimeRecord {
     }
 
     /// Records the completion of a quantum-memory transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_operational` fails.
     pub fn end_transition(&mut self) -> LifetimeResult<()> {
         self.ensure_operational("end transition")?;
 
@@ -1127,6 +1186,10 @@ impl LifetimeRecord {
     ///
     /// Reset returns the semantic state to an operational state without
     /// creating a new allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_operational` fails.
     pub fn record_reset(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_operational("reset")?;
 
@@ -1137,6 +1200,10 @@ impl LifetimeRecord {
 
     /// Marks the semantic state available after reset or explicit
     /// reinitialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_operational` fails.
     pub fn mark_available(&mut self) -> LifetimeResult<()> {
         self.ensure_operational("mark available")?;
 
@@ -1149,6 +1216,14 @@ impl LifetimeRecord {
     ///
     /// This is intentionally irreversible through the ordinary state APIs.
     /// Recovery requires an explicit backend/state restoration operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn mark_unknown(&mut self) -> LifetimeResult<()> {
         if self.lifetime.is_terminal() {
             return Err(self.terminal_error());
@@ -1163,7 +1238,11 @@ impl LifetimeRecord {
     ///
     /// Backend-managed resources cannot be released by a local owner.
     /// Distributed resources require the distributed coordinator.
-    pub fn release(&mut self, reason: ReleaseReason) -> LifetimeResult<LifetimeEvent> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the resource was already terminal; an externally managed backend allocation must be released by its backend owner rather than this local lease; A distributed resource cannot be treated as a single local allocation without a distributed coordinator.
+    pub const fn release(&mut self, reason: ReleaseReason) -> LifetimeResult<LifetimeEvent> {
         match self.lifetime {
             LifetimeState::Released => {
                 return Err(LifetimeError::AlreadyTerminal {
@@ -1202,6 +1281,10 @@ impl LifetimeRecord {
     ///
     /// This is intentionally separate from `release()` so local code cannot
     /// accidentally release a resource it does not own.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the current ownership mode prevents the requested operation; the resource was already terminal.
     pub fn backend_release_confirmed(
         &mut self,
         reason: ReleaseReason,
@@ -1238,6 +1321,10 @@ impl LifetimeRecord {
     ///
     /// Invalid is stronger than Released because it indicates that state
     /// correctness can no longer be assumed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the resource was already terminal.
     pub fn invalidate(&mut self, reason: InvalidationReason) -> LifetimeResult<LifetimeEvent> {
         if self.lifetime == LifetimeState::Invalid {
             return Err(LifetimeError::AlreadyTerminal {
@@ -1252,6 +1339,10 @@ impl LifetimeRecord {
     }
 
     /// Validates the allocation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the allocation ID does not match the lifetime record.
     pub fn validate_allocation(&self, allocation: AllocationId) -> LifetimeResult<()> {
         if self.allocation_id != allocation {
             return Err(LifetimeError::AllocationMismatch {
@@ -1264,6 +1355,10 @@ impl LifetimeRecord {
     }
 
     /// Validates the memory-resource identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the memory resource ID does not match the lifetime record.
     pub fn validate_memory(&self, memory: MemoryId) -> LifetimeResult<()> {
         if self.memory_id != memory {
             return Err(LifetimeError::MemoryMismatch {
@@ -1276,6 +1371,10 @@ impl LifetimeRecord {
     }
 
     /// Validates the lifetime generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the lifetime generation does not match the expected generation.
     pub fn validate_generation(&self, generation: LifetimeGeneration) -> LifetimeResult<()> {
         if self.generation != generation {
             return Err(LifetimeError::GenerationMismatch {
@@ -1288,6 +1387,10 @@ impl LifetimeRecord {
     }
 
     /// Validates that a logical qubit belongs to this record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the requested logical qubit does not match the record; an operation requires a logical qubit but the record has none.
     pub fn validate_logical_qubit(&self, qubit: QubitId) -> LifetimeResult<()> {
         match self.logical_qubit() {
             Some(expected) if expected == qubit => Ok(()),
@@ -1302,6 +1405,10 @@ impl LifetimeRecord {
     }
 
     /// Validates the physical-qubit association.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: A physical qubit is associated with the record but does not match the requested physical qubit.
     pub fn validate_physical_qubit(&self, qubit: PhysicalQubitId) -> LifetimeResult<()> {
         match self.physical_qubit() {
             Some(expected) if expected == qubit => Ok(()),
@@ -1319,6 +1426,10 @@ impl LifetimeRecord {
     }
 
     /// Validates the measurement destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: A classical measurement destination does not match the record.
     pub fn validate_measurement_bit(&self, bit: ClassicalBitId) -> LifetimeResult<()> {
         match self.measurement_bit() {
             Some(expected) if expected == bit => Ok(()),
@@ -1341,6 +1452,10 @@ impl LifetimeRecord {
     ///
     /// This method changes only lifecycle identity. It does not allocate
     /// physical memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: operation is not legal in the current lifetime state; an attempt was made to create an invalid generation.
     pub fn next_generation(&self) -> LifetimeResult<LifetimeGeneration> {
         if !self.lifetime.is_terminal() {
             return Err(LifetimeError::InvalidTransition {
@@ -1379,7 +1494,7 @@ impl LifetimeRecord {
         }
     }
 
-    fn ensure_exclusive_lifecycle(&self, operation: &'static str) -> LifetimeResult<()> {
+    const fn ensure_exclusive_lifecycle(&self, operation: &'static str) -> LifetimeResult<()> {
         match self.ownership {
             Ownership::Exclusive => Ok(()),
 
@@ -1392,7 +1507,7 @@ impl LifetimeRecord {
         }
     }
 
-    fn terminal_error(&self) -> LifetimeError {
+    const fn terminal_error(&self) -> LifetimeError {
         match self.lifetime {
             LifetimeState::Released => LifetimeError::Released {
                 allocation: self.allocation_id,
@@ -1431,6 +1546,10 @@ pub struct MemoryLease {
 
 impl MemoryLease {
     /// Creates a new exclusive lease.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] in these cases: the current ownership mode prevents the requested operation.
     pub fn new(record: LifetimeRecord) -> LifetimeResult<Self> {
         if record.ownership() != Ownership::Exclusive {
             return Err(LifetimeError::OwnershipDenied {
@@ -1446,89 +1565,132 @@ impl MemoryLease {
     }
 
     /// Returns an immutable view of the lifetime record.
+    #[must_use]
     pub const fn record(&self) -> &LifetimeRecord {
         &self.record
     }
 
     /// Returns the allocation identity.
+    #[must_use]
     pub const fn allocation_id(&self) -> AllocationId {
         self.record.allocation_id()
     }
 
     /// Returns the memory identity.
+    #[must_use]
     pub const fn memory_id(&self) -> MemoryId {
         self.record.memory_id()
     }
 
     /// Returns the current generation.
+    #[must_use]
     pub const fn generation(&self) -> LifetimeGeneration {
         self.record.generation()
     }
 
     /// Returns the current lifetime state.
+    #[must_use]
     pub const fn lifetime(&self) -> LifetimeState {
         self.record.lifetime()
     }
 
     /// Returns the current semantic state.
+    #[must_use]
     pub const fn quantum_state(&self) -> QuantumMemoryState {
         self.record.quantum_state()
     }
 
     /// Returns whether the lease has been explicitly consumed.
+    #[must_use]
     pub const fn is_consumed(&self) -> bool {
         self.consumed
     }
 
     /// Activates the resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn activate(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_not_consumed()?;
         self.record.activate()
     }
 
     /// Quiesces the resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn quiesce(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_not_consumed()?;
         self.record.quiesce()
     }
 
     /// Resumes a quiescent resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn resume(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_not_consumed()?;
         self.record.resume()
     }
 
     /// Records measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn record_measurement(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_not_consumed()?;
         self.record.record_measurement()
     }
 
     /// Records reset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn record_reset(&mut self) -> LifetimeResult<LifetimeEvent> {
         self.ensure_not_consumed()?;
         self.record.record_reset()
     }
 
     /// Marks the quantum state available.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn mark_available(&mut self) -> LifetimeResult<()> {
         self.ensure_not_consumed()?;
         self.record.mark_available()
     }
 
     /// Begins a state transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn begin_transition(&mut self) -> LifetimeResult<()> {
         self.ensure_not_consumed()?;
         self.record.begin_transition()
     }
 
     /// Ends a state transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn end_transition(&mut self) -> LifetimeResult<()> {
         self.ensure_not_consumed()?;
         self.record.end_transition()
     }
 
     /// Marks the state unknown.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` fails.
     pub fn mark_unknown(&mut self) -> LifetimeResult<()> {
         self.ensure_not_consumed()?;
         self.record.mark_unknown()
@@ -1537,6 +1699,10 @@ impl MemoryLease {
     /// Explicitly releases the owned allocation.
     ///
     /// Consuming the lease prevents accidental reuse of an old lifetime token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `ensure_not_consumed` or `release` fails.
     pub fn release(mut self, reason: ReleaseReason) -> LifetimeResult<LifetimeRecord> {
         self.ensure_not_consumed()?;
 
@@ -1546,7 +1712,7 @@ impl MemoryLease {
         Ok(self.record)
     }
 
-    fn ensure_not_consumed(&self) -> LifetimeResult<()> {
+    const fn ensure_not_consumed(&self) -> LifetimeResult<()> {
         if self.consumed {
             Err(LifetimeError::LeaseConsumed)
         } else {
@@ -1570,11 +1736,13 @@ pub struct LifetimeValidator;
 
 impl LifetimeValidator {
     /// Creates a validator.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Validates whether a resource can be used.
+    #[must_use]
     pub const fn can_use(
         &self,
         lifetime: LifetimeState,
@@ -1584,6 +1752,7 @@ impl LifetimeValidator {
     }
 
     /// Validates whether measurement is possible.
+    #[must_use]
     pub const fn can_measure(
         &self,
         lifetime: LifetimeState,
@@ -1593,6 +1762,7 @@ impl LifetimeValidator {
     }
 
     /// Validates whether reset is possible.
+    #[must_use]
     pub const fn can_reset(
         &self,
         lifetime: LifetimeState,
@@ -1606,6 +1776,7 @@ impl LifetimeValidator {
     }
 
     /// Validates whether a resource may be released under its ownership mode.
+    #[must_use]
     pub const fn can_release(&self, lifetime: LifetimeState, ownership: Ownership) -> bool {
         lifetime.is_allocated() && matches!(ownership, Ownership::Exclusive)
     }

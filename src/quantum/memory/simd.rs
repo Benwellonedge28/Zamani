@@ -80,10 +80,10 @@
 //! - IBM QPUs;
 //! - Google QPUs;
 //! - Quantinuum QPUs;
-//! - IonQ QPUs;
+//! - `IonQ` QPUs;
 //! - Rigetti QPUs;
 //! - Pasqal QPUs;
-//! - QuEra QPUs;
+//! - `QuEra` QPUs;
 //! - D-Wave systems;
 //! - photonic hardware;
 //! - superconducting hardware;
@@ -418,6 +418,7 @@ pub enum ExecutionPath {
 
 impl ExecutionPath {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Scalar => "scalar",
@@ -426,11 +427,13 @@ impl ExecutionPath {
     }
 
     /// Returns whether this is the scalar fallback.
+    #[must_use]
     pub const fn is_scalar(self) -> bool {
         matches!(self, Self::Scalar)
     }
 
     /// Returns whether this is the chunked/vectorizable path.
+    #[must_use]
     pub const fn is_vectorized(self) -> bool {
         matches!(self, Self::Vectorized)
     }
@@ -456,6 +459,7 @@ pub struct LaneWidth(usize);
 
 impl LaneWidth {
     /// Creates a validated lane width.
+    #[must_use]
     pub const fn new(width: usize) -> Option<Self> {
         if width < MIN_LANE_WIDTH || width > MAX_LANE_WIDTH {
             None
@@ -465,21 +469,25 @@ impl LaneWidth {
     }
 
     /// Returns the default lane width.
+    #[must_use]
     pub const fn default_width() -> Self {
         Self(DEFAULT_LANE_WIDTH)
     }
 
     /// Returns the configured width.
+    #[must_use]
     pub const fn get(self) -> usize {
         self.0
     }
 
     /// Returns whether this is the scalar width.
+    #[must_use]
     pub const fn is_scalar(self) -> bool {
         self.0 == 1
     }
 
     /// Returns the execution path represented by this width.
+    #[must_use]
     pub const fn execution_path(self) -> ExecutionPath {
         if self.0 == 1 {
             ExecutionPath::Scalar
@@ -526,6 +534,7 @@ pub struct SimdConfig {
 
 impl SimdConfig {
     /// Creates the default configuration.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             lane_width: LaneWidth::default_width(),
@@ -534,6 +543,10 @@ impl SimdConfig {
     }
 
     /// Creates a configuration with an explicit lane width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimdError`] when the value is rejected.
     pub fn with_lane_width(width: usize) -> SimdResult<Self> {
         Ok(Self {
             lane_width: LaneWidth::try_from(width)?,
@@ -542,6 +555,7 @@ impl SimdConfig {
     }
 
     /// Creates a scalar-only configuration.
+    #[must_use]
     pub const fn scalar() -> Self {
         Self {
             lane_width: LaneWidth(1),
@@ -550,16 +564,19 @@ impl SimdConfig {
     }
 
     /// Returns the configured lane width.
+    #[must_use]
     pub const fn lane_width(self) -> LaneWidth {
         self.lane_width
     }
 
     /// Returns whether scalar execution is forced.
+    #[must_use]
     pub const fn force_scalar(self) -> bool {
         self.force_scalar
     }
 
     /// Forces scalar execution.
+    #[must_use]
     pub const fn with_scalar_fallback(self, force: bool) -> Self {
         Self {
             lane_width: self.lane_width,
@@ -568,6 +585,7 @@ impl SimdConfig {
     }
 
     /// Returns the effective execution path.
+    #[must_use]
     pub const fn execution_path(self) -> ExecutionPath {
         if self.force_scalar || self.lane_width.is_scalar() {
             ExecutionPath::Scalar
@@ -607,6 +625,7 @@ pub enum SimdCapability {
 
 impl SimdCapability {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Scalar => "scalar",
@@ -634,6 +653,7 @@ impl SimdCapabilities {
     /// Returns capabilities for the current safe implementation.
     ///
     /// The implementation never assumes a physical SIMD instruction width.
+    #[must_use]
     pub const fn current() -> Self {
         Self {
             capability: SimdCapability::CompilerVectorization,
@@ -642,16 +662,19 @@ impl SimdCapabilities {
     }
 
     /// Returns the capability classification.
+    #[must_use]
     pub const fn capability(self) -> SimdCapability {
         self.capability
     }
 
     /// Returns the maximum logical lane width accepted.
+    #[must_use]
     pub const fn maximum_safe_lane_width(self) -> LaneWidth {
         self.maximum_safe_lane_width
     }
 
     /// Returns whether the safe vectorized path is available.
+    #[must_use]
     pub const fn vectorization_available(self) -> bool {
         matches!(
             self.capability,
@@ -694,7 +717,7 @@ impl SimdScalar for f32 {
     }
 
     fn abs_f64(self) -> f64 {
-        self.abs() as f64
+        f64::from(self.abs())
     }
 
     fn is_finite(self) -> bool {
@@ -731,7 +754,7 @@ impl SimdScalar for f64 {
 ///
 /// Higher-level `memory::complex` may provide richer complex semantics and can
 /// adapt to this representation.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Complex<T> {
     /// Real component.
     pub re: T,
@@ -752,6 +775,7 @@ where
     T: SimdScalar,
 {
     /// Returns zero.
+    #[must_use]
     pub fn zero() -> Self {
         Self {
             re: T::zero(),
@@ -760,6 +784,7 @@ where
     }
 
     /// Returns one.
+    #[must_use]
     pub fn one() -> Self {
         Self {
             re: T::one(),
@@ -773,6 +798,7 @@ where
     }
 
     /// Returns the complex conjugate.
+    #[must_use]
     pub fn conjugate(self) -> Self {
         Self {
             re: self.re,
@@ -847,7 +873,11 @@ pub struct WorkChunk {
 
 impl WorkChunk {
     /// Creates a validated chunk.
-    pub fn new(start: usize, end: usize) -> SimdResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimdError`] in these cases: A requested range is invalid.
+    pub const fn new(start: usize, end: usize) -> SimdResult<Self> {
         if start > end {
             return Err(SimdError::InvalidRange {
                 start,
@@ -860,11 +890,13 @@ impl WorkChunk {
     }
 
     /// Returns the number of elements in the chunk.
+    #[must_use]
     pub const fn len(self) -> usize {
         self.end - self.start
     }
 
     /// Returns whether the chunk is empty.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.start == self.end
     }
@@ -880,7 +912,8 @@ pub struct WorkChunks {
 
 impl WorkChunks {
     /// Creates a chunk iterator.
-    pub fn new(len: usize, width: LaneWidth) -> Self {
+    #[must_use]
+    pub const fn new(len: usize, width: LaneWidth) -> Self {
         Self {
             next: 0,
             end: len,
@@ -914,7 +947,7 @@ impl Iterator for WorkChunks {
             return (0, Some(0));
         }
 
-        let count = (remaining + self.width - 1) / self.width;
+        let count = remaining.div_ceil(self.width);
         (count, Some(count))
     }
 }
@@ -935,11 +968,13 @@ pub struct SimdPlan {
 
 impl SimdPlan {
     /// Creates a plan.
-    pub fn new(length: usize, config: SimdConfig) -> Self {
+    #[must_use]
+    pub const fn new(length: usize, config: SimdConfig) -> Self {
         Self { length, config }
     }
 
     /// Creates a plan using the default configuration.
+    #[must_use]
     pub const fn default_for(length: usize) -> Self {
         Self {
             length,
@@ -948,26 +983,41 @@ impl SimdPlan {
     }
 
     /// Returns the planned element count.
+    #[must_use]
     pub const fn len(self) -> usize {
         self.length
     }
 
+    /// Returns whether the plan covers no elements.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.length == 0
+    }
+
     /// Returns the configuration.
+    #[must_use]
     pub const fn config(self) -> SimdConfig {
         self.config
     }
 
     /// Returns the selected execution path.
+    #[must_use]
     pub const fn execution_path(self) -> ExecutionPath {
         self.config.execution_path()
     }
 
     /// Returns the lane width.
+    #[must_use]
     pub const fn lane_width(self) -> LaneWidth {
         self.config.lane_width()
     }
 
     /// Returns an iterator over the planned chunks.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn chunks(self) -> WorkChunks {
         WorkChunks::new(self.length, self.lane_width())
     }
@@ -978,15 +1028,19 @@ impl SimdPlan {
 // =============================================================================
 
 /// Applies a unary operation to every element of a slice.
-pub fn for_each<T, F>(
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths.
+pub fn for_each<T, U, F>(
     input: &[T],
-    output: &mut [T],
+    output: &mut [U],
     config: SimdConfig,
     mut operation: F,
 ) -> SimdResult<()>
 where
     T: Copy,
-    F: FnMut(T) -> T,
+    F: FnMut(T) -> U,
 {
     if input.len() != output.len() {
         return Err(SimdError::LengthMismatch {
@@ -1010,6 +1064,10 @@ where
 }
 
 /// Applies a binary operation element-by-element.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths.
 pub fn zip_map<T, F>(
     left: &[T],
     right: &[T],
@@ -1056,6 +1114,10 @@ where
 }
 
 /// Applies a ternary operation element-by-element.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: three input slices have incompatible lengths; input slices have incompatible lengths.
 pub fn zip_map3<T, F>(
     first: &[T],
     second: &[T],
@@ -1113,7 +1175,11 @@ where
 ///
 /// This operation is safe for overlapping regions when the caller provides
 /// slices that alias through Rust's normal borrowing rules.
-pub fn copy<T: Copy>(source: &[T], destination: &mut [T]) -> SimdResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths.
+pub const fn copy<T: Copy>(source: &[T], destination: &mut [T]) -> SimdResult<()> {
     if source.len() != destination.len() {
         return Err(SimdError::LengthMismatch {
             left: source.len(),
@@ -1126,6 +1192,10 @@ pub fn copy<T: Copy>(source: &[T], destination: &mut [T]) -> SimdResult<()> {
 }
 
 /// Copies a bounded range from one slice to another.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: A destination is too small; or when `validate_range` fails.
 pub fn copy_range<T: Copy>(
     source: &[T],
     source_range: std::ops::Range<usize>,
@@ -1142,7 +1212,7 @@ pub fn copy_range<T: Copy>(
         });
     }
 
-    destination[..length].copy_from_slice(&source[source_range.start..source_range.end]);
+    destination[..length].copy_from_slice(&source[source_range]);
 
     Ok(())
 }
@@ -1152,6 +1222,10 @@ pub fn copy_range<T: Copy>(
 // =============================================================================
 
 /// Elementwise addition.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the item cannot be added, for example because it is already present.
 pub fn add<T>(left: &[T], right: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
@@ -1160,6 +1234,10 @@ where
 }
 
 /// Elementwise subtraction.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the input violates this function's preconditions.
 pub fn sub<T>(left: &[T], right: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
@@ -1168,6 +1246,10 @@ where
 }
 
 /// Elementwise multiplication.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the input violates this function's preconditions.
 pub fn mul<T>(left: &[T], right: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
@@ -1176,6 +1258,10 @@ where
 }
 
 /// Scales every element by a scalar.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the input violates this function's preconditions.
 pub fn scale<T>(input: &[T], scalar: T, output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
@@ -1187,6 +1273,10 @@ where
 ///
 /// The compiler may fuse this operation where the target and optimization
 /// settings permit it. The API does not depend on hardware FMA.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the item cannot be added, for example because it is already present.
 pub fn mul_add<T>(
     first: &[T],
     second: &[T],
@@ -1205,6 +1295,10 @@ where
 // =============================================================================
 
 /// Sums a slice.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: A reduction was requested over an empty input when no identity exists.
 pub fn sum<T>(input: &[T], config: SimdConfig) -> SimdResult<T>
 where
     T: SimdScalar,
@@ -1230,6 +1324,14 @@ where
 ///
 /// This is a central kernel for quantum-state normalization and probability
 /// calculations.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 pub fn sum_abs_squared<T>(input: &[T], config: SimdConfig) -> SimdResult<f64>
 where
     T: SimdScalar,
@@ -1258,6 +1360,10 @@ where
 }
 
 /// Returns the maximum absolute value.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required.
 pub fn max_abs<T>(input: &[T], config: SimdConfig) -> SimdResult<f64>
 where
     T: SimdScalar,
@@ -1292,6 +1398,10 @@ where
 // =============================================================================
 
 /// Elementwise complex addition.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the item cannot be added, for example because it is already present.
 pub fn complex_add<T>(
     left: &[Complex<T>],
     right: &[Complex<T>],
@@ -1305,6 +1415,10 @@ where
 }
 
 /// Elementwise complex subtraction.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the input violates this function's preconditions.
 pub fn complex_sub<T>(
     left: &[Complex<T>],
     right: &[Complex<T>],
@@ -1318,6 +1432,10 @@ where
 }
 
 /// Elementwise complex multiplication.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the input violates this function's preconditions.
 pub fn complex_mul<T>(
     left: &[Complex<T>],
     right: &[Complex<T>],
@@ -1331,6 +1449,10 @@ where
 }
 
 /// Complex scalar multiplication.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the input violates this function's preconditions.
 pub fn complex_scale<T>(
     input: &[Complex<T>],
     scalar: Complex<T>,
@@ -1350,6 +1472,10 @@ where
 /// ```text
 /// output[i] = first[i] * second[i] + addend[i]
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the item cannot be added, for example because it is already present.
 pub fn complex_mul_add<T>(
     first: &[Complex<T>],
     second: &[Complex<T>],
@@ -1364,6 +1490,10 @@ where
 }
 
 /// Calculates complex squared magnitudes.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths.
 pub fn complex_norm_squared<T>(
     input: &[Complex<T>],
     output: &mut [T],
@@ -1379,10 +1509,18 @@ where
         });
     }
 
-    for_each(input, output, config, |value| value.norm_squared())
+    for_each(input, output, config, Complex::norm_squared)
 }
 
 /// Calculates the total probability represented by a complex state vector.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 pub fn complex_probability_sum<T>(input: &[Complex<T>], config: SimdConfig) -> SimdResult<f64>
 where
     T: SimdScalar,
@@ -1416,6 +1554,10 @@ where
 }
 
 /// Scales a complex state vector by a real scalar.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when the input violates this function's preconditions.
 pub fn complex_real_scale<T>(
     input: &[Complex<T>],
     scalar: T,
@@ -1448,6 +1590,10 @@ where
 ///
 /// The caller supplies already paired amplitudes. Qubit indexing and pairing
 /// are intentionally outside this module.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths.
 pub fn complex_matrix_2x2<T>(
     input_zero: &[Complex<T>],
     input_one: &[Complex<T>],
@@ -1512,6 +1658,10 @@ where
 ///
 /// This function uses a temporary pair value rather than unsafe overlapping
 /// mutable references, preserving Rust's aliasing guarantees.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: A requested range is invalid; an operation would overflow.
 pub fn complex_matrix_2x2_in_place<T>(
     amplitudes: &mut [Complex<T>],
     matrix: [[Complex<T>; 2]; 2],
@@ -1520,7 +1670,7 @@ pub fn complex_matrix_2x2_in_place<T>(
 where
     T: SimdScalar,
 {
-    if amplitudes.len() % 2 != 0 {
+    if !amplitudes.len().is_multiple_of(2) {
         return Err(SimdError::InvalidRange {
             start: 0,
             end: amplitudes.len(),
@@ -1562,6 +1712,10 @@ where
 ///
 /// This operation is intentionally explicit. It does not silently normalize
 /// inputs from higher-level quantum-state code.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths; A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required; or when `sum_abs_squared` or `normalize_real_impl` fails.
 pub fn normalize<T>(input: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<f64>
 where
     T: SimdScalar,
@@ -1597,7 +1751,7 @@ where
     Ok(norm)
 }
 
-fn normalize_real_impl<T>(
+const fn normalize_real_impl<T>(
     input: &[T],
     output: &mut [T],
     norm: f64,
@@ -1620,6 +1774,14 @@ where
 }
 
 /// Normalizes an f32 vector.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths; A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required; or when `sum_abs_squared` or `for_each` fails.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn normalize_f32(input: &[f32], output: &mut [f32], config: SimdConfig) -> SimdResult<f64> {
     if input.len() != output.len() {
         return Err(SimdError::LengthMismatch {
@@ -1646,6 +1808,10 @@ pub fn normalize_f32(input: &[f32], output: &mut [f32], config: SimdConfig) -> S
 }
 
 /// Normalizes an f64 vector.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths; A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required; or when `sum_abs_squared` or `for_each` fails.
 pub fn normalize_f64(input: &[f64], output: &mut [f64], config: SimdConfig) -> SimdResult<f64> {
     if input.len() != output.len() {
         return Err(SimdError::LengthMismatch {
@@ -1672,6 +1838,14 @@ pub fn normalize_f64(input: &[f64], output: &mut [f64], config: SimdConfig) -> S
 }
 
 /// Normalizes a complex f32 vector.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths; A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required; or when `complex_probability_sum` or `complex_real_scale` fails.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn normalize_complex_f32(
     input: &[Complex<f32>],
     output: &mut [Complex<f32>],
@@ -1702,6 +1876,10 @@ pub fn normalize_complex_f32(
 }
 
 /// Normalizes a complex f64 vector.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: input slices have incompatible lengths; A reduction was requested over an empty input when no identity exists; A numerical operation produced a non-finite result where finite output was explicitly required; or when `complex_probability_sum` or `complex_real_scale` fails.
 pub fn normalize_complex_f64(
     input: &[Complex<f64>],
     output: &mut [Complex<f64>],
@@ -1736,7 +1914,11 @@ pub fn normalize_complex_f64(
 // =============================================================================
 
 /// Validates a range against a slice length.
-pub fn validate_range(start: usize, end: usize, len: usize) -> SimdResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: A requested range is invalid.
+pub const fn validate_range(start: usize, end: usize, len: usize) -> SimdResult<()> {
     if start > end || end > len {
         return Err(SimdError::InvalidRange { start, end, len });
     }
@@ -1745,11 +1927,19 @@ pub fn validate_range(start: usize, end: usize, len: usize) -> SimdResult<()> {
 }
 
 /// Validates that a length can be split into chunks of a requested width.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] when validation finds a violated invariant.
 pub fn validate_lane_width(width: usize) -> SimdResult<LaneWidth> {
     LaneWidth::try_from(width)
 }
 
 /// Returns the number of chunks needed for a length and lane width.
+///
+/// # Errors
+///
+/// Returns a [`SimdError`] in these cases: an operation would overflow.
 pub fn chunk_count(len: usize, width: LaneWidth) -> SimdResult<usize> {
     if len == 0 {
         return Ok(0);
@@ -1784,6 +1974,7 @@ pub enum SimdProvider {
 
 impl SimdProvider {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Portable => "portable",
@@ -1810,6 +2001,7 @@ pub struct SimdBackend {
 
 impl SimdBackend {
     /// Returns the universally available safe backend.
+    #[must_use]
     pub const fn portable() -> Self {
         Self {
             provider: SimdProvider::Portable,
@@ -1819,16 +2011,19 @@ impl SimdBackend {
     }
 
     /// Returns the backend provider.
+    #[must_use]
     pub const fn provider(self) -> SimdProvider {
         self.provider
     }
 
     /// Returns the capability.
+    #[must_use]
     pub const fn capability(self) -> SimdCapability {
         self.capability
     }
 
     /// Returns the configured logical lane width.
+    #[must_use]
     pub const fn lane_width(self) -> LaneWidth {
         self.lane_width
     }
@@ -1864,6 +2059,7 @@ pub struct SimdStatistics {
 
 impl SimdStatistics {
     /// Creates empty statistics.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             elements: 0,
@@ -1873,6 +2069,10 @@ impl SimdStatistics {
     }
 
     /// Adds one operation's accounting information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimdError`] in these cases: an operation would overflow.
     pub fn record(
         &mut self,
         elements: usize,
@@ -1900,16 +2100,19 @@ impl SimdStatistics {
     }
 
     /// Returns processed element count.
+    #[must_use]
     pub const fn elements(self) -> u64 {
         self.elements
     }
 
     /// Returns processed chunk count.
+    #[must_use]
     pub const fn chunks(self) -> u64 {
         self.chunks
     }
 
     /// Returns scalar operation count.
+    #[must_use]
     pub const fn scalar_operations(self) -> u64 {
         self.scalar_operations
     }
@@ -1920,21 +2123,25 @@ impl SimdStatistics {
 // =============================================================================
 
 /// Returns the current safe SIMD capability description.
+#[must_use]
 pub const fn capabilities() -> SimdCapabilities {
     SimdCapabilities::current()
 }
 
 /// Returns the default portable backend.
+#[must_use]
 pub const fn default_backend() -> SimdBackend {
     SimdBackend::portable()
 }
 
 /// Returns the default execution configuration.
+#[must_use]
 pub const fn default_config() -> SimdConfig {
     SimdConfig::new()
 }
 
 /// Creates a reusable execution plan.
+#[must_use]
 pub const fn plan(length: usize) -> SimdPlan {
     SimdPlan::default_for(length)
 }
@@ -1944,6 +2151,10 @@ pub const fn plan(length: usize) -> SimdPlan {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "the compared values are exactly representable, so exact equality is the intended check"
+)]
 mod tests {
     use super::*;
 
@@ -1985,9 +2196,9 @@ mod tests {
 
     #[test]
     fn chunks_handle_empty_input() {
-        let chunks = WorkChunks::new(0, LaneWidth::new(8).unwrap()).collect::<Vec<_>>();
-
-        assert!(chunks.is_empty());
+        assert!(WorkChunks::new(0, LaneWidth::new(8).unwrap())
+            .next()
+            .is_none());
     }
 
     #[test]

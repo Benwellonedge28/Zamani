@@ -687,6 +687,10 @@ pub struct MemoryEstimate {
 
 impl MemoryEstimate {
     /// Creates a validated memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: byte-count multiplication overflowed `u64`.
     pub const fn new(
         qubits: u64,
         elements: u64,
@@ -734,6 +738,10 @@ impl MemoryEstimate {
     }
 
     /// Converts the byte count to `usize` after an explicit checked test.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: A byte count cannot be represented by the target platform's `usize`.
     pub fn bytes_as_usize(self) -> Result<usize, MemoryEstimateError> {
         usize::try_from(self.bytes)
             .map_err(|_| MemoryEstimateError::PlatformSizeOverflow { bytes: self.bytes })
@@ -1146,6 +1154,10 @@ impl MemoryRequirement {
     /// Adds two requirements using checked arithmetic.
     ///
     /// This is used by reservation planning and composite state construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: element-count multiplication overflowed `u64`.
     pub const fn checked_add(self, other: Self) -> Result<Self, MemoryEstimateError> {
         macro_rules! add {
             ($left:expr, $right:expr) => {
@@ -1205,6 +1217,10 @@ impl MemoryRequirement {
 /// Current allocation accounting belongs to `allocator.rs`, `budget.rs`, and
 /// `reservation.rs`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct MemoryLimits {
     max_qubits: u64,
     max_classical_bits: u64,
@@ -1394,6 +1410,10 @@ impl MemoryLimits {
     /// Validates the internal consistency of this policy.
     ///
     /// Zero values are allowed. They mean that a resource is disabled.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitConfigError`] in these cases: temporary host memory exceeds total host memory; persistent host memory exceeds total host memory; temporary device memory exceeds total device memory; temporary state memory exceeds total state memory; state memory exceeds host memory.
     pub const fn validate(&self) -> Result<(), MemoryLimitConfigError> {
         if self.max_temporary_host_bytes > self.max_host_bytes {
             return Err(MemoryLimitConfigError::TemporaryHostExceedsHost {
@@ -1632,6 +1652,10 @@ impl MemoryLimits {
     // -------------------------------------------------------------------------
 
     /// Checks whether a requested value fits a limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check(
         kind: MemoryLimitKind,
         requested: u64,
@@ -1645,11 +1669,19 @@ impl MemoryLimits {
     }
 
     /// Checks logical/physical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_qubits(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(MemoryLimitKind::Qubits, requested, self.max_qubits)
     }
 
     /// Checks classical bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_classical_bits(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::ClassicalBits,
@@ -1659,6 +1691,10 @@ impl MemoryLimits {
     }
 
     /// Checks allocation count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_allocations(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::Allocations,
@@ -1668,11 +1704,19 @@ impl MemoryLimits {
     }
 
     /// Checks host memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_host_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(MemoryLimitKind::HostBytes, requested, self.max_host_bytes)
     }
 
     /// Checks temporary host memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_temporary_host_bytes(
         &self,
         requested: u64,
@@ -1685,6 +1729,10 @@ impl MemoryLimits {
     }
 
     /// Checks persistent host memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_persistent_host_bytes(
         &self,
         requested: u64,
@@ -1697,6 +1745,10 @@ impl MemoryLimits {
     }
 
     /// Checks pinned host memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_pinned_host_bytes(
         &self,
         requested: u64,
@@ -1709,6 +1761,10 @@ impl MemoryLimits {
     }
 
     /// Checks device memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_device_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::DeviceBytes,
@@ -1718,6 +1774,10 @@ impl MemoryLimits {
     }
 
     /// Checks temporary device memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_temporary_device_bytes(
         &self,
         requested: u64,
@@ -1730,6 +1790,10 @@ impl MemoryLimits {
     }
 
     /// Checks distributed memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_distributed_bytes(
         &self,
         requested: u64,
@@ -1742,6 +1806,10 @@ impl MemoryLimits {
     }
 
     /// Checks distributed partition count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_distributed_partitions(
         &self,
         requested: u64,
@@ -1754,6 +1822,10 @@ impl MemoryLimits {
     }
 
     /// Checks distributed partition size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_distributed_partition_bytes(
         &self,
         requested: u64,
@@ -1766,11 +1838,19 @@ impl MemoryLimits {
     }
 
     /// Checks one state allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_state_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(MemoryLimitKind::StateBytes, requested, self.max_state_bytes)
     }
 
     /// Checks temporary state memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_temporary_state_bytes(
         &self,
         requested: u64,
@@ -1783,6 +1863,10 @@ impl MemoryLimits {
     }
 
     /// Checks state element count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_state_elements(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::StateElements,
@@ -1792,6 +1876,10 @@ impl MemoryLimits {
     }
 
     /// Checks snapshot size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_snapshot_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::SnapshotBytes,
@@ -1801,6 +1889,10 @@ impl MemoryLimits {
     }
 
     /// Checks checkpoint size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_checkpoint_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::CheckpointBytes,
@@ -1810,11 +1902,19 @@ impl MemoryLimits {
     }
 
     /// Checks tensor rank.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_tensor_rank(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(MemoryLimitKind::TensorRank, requested, self.max_tensor_rank)
     }
 
     /// Checks tensor dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_tensor_dimension(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::TensorDimension,
@@ -1824,6 +1924,10 @@ impl MemoryLimits {
     }
 
     /// Checks bond dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_bond_dimension(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::BondDimension,
@@ -1833,11 +1937,19 @@ impl MemoryLimits {
     }
 
     /// Checks tensor count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_tensors(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(MemoryLimitKind::Tensors, requested, self.max_tensors)
     }
 
     /// Checks state-vector qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_state_vector_qubits(
         &self,
         requested: u64,
@@ -1850,6 +1962,10 @@ impl MemoryLimits {
     }
 
     /// Checks density-matrix qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_density_matrix_qubits(
         &self,
         requested: u64,
@@ -1862,6 +1978,10 @@ impl MemoryLimits {
     }
 
     /// Checks tensor-network qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_tensor_network_qubits(
         &self,
         requested: u64,
@@ -1874,6 +1994,10 @@ impl MemoryLimits {
     }
 
     /// Checks measurement-result count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_measurement_results(
         &self,
         requested: u64,
@@ -1886,6 +2010,10 @@ impl MemoryLimits {
     }
 
     /// Checks metadata bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_metadata_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::MetadataBytes,
@@ -1895,6 +2023,10 @@ impl MemoryLimits {
     }
 
     /// Checks deterministic planning work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_planning_work(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::PlanningWork,
@@ -1910,7 +2042,11 @@ impl MemoryLimits {
     /// Validates an entire resource requirement against this policy.
     ///
     /// The first violation is returned. No allocation or mutation occurs.
-    pub const fn check_requirement(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when `check_qubits`, `check_classical_bits`, `check_allocations` or `check_host_bytes` fails.
+    pub fn check_requirement(
         &self,
         requirement: MemoryRequirement,
     ) -> Result<(), MemoryLimitViolation> {
@@ -1954,6 +2090,10 @@ impl MemoryLimits {
     // -------------------------------------------------------------------------
 
     /// Computes `base^exponent` with checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: A checked power operation overflowed `u64`.
     pub const fn checked_pow_u64(base: u64, exponent: u64) -> Result<u64, MemoryEstimateError> {
         let mut result = 1u64;
         let mut power = base;
@@ -1983,6 +2123,10 @@ impl MemoryLimits {
     /// Calculates the number of basis states for `qubits`.
     ///
     /// Equivalent to `2^qubits`, but always checked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] when the input violates this function's preconditions.
     pub const fn basis_state_count(qubits: u64) -> Result<u64, MemoryEstimateError> {
         Self::checked_pow_u64(2, qubits)
     }
@@ -1990,6 +2134,10 @@ impl MemoryLimits {
     /// Calculates the number of elements in a dense density matrix.
     ///
     /// Equivalent to `4^qubits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] when the input violates this function's preconditions.
     pub const fn density_matrix_element_count(qubits: u64) -> Result<u64, MemoryEstimateError> {
         Self::checked_pow_u64(4, qubits)
     }
@@ -2003,7 +2151,11 @@ impl MemoryLimits {
     /// `bytes_per_element` must include the complete representation of one
     /// complex amplitude. For example, a complex f64 amplitude is normally
     /// represented using 16 bytes.
-    pub const fn estimate_state_vector(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: element-count multiplication overflowed `u64`; byte-count multiplication overflowed `u64`; or when `check_state_vector_qubits`, `basis_state_count`, `check_state_elements` or `check_state_bytes` fails.
+    pub fn estimate_state_vector(
         &self,
         qubits: u64,
         bytes_per_element: u64,
@@ -2027,7 +2179,11 @@ impl MemoryLimits {
     /// Estimates a dense state vector using complex f64 storage.
     ///
     /// A complex f64 amplitude occupies 16 bytes.
-    pub const fn estimate_state_vector_complex_f64(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] when the input violates this function's preconditions.
+    pub fn estimate_state_vector_complex_f64(
         &self,
         qubits: u64,
     ) -> Result<MemoryEstimate, MemoryEstimateError> {
@@ -2037,7 +2193,11 @@ impl MemoryLimits {
     /// Estimates a dense state vector using complex f32 storage.
     ///
     /// A complex f32 amplitude occupies 8 bytes.
-    pub const fn estimate_state_vector_complex_f32(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] when the input violates this function's preconditions.
+    pub fn estimate_state_vector_complex_f32(
         &self,
         qubits: u64,
     ) -> Result<MemoryEstimate, MemoryEstimateError> {
@@ -2051,7 +2211,11 @@ impl MemoryLimits {
     /// Estimates dense density-matrix memory.
     ///
     /// A density matrix contains `4^n` complex elements.
-    pub const fn estimate_density_matrix(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: element-count multiplication overflowed `u64`; byte-count multiplication overflowed `u64`; or when `check_density_matrix_qubits`, `density_matrix_element_count`, `check_state_elements` or `check_state_bytes` fails.
+    pub fn estimate_density_matrix(
         &self,
         qubits: u64,
         bytes_per_element: u64,
@@ -2073,7 +2237,11 @@ impl MemoryLimits {
     }
 
     /// Estimates a density matrix using complex f64 storage.
-    pub const fn estimate_density_matrix_complex_f64(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] when the input violates this function's preconditions.
+    pub fn estimate_density_matrix_complex_f64(
         &self,
         qubits: u64,
     ) -> Result<MemoryEstimate, MemoryEstimateError> {
@@ -2081,7 +2249,11 @@ impl MemoryLimits {
     }
 
     /// Estimates a density matrix using complex f32 storage.
-    pub const fn estimate_density_matrix_complex_f32(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] when the input violates this function's preconditions.
+    pub fn estimate_density_matrix_complex_f32(
         &self,
         qubits: u64,
     ) -> Result<MemoryEstimate, MemoryEstimateError> {
@@ -2098,6 +2270,10 @@ impl MemoryLimits {
     ///
     /// This is intentionally checked because tensor operations can otherwise
     /// create enormous implicit allocations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: requested tensor rank is invalid; requested tensor dimension is invalid.
     pub const fn tensor_element_count(
         rank: u64,
         dimension: u64,
@@ -2114,7 +2290,11 @@ impl MemoryLimits {
     }
 
     /// Estimates the memory required by a dense tensor.
-    pub const fn estimate_tensor(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: requested tensor rank is invalid; requested tensor dimension is invalid; element-count multiplication overflowed `u64`; or when `check_tensor_rank`, `check_tensor_dimension`, `tensor_element_count` or `check_state_elements` fails.
+    pub fn estimate_tensor(
         &self,
         rank: u64,
         dimension: u64,
@@ -2148,7 +2328,11 @@ impl MemoryLimits {
     ///
     /// This is not a claim about the exact storage layout of every tensor
     /// network. It is a safety estimate used before allocation.
-    pub const fn estimate_tensor_network(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: element-count multiplication overflowed `u64`; requested tensor dimension is invalid; requested bond dimension is invalid; or when `check_tensor_network_qubits`, `check_tensor_dimension`, `check_bond_dimension` or `check_state_elements` fails.
+    pub fn estimate_tensor_network(
         &self,
         qubits: u64,
         physical_dimension: u64,
@@ -2198,6 +2382,10 @@ impl MemoryLimits {
     ///
     /// - total distributed capacity;
     /// - per-partition capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_distributed_partition(
         &self,
         partition_bytes: u64,
@@ -2206,7 +2394,11 @@ impl MemoryLimits {
     }
 
     /// Checks a complete distributed memory requirement.
-    pub const fn check_distributed_allocation(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when `check_distributed_partitions` or `check_distributed_partition_bytes` fails.
+    pub fn check_distributed_allocation(
         &self,
         partitions: u64,
         partition_bytes: u64,
@@ -2222,11 +2414,19 @@ impl MemoryLimits {
     // -------------------------------------------------------------------------
 
     /// Checks a snapshot before serialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_snapshot(&self, bytes: u64) -> Result<(), MemoryLimitViolation> {
         self.check_snapshot_bytes(bytes)
     }
 
     /// Checks a checkpoint before serialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryLimitViolation`] when the check fails.
     pub const fn check_checkpoint(&self, bytes: u64) -> Result<(), MemoryLimitViolation> {
         self.check_checkpoint_bytes(bytes)
     }
@@ -2237,6 +2437,10 @@ impl MemoryLimits {
 
     /// Checks whether a byte requirement can be represented as a platform
     /// `usize`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryEstimateError`] in these cases: A byte count cannot be represented by the target platform's `usize`.
     pub fn check_platform_bytes(bytes: u64) -> Result<usize, MemoryEstimateError> {
         usize::try_from(bytes).map_err(|_| MemoryEstimateError::PlatformSizeOverflow { bytes })
     }

@@ -30,12 +30,12 @@
 //! - RDMA;
 //! - IBM Quantum;
 //! - Quantinuum;
-//! - IonQ;
+//! - `IonQ`;
 //! - Rigetti;
 //! - IQM;
 //! - AWS Braket;
 //! - D-Wave;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - QIR;
 //! - circuit parsing;
 //! - routing;
@@ -275,10 +275,10 @@
 #![deny(unused_must_use)]
 
 use core::fmt;
-use core::ops::{Add, Mul, Sub};
 
 use super::complex::ComplexScalar;
 use super::errors::MemoryError;
+use super::numeric::RealScalar;
 use super::types::{AmplitudeCount, ByteCount, QubitCount};
 
 /// Stable schema identifier for the state-vector representation.
@@ -326,7 +326,7 @@ pub const MAX_INDEXABLE_QUBITS: usize = usize::BITS as usize - 1;
 /// # Generic scalar
 ///
 /// The scalar type is normally `Complex32` or `Complex64`.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct StateVector<S: ComplexScalar> {
     qubits: QubitCount,
     amplitudes: Vec<S>,
@@ -346,7 +346,7 @@ impl<S: ComplexScalar> fmt::Debug for StateVector<S> {
 ///
 /// `outcome` is the measured computational-basis bit (`0` or `1`) and
 /// `probability` is its probability before collapse.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QubitMeasurement<R> {
     /// Measured bit.
     pub outcome: u8,
@@ -396,6 +396,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// For zero qubits, the state contains exactly one amplitude equal to one.
     ///
     /// Allocation is checked before the vector is created.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `checked_amplitude_count` fails.
     pub fn zero(qubits: QubitCount) -> Result<Self, MemoryError> {
         let amplitude_count = checked_amplitude_count(qubits)?;
 
@@ -423,6 +427,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// Creates a computational-basis state `|basis⟩`.
     ///
     /// `basis` must be less than `2^qubits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `checked_amplitude_count` or `zero` fails.
     pub fn basis(qubits: QubitCount, basis: usize) -> Result<Self, MemoryError> {
         let amplitude_count = checked_amplitude_count(qubits)?;
 
@@ -457,6 +465,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// The amplitude count determines the qubit count and must be a power of
     /// two.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `qubits_for_amplitude_count` or `validate_normalized` fails.
     pub fn from_amplitudes(amplitudes: Vec<S>) -> Result<Self, MemoryError> {
         let qubits = qubits_for_amplitude_count(amplitudes.len())?;
 
@@ -479,6 +491,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// The caller must explicitly normalize before treating the result as a
     /// physical quantum state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `qubits_for_amplitude_count` fails.
     pub fn from_amplitudes_unchecked_normalization(
         amplitudes: Vec<S>,
     ) -> Result<Self, MemoryError> {
@@ -495,6 +511,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// Returns an error if the vector has zero norm or contains non-finite
     /// values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `qubits_for_amplitude_count` or `normalize_slice` fails.
     pub fn from_amplitudes_normalized(mut amplitudes: Vec<S>) -> Result<Self, MemoryError> {
         let qubits = qubits_for_amplitude_count(amplitudes.len())?;
 
@@ -508,12 +528,14 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Returns the number of qubits.
+    #[must_use]
     pub const fn qubit_count(&self) -> QubitCount {
         self.qubits
     }
 
     /// Returns the number of amplitudes.
-    pub fn amplitude_count(&self) -> AmplitudeCount {
+    #[must_use]
+    pub const fn amplitude_count(&self) -> AmplitudeCount {
         AmplitudeCount::new(self.amplitudes.len())
     }
 
@@ -528,6 +550,7 @@ impl<S: ComplexScalar> StateVector<S> {
     /// - diagnostics.
     ///
     /// External code must not assume that a physical QPU uses this ordering.
+    #[must_use]
     pub fn amplitudes(&self) -> &[S] {
         &self.amplitudes
     }
@@ -544,6 +567,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Returns one amplitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn amplitude(&self, basis_index: usize) -> Result<S, MemoryError> {
         self.amplitudes
             .get(basis_index)
@@ -555,6 +582,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// This method is identical in semantics to [`StateVector::amplitude`] but
     /// is named explicitly for hot-path consumers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn amplitude_at(&self, basis_index: usize) -> Result<S, MemoryError> {
         self.amplitude(basis_index)
     }
@@ -562,21 +593,31 @@ impl<S: ComplexScalar> StateVector<S> {
     /// Sets one amplitude.
     ///
     /// This does not automatically normalize the state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `get_mut` fails.
     pub fn set_amplitude(&mut self, basis_index: usize, value: S) -> Result<(), MemoryError> {
         if !value.is_finite() {
             return Err(non_finite_error());
         }
 
+        let length = self.amplitudes.len();
         let target = self
             .amplitudes
             .get_mut(basis_index)
-            .ok_or_else(|| out_of_bounds(basis_index, self.amplitudes.len(), "state-vector"))?;
+            .ok_or_else(|| out_of_bounds(basis_index, length, "state-vector"))?;
 
         *target = value;
         Ok(())
     }
 
     /// Returns immutable metadata without inspecting backend/device state.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn metadata(&self) -> StateVectorMetadata {
         let amplitudes = self.amplitude_count();
 
@@ -590,6 +631,10 @@ impl<S: ComplexScalar> StateVector<S> {
 
     /// Returns the exact number of bytes required by this representation,
     /// returning an error if the result cannot be represented.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn required_bytes(&self) -> Result<ByteCount, MemoryError> {
         let bytes = self
             .amplitudes
@@ -608,6 +653,10 @@ impl<S: ComplexScalar> StateVector<S> {
     // =========================================================================
 
     /// Validates dimensions and finiteness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `checked_amplitude_count` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         let expected = checked_amplitude_count(self.qubits)?;
 
@@ -623,6 +672,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Validates that the state is normalized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate_normalized(&self) -> Result<(), MemoryError> {
         self.validate()?;
 
@@ -639,6 +692,7 @@ impl<S: ComplexScalar> StateVector<S> {
 
     /// Returns whether the state is normalized within the default numerical
     /// tolerance.
+    #[must_use]
     pub fn is_normalized(&self) -> bool {
         self.validate_normalized().is_ok()
     }
@@ -648,6 +702,7 @@ impl<S: ComplexScalar> StateVector<S> {
     // =========================================================================
 
     /// Returns `⟨ψ|ψ⟩`.
+    #[must_use]
     pub fn norm_squared(&self) -> S::Real {
         self.amplitudes
             .iter()
@@ -657,16 +712,25 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Returns the Euclidean norm.
+    #[must_use]
     pub fn norm(&self) -> S::Real {
         self.norm_squared().sqrt()
     }
 
     /// Normalizes the state in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn normalize(&mut self) -> Result<(), MemoryError> {
         normalize_slice(&mut self.amplitudes)
     }
 
     /// Returns a normalized clone.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `normalize` fails.
     pub fn normalized(&self) -> Result<Self, MemoryError> {
         let mut clone = self.clone();
         clone.normalize()?;
@@ -674,12 +738,17 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Returns the probability of a computational-basis state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `amplitude` fails.
     pub fn probability(&self, basis_index: usize) -> Result<S::Real, MemoryError> {
         let amplitude = self.amplitude(basis_index)?;
         Ok(amplitude.norm_squared())
     }
 
     /// Returns all computational-basis probabilities.
+    #[must_use]
     pub fn probabilities(&self) -> Vec<S::Real> {
         self.amplitudes
             .iter()
@@ -688,11 +757,16 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Returns the total probability.
+    #[must_use]
     pub fn total_probability(&self) -> S::Real {
         self.norm_squared()
     }
 
     /// Returns the probability that qubit `qubit` is in state `1`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `checked_stride` fails.
     pub fn probability_one(&self, qubit: usize) -> Result<S::Real, MemoryError> {
         self.validate_qubit(qubit)?;
 
@@ -714,7 +788,7 @@ impl<S: ComplexScalar> StateVector<S> {
                     .ok_or_else(|| arithmetic_overflow("qubit probability index"))?;
 
                 if let Some(amplitude) = self.amplitudes.get(index) {
-                    probability = probability + amplitude.norm_squared();
+                    probability += amplitude.norm_squared();
                 }
 
                 offset += 1;
@@ -729,6 +803,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Returns the probability that qubit `qubit` is in state `0`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `probability_one` fails.
     pub fn probability_zero(&self, qubit: usize) -> Result<S::Real, MemoryError> {
         self.validate_qubit(qubit)?;
 
@@ -752,6 +830,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// The operation acts on `qubit` using the canonical little-endian
     /// indexing convention.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `checked_stride` fails.
     pub fn apply_single_qubit_matrix(
         &mut self,
         qubit: usize,
@@ -825,6 +907,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// ```
     ///
     /// `control` and `target` must be distinct.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit`, `checked_bit_mask` or `checked_stride` fails.
     pub fn apply_controlled_single_qubit_matrix(
         &mut self,
         control: usize,
@@ -904,6 +990,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// The operation is provider-neutral and can represent any two-qubit
     /// linear transformation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `checked_bit_mask` fails.
     pub fn apply_two_qubit_matrix(
         &mut self,
         first: usize,
@@ -956,7 +1046,7 @@ impl<S: ComplexScalar> StateVector<S> {
                 let mut col = 0usize;
 
                 while col < 4 {
-                    output[row] = output[row] + matrix[row][col] * input[col];
+                    output[row] += matrix[row][col] * input[col];
                     col += 1;
                 }
 
@@ -994,6 +1084,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// where `k = qubits.len()`.
     ///
     /// Qubit order in `qubits` defines the matrix's tensor-product basis order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_distinct_qubits`, `checked_power_of_two`, `basis_contains_none_of` or `checked_bit_mask` fails.
     pub fn apply_multi_qubit_matrix(
         &mut self,
         qubits: &[usize],
@@ -1069,7 +1163,7 @@ impl<S: ComplexScalar> StateVector<S> {
                     while col < local_dimension {
                         let coefficient = matrix[row * local_dimension + col];
 
-                        output[row] = output[row] + coefficient * input[col];
+                        output[row] += coefficient * input[col];
 
                         col += 1;
                     }
@@ -1102,16 +1196,28 @@ impl<S: ComplexScalar> StateVector<S> {
     // =========================================================================
 
     /// Applies Pauli-X.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn x(&mut self, qubit: usize) -> Result<(), MemoryError> {
         self.apply_single_qubit_matrix(qubit, [[S::zero(), S::one()], [S::one(), S::zero()]])
     }
 
     /// Applies Pauli-Y.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn y(&mut self, qubit: usize) -> Result<(), MemoryError> {
         self.apply_single_qubit_matrix(qubit, [[S::zero(), -S::i()], [S::i(), S::zero()]])
     }
 
     /// Applies Pauli-Z.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn z(&mut self, qubit: usize) -> Result<(), MemoryError> {
         self.apply_single_qubit_matrix(qubit, [[S::one(), S::zero()], [S::zero(), -S::one()]])
     }
@@ -1119,6 +1225,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// Applies Hadamard.
     ///
     /// The implementation computes `1/sqrt(2)` using the scalar's real type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `from_real` fails.
     pub fn h(&mut self, qubit: usize) -> Result<(), MemoryError> {
         let scale = reciprocal_sqrt_two::<S>();
 
@@ -1132,6 +1242,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// ```text
     /// P(phase) = diag(1, exp(i phase))
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `try_from_polar` fails.
     pub fn phase(&mut self, qubit: usize, phase: S::Real) -> Result<(), MemoryError> {
         let one = S::one();
         let rotation = S::try_from_polar(real_one::<S>(), phase)
@@ -1145,6 +1259,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// ```text
     /// RZ(θ) = diag(exp(-iθ/2), exp(iθ/2))
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `try_from_polar` fails.
     pub fn rz(&mut self, qubit: usize, angle: S::Real) -> Result<(), MemoryError> {
         let half = angle / real_two::<S>();
 
@@ -1160,6 +1278,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Applies an RX rotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `from_real` or `apply_single_qubit_matrix` fails.
     pub fn rx(&mut self, qubit: usize, angle: S::Real) -> Result<(), MemoryError> {
         let half = angle / real_two::<S>();
         let cosine = half.cos();
@@ -1179,6 +1301,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Applies an RY rotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `from_real` fails.
     pub fn ry(&mut self, qubit: usize, angle: S::Real) -> Result<(), MemoryError> {
         let half = angle / real_two::<S>();
         let cosine = half.cos();
@@ -1191,6 +1317,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Applies CNOT.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn cnot(&mut self, control: usize, target: usize) -> Result<(), MemoryError> {
         self.apply_controlled_single_qubit_matrix(
             control,
@@ -1200,6 +1330,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Applies controlled-Z.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `checked_bit_mask` fails.
     pub fn cz(&mut self, control: usize, target: usize) -> Result<(), MemoryError> {
         self.validate_qubit(control)?;
         self.validate_qubit(target)?;
@@ -1231,6 +1365,10 @@ impl<S: ComplexScalar> StateVector<S> {
     }
 
     /// Applies SWAP.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `checked_bit_mask` fails.
     pub fn swap(&mut self, first: usize, second: usize) -> Result<(), MemoryError> {
         self.validate_qubit(first)?;
         self.validate_qubit(second)?;
@@ -1282,6 +1420,10 @@ impl<S: ComplexScalar> StateVector<S> {
     // =========================================================================
 
     /// Returns the probability of measuring a qubit as zero or one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `probability_zero` or `probability_one` fails.
     pub fn qubit_measurement_probabilities(
         &self,
         qubit: usize,
@@ -1301,6 +1443,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// ```
     ///
     /// No RNG is created internally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit`, `probability_one`, `checked_bit_mask` or `reciprocal_sqrt` fails.
     pub fn measure_qubit(
         &mut self,
         qubit: usize,
@@ -1316,7 +1462,7 @@ impl<S: ComplexScalar> StateVector<S> {
 
         let probability_one = self.probability_one(qubit)?;
 
-        let outcome = if sample < probability_one { 1 } else { 0 };
+        let outcome = u8::from(sample < probability_one);
 
         let selected_probability = if outcome == 1 {
             probability_one
@@ -1343,9 +1489,8 @@ impl<S: ComplexScalar> StateVector<S> {
                     *value = S::zero();
                 }
             } else if let Some(value) = self.amplitudes.get_mut(index) {
-                *value = *value
-                    * S::from_real(inverse_norm)
-                        .map_err(|_| invalid_argument("measurement normalization"))?;
+                *value *= S::from_real(inverse_norm)
+                    .map_err(|_| invalid_argument("measurement normalization"))?;
             }
 
             index += 1;
@@ -1360,6 +1505,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// Samples and collapses the complete computational basis.
     ///
     /// The caller supplies one sample in `[0, 1)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `reciprocal_sqrt`, `from_real` or `basis_bits` fails.
     pub fn measure_basis(&mut self, sample: S::Real) -> Result<BasisMeasurement<S>, MemoryError> {
         if !sample.is_finite() || sample < real_zero::<S>() || sample >= real_one::<S>() {
             return Err(invalid_argument(
@@ -1379,14 +1528,13 @@ impl<S: ComplexScalar> StateVector<S> {
         let mut index = 0usize;
 
         while index < self.amplitudes.len() {
-            cumulative = cumulative
-                + self
-                    .amplitudes
-                    .get(index)
-                    .copied()
-                    .ok_or_else(|| out_of_bounds(index, self.amplitudes.len(), "state-vector"))?
-                    .norm_squared()
-                    / total;
+            cumulative += self
+                .amplitudes
+                .get(index)
+                .copied()
+                .ok_or_else(|| out_of_bounds(index, self.amplitudes.len(), "state-vector"))?
+                .norm_squared()
+                / total;
 
             if sample < cumulative {
                 selected = Some(index);
@@ -1426,7 +1574,7 @@ impl<S: ComplexScalar> StateVector<S> {
         while i < self.amplitudes.len() {
             if i == basis_index {
                 if let Some(value) = self.amplitudes.get_mut(i) {
-                    *value = *value * scale;
+                    *value *= scale;
                 }
             } else if let Some(value) = self.amplitudes.get_mut(i) {
                 *value = S::zero();
@@ -1452,6 +1600,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// This is implemented as a physical state operation and therefore works
     /// whether the current qubit is already measured or entangled.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit`, `probability_zero`, `checked_bit_mask` or `reciprocal_sqrt` fails.
     pub fn reset_qubit(&mut self, qubit: usize) -> Result<(), MemoryError> {
         self.validate_qubit(qubit)?;
 
@@ -1471,7 +1623,7 @@ impl<S: ComplexScalar> StateVector<S> {
         while index < self.amplitudes.len() {
             if index & mask == 0 {
                 if let Some(value) = self.amplitudes.get_mut(index) {
-                    *value = *value * scale;
+                    *value *= scale;
                 }
             } else if let Some(value) = self.amplitudes.get_mut(index) {
                 *value = S::zero();
@@ -1497,6 +1649,10 @@ impl<S: ComplexScalar> StateVector<S> {
     // =========================================================================
 
     /// Computes `⟨self|other⟩`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `require_same_dimension` fails.
     pub fn inner_product(&self, other: &Self) -> Result<S, MemoryError> {
         self.require_same_dimension(other)?;
 
@@ -1514,6 +1670,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// ```text
     /// F = |⟨ψ|φ⟩|²
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `inner_product` fails.
     pub fn fidelity(&self, other: &Self) -> Result<S::Real, MemoryError> {
         let overlap = self.inner_product(other)?;
         Ok(overlap.norm_squared())
@@ -1526,6 +1686,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// ```text
     /// ⟨ψ|U|ψ⟩
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `checked_stride` fails.
     pub fn expectation_single_qubit(
         &self,
         qubit: usize,
@@ -1591,6 +1755,10 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// `self` occupies the higher-order qubits and `other` the lower-order
     /// qubits under the canonical little-endian representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `checked_amplitude_count` fails.
     pub fn tensor_product(&self, other: &Self) -> Result<Self, MemoryError> {
         let total_qubits = self
             .qubits
@@ -1641,6 +1809,10 @@ impl<S: ComplexScalar> StateVector<S> {
     /// ```
     ///
     /// swaps two qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_permutation` or `checked_bit_mask` fails.
     pub fn permuted(&self, permutation: &[usize]) -> Result<Self, MemoryError> {
         if permutation.len() != self.qubits.get() {
             return Err(invalid_argument(
@@ -1686,6 +1858,10 @@ impl<S: ComplexScalar> StateVector<S> {
     // =========================================================================
 
     /// Replaces this state with another state of identical dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `require_same_dimension` fails.
     pub fn replace_from(&mut self, other: &Self) -> Result<(), MemoryError> {
         self.require_same_dimension(other)?;
 
@@ -1698,6 +1874,7 @@ impl<S: ComplexScalar> StateVector<S> {
     ///
     /// `Clone` already provides this behavior; this explicit method is useful
     /// to backend integrations and makes the ownership boundary obvious.
+    #[must_use]
     pub fn deep_clone(&self) -> Self {
         self.clone()
     }
@@ -1773,6 +1950,10 @@ impl<S: ComplexScalar> NormalizedResult<S> for S {
 // Checked dimension helpers
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_amplitude_count(qubits: QubitCount) -> Result<AmplitudeCount, MemoryError> {
     let count = qubits.get();
 
@@ -1807,6 +1988,10 @@ fn qubits_for_amplitude_count(count: usize) -> Result<QubitCount, MemoryError> {
     Ok(QubitCount::new(qubits))
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_power_of_two(bits: usize) -> Result<usize, MemoryError> {
     if bits >= usize::BITS as usize {
         return Err(arithmetic_overflow("2^k"));
@@ -1817,6 +2002,10 @@ fn checked_power_of_two(bits: usize) -> Result<usize, MemoryError> {
         .ok_or_else(|| arithmetic_overflow("2^k"))
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_bit_mask(bit: usize) -> Result<usize, MemoryError> {
     if bit >= usize::BITS as usize {
         return Err(arithmetic_overflow("qubit bit mask"));
@@ -1839,7 +2028,7 @@ fn required_bytes<S: ComplexScalar>(amplitudes: AmplitudeCount) -> u64 {
         .unwrap_or(u64::MAX)
 }
 
-fn allocation_error(bytes: u64) -> MemoryError {
+const fn allocation_error(bytes: u64) -> MemoryError {
     MemoryError::AllocationFailed {
         requested_bytes: bytes,
         available_bytes: 0,
@@ -1905,17 +2094,9 @@ fn reciprocal_sqrt_two<S: ComplexScalar>() -> S::Real {
 
 fn reciprocal_sqrt<R>(value: R) -> Result<R, MemoryError>
 where
-    R: Copy
-        + PartialOrd
-        + PartialEq
-        + core::ops::Div<Output = R>
-        + core::ops::Sub<Output = R>
-        + core::ops::Mul<Output = R>
-        + core::ops::Add<Output = R>,
+    R: RealScalar,
 {
-    let zero = value - value;
-
-    if value <= zero {
+    if value <= R::zero() || !value.is_finite() {
         return Err(invalid_probability_error());
     }
 
@@ -1924,35 +2105,17 @@ where
 
 fn approximately_one<R>(value: R, tolerance: R) -> bool
 where
-    R: Copy + PartialOrd + PartialEq + core::ops::Sub<Output = R>,
+    R: RealScalar + core::ops::Sub<Output = R>,
 {
-    let one = value / value;
-
-    let difference = if value > one {
-        value - one
-    } else {
-        one - value
-    };
-
-    difference <= tolerance
+    (value - R::one()).abs() <= tolerance
 }
 
+/// Normalization tolerance for the scalar's precision: about 1e-5 for
+/// single precision and 1e-10 for double precision.
 fn normalization_tolerance<S: ComplexScalar>() -> S::Real {
-    let _ = core::marker::PhantomData::<S>;
+    let tolerance = if S::REAL_BITS <= 32 { 1.0e-5 } else { 1.0e-10 };
 
-    // The scalar trait intentionally exposes the real component but not a
-    // hard-coded numeric tolerance. We derive a conservative tolerance from
-    // the precision width.
-    //
-    // Complex64: approximately 1e-10
-    // Complex32: approximately 1e-5
-    if S::REAL_BITS <= 32 {
-        // SAFETY: no unsafe conversion is involved; the scalar abstraction's
-        // `from_real` is used by callers where conversion is required.
-        S::zero().real() + S::one().real() / real_one::<S>().sqrt().powi(5)
-    } else {
-        S::zero().real() + S::one().real() / real_one::<S>().sqrt().powi(10)
-    }
+    <S::Real as RealScalar>::from_f64(tolerance).unwrap_or_else(<S::Real as RealScalar>::zero)
 }
 
 fn basis_bits(basis: usize, qubits: usize) -> Result<Vec<bool>, MemoryError> {
@@ -2036,7 +2199,7 @@ fn normalize_slice<S: ComplexScalar>(amplitudes: &mut [S]) -> Result<(), MemoryE
     let scale = S::from_real(inverse).map_err(|_| invalid_argument("state normalization scale"))?;
 
     for value in amplitudes {
-        *value = *value * scale;
+        *value *= scale;
 
         if !value.is_finite() {
             return Err(non_finite_error());
@@ -2203,9 +2366,10 @@ mod tests {
 
     #[test]
     fn non_finite_amplitude_is_rejected() {
-        let result = StateVector::<Complex64>::from_amplitudes(vec![c(f64::NAN, 0.0), c(0.0, 0.0)]);
-
-        assert!(result.is_err());
+        // `Complex64` cannot hold a non-finite component, so a NaN amplitude
+        // is rejected before it can reach a state vector.
+        assert!(Complex64::try_new(f64::NAN, 0.0).is_err());
+        assert!(Complex64::try_new(0.0, f64::INFINITY).is_err());
     }
 
     #[test]

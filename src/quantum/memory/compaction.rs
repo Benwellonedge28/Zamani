@@ -363,11 +363,13 @@ pub enum CompactionCapability {
 
 impl CompactionCapability {
     /// Returns whether this capability permits a generic compaction operation.
+    #[must_use]
     pub const fn permits_generic_compaction(self) -> bool {
         matches!(self, Self::Supported | Self::SupportedWithRelocation)
     }
 
     /// Returns whether provider-specific code is required.
+    #[must_use]
     pub const fn requires_provider(self) -> bool {
         matches!(self, Self::ProviderDefined)
     }
@@ -431,6 +433,7 @@ impl Default for CompactionPolicy {
 
 impl CompactionPolicy {
     /// Policy that only performs compaction when explicitly requested.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             minimum_reclaim_bytes: u64::MAX,
@@ -444,6 +447,7 @@ impl CompactionPolicy {
     }
 
     /// Aggressive but lossless compaction policy.
+    #[must_use]
     pub const fn aggressive() -> Self {
         Self {
             minimum_reclaim_bytes: 1,
@@ -457,6 +461,10 @@ impl CompactionPolicy {
     }
 
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(&self) -> CompactionResult<()> {
         if self.maximum_relocations > MAX_RELOCATION_OPERATIONS {
             return Err(MemoryError::CompactionError {
@@ -506,11 +514,16 @@ pub struct MemoryExtent {
 
 impl MemoryExtent {
     /// Creates an extent.
+    #[must_use]
     pub const fn new(offset: u64, length: u64) -> Self {
         Self { offset, length }
     }
 
     /// Returns the exclusive end offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn end(&self) -> CompactionResult<u64> {
         self.offset
             .checked_add(self.length)
@@ -520,11 +533,16 @@ impl MemoryExtent {
     }
 
     /// Returns whether the extent is empty.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.length == 0
     }
 
     /// Returns whether two extents overlap.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `end` fails.
     pub fn overlaps(&self, other: &Self) -> CompactionResult<bool> {
         if self.is_empty() || other.is_empty() {
             return Ok(false);
@@ -562,6 +580,7 @@ pub struct OccupiedExtent {
 
 impl OccupiedExtent {
     /// Creates an occupied extent.
+    #[must_use]
     pub const fn new(
         object_id: u64,
         offset: u64,
@@ -578,6 +597,7 @@ impl OccupiedExtent {
     }
 
     /// Returns whether this object may be relocated generically.
+    #[must_use]
     pub const fn is_generically_movable(&self) -> bool {
         self.movable && !self.address_sensitive
     }
@@ -602,6 +622,7 @@ pub struct Relocation {
 
 impl Relocation {
     /// Creates a relocation.
+    #[must_use]
     pub const fn new(object_id: u64, source: MemoryExtent, destination: MemoryExtent) -> Self {
         Self {
             object_id,
@@ -611,11 +632,13 @@ impl Relocation {
     }
 
     /// Returns the number of bytes moved.
+    #[must_use]
     pub const fn bytes_moved(&self) -> u64 {
         self.source.length
     }
 
     /// Returns whether the relocation actually changes the offset.
+    #[must_use]
     pub const fn changes_location(&self) -> bool {
         self.source.offset != self.destination.offset
     }
@@ -658,6 +681,10 @@ pub struct FragmentationStats {
 
 impl FragmentationStats {
     /// Computes fragmentation from capacity and largest free extent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn calculate(
         capacity_bytes: u64,
         occupied_bytes: u64,
@@ -668,10 +695,7 @@ impl FragmentationStats {
     ) -> CompactionResult<Self> {
         if occupied_bytes > capacity_bytes {
             return Err(MemoryError::CompactionError {
-                reason: format!(
-                    "occupied bytes {} exceed capacity {}",
-                    occupied_bytes, capacity_bytes
-                ),
+                reason: format!("occupied bytes {occupied_bytes} exceed capacity {capacity_bytes}"),
             });
         }
 
@@ -682,12 +706,12 @@ impl FragmentationStats {
         } else {
             let fragmented_free = free_bytes.saturating_sub(largest_free_extent_bytes);
 
-            let scaled = (fragmented_free as u128)
+            let scaled = u128::from(fragmented_free)
                 .checked_mul(10_000)
                 .ok_or_else(|| MemoryError::ArithmeticOverflow {
                     operation: "fragmentation basis-point calculation".to_string(),
                 })?
-                / free_bytes as u128;
+                / u128::from(free_bytes);
 
             u16::try_from(scaled).unwrap_or(10_000)
         };
@@ -708,6 +732,7 @@ impl FragmentationStats {
     }
 
     /// Returns whether fragmentation is non-zero.
+    #[must_use]
     pub const fn is_fragmented(&self) -> bool {
         self.free_extent_count > 1 && self.free_bytes > self.largest_free_extent_bytes
     }
@@ -746,6 +771,7 @@ pub struct CompactionRequest {
 
 impl CompactionRequest {
     /// Creates a generic host-memory request.
+    #[must_use]
     pub fn new(
         representation: CompactionRepresentation,
         storage: CompactionStorage,
@@ -763,6 +789,10 @@ impl CompactionRequest {
     }
 
     /// Validates the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(&self) -> CompactionResult<()> {
         self.policy.validate()?;
 
@@ -837,6 +867,10 @@ pub struct CompactionPlan {
 
 impl CompactionPlan {
     /// Returns an empty/no-op plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn noop(request: &CompactionRequest) -> CompactionResult<Self> {
         request.validate()?;
 
@@ -858,26 +892,34 @@ impl CompactionPlan {
     }
 
     /// Returns all relocation operations in deterministic order.
+    #[must_use]
     pub fn relocations(&self) -> &[Relocation] {
         &self.relocations
     }
 
     /// Returns the number of relocation operations.
-    pub fn relocation_count(&self) -> usize {
+    #[must_use]
+    pub const fn relocation_count(&self) -> usize {
         self.relocations.len()
     }
 
     /// Returns whether the plan performs no movement.
-    pub fn is_noop(&self) -> bool {
+    #[must_use]
+    pub const fn is_noop(&self) -> bool {
         self.relocations.is_empty()
     }
 
     /// Returns whether the plan is semantically safe.
-    pub fn is_lossless(&self) -> bool {
+    #[must_use]
+    pub const fn is_lossless(&self) -> bool {
         !self.changes_quantum_semantics
     }
 
     /// Returns the expected post-compaction free extent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn expected_free_tail(&self) -> CompactionResult<MemoryExtent> {
         let occupied_end =
             self.occupied_bytes
@@ -897,6 +939,10 @@ impl CompactionPlan {
     }
 
     /// Validates the entire relocation plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `end` fails.
     pub fn validate(&self) -> CompactionResult<()> {
         if self.schema_id != COMPACTION_SCHEMA_ID {
             return Err(MemoryError::CompactionError {
@@ -1013,6 +1059,11 @@ pub struct CompactionReport {
 
 impl CompactionReport {
     /// Creates a report from a validated plan.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_plan(plan: &CompactionPlan, performed: bool) -> Self {
         Self {
             performed,
@@ -1045,6 +1096,14 @@ impl CompactionReport {
 /// 9. never exceed the supplied capacity.
 ///
 /// This is a *planning* algorithm. It does not perform memory movement.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate`, `validate_occupied_extents`, `try_fold` or `end` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn plan_compaction(
     request: &CompactionRequest,
     occupied: &[OccupiedExtent],
@@ -1061,7 +1120,10 @@ pub fn plan_compaction(
         });
     }
 
-    if occupied.is_empty() {
+    // Generic code may only move bytes when the storage permits generic
+    // compaction. Provider-defined storage is compacted by its provider, so
+    // the generic plan leaves every object where it is.
+    if occupied.is_empty() || !request.capability.permits_generic_compaction() {
         return CompactionPlan::noop(request);
     }
 
@@ -1151,8 +1213,7 @@ pub fn plan_compaction(
         if movement_bytes > maximum {
             return Err(MemoryError::CompactionError {
                 reason: format!(
-                    "planned movement {} bytes exceeds policy maximum {} bytes",
-                    movement_bytes, maximum
+                    "planned movement {movement_bytes} bytes exceeds policy maximum {maximum} bytes"
                 ),
             });
         }
@@ -1227,6 +1288,10 @@ pub fn plan_compaction(
 /// - no extent outside capacity;
 /// - deterministic object identity;
 /// - no duplicate object IDs.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `overlaps` or `end` fails.
 pub fn validate_occupied_extents(
     capacity_bytes: u64,
     occupied: &[OccupiedExtent],
@@ -1303,6 +1368,10 @@ pub fn validate_occupied_extents(
 // =============================================================================
 
 /// Finds free extents in deterministic ascending order.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate_occupied_extents` or `end` fails.
 pub fn find_free_extents(
     capacity_bytes: u64,
     occupied: &[OccupiedExtent],
@@ -1351,6 +1420,10 @@ pub fn find_free_extents(
 }
 
 /// Calculates deterministic fragmentation statistics.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate_occupied_extents`, `find_free_extents` or `try_fold` fails.
 pub fn fragmentation_stats(
     capacity_bytes: u64,
     occupied: &[OccupiedExtent],
@@ -1388,6 +1461,10 @@ pub fn fragmentation_stats(
 // =============================================================================
 
 /// Decides whether a compaction plan is worthwhile under the supplied policy.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate` fails.
 pub fn should_compact(
     request: &CompactionRequest,
     stats: &FragmentationStats,
@@ -1443,7 +1520,11 @@ pub fn should_compact(
 /// representation-safe.
 ///
 /// This implementation uses only safe Rust.
-pub fn compact_optional_slots<T>(slots: &mut Vec<Option<T>>) -> CompactionResult<usize> {
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
+pub fn compact_optional_slots<T>(slots: &mut [Option<T>]) -> CompactionResult<usize> {
     let original_len = slots.len();
 
     if original_len == 0 {
@@ -1488,6 +1569,10 @@ pub fn compact_optional_slots<T>(slots: &mut Vec<Option<T>>) -> CompactionResult
 ///
 /// This function is useful for storage implementations that maintain separate
 /// occupancy metadata.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when the input violates this function's preconditions.
 pub fn compact_by_bitmap<T>(values: &mut Vec<T>, occupied: &[bool]) -> CompactionResult<usize> {
     if values.len() != occupied.len() {
         return Err(MemoryError::CompactionError {
@@ -1535,6 +1620,14 @@ pub fn compact_by_bitmap<T>(values: &mut Vec<T>, occupied: &[bool]) -> Compactio
 /// `record_size` must be non-zero when records exist.
 ///
 /// `keep[i] == true` retains record `i`.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 pub fn compact_fixed_records(
     bytes: &mut Vec<u8>,
     record_size: usize,
@@ -1546,7 +1639,7 @@ pub fn compact_fixed_records(
         });
     }
 
-    if bytes.len() % record_size != 0 {
+    if !bytes.len().is_multiple_of(record_size) {
         return Err(MemoryError::CompactionError {
             reason: format!(
                 "byte buffer length {} is not divisible by record size {}",
@@ -1629,6 +1722,7 @@ pub struct SparseSupportSlot {
 
 impl SparseSupportSlot {
     /// Creates a sparse support slot.
+    #[must_use]
     pub const fn new(
         slot_id: u64,
         logical_index: u64,
@@ -1650,6 +1744,10 @@ impl SparseSupportSlot {
 /// unchanged.
 ///
 /// This is the intended integration boundary for `sparse.rs`.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when the input violates this function's preconditions.
 pub fn plan_sparse_support_compaction(
     slots: &[SparseSupportSlot],
 ) -> CompactionResult<Vec<(u64, usize, usize)>> {
@@ -1708,6 +1806,7 @@ pub struct SemanticInvariant {
 
 impl SemanticInvariant {
     /// Creates a semantic invariant.
+    #[must_use]
     pub const fn new(
         qubits: QubitCount,
         logical_objects: u64,
@@ -1723,6 +1822,10 @@ impl SemanticInvariant {
     }
 
     /// Verifies that a post-compaction invariant is semantically identical.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when verification fails.
     pub fn verify_unchanged(&self, after: &Self) -> CompactionResult<()> {
         if self != after {
             return Err(MemoryError::CompactionError {
@@ -1771,6 +1874,10 @@ pub trait CompactionProvider {
     /// 6. publish the new storage locations atomically according to its
     ///    memory model;
     /// 7. report failure without pretending that compaction completed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn compact(&mut self, plan: &CompactionPlan) -> CompactionResult<CompactionReport>;
 
     /// Returns whether compaction can relocate externally referenced storage.
@@ -1784,6 +1891,10 @@ pub trait CompactionProvider {
 // =============================================================================
 
 /// Validates that a provider is compatible with a plan.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate` fails.
 pub fn validate_provider_plan<P: CompactionProvider>(
     provider: &P,
     plan: &CompactionPlan,
@@ -1824,6 +1935,10 @@ pub fn validate_provider_plan<P: CompactionProvider>(
 // =============================================================================
 
 /// Validates and executes a compaction plan through a provider.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate_provider_plan` or `compact` fails.
 pub fn execute_compaction<P: CompactionProvider>(
     provider: &mut P,
     plan: &CompactionPlan,
@@ -1885,6 +2000,7 @@ pub struct HostCompactionProvider {
 
 impl HostCompactionProvider {
     /// Creates a host compaction provider.
+    #[must_use]
     pub const fn new(representation: CompactionRepresentation, storage: CompactionStorage) -> Self {
         Self {
             representation,
@@ -1894,6 +2010,7 @@ impl HostCompactionProvider {
     }
 
     /// Enables or disables generic relocation.
+    #[must_use]
     pub const fn with_relocation(mut self, supported: bool) -> Self {
         self.relocation_supported = supported;
         self
@@ -1932,6 +2049,7 @@ impl CompactionProvider for HostCompactionProvider {
 ///
 /// This does not probe hardware. Hardware discovery belongs to hardware
 /// adapters.
+#[must_use]
 pub const fn default_capability_for_storage(storage: CompactionStorage) -> CompactionCapability {
     match storage {
         CompactionStorage::Host | CompactionStorage::PinnedHost | CompactionStorage::Unified => {
@@ -1977,6 +2095,7 @@ pub const fn default_capability_for_storage(storage: CompactionStorage) -> Compa
 ///
 /// For real QPU execution, this returns true only for host-side storage
 /// associated with the job, never for opaque remote quantum state.
+#[must_use]
 pub const fn qpu_compaction_is_host_only(storage: CompactionStorage) -> bool {
     matches!(
         storage,
@@ -1989,11 +2108,16 @@ pub const fn qpu_compaction_is_host_only(storage: CompactionStorage) -> bool {
 // =============================================================================
 
 /// Converts a `ByteCount` to the internal byte representation.
+#[must_use]
 pub const fn byte_count_value(value: ByteCount) -> u64 {
     value.get()
 }
 
 /// Calculates the bytes saved by removing trailing unused capacity.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when the input violates this function's preconditions.
 pub fn calculate_reclaimed_bytes(
     capacity: ByteCount,
     occupied: ByteCount,
@@ -2003,10 +2127,7 @@ pub fn calculate_reclaimed_bytes(
 
     if occupied > capacity {
         return Err(MemoryError::CompactionError {
-            reason: format!(
-                "occupied capacity {} exceeds total capacity {}",
-                occupied, capacity
-            ),
+            reason: format!("occupied capacity {occupied} exceeds total capacity {capacity}"),
         });
     }
 
@@ -2214,10 +2335,12 @@ mod tests {
     }
 
     #[test]
-    fn qpu_compaction_is_host_only() {
-        assert!(qpu_compaction_is_host_only(CompactionStorage::Host));
+    fn only_host_storage_compacts_on_the_host() {
+        assert!(super::qpu_compaction_is_host_only(CompactionStorage::Host));
 
-        assert!(!qpu_compaction_is_host_only(CompactionStorage::Remote));
+        assert!(!super::qpu_compaction_is_host_only(
+            CompactionStorage::Remote
+        ));
     }
 
     #[test]

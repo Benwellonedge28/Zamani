@@ -216,7 +216,7 @@
 //!     reserve or release hardware resources before execution.
 //!
 //! `hardware/adapters/*`
-//!     IBM, IonQ, IQM, Quantinuum, QuEra, Rigetti, AWS Braket, generic and
+//!     IBM, `IonQ`, IQM, Quantinuum, `QuEra`, Rigetti, AWS Braket, generic and
 //!     future adapters implement provider-specific translation outside this
 //!     module.
 //!
@@ -353,7 +353,7 @@ fn validate_identifier(
         });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(QpuMemoryError::InvalidIdentifier {
             field: name,
             reason: "identifier contains a control character",
@@ -389,9 +389,7 @@ fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), QpuMemor
             });
         }
 
-        if key.chars().any(|character| character.is_control())
-            || value.chars().any(|character| character.is_control())
-        {
+        if key.chars().any(char::is_control) || value.chars().any(char::is_control) {
             return Err(QpuMemoryError::InvalidMetadata {
                 reason: "metadata contains a control character",
             });
@@ -622,6 +620,10 @@ pub struct QpuDeviceId(String);
 
 impl QpuDeviceId {
     /// Creates a validated device identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
@@ -631,6 +633,7 @@ impl QpuDeviceId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -654,6 +657,10 @@ pub struct QpuAllocationId(String);
 
 impl QpuAllocationId {
     /// Creates a validated allocation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
@@ -663,6 +670,7 @@ impl QpuAllocationId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -689,6 +697,10 @@ pub struct QpuResourceId(String);
 
 impl QpuResourceId {
     /// Creates a validated resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
@@ -698,6 +710,7 @@ impl QpuResourceId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -724,6 +737,10 @@ pub struct QpuRegionId(String);
 
 impl QpuRegionId {
     /// Creates a validated region identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
@@ -733,6 +750,7 @@ impl QpuRegionId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -761,6 +779,10 @@ pub struct QpuProviderHandle(String);
 
 impl QpuProviderHandle {
     /// Creates a validated opaque provider handle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
@@ -770,6 +792,7 @@ impl QpuProviderHandle {
     }
 
     /// Returns the opaque handle.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -846,7 +869,8 @@ pub enum QuantumTechnology {
 
 impl QuantumTechnology {
     /// Stable identifier for serialization and diagnostics.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Superconducting => "superconducting",
             Self::TrappedIon => "trapped_ion",
@@ -906,6 +930,7 @@ pub enum QpuParadigm {
 
 impl QpuParadigm {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateBased => "gate_based",
@@ -964,7 +989,8 @@ pub enum QuantumResourceKind {
 
 impl QuantumResourceKind {
     /// Stable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::PhysicalQubit => "physical_qubit",
             Self::LogicalQubit => "logical_qubit",
@@ -981,7 +1007,8 @@ impl QuantumResourceKind {
     }
 
     /// Returns whether this is a quantum state-bearing resource.
-    pub fn is_quantum_state_resource(&self) -> bool {
+    #[must_use]
+    pub const fn is_quantum_state_resource(&self) -> bool {
         matches!(
             self,
             Self::PhysicalQubit
@@ -1032,6 +1059,7 @@ pub enum QpuMemoryKind {
 
 impl QpuMemoryKind {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::QuantumResource => "quantum_resource",
@@ -1047,6 +1075,7 @@ impl QpuMemoryKind {
     }
 
     /// Returns true when the region represents conventional bytes.
+    #[must_use]
     pub const fn is_byte_buffer(self) -> bool {
         !matches!(self, Self::QuantumResource)
     }
@@ -1080,6 +1109,7 @@ pub enum QpuMemoryLocation {
 
 impl QpuMemoryLocation {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Device => "device",
@@ -1117,6 +1147,7 @@ pub enum QpuAccessMode {
 
 impl QpuAccessMode {
     /// Returns whether the region may be read directly.
+    #[must_use]
     pub const fn readable(self) -> bool {
         matches!(
             self,
@@ -1125,6 +1156,7 @@ impl QpuAccessMode {
     }
 
     /// Returns whether the region may be written directly.
+    #[must_use]
     pub const fn writable(self) -> bool {
         matches!(
             self,
@@ -1158,6 +1190,7 @@ pub enum QpuSyncState {
 
 impl QpuSyncState {
     /// Returns whether the state is synchronized.
+    #[must_use]
     pub const fn is_synchronized(self) -> bool {
         matches!(self, Self::Synchronized | Self::NotApplicable)
     }
@@ -1248,7 +1281,8 @@ pub enum QpuCapability {
 
 impl QpuCapability {
     /// Stable capability identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::PhysicalQubits => "physical_qubits",
             Self::LogicalQubits => "logical_qubits",
@@ -1324,6 +1358,10 @@ pub struct QpuDeviceDescriptor {
 
 impl QpuDeviceDescriptor {
     /// Constructs a validated descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit; or when `validate_identifier` fails.
     pub fn new(
         device_id: QpuDeviceId,
         provider_id: impl Into<String>,
@@ -1363,18 +1401,24 @@ impl QpuDeviceDescriptor {
     }
 
     /// Adds an execution paradigm.
+    #[must_use]
     pub fn with_paradigm(mut self, paradigm: QpuParadigm) -> Self {
         self.paradigms.insert(paradigm);
         self
     }
 
     /// Adds a capability.
+    #[must_use]
     pub fn with_capability(mut self, capability: QpuCapability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Adds a native instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_identifier` fails.
     pub fn with_native_instruction(
         mut self,
         instruction: impl Into<String>,
@@ -1394,6 +1438,10 @@ impl QpuDeviceDescriptor {
     }
 
     /// Adds provider-neutral metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1405,6 +1453,10 @@ impl QpuDeviceDescriptor {
     }
 
     /// Sets the logical-resource count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn with_logical_resource_count(mut self, count: u64) -> Result<Self, QpuMemoryError> {
         if count > MAX_QUANTUM_RESOURCES {
             return Err(QpuMemoryError::LimitExceeded {
@@ -1419,6 +1471,10 @@ impl QpuDeviceDescriptor {
     }
 
     /// Sets the classical memory capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn with_classical_memory_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
@@ -1433,6 +1489,10 @@ impl QpuDeviceDescriptor {
     }
 
     /// Sets the result memory capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn with_result_memory_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
@@ -1447,11 +1507,13 @@ impl QpuDeviceDescriptor {
     }
 
     /// Returns whether a capability is advertised.
+    #[must_use]
     pub fn supports(&self, capability: &QpuCapability) -> bool {
         self.capabilities.contains(capability)
     }
 
     /// Returns whether a paradigm is advertised.
+    #[must_use]
     pub fn supports_paradigm(&self, paradigm: QpuParadigm) -> bool {
         self.paradigms.contains(&paradigm)
     }
@@ -1482,6 +1544,10 @@ pub struct QpuResourceSpec {
 
 impl QpuResourceSpec {
     /// Creates a resource specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn new(kind: QuantumResourceKind, count: u64) -> Result<Self, QpuMemoryError> {
         if count > MAX_QUANTUM_RESOURCES {
             return Err(QpuMemoryError::LimitExceeded {
@@ -1501,12 +1567,17 @@ impl QpuResourceSpec {
     }
 
     /// Requires exact resource identities.
-    pub fn require_exact_identity(mut self) -> Self {
+    #[must_use]
+    pub const fn require_exact_identity(mut self) -> Self {
         self.exact_identity_required = true;
         self
     }
 
     /// Adds a preferred physical/logical resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: resource identifiers exceeded the supported request size.
     pub fn prefer_resource(mut self, resource: QpuResourceId) -> Result<Self, QpuMemoryError> {
         if self.preferred_ids.len() >= MAX_RESOURCE_IDENTIFIERS {
             return Err(QpuMemoryError::TooManyResources {
@@ -1519,6 +1590,10 @@ impl QpuResourceSpec {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1555,6 +1630,10 @@ pub struct QpuBufferSpec {
 
 impl QpuBufferSpec {
     /// Creates a byte-buffer specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: A requested operation is incompatible with the resource; numeric value exceeded a contract limit.
     pub fn new(
         kind: QpuMemoryKind,
         bytes: u64,
@@ -1562,7 +1641,7 @@ impl QpuBufferSpec {
     ) -> Result<Self, QpuMemoryError> {
         if kind == QpuMemoryKind::QuantumResource {
             return Err(QpuMemoryError::IncompatibleRequest {
-                reason: "quantum resources must use QpuResourceSpec",
+                reason: "quantum resources must use QpuResourceSpec".to_owned(),
             });
         }
 
@@ -1584,10 +1663,14 @@ impl QpuBufferSpec {
     }
 
     /// Sets an alignment requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: A requested operation is incompatible with the resource.
     pub fn with_alignment(mut self, alignment_bytes: u64) -> Result<Self, QpuMemoryError> {
         if alignment_bytes == 0 || !alignment_bytes.is_power_of_two() {
             return Err(QpuMemoryError::IncompatibleRequest {
-                reason: "buffer alignment must be a non-zero power of two",
+                reason: "buffer alignment must be a non-zero power of two".to_owned(),
             });
         }
 
@@ -1596,6 +1679,10 @@ impl QpuBufferSpec {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1632,7 +1719,8 @@ pub struct QpuAllocationRequest {
 
 impl QpuAllocationRequest {
     /// Creates an empty allocation request.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             quantum_resources: Vec::new(),
             buffers: Vec::new(),
@@ -1643,6 +1731,10 @@ impl QpuAllocationRequest {
     }
 
     /// Adds a quantum resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: too many regions were supplied.
     pub fn with_quantum_resources(
         mut self,
         resource: QpuResourceSpec,
@@ -1658,6 +1750,10 @@ impl QpuAllocationRequest {
     }
 
     /// Adds a buffer requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: too many regions were supplied.
     pub fn with_buffer(mut self, buffer: QpuBufferSpec) -> Result<Self, QpuMemoryError> {
         if self.buffers.len() >= MAX_MEMORY_REGIONS {
             return Err(QpuMemoryError::TooManyRegions {
@@ -1670,18 +1766,24 @@ impl QpuAllocationRequest {
     }
 
     /// Requests shared rather than exclusive resources.
-    pub fn shared(mut self) -> Self {
+    #[must_use]
+    pub const fn shared(mut self) -> Self {
         self.exclusive = false;
         self
     }
 
     /// Requests a reusable reservation.
-    pub fn reusable(mut self) -> Self {
+    #[must_use]
+    pub const fn reusable(mut self) -> Self {
         self.reusable = true;
         self
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1693,10 +1795,14 @@ impl QpuAllocationRequest {
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: A requested operation is incompatible with the resource; resource identifiers exceeded the supported request size; or when `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), QpuMemoryError> {
         if self.quantum_resources.is_empty() && self.buffers.is_empty() {
             return Err(QpuMemoryError::IncompatibleRequest {
-                reason: "allocation request contains no resources",
+                reason: "allocation request contains no resources".to_owned(),
             });
         }
 
@@ -1720,6 +1826,10 @@ impl QpuAllocationRequest {
     }
 
     /// Returns the total requested byte capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn total_buffer_bytes(&self) -> Result<u64, QpuMemoryError> {
         self.buffers.iter().try_fold(0u64, |total, buffer| {
             total
@@ -1733,6 +1843,10 @@ impl QpuAllocationRequest {
     }
 
     /// Returns the total requested quantum resource count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn total_quantum_resources(&self) -> Result<u64, QpuMemoryError> {
         self.quantum_resources
             .iter()
@@ -1807,17 +1921,20 @@ pub struct QpuMemoryRegion {
 
 impl QpuMemoryRegion {
     /// Returns whether this is a quantum resource region.
+    #[must_use]
     pub const fn is_quantum_resource(&self) -> bool {
         matches!(self.kind, QpuMemoryKind::QuantumResource)
     }
 
     /// Returns whether this is a byte buffer.
+    #[must_use]
     pub const fn is_byte_buffer(&self) -> bool {
         self.kind.is_byte_buffer()
     }
 
     /// Returns the number of allocated quantum resources.
-    pub fn quantum_resource_count(&self) -> usize {
+    #[must_use]
+    pub const fn quantum_resource_count(&self) -> usize {
         self.quantum_resources.len()
     }
 }
@@ -1853,6 +1970,10 @@ pub struct QpuAllocation {
 
 impl QpuAllocation {
     /// Finds a region by identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: A region was not found.
     pub fn region(&self, region_id: &QpuRegionId) -> Result<&QpuMemoryRegion, QpuMemoryError> {
         self.regions
             .iter()
@@ -1861,6 +1982,7 @@ impl QpuAllocation {
     }
 
     /// Returns all physical resource identifiers.
+    #[must_use]
     pub fn quantum_resource_ids(&self) -> Vec<QpuResourceId> {
         self.regions
             .iter()
@@ -1907,6 +2029,10 @@ pub struct QpuResultBuffer {
 
 impl QpuResultBuffer {
     /// Creates a result-buffer descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit; or when `validate_identifier` fails.
     pub fn new(
         region_id: QpuRegionId,
         shots: u64,
@@ -1937,6 +2063,10 @@ impl QpuResultBuffer {
     }
 
     /// Sets the number of classical bits per shot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn with_classical_bits_per_shot(mut self, bits: u64) -> Result<Self, QpuMemoryError> {
         if bits > MAX_CLASSICAL_BITS {
             return Err(QpuMemoryError::LimitExceeded {
@@ -1982,6 +2112,10 @@ pub struct QpuResourceAvailability {
 
 impl QpuResourceAvailability {
     /// Returns whether the requested allocation fits the advertised capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate`, `total_quantum_resources` or `total_buffer_bytes` fails.
     pub fn can_satisfy(&self, request: &QpuAllocationRequest) -> Result<bool, QpuMemoryError> {
         request.validate()?;
 
@@ -2032,12 +2166,20 @@ pub trait QpuMemoryProvider: Send + Sync {
     ///
     /// This may be a cached provider report. The contract does not require a
     /// network request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: synchronization is unavailable.
     fn availability(&self) -> Result<QpuResourceAvailability, QpuMemoryError>;
 
     /// Reserves/allocates QPU resources.
     ///
     /// Providers must validate the entire request before committing any
     /// externally visible partial allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: synchronization is unavailable.
     fn allocate(&self, request: &QpuAllocationRequest) -> Result<QpuAllocation, QpuMemoryError>;
 
     /// Releases an allocation.
@@ -2046,10 +2188,18 @@ pub trait QpuMemoryProvider: Send + Sync {
     /// permits it. If the provider cannot make release idempotent, the
     /// implementation must return a deterministic error rather than silently
     /// treating a failed release as successful.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: synchronization is unavailable.
     fn release(&self, allocation: &QpuAllocation) -> Result<(), QpuMemoryError>;
 
     /// Synchronizes an allocation when the provider exposes synchronization
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: synchronization is unavailable.
     fn synchronize(&self, allocation: &QpuAllocation) -> Result<(), QpuMemoryError> {
         let _ = allocation;
 
@@ -2075,6 +2225,10 @@ pub struct QpuMemoryValidator;
 
 impl QpuMemoryValidator {
     /// Validates an allocation request against a device descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: A provider cannot satisfy the request; numeric value exceeded a contract limit; the requested operation requires a provider feature that is absent; or when `validate`, `total_quantum_resources` or `try_fold` fails.
     pub fn validate(
         descriptor: &QpuDeviceDescriptor,
         request: &QpuAllocationRequest,
@@ -2166,7 +2320,8 @@ pub struct QpuMemoryRequirement {
 
 impl QpuMemoryRequirement {
     /// Creates an empty requirement.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             required_capabilities: BTreeSet::new(),
             required_paradigms: BTreeSet::new(),
@@ -2177,18 +2332,24 @@ impl QpuMemoryRequirement {
     }
 
     /// Requires a capability.
+    #[must_use]
     pub fn require_capability(mut self, capability: QpuCapability) -> Self {
         self.required_capabilities.insert(capability);
         self
     }
 
     /// Requires an execution paradigm.
+    #[must_use]
     pub fn require_paradigm(mut self, paradigm: QpuParadigm) -> Self {
         self.required_paradigms.insert(paradigm);
         self
     }
 
     /// Requires a minimum number of quantum resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn require_quantum_resources(mut self, count: u64) -> Result<Self, QpuMemoryError> {
         if count > MAX_QUANTUM_RESOURCES {
             return Err(QpuMemoryError::LimitExceeded {
@@ -2203,6 +2364,10 @@ impl QpuMemoryRequirement {
     }
 
     /// Requires classical memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn require_classical_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
@@ -2217,6 +2382,10 @@ impl QpuMemoryRequirement {
     }
 
     /// Requires result memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] in these cases: numeric value exceeded a contract limit.
     pub fn require_result_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
@@ -2231,6 +2400,7 @@ impl QpuMemoryRequirement {
     }
 
     /// Tests whether a device satisfies this requirement.
+    #[must_use]
     pub fn is_satisfied_by(&self, descriptor: &QpuDeviceDescriptor) -> bool {
         if self
             .required_capabilities
@@ -2255,7 +2425,7 @@ impl QpuMemoryRequirement {
         if let Some(required) = self.minimum_classical_bytes {
             if descriptor
                 .classical_memory_bytes
-                .map_or(true, |available| available < required)
+                .is_none_or(|available| available < required)
             {
                 return false;
             }
@@ -2264,7 +2434,7 @@ impl QpuMemoryRequirement {
         if let Some(required) = self.minimum_result_bytes {
             if descriptor
                 .result_memory_bytes
-                .map_or(true, |available| available < required)
+                .is_none_or(|available| available < required)
             {
                 return false;
             }
@@ -2305,11 +2475,13 @@ pub enum QpuAllocationState {
 
 impl QpuAllocationState {
     /// Returns whether resources may normally be used.
+    #[must_use]
     pub const fn is_usable(self) -> bool {
         matches!(self, Self::Active)
     }
 
     /// Returns whether the allocation is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Released | Self::Invalid)
     }
@@ -2337,6 +2509,10 @@ pub struct QpuResourceMapping {
 
 impl QpuResourceMapping {
     /// Creates a validated mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuMemoryError`] when `validate_identifier` fails.
     pub fn new(
         logical: impl Into<String>,
         physical: QpuResourceId,
@@ -2362,6 +2538,7 @@ pub struct QpuResourceMap {
 
 impl QpuResourceMap {
     /// Creates an empty mapping.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -2372,16 +2549,19 @@ impl QpuResourceMap {
     }
 
     /// Returns a mapping.
+    #[must_use]
     pub fn get(&self, logical: &str) -> Option<&QpuResourceMapping> {
         self.mappings.get(logical)
     }
 
     /// Returns the number of mappings.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.mappings.len()
     }
 
     /// Returns whether there are no mappings.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.mappings.is_empty()
     }

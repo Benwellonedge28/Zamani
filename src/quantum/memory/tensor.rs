@@ -315,6 +315,10 @@ pub enum TensorError {
 }
 
 impl fmt::Display for TensorError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::RankTooLarge { rank, maximum } => write!(
@@ -508,6 +512,10 @@ impl fmt::Display for TensorShape {
 
 impl TensorShape {
     /// Creates a shape from dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A tensor rank exceeds the configured maximum.
     pub fn new(dimensions: Vec<usize>) -> TensorResult<Self> {
         if dimensions.len() > DEFAULT_MAX_TENSOR_RANK {
             return Err(TensorError::RankTooLarge {
@@ -520,13 +528,15 @@ impl TensorShape {
     }
 
     /// Creates a scalar shape.
-    pub fn scalar() -> Self {
+    #[must_use]
+    pub const fn scalar() -> Self {
         Self {
             dimensions: Vec::new(),
         }
     }
 
     /// Creates a one-dimensional shape.
+    #[must_use]
     pub fn vector(length: usize) -> Self {
         Self {
             dimensions: vec![length],
@@ -534,6 +544,7 @@ impl TensorShape {
     }
 
     /// Creates a matrix shape.
+    #[must_use]
     pub fn matrix(rows: usize, columns: usize) -> Self {
         Self {
             dimensions: vec![rows, columns],
@@ -541,32 +552,40 @@ impl TensorShape {
     }
 
     /// Returns the rank.
-    pub fn rank(&self) -> usize {
+    #[must_use]
+    pub const fn rank(&self) -> usize {
         self.dimensions.len()
     }
 
     /// Returns whether this is a scalar.
-    pub fn is_scalar(&self) -> bool {
+    #[must_use]
+    pub const fn is_scalar(&self) -> bool {
         self.dimensions.is_empty()
     }
 
     /// Returns whether any dimension is zero.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.dimensions.iter().any(|&dimension| dimension == 0)
+        self.dimensions.contains(&0)
     }
 
     /// Returns a dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: an axis is outside the tensor rank.
     pub fn dimension(&self, axis: usize) -> TensorResult<usize> {
         self.dimensions
             .get(axis)
             .copied()
-            .ok_or(TensorError::AxisOutOfBounds {
+            .ok_or_else(|| TensorError::AxisOutOfBounds {
                 axis,
                 rank: self.rank(),
             })
     }
 
     /// Returns all dimensions.
+    #[must_use]
     pub fn dimensions(&self) -> &[usize] {
         &self.dimensions
     }
@@ -574,6 +593,10 @@ impl TensorShape {
     /// Computes the number of elements.
     ///
     /// Scalar tensors have one element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: shape multiplication overflowed.
     pub fn element_count(&self) -> TensorResult<usize> {
         let mut count = 1usize;
 
@@ -587,6 +610,10 @@ impl TensorShape {
     }
 
     /// Returns a copy with one axis inserted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: an axis is outside the tensor rank.
     pub fn insert_axis(&self, axis: usize, dimension: usize) -> TensorResult<Self> {
         if axis > self.rank() {
             return Err(TensorError::AxisOutOfBounds {
@@ -611,6 +638,10 @@ impl TensorShape {
     }
 
     /// Removes one axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: an axis is outside the tensor rank.
     pub fn remove_axis(&self, axis: usize) -> TensorResult<Self> {
         if axis >= self.rank() {
             return Err(TensorError::AxisOutOfBounds {
@@ -664,6 +695,10 @@ impl fmt::Debug for TensorStrides {
 
 impl TensorStrides {
     /// Creates canonical row-major strides.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: stride computation overflowed.
     pub fn contiguous(shape: &TensorShape) -> TensorResult<Self> {
         let rank = shape.rank();
 
@@ -686,6 +721,10 @@ impl TensorStrides {
     }
 
     /// Creates explicit strides.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: the coordinate rank does not equal tensor rank.
     pub fn new(values: Vec<usize>, rank: usize) -> TensorResult<Self> {
         if values.len() != rank {
             return Err(TensorError::RankMismatch {
@@ -698,6 +737,10 @@ impl TensorStrides {
     }
 
     /// Returns the stride for an axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: an axis is outside the tensor rank.
     pub fn stride(&self, axis: usize) -> TensorResult<usize> {
         self.values
             .get(axis)
@@ -709,6 +752,7 @@ impl TensorStrides {
     }
 
     /// Returns all strides.
+    #[must_use]
     pub fn values(&self) -> &[usize] {
         &self.values
     }
@@ -781,6 +825,10 @@ pub struct TensorDescriptor {
 
 impl TensorDescriptor {
     /// Creates a tensor descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A tensor location is incompatible with the requested operation.
     pub fn new(
         shape: TensorShape,
         location: TensorStorageLocation,
@@ -800,26 +848,34 @@ impl TensorDescriptor {
     }
 
     /// Returns the tensor shape.
-    pub fn shape(&self) -> &TensorShape {
+    #[must_use]
+    pub const fn shape(&self) -> &TensorShape {
         &self.shape
     }
 
     /// Returns the storage location.
-    pub fn location(&self) -> TensorStorageLocation {
+    #[must_use]
+    pub const fn location(&self) -> TensorStorageLocation {
         self.location
     }
 
     /// Returns the device kind.
-    pub fn device(&self) -> TensorDeviceKind {
+    #[must_use]
+    pub const fn device(&self) -> TensorDeviceKind {
         self.device
     }
 
     /// Returns the element size.
-    pub fn element_size(&self) -> usize {
+    #[must_use]
+    pub const fn element_size(&self) -> usize {
         self.element_size
     }
 
     /// Computes the logical payload size in bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: shape multiplication overflowed; or when `element_count` fails.
     pub fn byte_size(&self) -> TensorResult<usize> {
         self.shape
             .element_count()?
@@ -846,6 +902,10 @@ pub struct TensorView<'a, T> {
 impl<'a, T> TensorView<'a, T> {
     /// Creates a view after validating that the supplied layout fits in the
     /// backing storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when `validate_layout` fails.
     pub fn new(
         data: &'a [T],
         shape: &'a TensorShape,
@@ -862,21 +922,35 @@ impl<'a, T> TensorView<'a, T> {
     }
 
     /// Returns the view shape.
-    pub fn shape(&self) -> &TensorShape {
+    #[must_use]
+    pub const fn shape(&self) -> &TensorShape {
         self.shape
     }
 
     /// Returns the view rank.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn rank(&self) -> usize {
         self.shape.rank()
     }
 
     /// Returns the view element count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when the input violates this function's preconditions.
     pub fn element_count(&self) -> TensorResult<usize> {
         self.shape.element_count()
     }
 
     /// Reads an element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A custom-stride layout would address outside the supplied storage; or when `coordinate_offset` fails.
     pub fn get(&self, coordinates: &[usize]) -> TensorResult<&'a T> {
         let offset = coordinate_offset(self.shape, self.strides, coordinates)?;
 
@@ -886,7 +960,8 @@ impl<'a, T> TensorView<'a, T> {
     }
 
     /// Returns the backing storage.
-    pub fn storage(&self) -> &'a [T] {
+    #[must_use]
+    pub const fn storage(&self) -> &'a [T] {
         self.data
     }
 }
@@ -903,6 +978,10 @@ pub struct TensorViewMut<'a, T> {
 
 impl<'a, T> TensorViewMut<'a, T> {
     /// Creates a mutable view.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when `validate_layout` fails.
     pub fn new(
         data: &'a mut [T],
         shape: TensorShape,
@@ -919,16 +998,26 @@ impl<'a, T> TensorViewMut<'a, T> {
     }
 
     /// Returns the shape.
-    pub fn shape(&self) -> &TensorShape {
+    #[must_use]
+    pub const fn shape(&self) -> &TensorShape {
         &self.shape
     }
 
     /// Returns the rank.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn rank(&self) -> usize {
         self.shape.rank()
     }
 
     /// Reads an element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A custom-stride layout would address outside the supplied storage; or when `coordinate_offset` fails.
     pub fn get(&self, coordinates: &[usize]) -> TensorResult<&T> {
         let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
@@ -938,6 +1027,10 @@ impl<'a, T> TensorViewMut<'a, T> {
     }
 
     /// Returns a mutable element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A custom-stride layout would address outside the supplied storage; or when `coordinate_offset` fails.
     pub fn get_mut(&mut self, coordinates: &[usize]) -> TensorResult<&mut T> {
         let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
@@ -956,7 +1049,7 @@ impl<'a, T> TensorViewMut<'a, T> {
 /// `Tensor<T>` is intentionally generic over the scalar type and therefore
 /// does not assume complex amplitudes, floating point numbers, Pauli values,
 /// probabilities or any other quantum-specific representation.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Tensor<T> {
     shape: TensorShape,
     strides: TensorStrides,
@@ -976,6 +1069,14 @@ impl<T: fmt::Debug> fmt::Debug for Tensor<T> {
 
 impl<T> Tensor<T> {
     /// Creates a tensor from an explicit shape and storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A shape and value buffer disagree; A tensor requires more elements than the configured policy permits; or when `element_count` or `contiguous` fails.
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub fn from_vec(shape: TensorShape, data: Vec<T>) -> TensorResult<Self> {
         let expected = shape.element_count()?;
 
@@ -1003,6 +1104,14 @@ impl<T> Tensor<T> {
     }
 
     /// Creates a tensor from a shape and generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A tensor requires more elements than the configured policy permits; or when `element_count` or `try_reserve_exact` fails.
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub fn from_fn<F>(shape: TensorShape, mut function: F) -> TensorResult<Self>
     where
         F: FnMut(&[usize]) -> T,
@@ -1039,36 +1148,55 @@ impl<T> Tensor<T> {
     }
 
     /// Returns the tensor shape.
-    pub fn shape(&self) -> &TensorShape {
+    #[must_use]
+    pub const fn shape(&self) -> &TensorShape {
         &self.shape
     }
 
     /// Returns the strides.
-    pub fn strides(&self) -> &TensorStrides {
+    #[must_use]
+    pub const fn strides(&self) -> &TensorStrides {
         &self.strides
     }
 
     /// Returns the rank.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn rank(&self) -> usize {
         self.shape.rank()
     }
 
     /// Returns the number of elements.
-    pub fn element_count(&self) -> usize {
+    #[must_use]
+    pub const fn element_count(&self) -> usize {
         self.data.len()
     }
 
     /// Returns whether the tensor is scalar.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_scalar(&self) -> bool {
         self.shape.is_scalar()
     }
 
     /// Returns whether the tensor contains zero elements.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.data.is_empty()
     }
 
     /// Returns whether the tensor is contiguous.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn is_contiguous(&self) -> bool {
         match TensorStrides::contiguous(&self.shape) {
             Ok(expected) => expected == self.strides,
@@ -1080,6 +1208,10 @@ impl<T> Tensor<T> {
     ///
     /// `T` does not expose a universal compile-time byte size, so the caller
     /// supplies the element size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when the input violates this function's preconditions.
     pub fn descriptor(&self, element_size: usize) -> TensorResult<TensorDescriptor> {
         TensorDescriptor::new(
             self.shape.clone(),
@@ -1090,6 +1222,7 @@ impl<T> Tensor<T> {
     }
 
     /// Returns the underlying storage.
+    #[must_use]
     pub fn as_slice(&self) -> &[T] {
         &self.data
     }
@@ -1104,6 +1237,7 @@ impl<T> Tensor<T> {
     }
 
     /// Creates an immutable view.
+    #[must_use]
     pub fn view(&self) -> TensorView<'_, T> {
         TensorView {
             data: &self.data,
@@ -1124,6 +1258,10 @@ impl<T> Tensor<T> {
     }
 
     /// Returns an element by coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A custom-stride layout would address outside the supplied storage; or when `coordinate_offset` fails.
     pub fn get(&self, coordinates: &[usize]) -> TensorResult<&T> {
         let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
@@ -1131,6 +1269,10 @@ impl<T> Tensor<T> {
     }
 
     /// Returns a mutable element by coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A custom-stride layout would address outside the supplied storage; or when `coordinate_offset` fails.
     pub fn get_mut(&mut self, coordinates: &[usize]) -> TensorResult<&mut T> {
         let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
@@ -1140,6 +1282,10 @@ impl<T> Tensor<T> {
     }
 
     /// Returns an element by linear offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A tensor coordinate is outside its dimension.
     pub fn get_linear(&self, offset: usize) -> TensorResult<&T> {
         self.data
             .get(offset)
@@ -1151,13 +1297,18 @@ impl<T> Tensor<T> {
     }
 
     /// Returns a mutable element by linear offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A tensor coordinate is outside its dimension.
     pub fn get_linear_mut(&mut self, offset: usize) -> TensorResult<&mut T> {
+        let dimension = self.data.len();
         self.data
             .get_mut(offset)
             .ok_or(TensorError::CoordinateOutOfBounds {
                 axis: 0,
                 coordinate: offset,
-                dimension: self.data.len(),
+                dimension,
             })
     }
 
@@ -1171,6 +1322,7 @@ impl<T> Tensor<T> {
     }
 
     /// Creates a vector tensor.
+    #[must_use]
     pub fn vector(values: Vec<T>) -> Self {
         let length = values.len();
 
@@ -1182,6 +1334,10 @@ impl<T> Tensor<T> {
     }
 
     /// Creates a matrix tensor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when the input violates this function's preconditions.
     pub fn matrix(rows: usize, columns: usize, values: Vec<T>) -> TensorResult<Self> {
         Self::from_vec(TensorShape::matrix(rows, columns), values)
     }
@@ -1197,7 +1353,11 @@ impl<T> Tensor<T> {
     }
 
     /// Maps every element into another tensor without changing shape.
-    pub fn map<U, F>(&self, mut function: F) -> TensorResult<U>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A tensor requires more elements than the configured policy permits; or when `try_reserve_exact` fails.
+    pub fn map<U, F>(&self, mut function: F) -> TensorResult<Tensor<U>>
     where
         F: FnMut(&T) -> U,
     {
@@ -1222,6 +1382,10 @@ impl<T> Tensor<T> {
     /// The returned tensor owns the same values conceptually but the operation
     /// itself currently constructs a new tensor metadata object while moving
     /// the existing `Vec`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A requested reshape has a different element count; or when `element_count` or `contiguous` fails.
     pub fn reshape(mut self, new_shape: TensorShape) -> TensorResult<Self> {
         let current = self.data.len();
         let requested = new_shape.element_count()?;
@@ -1237,6 +1401,10 @@ impl<T> Tensor<T> {
     }
 
     /// Returns a reshaped clone while retaining the original tensor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when the input violates this function's preconditions.
     pub fn reshaped(&self, new_shape: TensorShape) -> TensorResult<Self>
     where
         T: Clone,
@@ -1249,6 +1417,14 @@ impl<T> Tensor<T> {
     /// This operation returns a physically materialized tensor in the requested
     /// order. It deliberately does not expose a fake contiguous layout over
     /// non-contiguous storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when `validate_permutation` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn permute(&self, permutation: &[usize]) -> TensorResult<Self>
     where
         T: Clone,
@@ -1263,7 +1439,7 @@ impl<T> Tensor<T> {
 
         let shape = TensorShape::new(new_shape)?;
 
-        Tensor::from_fn(shape, |coordinates| {
+        Self::from_fn(shape, |coordinates| {
             let mut source = vec![0usize; self.rank()];
 
             for (new_axis, &old_axis) in permutation.iter().enumerate() {
@@ -1277,6 +1453,10 @@ impl<T> Tensor<T> {
     }
 
     /// Transposes a rank-2 tensor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A matrix operation was requested on a tensor with the wrong rank.
     pub fn transpose(&self) -> TensorResult<Self>
     where
         T: Clone,
@@ -1291,6 +1471,14 @@ impl<T> Tensor<T> {
     /// Extracts an owned slice along one axis.
     ///
     /// `start..end` is half-open.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A slice range is invalid; or when `dimension` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn slice(&self, axis: usize, start: usize, end: usize) -> TensorResult<Self>
     where
         T: Clone,
@@ -1311,7 +1499,7 @@ impl<T> Tensor<T> {
 
         let new_shape = TensorShape::new(new_dimensions)?;
 
-        Tensor::from_fn(new_shape, |coordinates| {
+        Self::from_fn(new_shape, |coordinates| {
             let mut source = coordinates.to_vec();
             source[axis] = source[axis]
                 .checked_add(start)
@@ -1326,13 +1514,21 @@ impl<T> Tensor<T> {
     /// Returns a tensor with one dimension inserted.
     ///
     /// The new axis is populated by repeating the original tensor values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when `insert_axis` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn broadcast_axis(&self, axis: usize, dimension: usize) -> TensorResult<Self>
     where
         T: Clone,
     {
         let new_shape = self.shape.insert_axis(axis, dimension)?;
 
-        Tensor::from_fn(new_shape, |coordinates| {
+        Self::from_fn(new_shape, |coordinates| {
             let mut source = Vec::with_capacity(self.rank());
 
             for old_axis in 0..self.rank() {
@@ -1352,6 +1548,14 @@ impl<T> Tensor<T> {
     }
 
     /// Computes an outer/tensor product.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn outer<U>(&self, rhs: &Tensor<U>) -> TensorResult<Tensor<(T, U)>>
     where
         T: Clone,
@@ -1382,7 +1586,15 @@ impl<T> Tensor<T> {
     }
 
     /// Computes the tensor product using multiplication.
-    pub fn tensor_product(&self, rhs: &Tensor<T>) -> TensorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
+    pub fn tensor_product(&self, rhs: &Self) -> TensorResult<Self>
     where
         T: Clone + Mul<Output = T>,
     {
@@ -1393,7 +1605,7 @@ impl<T> Tensor<T> {
 
         let shape = TensorShape::new(dimensions)?;
 
-        Tensor::from_fn(shape, |coordinates| {
+        Self::from_fn(shape, |coordinates| {
             let left_rank = self.rank();
 
             let left = self
@@ -1414,7 +1626,15 @@ impl<T> Tensor<T> {
     ///
     /// `self` and `rhs` must both be rank-2 tensors and the inner dimensions
     /// must agree.
-    pub fn matmul(&self, rhs: &Tensor<T>) -> TensorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A matrix operation was requested on a tensor with the wrong rank; two tensors have incompatible shapes.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
+    pub fn matmul(&self, rhs: &Self) -> TensorResult<Self>
     where
         T: Clone + Default + Add<Output = T> + Mul<Output = T>,
     {
@@ -1437,7 +1657,7 @@ impl<T> Tensor<T> {
 
         let shape = TensorShape::matrix(m, n);
 
-        Tensor::from_fn(shape, |coordinates| {
+        Self::from_fn(shape, |coordinates| {
             let row = coordinates[0];
             let column = coordinates[1];
 
@@ -1470,7 +1690,15 @@ impl<T> Tensor<T> {
     /// -------------------
     /// result[a,b,d,e]
     /// ```
-    pub fn contract(&self, rhs: &Tensor<T>, self_axis: usize, rhs_axis: usize) -> TensorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: two tensors cannot be contracted using the requested axes; or when `dimension` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
+    pub fn contract(&self, rhs: &Self, self_axis: usize, rhs_axis: usize) -> TensorResult<Self>
     where
         T: Clone + Default + Add<Output = T> + Mul<Output = T>,
     {
@@ -1502,7 +1730,7 @@ impl<T> Tensor<T> {
 
         let result_shape = TensorShape::new(result_dimensions)?;
 
-        Tensor::from_fn(result_shape, |coordinates| {
+        Self::from_fn(result_shape, |coordinates| {
             let left_result_rank = self.rank() - 1;
 
             let left_coordinates =
@@ -1542,6 +1770,10 @@ impl<T> Tensor<T> {
     }
 
     /// Sums all elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A numerical reduction has no mathematically defined result.
     pub fn sum(&self) -> TensorResult<T>
     where
         T: Clone + Default + Add<Output = T>,
@@ -1560,7 +1792,11 @@ impl<T> Tensor<T> {
     }
 
     /// Computes an elementwise addition.
-    pub fn add_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when `require_same_shape` fails.
+    pub fn add_tensor(&self, rhs: &Self) -> TensorResult<Self>
     where
         T: Clone + Add<Output = T>,
     {
@@ -1573,11 +1809,15 @@ impl<T> Tensor<T> {
             .map(|(left, right)| left.clone() + right.clone())
             .collect();
 
-        Tensor::from_vec(self.shape.clone(), data)
+        Self::from_vec(self.shape.clone(), data)
     }
 
     /// Computes an elementwise subtraction.
-    pub fn sub_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when `require_same_shape` fails.
+    pub fn sub_tensor(&self, rhs: &Self) -> TensorResult<Self>
     where
         T: Clone + Sub<Output = T>,
     {
@@ -1590,11 +1830,15 @@ impl<T> Tensor<T> {
             .map(|(left, right)| left.clone() - right.clone())
             .collect();
 
-        Tensor::from_vec(self.shape.clone(), data)
+        Self::from_vec(self.shape.clone(), data)
     }
 
     /// Computes an elementwise multiplication.
-    pub fn mul_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] when `require_same_shape` fails.
+    pub fn mul_tensor(&self, rhs: &Self) -> TensorResult<Self>
     where
         T: Clone + Mul<Output = T>,
     {
@@ -1607,11 +1851,15 @@ impl<T> Tensor<T> {
             .map(|(left, right)| left.clone() * right.clone())
             .collect();
 
-        Tensor::from_vec(self.shape.clone(), data)
+        Self::from_vec(self.shape.clone(), data)
     }
 
     /// Computes an elementwise division.
-    pub fn div_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A numerical operation would divide by zero; or when `require_same_shape` fails.
+    pub fn div_tensor(&self, rhs: &Self) -> TensorResult<Self>
     where
         T: Clone + Div<Output = T> + PartialEq + Default,
     {
@@ -1632,11 +1880,15 @@ impl<T> Tensor<T> {
             .map(|(left, right)| left.clone() / right.clone())
             .collect();
 
-        Tensor::from_vec(self.shape.clone(), data)
+        Self::from_vec(self.shape.clone(), data)
     }
 
     /// Requires two tensors to have identical shapes.
-    pub fn require_same_shape(&self, rhs: &Tensor<T>) -> TensorResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: two tensors have incompatible shapes.
+    pub fn require_same_shape(&self, rhs: &Self) -> TensorResult<()> {
         if self.shape != rhs.shape {
             return Err(TensorError::ShapeMismatch {
                 left: self.shape.dimensions().to_vec(),
@@ -1661,7 +1913,11 @@ where
     /// For complex quantum amplitudes, callers that require the Hermitian
     /// inner product must provide a conjugating scalar operation at the
     /// appropriate quantum/numerical layer.
-    pub fn algebraic_inner_product(&self, rhs: &Tensor<T>) -> TensorResult<T> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TensorError`] in these cases: A numerical reduction has no mathematically defined result; or when `require_same_shape` fails.
+    pub fn algebraic_inner_product(&self, rhs: &Self) -> TensorResult<T> {
         self.require_same_shape(rhs)?;
 
         if self.data.is_empty() {
@@ -1682,7 +1938,7 @@ where
 // Layout helpers
 // =============================================================================
 
-fn validate_layout<T>(
+fn validate_layout(
     storage_len: usize,
     shape: &TensorShape,
     strides: &TensorStrides,
@@ -1725,6 +1981,10 @@ fn validate_layout<T>(
     Ok(())
 }
 
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 fn coordinate_offset(
     shape: &TensorShape,
     strides: &TensorStrides,
@@ -1922,7 +2182,14 @@ mod tests {
 
         assert_eq!(*permuted.get(&[0, 0, 0]).unwrap(), 0);
 
-        assert_eq!(*permuted.get(&[1, 0, 0]).unwrap(), 12);
+        // New axis 0 is old axis 2, so stepping it moves by one element.
+        assert_eq!(*permuted.get(&[1, 0, 0]).unwrap(), 1);
+
+        // New axis 1 is old axis 0, whose stride is 3 * 4 = 12.
+        assert_eq!(*permuted.get(&[0, 1, 0]).unwrap(), 12);
+
+        // New axis 2 is old axis 1, whose stride is 4.
+        assert_eq!(*permuted.get(&[3, 1, 2]).unwrap(), 12 + 2 * 4 + 3);
     }
 
     #[test]

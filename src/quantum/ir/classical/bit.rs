@@ -366,7 +366,10 @@ use core::fmt;
 ///
 /// A target with a larger resource namespace can use the same semantic model;
 /// concrete compilation and execution limits are enforced elsewhere.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(transparent)]
 pub struct ClassicalBitId(usize);
 
 impl ClassicalBitId {

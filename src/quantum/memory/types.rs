@@ -629,6 +629,51 @@ impl fmt::Display for MemoryId {
 }
 
 // =============================================================================
+// Quantum state identity
+// =============================================================================
+
+/// Opaque identity of a logical quantum state.
+///
+/// A `StateId` names one logical state across its representations, copies
+/// and storage locations, so coherence, synchronization and migration can
+/// check that two handles refer to the same state. It is never an address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct StateId(u64);
+
+impl StateId {
+    /// Creates a state identity.
+    #[must_use]
+    pub const fn new(value: u64) -> Self {
+        Self(value)
+    }
+
+    /// Returns the opaque numeric identity.
+    #[must_use]
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+}
+
+impl From<u64> for StateId {
+    fn from(value: u64) -> Self {
+        Self::new(value)
+    }
+}
+
+impl From<StateId> for u64 {
+    fn from(id: StateId) -> Self {
+        id.value()
+    }
+}
+
+impl fmt::Display for StateId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "state{}", self.0)
+    }
+}
+
+// =============================================================================
 // Allocation identity
 // =============================================================================
 

@@ -388,11 +388,13 @@ pub enum MemoryErrorCode {
 
 impl MemoryErrorCode {
     /// Returns the stable numeric representation of this code.
+    #[must_use]
     pub const fn as_u16(self) -> u16 {
         self as u16
     }
 
     /// Returns the stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidArgument => "QM001",
@@ -473,6 +475,7 @@ impl MemoryErrorCode {
     }
 
     /// Returns the broad category of this error.
+    #[must_use]
     pub const fn category(self) -> MemoryErrorCategory {
         match self {
             Self::InvalidArgument
@@ -552,6 +555,7 @@ impl MemoryErrorCode {
     }
 
     /// Returns whether this error represents invalid caller input.
+    #[must_use]
     pub const fn is_validation(self) -> bool {
         matches!(self.category(), MemoryErrorCategory::Validation)
     }
@@ -560,6 +564,7 @@ impl MemoryErrorCode {
     /// potentially meaningful.
     ///
     /// This is deliberately conservative.
+    #[must_use]
     pub const fn is_potentially_retryable(self) -> bool {
         matches!(
             self,
@@ -628,6 +633,7 @@ pub enum MemoryErrorCategory {
 
 impl MemoryErrorCategory {
     /// Stable machine-readable category name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Validation => "validation",
@@ -669,6 +675,7 @@ pub struct ErrorContext {
 
 impl ErrorContext {
     /// Creates an empty context.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             operation: None,
@@ -678,24 +685,40 @@ impl ErrorContext {
     }
 
     /// Sets the logical operation name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `set_operation` fails.
     pub fn with_operation(mut self, operation: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_operation(operation)?;
         Ok(self)
     }
 
     /// Sets the logical resource name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `set_resource` fails.
     pub fn with_resource(mut self, resource: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_resource(resource)?;
         Ok(self)
     }
 
     /// Sets additional safe diagnostic detail.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `set_detail` fails.
     pub fn with_detail(mut self, detail: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_detail(detail)?;
         Ok(self)
     }
 
     /// Sets the operation name in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_context` fails.
     pub fn set_operation(&mut self, operation: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("operation", operation.into(), MAX_OPERATION_NAME_LENGTH)?;
         self.operation = Some(value);
@@ -703,6 +726,10 @@ impl ErrorContext {
     }
 
     /// Sets the resource name in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_context` fails.
     pub fn set_resource(&mut self, resource: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("resource", resource.into(), MAX_CONTEXT_LENGTH)?;
         self.resource = Some(value);
@@ -710,6 +737,10 @@ impl ErrorContext {
     }
 
     /// Sets diagnostic detail in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_context` fails.
     pub fn set_detail(&mut self, detail: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("detail", detail.into(), MAX_CONTEXT_LENGTH)?;
         self.detail = Some(value);
@@ -717,21 +748,25 @@ impl ErrorContext {
     }
 
     /// Returns the operation name, if present.
+    #[must_use]
     pub fn operation(&self) -> Option<&str> {
         self.operation.as_deref()
     }
 
     /// Returns the resource name, if present.
+    #[must_use]
     pub fn resource(&self) -> Option<&str> {
         self.resource.as_deref()
     }
 
     /// Returns diagnostic detail, if present.
+    #[must_use]
     pub fn detail(&self) -> Option<&str> {
         self.detail.as_deref()
     }
 
     /// Returns whether the context contains no fields.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.operation.is_none() && self.resource.is_none() && self.detail.is_none()
     }
@@ -1155,12 +1190,12 @@ pub enum MemoryError {
 
     /// Conversion between representations is unavailable.
     #[error(
-        "{code}: unsupported state conversion from `{source}` to `{destination}`",
+        "{code}: unsupported state conversion from `{origin}` to `{destination}`",
         code = self.code()
     )]
     UnsupportedConversion {
         /// Source representation.
-        source: String,
+        origin: String,
 
         /// Destination representation.
         destination: String,
@@ -1346,12 +1381,15 @@ pub enum MemoryError {
 
     /// Synchronization exceeded its allowed timeout.
     #[error(
-        "{code}: memory synchronization timed out after {timeout_ms} ms",
+        "{code}: memory synchronization timed out after {timeout_ms} ms: {reason}",
         code = self.code()
     )]
     SynchronizationTimeout {
         /// Timeout in milliseconds.
         timeout_ms: u64,
+
+        /// What was waiting when the timeout expired.
+        reason: String,
     },
 
     /// Concurrent operations conflicted.
@@ -1369,12 +1407,12 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     /// State migration failed.
     #[error(
-        "{code}: memory migration failed from `{source}` to `{destination}`: {reason}",
+        "{code}: memory migration failed from `{origin}` to `{destination}`: {reason}",
         code = self.code()
     )]
     MigrationError {
         /// Source representation/location.
-        source: String,
+        origin: String,
 
         /// Destination representation/location.
         destination: String,
@@ -1530,6 +1568,11 @@ pub enum MemoryError {
 
 impl MemoryError {
     /// Returns the stable machine-readable error code.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn code(&self) -> MemoryErrorCode {
         match self {
             Self::InvalidArgument { .. } => MemoryErrorCode::InvalidArgument,
@@ -1617,27 +1660,32 @@ impl MemoryError {
     }
 
     /// Returns the broad error category.
+    #[must_use]
     pub const fn category(&self) -> MemoryErrorCategory {
         self.code().category()
     }
 
     /// Returns true when the error represents invalid caller input.
+    #[must_use]
     pub const fn is_validation(&self) -> bool {
         self.code().is_validation()
     }
 
     /// Returns true when retrying may be meaningful after environmental state
     /// changes.
+    #[must_use]
     pub const fn is_potentially_retryable(&self) -> bool {
         self.code().is_potentially_retryable()
     }
 
     /// Returns the stable schema identifier.
+    #[must_use]
     pub const fn schema_id() -> &'static str {
         MEMORY_ERROR_SCHEMA_ID
     }
 
     /// Returns the current error-schema version.
+    #[must_use]
     pub const fn schema_version() -> u16 {
         MEMORY_ERROR_SCHEMA_VERSION
     }
@@ -1648,6 +1696,7 @@ impl MemoryError {
     /// variants where adding context would make the public structure less
     /// useful. Callers may instead use their own higher-level diagnostic
     /// wrapper.
+    #[must_use]
     pub fn with_context(self, context: ErrorContext) -> Self {
         if context.is_empty() {
             return self;
@@ -1698,10 +1747,272 @@ impl MemoryError {
         }
     }
 
+    /// Creates an unsupported-operation error that names what the operation
+    /// was attempted on (a representation, provider or backend).
+    pub fn unsupported_operation_for(
+        operation: impl Into<String>,
+        target: impl fmt::Display,
+    ) -> Self {
+        Self::UnsupportedOperation {
+            operation: format!("{} (on {target})", operation.into()),
+        }
+    }
+
     /// Creates an invariant-violation error.
     pub fn invariant_violation(reason: impl Into<String>) -> Self {
         Self::InvariantViolation {
             reason: reason.into(),
+        }
+    }
+
+    /// Creates the error variant that belongs to `code`, carrying `message`
+    /// as its reason.
+    ///
+    /// Variants whose fields are numeric only (for example a norm and a
+    /// tolerance) cannot carry a message; those codes map to the closest
+    /// reason-carrying variant in the same category so the message is never
+    /// lost.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub fn from_code(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        let reason = message.into();
+        match code {
+            MemoryErrorCode::InvalidArgument => Self::invalid_argument(reason),
+            MemoryErrorCode::InvalidIdentifier => Self::invalid_identifier(reason),
+            MemoryErrorCode::OutOfBounds => Self::InvalidIndex {
+                resource: String::from("memory"),
+                reason,
+            },
+            MemoryErrorCode::ArithmeticOverflow => Self::arithmetic_overflow(reason),
+            MemoryErrorCode::AllocationFailed => Self::ReservationFailed {
+                requested_bytes: 0,
+                reason,
+            },
+            MemoryErrorCode::BudgetExceeded => Self::BudgetExceeded {
+                budget: reason,
+                requested_bytes: 0,
+                remaining_bytes: 0,
+            },
+            MemoryErrorCode::MemoryLimitExceeded => Self::memory_limit_exceeded(reason),
+            MemoryErrorCode::AllocationCountExceeded => Self::PoolError { reason },
+            MemoryErrorCode::ReservationFailed => Self::ReservationFailed {
+                requested_bytes: 0,
+                reason,
+            },
+            MemoryErrorCode::PoolError => Self::PoolError { reason },
+            MemoryErrorCode::InvalidAddress => Self::InvalidAddress { operation: reason },
+            MemoryErrorCode::InvalidLayout => Self::InvalidLayout { reason },
+            MemoryErrorCode::InvalidShape => Self::InvalidShape { reason },
+            MemoryErrorCode::InvalidDimension => Self::InvalidDimension {
+                dimension: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::InvalidPermutation => Self::InvalidPermutation { reason },
+            MemoryErrorCode::InvalidIndex => Self::InvalidIndex {
+                resource: String::from("memory"),
+                reason,
+            },
+            MemoryErrorCode::InvalidView => Self::InvalidView { reason },
+            MemoryErrorCode::InvalidSlice => Self::InvalidSlice { reason },
+            MemoryErrorCode::AliasingViolation => Self::AliasingViolation { reason },
+            MemoryErrorCode::LifetimeViolation => Self::lifetime_violation(reason),
+            MemoryErrorCode::UseAfterRelease => Self::UseAfterRelease { resource: reason },
+            MemoryErrorCode::OwnershipViolation => Self::OwnershipViolation { reason },
+            MemoryErrorCode::LogicalMemoryError => Self::LogicalMemoryError { reason },
+            MemoryErrorCode::ClassicalMemoryError => Self::ClassicalMemoryError { reason },
+            MemoryErrorCode::StateDimensionMismatch
+            | MemoryErrorCode::InvalidState
+            | MemoryErrorCode::NonFiniteValue
+            | MemoryErrorCode::NotNormalized
+            | MemoryErrorCode::NotHermitian
+            | MemoryErrorCode::InvalidTrace => Self::InvalidState { reason },
+            MemoryErrorCode::InvalidProbability => Self::InvalidProbability {
+                probability: f64::NAN,
+                reason,
+            },
+            MemoryErrorCode::StateInvariantViolation => Self::StateInvariantViolation { reason },
+            MemoryErrorCode::UnsupportedRepresentation => Self::UnsupportedRepresentation {
+                representation: reason,
+            },
+            MemoryErrorCode::UnsupportedConversion => Self::UnsupportedConversion {
+                origin: reason,
+                destination: String::from("unspecified"),
+            },
+            MemoryErrorCode::UnsupportedOperation => Self::unsupported_operation(reason),
+            MemoryErrorCode::UnsupportedPrecision => {
+                Self::UnsupportedPrecision { precision: reason }
+            }
+            MemoryErrorCode::UnsupportedStorageLocation => {
+                Self::UnsupportedStorageLocation { location: reason }
+            }
+            MemoryErrorCode::MeasurementError => Self::MeasurementError { reason },
+            MemoryErrorCode::MeasurementProbabilityError => {
+                Self::MeasurementProbabilityError { reason }
+            }
+            MemoryErrorCode::CollapseError => Self::collapse_error(reason),
+            MemoryErrorCode::ResetError => Self::ResetError { reason },
+            MemoryErrorCode::SerializationError => Self::SerializationError {
+                format: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::DeserializationError => Self::DeserializationError {
+                format: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::InvalidSnapshot => Self::InvalidSnapshot { reason },
+            MemoryErrorCode::InvalidCheckpoint => Self::InvalidCheckpoint { reason },
+            MemoryErrorCode::UnsupportedSchemaVersion => Self::UnsupportedSchemaVersion {
+                schema: reason,
+                version: 0,
+            },
+            MemoryErrorCode::CorruptData => Self::CorruptData { reason },
+            MemoryErrorCode::IntegrityError => Self::IntegrityError { resource: reason },
+            MemoryErrorCode::CoherenceError => Self::coherence_error(reason),
+            MemoryErrorCode::SynchronizationError => Self::synchronization_error(reason),
+            MemoryErrorCode::SynchronizationTimeout => Self::SynchronizationTimeout {
+                timeout_ms: 0,
+                reason,
+            },
+            MemoryErrorCode::ConcurrencyConflict => Self::concurrency_conflict(reason),
+            MemoryErrorCode::MigrationError => Self::MigrationError {
+                origin: String::from("unspecified"),
+                destination: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::MigrationResourceExceeded | MemoryErrorCode::CompactionError => {
+                Self::CompactionError { reason }
+            }
+            MemoryErrorCode::HostMemoryError => Self::HostMemoryError { reason },
+            MemoryErrorCode::DeviceMemoryError => Self::DeviceMemoryError { reason },
+            MemoryErrorCode::DistributedMemoryError => Self::DistributedMemoryError { reason },
+            MemoryErrorCode::BackendMemoryError => Self::BackendMemoryError {
+                backend: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::BackendRejected => Self::BackendRejected {
+                backend: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::BackendCapabilityUnavailable => {
+                Self::backend_capability_unavailable(reason)
+            }
+            MemoryErrorCode::InvariantViolation => Self::invariant_violation(reason),
+            MemoryErrorCode::InternalError => Self::internal(reason),
+        }
+    }
+
+    /// Creates a validation failure with an explicit error code.
+    pub fn validation(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        Self::from_code(code, message)
+    }
+
+    /// Creates a resource-limit failure with an explicit error code.
+    pub fn resource_limit(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        Self::from_code(code, message)
+    }
+
+    /// Creates an unsupported-feature failure with an explicit error code.
+    pub fn unsupported(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        Self::from_code(code, message)
+    }
+
+    /// Creates an out-of-bounds error. Values that do not fit in `u64`
+    /// saturate rather than fail.
+    pub fn out_of_bounds<I, L>(index: I, length: L, resource: impl Into<String>) -> Self
+    where
+        I: TryInto<u64>,
+        L: TryInto<u64>,
+    {
+        Self::OutOfBounds {
+            index: index.try_into().unwrap_or(u64::MAX),
+            length: length.try_into().unwrap_or(u64::MAX),
+            resource: resource.into(),
+        }
+    }
+
+    /// Creates an allocation failure for `requested_bytes` when the available
+    /// capacity is unknown.
+    pub fn allocation_failed<B: TryInto<u64>>(requested_bytes: B) -> Self {
+        Self::AllocationFailed {
+            requested_bytes: requested_bytes.try_into().unwrap_or(u64::MAX),
+            available_bytes: 0,
+        }
+    }
+
+    /// Creates a memory-limit failure for the named limit when the byte
+    /// counts are not known.
+    pub fn memory_limit_exceeded(limit: impl Into<String>) -> Self {
+        Self::MemoryLimitExceeded {
+            limit: limit.into(),
+            requested_bytes: 0,
+            maximum_bytes: 0,
+        }
+    }
+
+    /// Creates a lifetime-violation error.
+    pub fn lifetime_violation(reason: impl Into<String>) -> Self {
+        Self::LifetimeViolation {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a collapse error.
+    pub fn collapse_error(reason: impl Into<String>) -> Self {
+        Self::CollapseError {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a coherence error.
+    pub fn coherence_error(reason: impl Into<String>) -> Self {
+        Self::CoherenceError {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a synchronization error.
+    pub fn synchronization_error(reason: impl Into<String>) -> Self {
+        Self::SynchronizationError {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a synchronization-timeout error for the configured timeout.
+    pub fn synchronization_timeout(
+        timeout: std::time::Duration,
+        reason: impl Into<String>,
+    ) -> Self {
+        Self::SynchronizationTimeout {
+            timeout_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a concurrency-conflict error.
+    pub fn concurrency_conflict(reason: impl Into<String>) -> Self {
+        Self::ConcurrencyConflict {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a concurrency conflict for a stale generation, epoch or token.
+    pub fn stale_generation(reason: impl Into<String>) -> Self {
+        Self::ConcurrencyConflict {
+            reason: format!("stale generation: {}", reason.into()),
+        }
+    }
+
+    /// Creates a capability error when the backend is not identified.
+    pub fn backend_capability_unavailable(capability: impl Into<String>) -> Self {
+        Self::BackendCapabilityUnavailable {
+            backend: String::from("unspecified"),
+            capability: capability.into(),
         }
     }
 
@@ -1740,6 +2051,10 @@ impl From<std::io::Error> for MemoryError {
 ///
 /// Empty strings are rejected because an empty resource identifier is
 /// ambiguous and makes diagnostics unreliable.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
 pub fn validate_text(
     field: impl Into<String>,
     value: impl Into<String>,
@@ -1796,6 +2111,10 @@ fn validate_context(
 }
 
 /// Validates an identifier used for logical resources.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
 pub fn validate_identifier(
     identifier: impl Into<String>,
     field: impl Into<String>,
@@ -1843,6 +2162,7 @@ fn format_context(context: Option<&ErrorContext>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::error::Error as _;
 
     #[test]
     fn error_codes_are_stable_and_non_empty() {

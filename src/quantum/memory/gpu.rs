@@ -6,7 +6,7 @@
 //! # Architectural responsibility
 //!
 //! This module owns the *contract* for accelerator/device memory. It does not
-//! implement CUDA, HIP, Metal, Vulkan, ROCm, SYCL, WGPU, FPGA drivers, QPU
+//! implement CUDA, HIP, Metal, Vulkan, `ROCm`, SYCL, WGPU, FPGA drivers, QPU
 //! network protocols, or vendor SDKs.
 //!
 //! The purpose is to give every later backend a stable, safe Rust interface:
@@ -202,6 +202,7 @@ impl DeviceId {
     /// Creates a device identifier.
     ///
     /// `0` is reserved as invalid.
+    #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         if value == 0 {
             None
@@ -211,6 +212,7 @@ impl DeviceId {
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -228,6 +230,7 @@ pub struct DeviceProviderId(u64);
 
 impl DeviceProviderId {
     /// Creates a provider identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         if value == 0 {
             None
@@ -237,6 +240,7 @@ impl DeviceProviderId {
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -258,6 +262,7 @@ impl DeviceAllocationId {
     /// Creates an allocation identifier.
     ///
     /// `0` is reserved as invalid.
+    #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         if value == 0 {
             None
@@ -267,6 +272,7 @@ impl DeviceAllocationId {
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -284,6 +290,7 @@ pub struct DeviceStreamId(u64);
 
 impl DeviceStreamId {
     /// Creates a stream identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         if value == 0 {
             None
@@ -293,6 +300,7 @@ impl DeviceStreamId {
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -304,6 +312,7 @@ pub struct DeviceEventId(u64);
 
 impl DeviceEventId {
     /// Creates an event identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         if value == 0 {
             None
@@ -313,6 +322,7 @@ impl DeviceEventId {
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -359,6 +369,7 @@ pub enum DeviceKind {
 impl DeviceKind {
     /// Returns whether this kind can expose ordinary device-addressable
     /// classical memory.
+    #[must_use]
     pub const fn supports_addressable_memory(self) -> bool {
         match self {
             Self::QuantumProcessor => false,
@@ -375,6 +386,7 @@ impl DeviceKind {
     }
 
     /// Returns whether the device represents physical quantum execution.
+    #[must_use]
     pub const fn is_qpu(self) -> bool {
         matches!(self, Self::QuantumProcessor)
     }
@@ -414,6 +426,7 @@ pub enum DeviceMemoryKind {
 impl DeviceMemoryKind {
     /// Returns whether the memory can be directly addressed by the device
     /// provider.
+    #[must_use]
     pub const fn is_device_addressable(self) -> bool {
         matches!(
             self,
@@ -427,6 +440,7 @@ impl DeviceMemoryKind {
     }
 
     /// Returns whether the memory is suitable for mutable state storage.
+    #[must_use]
     pub const fn supports_mutation(self) -> bool {
         matches!(
             self,
@@ -622,6 +636,14 @@ pub struct DeviceInfo {
 
 impl DeviceInfo {
     /// Creates a validated device description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_name` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         device_id: DeviceId,
         provider_id: DeviceProviderId,
@@ -681,56 +703,67 @@ impl DeviceInfo {
     }
 
     /// Device identifier.
+    #[must_use]
     pub const fn device_id(&self) -> DeviceId {
         self.device_id
     }
 
     /// Provider identifier.
+    #[must_use]
     pub const fn provider_id(&self) -> DeviceProviderId {
         self.provider_id
     }
 
     /// Device name.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Provider name.
+    #[must_use]
     pub fn provider_name(&self) -> &str {
         &self.provider_name
     }
 
     /// Device kind.
+    #[must_use]
     pub const fn kind(&self) -> DeviceKind {
         self.kind
     }
 
     /// Total device memory.
+    #[must_use]
     pub const fn total_memory_bytes(&self) -> u64 {
         self.total_memory_bytes
     }
 
     /// Currently available device memory reported by the provider.
+    #[must_use]
     pub const fn available_memory_bytes(&self) -> u64 {
         self.available_memory_bytes
     }
 
     /// Device capabilities.
+    #[must_use]
     pub fn capabilities(&self) -> &[DeviceCapability] {
         &self.capabilities
     }
 
     /// Tests whether a capability is available.
+    #[must_use]
     pub fn has_capability(&self, capability: DeviceCapability) -> bool {
-        self.capabilities.iter().any(|item| *item == capability)
+        self.capabilities.contains(&capability)
     }
 
     /// Returns whether this device can provide ordinary addressable memory.
+    #[must_use]
     pub const fn supports_addressable_memory(&self) -> bool {
         self.kind.supports_addressable_memory()
     }
 
     /// Returns whether this device is a physical QPU.
+    #[must_use]
     pub const fn is_qpu(&self) -> bool {
         self.kind.is_qpu()
     }
@@ -752,6 +785,10 @@ pub struct DeviceAllocationRequest {
 
 impl DeviceAllocationRequest {
     /// Creates a validated allocation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(
         bytes: u64,
         alignment: u64,
@@ -789,26 +826,31 @@ impl DeviceAllocationRequest {
     }
 
     /// Number of requested bytes.
+    #[must_use]
     pub const fn bytes(&self) -> u64 {
         self.bytes
     }
 
     /// Requested alignment.
+    #[must_use]
     pub const fn alignment(&self) -> u64 {
         self.alignment
     }
 
     /// Requested memory kind.
+    #[must_use]
     pub const fn memory_kind(&self) -> DeviceMemoryKind {
         self.memory_kind
     }
 
     /// Intended allocation purpose.
+    #[must_use]
     pub const fn purpose(&self) -> DeviceAllocationPurpose {
         self.purpose
     }
 
     /// Whether the allocation must be initialized to zero.
+    #[must_use]
     pub const fn zeroed(&self) -> bool {
         self.zeroed
     }
@@ -836,7 +878,8 @@ impl DeviceBuffer {
     ///
     /// Provider implementations should only call this after successfully
     /// allocating the corresponding native resource.
-    pub fn from_allocation(
+    #[must_use]
+    pub const fn from_allocation(
         allocation_id: DeviceAllocationId,
         device_id: DeviceId,
         request: DeviceAllocationRequest,
@@ -851,26 +894,31 @@ impl DeviceBuffer {
     }
 
     /// Allocation identity.
+    #[must_use]
     pub const fn allocation_id(&self) -> DeviceAllocationId {
         self.allocation_id
     }
 
     /// Device identity.
+    #[must_use]
     pub const fn device_id(&self) -> DeviceId {
         self.device_id
     }
 
     /// Number of bytes.
+    #[must_use]
     pub const fn bytes(&self) -> u64 {
         self.bytes
     }
 
     /// Memory kind.
+    #[must_use]
     pub const fn memory_kind(&self) -> DeviceMemoryKind {
         self.memory_kind
     }
 
     /// Allocation purpose.
+    #[must_use]
     pub const fn purpose(&self) -> DeviceAllocationPurpose {
         self.purpose
     }
@@ -905,6 +953,7 @@ pub struct DeviceByteRange {
 
 impl DeviceByteRange {
     /// Creates a validated byte range.
+    #[must_use]
     pub const fn new(offset: u64, length: u64) -> Option<Self> {
         if length == 0 {
             return None;
@@ -918,16 +967,19 @@ impl DeviceByteRange {
     }
 
     /// Offset in bytes.
+    #[must_use]
     pub const fn offset(self) -> u64 {
         self.offset
     }
 
     /// Length in bytes.
+    #[must_use]
     pub const fn length(self) -> u64 {
         self.length
     }
 
     /// End-exclusive offset.
+    #[must_use]
     pub const fn end(self) -> u64 {
         self.offset + self.length
     }
@@ -947,6 +999,7 @@ pub struct DeviceTransferRequest {
 
 impl DeviceTransferRequest {
     /// Creates a validated transfer request.
+    #[must_use]
     pub const fn new(
         direction: TransferDirection,
         range: DeviceByteRange,
@@ -960,16 +1013,19 @@ impl DeviceTransferRequest {
     }
 
     /// Transfer direction.
+    #[must_use]
     pub const fn direction(self) -> TransferDirection {
         self.direction
     }
 
     /// Byte range.
+    #[must_use]
     pub const fn range(self) -> DeviceByteRange {
         self.range
     }
 
     /// Optional stream.
+    #[must_use]
     pub const fn stream(self) -> Option<DeviceStreamId> {
         self.stream
     }
@@ -1039,6 +1095,10 @@ pub struct DeviceMemoryStats {
 
 impl DeviceMemoryStats {
     /// Validates basic accounting invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), MemoryError> {
         if self.available_bytes > self.total_bytes {
             return Err(MemoryError::InvariantViolation {
@@ -1094,12 +1154,24 @@ pub trait DeviceMemoryProvider: Send + Sync {
     fn provider_id(&self) -> DeviceProviderId;
 
     /// Enumerates devices exposed by the provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn devices(&self) -> Result<Vec<DeviceInfo>, MemoryError>;
 
     /// Returns one device description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn device(&self, device_id: DeviceId) -> Result<DeviceInfo, MemoryError>;
 
     /// Allocates device memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn allocate(
         &self,
         device_id: DeviceId,
@@ -1111,12 +1183,20 @@ pub trait DeviceMemoryProvider: Send + Sync {
     /// Implementations must make this operation idempotent with respect to
     /// their own internal bookkeeping, or return a deterministic error for an
     /// already-released allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn deallocate(&self, buffer: DeviceBuffer) -> Result<(), MemoryError>;
 
     /// Copies bytes from host memory into a device buffer.
     ///
     /// The supplied host slice is the only host memory access exposed by the
     /// core contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn copy_to_device(
         &self,
         destination: &DeviceBuffer,
@@ -1129,6 +1209,10 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ///
     /// The destination slice must have sufficient capacity for the requested
     /// range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn copy_from_device(
         &self,
         source: &DeviceBuffer,
@@ -1138,6 +1222,10 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<DeviceOperation, MemoryError>;
 
     /// Copies bytes between two device buffers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn copy_device_to_device(
         &self,
         destination: &DeviceBuffer,
@@ -1149,9 +1237,17 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<DeviceOperation, MemoryError>;
 
     /// Creates a device stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     fn create_stream(&self, device_id: DeviceId) -> Result<DeviceStreamId, MemoryError>;
 
     /// Destroys a device stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn destroy_stream(
         &self,
         device_id: DeviceId,
@@ -1159,12 +1255,24 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<(), MemoryError>;
 
     /// Creates a synchronization event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     fn create_event(&self, device_id: DeviceId) -> Result<DeviceEventId, MemoryError>;
 
     /// Destroys a synchronization event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn destroy_event(&self, device_id: DeviceId, event: DeviceEventId) -> Result<(), MemoryError>;
 
     /// Records an event on a stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the record is rejected.
     fn record_event(
         &self,
         device_id: DeviceId,
@@ -1173,6 +1281,10 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<(), MemoryError>;
 
     /// Waits for an event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn wait_event(
         &self,
         device_id: DeviceId,
@@ -1181,6 +1293,10 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<(), MemoryError>;
 
     /// Synchronizes a selected device scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn synchronize(
         &self,
         device_id: DeviceId,
@@ -1191,6 +1307,10 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<(), MemoryError>;
 
     /// Returns memory statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn memory_stats(&self, device_id: DeviceId) -> Result<DeviceMemoryStats, MemoryError>;
 }
 
@@ -1215,6 +1335,10 @@ pub trait DeviceMemoryProvider: Send + Sync {
 ///      ↓
 /// provider allocation
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: the underlying allocator rejected a fallible allocation request.
 pub fn validate_device_allocation(
     device: &DeviceInfo,
     request: DeviceAllocationRequest,
@@ -1247,6 +1371,10 @@ pub fn validate_device_allocation(
 }
 
 /// Validates that a device buffer range is inside the allocation.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
 pub fn validate_buffer_range(
     buffer: &DeviceBuffer,
     offset: u64,
@@ -1273,6 +1401,10 @@ pub fn validate_buffer_range(
 ///
 /// This prevents providers from receiving a request larger than either the
 /// device allocation or the supplied host slice.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: integer conversion failed; or when `validate_buffer_range` fails.
 pub fn validate_host_transfer(
     buffer: &DeviceBuffer,
     offset: u64,
@@ -1287,6 +1419,10 @@ pub fn validate_host_transfer(
 }
 
 /// Validates a device-to-device copy.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate_buffer_range` fails.
 pub fn validate_device_copy(
     destination: &DeviceBuffer,
     destination_offset: u64,
@@ -1341,6 +1477,7 @@ pub struct DeviceCapabilityRequest {
 
 impl DeviceCapabilityRequest {
     /// Creates an empty capability request.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             capabilities: Vec::new(),
@@ -1348,6 +1485,10 @@ impl DeviceCapabilityRequest {
     }
 
     /// Adds a required capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn require(&mut self, capability: DeviceCapability) -> Result<(), MemoryError> {
         if !self.capabilities.contains(&capability) {
             if self.capabilities.len() >= MAX_DEVICE_CAPABILITIES {
@@ -1364,11 +1505,16 @@ impl DeviceCapabilityRequest {
     }
 
     /// Returns requested capabilities.
+    #[must_use]
     pub fn capabilities(&self) -> &[DeviceCapability] {
         &self.capabilities
     }
 
     /// Validates the request against a device.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(&self, device: &DeviceInfo) -> Result<(), MemoryError> {
         for capability in &self.capabilities {
             if !device.has_capability(*capability) {
@@ -1398,6 +1544,10 @@ impl Default for DeviceCapabilityRequest {
 /// This exists specifically to prevent GPU memory and QPU memory from being
 /// conflated.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QuantumProcessorMemoryModel {
     /// Whether the provider exposes writable classical input memory.
     pub classical_input_memory: bool,
@@ -1417,6 +1567,7 @@ pub struct QuantumProcessorMemoryModel {
 
 impl QuantumProcessorMemoryModel {
     /// Conservative model for a normal remote QPU.
+    #[must_use]
     pub const fn standard_qpu() -> Self {
         Self {
             classical_input_memory: true,
@@ -1427,6 +1578,7 @@ impl QuantumProcessorMemoryModel {
     }
 
     /// Validates the model.
+    #[must_use]
     pub const fn validate(self) -> bool {
         if self.addressable_quantum_state_memory && !self.backend_native_memory {
             return false;
@@ -1458,25 +1610,45 @@ pub trait QuantumDeviceMemoryProvider: Send + Sync {
     fn memory_model(&self) -> QuantumProcessorMemoryModel;
 
     /// Writes classical execution input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when writing fails.
     fn write_classical_input(&self, data: &[u8]) -> Result<DeviceOperation, MemoryError>;
 
     /// Reads classical execution results.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when reading fails.
     fn read_classical_results(
         &self,
         destination: &mut [u8],
     ) -> Result<DeviceOperation, MemoryError>;
 
     /// Creates an opaque provider-native execution resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     fn create_execution_resource(
         &self,
         purpose: DeviceAllocationPurpose,
     ) -> Result<DeviceAllocationId, MemoryError>;
 
     /// Releases an opaque provider-native execution resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn release_execution_resource(&self, allocation: DeviceAllocationId)
         -> Result<(), MemoryError>;
 
     /// Synchronizes with the physical device.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn synchronize(&self, timeout: Option<Duration>) -> Result<(), MemoryError>;
 }
 
@@ -1497,6 +1669,10 @@ pub struct DeviceProviderInfo {
 
 impl DeviceProviderInfo {
     /// Creates provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_name` fails.
     pub fn new(
         provider_id: DeviceProviderId,
         name: impl Into<String>,
@@ -1519,16 +1695,19 @@ impl DeviceProviderInfo {
     }
 
     /// Provider identity.
+    #[must_use]
     pub const fn provider_id(&self) -> DeviceProviderId {
         self.provider_id
     }
 
     /// Provider name.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Devices exposed by this provider.
+    #[must_use]
     pub fn devices(&self) -> &[DeviceId] {
         &self.devices
     }
@@ -1564,6 +1743,11 @@ pub enum DeviceSelectionPolicy {
 }
 
 /// Validates a device against a selection policy.
+#[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn matches_selection_policy(device: &DeviceInfo, policy: DeviceSelectionPolicy) -> bool {
     match policy {
         DeviceSelectionPolicy::Exact(id) => device.device_id() == id,
@@ -1607,7 +1791,7 @@ fn validate_name(
         });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(MemoryError::InvalidArgument {
             argument: field.to_string(),
             context: None,

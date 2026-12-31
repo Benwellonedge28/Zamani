@@ -333,12 +333,13 @@ pub const MEMORY_POOL_SCHEMA_VERSION: u16 = 1;
 /// The policy exists because generic memory code cannot safely infer whether
 /// provider-owned distributed or backend-native resources remain valid after
 /// their original logical operation has completed.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Default)]
 pub enum CacheabilityPolicy {
     /// Cache ordinary host and accelerator allocations, but not distributed
     /// or backend-native allocations.
     ///
     /// This is the production-safe default.
+    #[default]
     Safe,
 
     /// Cache every provider location.
@@ -348,14 +349,9 @@ pub enum CacheabilityPolicy {
     AllLocations,
 }
 
-impl Default for CacheabilityPolicy {
-    fn default() -> Self {
-        Self::Safe
-    }
-}
-
 impl CacheabilityPolicy {
     /// Returns whether an allocation at the supplied location may be cached.
+    #[must_use]
     pub const fn allows(self, location: &MemoryLocation) -> bool {
         match self {
             Self::Safe => matches!(
@@ -370,11 +366,13 @@ impl CacheabilityPolicy {
     }
 
     /// Returns whether this policy permits backend-native caching.
+    #[must_use]
     pub const fn allows_backend_native(self) -> bool {
         matches!(self, Self::AllLocations)
     }
 
     /// Returns whether this policy permits distributed caching.
+    #[must_use]
     pub const fn allows_distributed(self) -> bool {
         matches!(self, Self::AllLocations)
     }
@@ -385,23 +383,18 @@ impl CacheabilityPolicy {
 // =============================================================================
 
 /// Deterministic policy used when the pool must evict cached allocations.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Default)]
 pub enum EvictionPolicy {
     /// Evict the oldest cached allocation first.
     ///
     /// This provides predictable FIFO behavior.
+    #[default]
     OldestFirst,
 
     /// Evict the largest cached allocation first.
     ///
     /// Useful when a pool must free a large amount of memory quickly.
     LargestFirst,
-}
-
-impl Default for EvictionPolicy {
-    fn default() -> Self {
-        Self::OldestFirst
-    }
 }
 
 // =============================================================================
@@ -449,6 +442,7 @@ impl MemoryPoolConfig {
     ///
     /// These values deliberately bound retention rather than attempting to
     /// consume all available memory.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_cached_bytes: 256 * 1024 * 1024,
@@ -461,6 +455,7 @@ impl MemoryPoolConfig {
     }
 
     /// Creates a disabled pool configuration.
+    #[must_use]
     pub const fn disabled() -> Self {
         Self {
             max_cached_bytes: 0,
@@ -473,6 +468,7 @@ impl MemoryPoolConfig {
     }
 
     /// Creates a small pool suitable for deterministic unit tests.
+    #[must_use]
     pub const fn testing() -> Self {
         Self {
             max_cached_bytes: 1024 * 1024,
@@ -485,6 +481,7 @@ impl MemoryPoolConfig {
     }
 
     /// Returns whether caching is enabled.
+    #[must_use]
     pub const fn is_enabled(self) -> bool {
         self.max_cached_bytes > 0
             && self.max_cached_allocations > 0
@@ -493,6 +490,10 @@ impl MemoryPoolConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PoolConfigError`] in these cases: configuration is invalid.
     pub const fn validate(self) -> Result<(), PoolConfigError> {
         if !self.is_enabled() {
             return Ok(());
@@ -644,6 +645,11 @@ impl PoolStats {
     /// Returns the cache hit ratio.
     ///
     /// Returns `0.0` when there have been no acquisitions.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn hit_ratio(self) -> f64 {
         if self.acquisitions == 0 {
             return 0.0;
@@ -655,6 +661,11 @@ impl PoolStats {
     /// Returns the cache miss ratio.
     ///
     /// Returns `0.0` when there have been no acquisitions.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn miss_ratio(self) -> f64 {
         if self.acquisitions == 0 {
             return 0.0;
@@ -692,6 +703,7 @@ pub enum RecycleOutcome {
 
 impl RecycleOutcome {
     /// Returns whether the allocation was retained.
+    #[must_use]
     pub const fn cached(self) -> bool {
         matches!(self, Self::Cached)
     }
@@ -718,14 +730,18 @@ struct PoolInner {
 }
 
 impl PoolInner {
-    fn cached_bytes(&self) -> u64 {
+    const fn cached_bytes(&self) -> u64 {
         self.stats.cached_bytes
     }
 
-    fn cached_allocations(&self) -> u64 {
+    const fn cached_allocations(&self) -> u64 {
         self.stats.cached_allocations
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn cache_has_capacity(&self, bytes: u64) -> bool {
         if !self.config.is_enabled() {
             return false;
@@ -735,20 +751,22 @@ impl PoolInner {
             return false;
         }
 
-        let resulting_bytes = match self.cached_bytes().checked_add(bytes) {
-            Some(value) => value,
-            None => return false,
+        let Some(resulting_bytes) = self.cached_bytes().checked_add(bytes) else {
+            return false;
         };
 
-        let resulting_allocations = match self.cached_allocations().checked_add(1) {
-            Some(value) => value,
-            None => return false,
+        let Some(resulting_allocations) = self.cached_allocations().checked_add(1) else {
+            return false;
         };
 
         resulting_bytes <= self.config.max_cached_bytes
             && resulting_allocations <= self.config.max_cached_allocations
     }
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn bucket_has_capacity(&self, key: &PoolKey) -> bool {
         match self.buckets.get(key) {
             Some(bucket) => (bucket.len() as u64) < self.config.max_allocations_per_bucket,
@@ -863,15 +881,8 @@ impl PoolInner {
     fn pop_matching(&mut self, key: &PoolKey) -> Option<MemoryAllocation> {
         let allocation = self.buckets.get_mut(key).and_then(VecDeque::pop_front);
 
-        if allocation.is_some() {
-            if self
-                .buckets
-                .get(key)
-                .map(VecDeque::is_empty)
-                .unwrap_or(false)
-            {
-                self.buckets.remove(key);
-            }
+        if allocation.is_some() && self.buckets.get(key).is_some_and(VecDeque::is_empty) {
+            self.buckets.remove(key);
         }
 
         allocation
@@ -963,14 +974,12 @@ impl PoolInner {
             let bytes_ok = self
                 .cached_bytes()
                 .checked_add(required_bytes)
-                .map(|value| value <= self.config.max_cached_bytes)
-                .unwrap_or(false);
+                .is_some_and(|value| value <= self.config.max_cached_bytes);
 
             let allocations_ok = self
                 .cached_allocations()
                 .checked_add(required_allocations)
-                .map(|value| value <= self.config.max_cached_allocations)
-                .unwrap_or(false);
+                .is_some_and(|value| value <= self.config.max_cached_allocations);
 
             let buckets_ok = !required_buckets || self.bucket_count() < self.config.max_buckets;
 
@@ -1083,6 +1092,10 @@ impl fmt::Debug for MemoryPool {
 
 impl MemoryPool {
     /// Creates a pool from an existing allocator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn new(allocator: MemoryAllocator, config: MemoryPoolConfig) -> Result<Self, MemoryError> {
         config.validate().map_err(|error| MemoryError::PoolError {
             reason: error.to_string(),
@@ -1100,6 +1113,10 @@ impl MemoryPool {
     }
 
     /// Creates a pool using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn production(allocator: MemoryAllocator) -> Result<Self, MemoryError> {
         Self::new(allocator, MemoryPoolConfig::production())
     }
@@ -1108,41 +1125,69 @@ impl MemoryPool {
     ///
     /// Acquisitions still work through the allocator, but recycled allocations
     /// are immediately released.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn disabled(allocator: MemoryAllocator) -> Result<Self, MemoryError> {
         Self::new(allocator, MemoryPoolConfig::disabled())
     }
 
     /// Returns the underlying allocator's memory-domain identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn memory_id(&self) -> Result<super::types::MemoryId, MemoryError> {
         let inner = lock_pool(&self.inner)?;
         Ok(inner.allocator.memory_id())
     }
 
     /// Returns the current pool configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn config(&self) -> Result<MemoryPoolConfig, MemoryError> {
         let inner = lock_pool(&self.inner)?;
         Ok(inner.config)
     }
 
     /// Returns a point-in-time statistics snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn stats(&self) -> Result<PoolStats, MemoryError> {
         let inner = lock_pool(&self.inner)?;
         Ok(inner.stats)
     }
 
     /// Returns the current cached byte count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn cached_bytes(&self) -> Result<u64, MemoryError> {
         let inner = lock_pool(&self.inner)?;
         Ok(inner.stats.cached_bytes)
     }
 
     /// Returns the current cached allocation count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn cached_allocations(&self) -> Result<u64, MemoryError> {
         let inner = lock_pool(&self.inner)?;
         Ok(inner.stats.cached_allocations)
     }
 
     /// Returns the number of distinct request buckets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn bucket_count(&self) -> Result<usize, MemoryError> {
         let inner = lock_pool(&self.inner)?;
         Ok(inner.buckets.len())
@@ -1154,6 +1199,10 @@ impl MemoryPool {
     /// allocation exists, it delegates to `MemoryAllocator`.
     ///
     /// The pool never bypasses allocator limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_pool_request`, `lock_pool` or `remove_accounting_for_acquired` fails.
     pub fn acquire(&self, request: AllocationRequest) -> Result<MemoryAllocation, MemoryError> {
         validate_pool_request(&request)?;
 
@@ -1221,6 +1270,10 @@ impl MemoryPool {
     /// When the returned `PooledAllocation` is dropped, it attempts to return
     /// the allocation to this pool. If the allocation cannot safely be cached,
     /// it is released normally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `acquire` fails.
     pub fn acquire_pooled(
         &self,
         request: AllocationRequest,
@@ -1238,10 +1291,10 @@ impl MemoryPool {
     /// This operation consumes the allocation. If it is not safe or useful to
     /// cache, the allocation is simply dropped and its allocator accounting is
     /// released.
+    #[must_use]
     pub fn recycle(&self, allocation: MemoryAllocation) -> RecycleOutcome {
-        let mut inner = match self.inner.lock() {
-            Ok(inner) => inner,
-            Err(_) => return RecycleOutcome::DroppedCapacity,
+        let Ok(mut inner) = self.inner.lock() else {
+            return RecycleOutcome::DroppedCapacity;
         };
 
         if allocation.memory_id() != inner.allocator.memory_id() {
@@ -1308,6 +1361,10 @@ impl MemoryPool {
     ///
     /// This immediately releases provider resources represented by cached
     /// allocations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn clear(&self) -> Result<u64, MemoryError> {
         let mut inner = lock_pool(&self.inner)?;
 
@@ -1323,6 +1380,10 @@ impl MemoryPool {
     }
 
     /// Trims the pool until no more than `target_bytes` remain cached.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn trim_to_bytes(&self, target_bytes: u64) -> Result<u64, MemoryError> {
         let mut inner = lock_pool(&self.inner)?;
 
@@ -1339,6 +1400,14 @@ impl MemoryPool {
 
     /// Trims all cached allocations that belong to a specific storage
     /// location.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` or `account_cached_remove` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn trim_location(&self, location: &MemoryLocation) -> Result<u64, MemoryError> {
         let mut inner = lock_pool(&self.inner)?;
 
@@ -1375,14 +1444,24 @@ impl MemoryPool {
 
         // Stale eviction tokens are harmless, but clearing them here keeps
         // maintenance deterministic and bounded.
-        inner.eviction_queue.retain(|token| {
-            inner.buckets.contains_key(&token.key) && token.key.location != *location
-        });
+        let inner = &mut *inner;
+        let buckets = &inner.buckets;
+        inner
+            .eviction_queue
+            .retain(|token| buckets.contains_key(&token.key) && token.key.location != *location);
 
         Ok(released)
     }
 
     /// Trims all cached allocations belonging to a broad location category.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` or `account_cached_remove` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn trim_location_kind(
         &self,
         location_kind: MemoryLocationKind,
@@ -1420,14 +1499,20 @@ impl MemoryPool {
             }
         }
 
+        let inner = &mut *inner;
+        let buckets = &inner.buckets;
         inner.eviction_queue.retain(|token| {
-            inner.buckets.contains_key(&token.key) && token.key.location.kind() != location_kind
+            buckets.contains_key(&token.key) && token.key.location.kind() != location_kind
         });
 
         Ok(released)
     }
 
     /// Returns whether the pool currently has an exact cached match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_pool_request` or `lock_pool` fails.
     pub fn contains(&self, request: &AllocationRequest) -> Result<bool, MemoryError> {
         validate_pool_request(request)?;
 
@@ -1437,11 +1522,14 @@ impl MemoryPool {
         Ok(inner
             .buckets
             .get(&key)
-            .map(|bucket| !bucket.is_empty())
-            .unwrap_or(false))
+            .is_some_and(|bucket| !bucket.is_empty()))
     }
 
     /// Returns the number of cached allocations for an exact request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_pool_request` or `lock_pool` fails.
     pub fn cached_count(&self, request: &AllocationRequest) -> Result<u64, MemoryError> {
         validate_pool_request(request)?;
 
@@ -1451,13 +1539,16 @@ impl MemoryPool {
         Ok(inner
             .buckets
             .get(&key)
-            .map(|bucket| bucket.len() as u64)
-            .unwrap_or(0))
+            .map_or(0, |bucket| bucket.len() as u64))
     }
 
     /// Returns the underlying allocator.
     ///
     /// This clone shares allocator accounting with the pool.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_pool` fails.
     pub fn allocator(&self) -> Result<MemoryAllocator, MemoryError> {
         let inner = lock_pool(&self.inner)?;
         Ok(inner.allocator.clone())
@@ -1495,19 +1586,20 @@ impl fmt::Debug for PooledAllocation {
                 "byte_len",
                 &self.allocation.as_ref().map(MemoryAllocation::byte_len),
             )
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl PooledAllocation {
     /// Returns the underlying allocation, if still owned.
-    pub fn as_allocation(&self) -> Option<&MemoryAllocation> {
+    #[must_use]
+    pub const fn as_allocation(&self) -> Option<&MemoryAllocation> {
         self.allocation.as_ref()
     }
 
     /// Returns a mutable reference to the underlying allocation, if still
     /// owned.
-    pub fn as_mut_allocation(&mut self) -> Option<&mut MemoryAllocation> {
+    pub const fn as_mut_allocation(&mut self) -> Option<&mut MemoryAllocation> {
         self.allocation.as_mut()
     }
 
@@ -1520,20 +1612,23 @@ impl PooledAllocation {
     pub fn byte_len(&self) -> u64 {
         self.allocation
             .as_ref()
-            .map(MemoryAllocation::byte_len)
-            .unwrap_or(0)
+            .map_or(0, MemoryAllocation::byte_len)
     }
 
     /// Returns whether the allocation remains live.
     pub fn is_live(&self) -> bool {
         self.allocation
             .as_ref()
-            .map(MemoryAllocation::is_live)
-            .unwrap_or(false)
+            .is_some_and(MemoryAllocation::is_live)
     }
 
     /// Consumes the RAII wrapper and returns the allocation without recycling
     /// it.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn into_allocation(mut self) -> MemoryAllocation {
         match self.allocation.take() {
             Some(allocation) => allocation,
@@ -1556,6 +1651,11 @@ impl PooledAllocation {
     }
 
     /// Explicitly recycles the allocation before dropping the wrapper.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn recycle(mut self) -> RecycleOutcome {
         match self.allocation.take() {
             Some(allocation) => self.pool.recycle(allocation),
@@ -1601,9 +1701,9 @@ fn validate_pool_request(request: &AllocationRequest) -> Result<(), MemoryError>
     Ok(())
 }
 
-fn lock_pool<'a>(
-    mutex: &'a Mutex<PoolInner>,
-) -> Result<std::sync::MutexGuard<'a, PoolInner>, MemoryError> {
+fn lock_pool(
+    mutex: &Mutex<PoolInner>,
+) -> Result<std::sync::MutexGuard<'_, PoolInner>, MemoryError> {
     mutex.lock().map_err(|_| MemoryError::PoolError {
         reason: "memory pool mutex was poisoned".to_owned(),
     })
@@ -1697,7 +1797,7 @@ mod tests {
         let first_request = request(128).with_label("first");
         let second_request = request(128).with_label("second");
 
-        let first = pool.acquire(first_request.clone()).expect("first");
+        let first = pool.acquire(first_request).expect("first");
         let first_id = first.id();
 
         assert_eq!(pool.recycle(first), RecycleOutcome::Cached);
@@ -1776,7 +1876,7 @@ mod tests {
             max_allocations_per_bucket: 16,
             max_buckets: 16,
             cacheability: CacheabilityPolicy::Safe,
-            eviction_policy: EvictionPolicy::OldestFirst,
+            eviction_policy: EvictionPolicy::LargestFirst,
         };
 
         let pool = MemoryPool::new(allocator(), config).expect("pool creation");

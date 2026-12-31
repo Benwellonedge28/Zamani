@@ -237,13 +237,14 @@ pub type PermutationResult<T> = Result<T, PermutationError>;
 ///
 /// This enum exists so callers can explicitly document which direction an
 /// external mapping uses before converting it to the canonical representation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum PermutationDirection {
     /// The mapping describes:
     ///
     /// ```text
     /// new_position -> old_position
     /// ```
+    #[default]
     NewToOld,
 
     /// The mapping describes:
@@ -252,12 +253,6 @@ pub enum PermutationDirection {
     /// old_position -> new_position
     /// ```
     OldToNew,
-}
-
-impl Default for PermutationDirection {
-    fn default() -> Self {
-        Self::NewToOld
-    }
 }
 
 // =============================================================================
@@ -447,6 +442,7 @@ impl QubitPermutation {
     // =========================================================================
 
     /// Creates the identity permutation for `length` positions.
+    #[must_use]
     pub fn identity(length: usize) -> Self {
         let positions: Vec<usize> = (0..length).collect();
 
@@ -458,6 +454,10 @@ impl QubitPermutation {
 
     /// Creates a validated permutation using the canonical `new -> old`
     /// convention.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: an entry refers to a position outside the permutation domain; the same old position appears more than once; A permutation is missing one or more positions.
     pub fn try_new(new_to_old: Vec<usize>) -> PermutationResult<Self> {
         let length = new_to_old.len();
 
@@ -505,6 +505,10 @@ impl QubitPermutation {
     /// ```
     ///
     /// and is converted into the canonical representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: an entry refers to a position outside the permutation domain; the same old position appears more than once.
     pub fn from_direction(
         mapping: Vec<usize>,
         direction: PermutationDirection,
@@ -542,6 +546,10 @@ impl QubitPermutation {
     }
 
     /// Creates the permutation represented by swapping two positions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: an entry refers to a position outside the permutation domain.
     pub fn swap(length: usize, first: usize, second: usize) -> PermutationResult<Self> {
         if first >= length {
             return Err(PermutationError::OutOfRange {
@@ -573,6 +581,10 @@ impl QubitPermutation {
     /// new: 0 1 2 3
     /// old: 3 0 1 2
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: an arithmetic operation overflowed.
     pub fn rotate(length: usize, offset: isize) -> PermutationResult<Self> {
         if length == 0 {
             return Ok(Self::identity(0));
@@ -601,6 +613,11 @@ impl QubitPermutation {
     }
 
     /// Creates a reversal permutation.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn reverse(length: usize) -> Self {
         let new_to_old: Vec<usize> = (0..length).rev().collect();
 
@@ -625,11 +642,15 @@ impl QubitPermutation {
     ///
     /// permutation = [2, 0, 1]
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input is invalid.
     pub fn from_qubit_order(order: &QubitOrder) -> PermutationResult<Self> {
         let new_to_old = order
             .as_slice()
             .iter()
-            .map(QubitId::index)
+            .map(|qubit| qubit.index())
             .collect::<Vec<_>>();
 
         Self::try_new(new_to_old)
@@ -644,6 +665,10 @@ impl QubitPermutation {
     /// ```text
     /// target = permutation(source)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation has an invalid length; the caller supplied an invalid transformation; the supplied logical qubit cannot be represented by the target order; or when `logical_at` fails.
     pub fn between_orders(source: &QubitOrder, target: &QubitOrder) -> PermutationResult<Self> {
         if source.len() != target.len() {
             return Err(PermutationError::InvalidLength {
@@ -657,14 +682,11 @@ impl QubitPermutation {
         let mut source_position_by_qubit = vec![usize::MAX; length];
 
         for position in 0..length {
-            let qubit =
-                source
-                    .logical_at(position)
-                    .ok_or(PermutationError::InvalidTransformation {
-                        reason: format!(
-                            "source order does not contain storage position {position}"
-                        ),
-                    })?;
+            let qubit = source.logical_at(position).ok_or_else(|| {
+                PermutationError::InvalidTransformation {
+                    reason: format!("source order does not contain storage position {position}"),
+                }
+            })?;
 
             let index = qubit.index();
 
@@ -684,14 +706,13 @@ impl QubitPermutation {
         let mut new_to_old = Vec::with_capacity(length);
 
         for new_position in 0..length {
-            let qubit =
-                target
-                    .logical_at(new_position)
-                    .ok_or(PermutationError::InvalidTransformation {
-                        reason: format!(
-                            "target order does not contain storage position {new_position}"
-                        ),
-                    })?;
+            let qubit = target.logical_at(new_position).ok_or_else(|| {
+                PermutationError::InvalidTransformation {
+                    reason: format!(
+                        "target order does not contain storage position {new_position}"
+                    ),
+                }
+            })?;
 
             let index = qubit.index();
 
@@ -717,6 +738,10 @@ impl QubitPermutation {
     /// Bit order and storage-layout metadata must be compatible because this
     /// function only describes a position permutation. It does not silently
     /// change endian semantics or physical strides.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation has an invalid length; the requested operation cannot be represented by the supplied layout.
     pub fn between_layouts(
         source: &MemoryLayout,
         target: &MemoryLayout,
@@ -736,7 +761,7 @@ impl QubitPermutation {
             });
         }
 
-        Self::between_orders(source.order(), target.order())
+        Self::between_orders(source.qubit_order(), target.qubit_order())
     }
 
     // =========================================================================
@@ -745,13 +770,13 @@ impl QubitPermutation {
 
     /// Returns the number of positions.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.new_to_old.len()
     }
 
     /// Returns whether the permutation is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.new_to_old.is_empty()
     }
 
@@ -847,6 +872,10 @@ impl QubitPermutation {
     /// ```
     ///
     /// in the positional sense represented by the canonical mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation has an invalid length; an entry refers to a position outside the permutation domain.
     pub fn then(&self, next: &Self) -> PermutationResult<Self> {
         if self.len() != next.len() {
             return Err(PermutationError::InvalidLength {
@@ -874,6 +903,10 @@ impl QubitPermutation {
     /// Composes `self` before `next`.
     ///
     /// This is an explicit alias that reads naturally at call sites.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input violates this function's preconditions.
     pub fn followed_by(&self, next: &Self) -> PermutationResult<Self> {
         self.then(next)
     }
@@ -897,6 +930,10 @@ impl QubitPermutation {
     /// ```text
     /// output[new] = input[old]
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation has an invalid length; an entry refers to a position outside the permutation domain.
     pub fn apply<T: Clone>(&self, input: &[T]) -> PermutationResult<Vec<T>> {
         if input.len() != self.len() {
             return Err(PermutationError::InvalidLength {
@@ -922,6 +959,10 @@ impl QubitPermutation {
     }
 
     /// Applies the inverse permutation to an immutable slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the change cannot be applied.
     pub fn apply_inverse<T: Clone>(&self, input: &[T]) -> PermutationResult<Vec<T>> {
         self.inverse().apply(input)
     }
@@ -933,6 +974,10 @@ impl QubitPermutation {
     /// manipulation.
     ///
     /// The temporary allocation is explicit and deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation has an invalid length; or when `apply` fails.
     pub fn apply_in_place<T: Clone>(&self, data: &mut [T]) -> PermutationResult<()> {
         if data.len() != self.len() {
             return Err(PermutationError::InvalidLength {
@@ -943,7 +988,7 @@ impl QubitPermutation {
 
         let reordered = self.apply(data)?;
 
-        for (destination, source) in data.iter_mut().zip(reordered.into_iter()) {
+        for (destination, source) in data.iter_mut().zip(reordered) {
             *destination = source;
         }
 
@@ -953,6 +998,14 @@ impl QubitPermutation {
     /// Reorders a vector and returns the new vector.
     ///
     /// This is a convenience wrapper around [`Self::apply`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn reordered<T: Clone>(&self, input: Vec<T>) -> PermutationResult<Vec<T>> {
         self.apply(&input)
     }
@@ -965,6 +1018,10 @@ impl QubitPermutation {
     ///
     /// Because `QubitOrder` uses the same canonical `new_position -> old_position`
     /// convention, this operation is directly composable with `layout.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation has an invalid length.
     pub fn apply_to_order(&self, order: &QubitOrder) -> PermutationResult<QubitOrder> {
         if order.len() != self.len() {
             return Err(PermutationError::InvalidLength {
@@ -980,6 +1037,10 @@ impl QubitPermutation {
 
     /// Returns the logical order produced by applying this permutation to the
     /// identity order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input violates this function's preconditions.
     pub fn to_qubit_order(&self) -> PermutationResult<QubitOrder> {
         QubitOrder::try_from_logical_order(
             self.len(),
@@ -990,6 +1051,10 @@ impl QubitPermutation {
 
     /// Creates a permutation directly from an existing order and verifies that
     /// the result is a valid logical-qubit order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the input is invalid.
     pub fn from_order(order: &QubitOrder) -> PermutationResult<Self> {
         Self::from_qubit_order(order)
     }
@@ -1009,6 +1074,10 @@ impl QubitPermutation {
     /// topology    = hardware semantics
     /// routing     = movement/placement semantics
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the change cannot be applied.
     pub fn apply_to_physical_order(
         &self,
         physical_order: &[PhysicalQubitId],
@@ -1017,6 +1086,10 @@ impl QubitPermutation {
     }
 
     /// Applies the permutation to logical qubit identifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] when the change cannot be applied.
     pub fn apply_to_logical_order(
         &self,
         logical_order: &[QubitId],
@@ -1031,6 +1104,10 @@ impl QubitPermutation {
     /// vendor-defined, disabled, or represented by a topology layer.
     ///
     /// The input itself defines the ordering domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the permutation has an invalid length; the supplied physical qubit cannot be represented by the requested physical ordering.
     pub fn from_physical_order(
         source: &[PhysicalQubitId],
         target: &[PhysicalQubitId],
@@ -1091,6 +1168,7 @@ impl QubitPermutation {
     /// ```
     ///
     /// Cycle orientation follows the canonical `new -> old` representation.
+    #[must_use]
     pub fn cycles(&self) -> Vec<Vec<usize>> {
         let length = self.len();
         let mut visited = vec![false; length];
@@ -1142,7 +1220,7 @@ impl QubitPermutation {
         self.new_to_old
             .iter()
             .enumerate()
-            .filter(|(position, old_position)| position != old_position)
+            .filter(|(position, old_position)| position != *old_position)
             .count()
     }
 
@@ -1155,6 +1233,10 @@ impl QubitPermutation {
     /// Normally unnecessary because construction validates the structure.
     /// This is provided for defensive boundaries, deserialization, fuzzing,
     /// diagnostics, and future ABI/FFI adapters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PermutationError`] in these cases: the caller supplied an invalid transformation; or when `try_new` fails.
     pub fn validate(&self) -> PermutationResult<()> {
         let reconstructed = Self::try_new(self.new_to_old.clone())?;
 
@@ -1170,6 +1252,7 @@ impl QubitPermutation {
     }
 
     /// Returns a deterministic textual representation.
+    #[must_use]
     pub fn describe(&self) -> String {
         format!(
             "QubitPermutation {{ length: {}, identity: {}, moved_positions: {}, cycles: {} }}",
@@ -1440,9 +1523,7 @@ mod tests {
 
         assert_eq!(cycles.len(), 2);
 
-        let flattened: Vec<usize> = cycles.into_iter().flatten().collect();
-
-        assert_eq!(flattened.len(), 5);
+        assert_eq!(cycles.into_iter().flatten().count(), 5);
     }
 
     #[test]

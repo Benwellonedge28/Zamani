@@ -340,6 +340,7 @@ pub enum DiagnosticStorageKind {
 
 impl DiagnosticStorageKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Host => "host",
@@ -387,6 +388,7 @@ pub enum DiagnosticAllocationClass {
 
 impl DiagnosticAllocationClass {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Temporary => "temporary",
@@ -420,6 +422,7 @@ impl StateRepresentationLabel {
     }
 
     /// Returns the machine-readable label.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -446,6 +449,7 @@ impl ProviderLabel {
     }
 
     /// Returns the provider label.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -482,6 +486,22 @@ impl Counter {
 
         loop {
             let next = current.saturating_add(amount);
+
+            match self
+                .0
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => return,
+                Err(observed) => current = observed,
+            }
+        }
+    }
+
+    fn subtract_saturating(&self, amount: u64) {
+        let mut current = self.0.load(Ordering::Relaxed);
+
+        loop {
+            let next = current.saturating_sub(amount);
 
             match self
                 .0
@@ -627,7 +647,7 @@ impl MutableDimensionStatistics {
         self.allocation_count = self.allocation_count.saturating_add(1);
     }
 
-    fn release(&mut self, bytes: u64) {
+    const fn release(&mut self, bytes: u64) {
         self.current_bytes = self.current_bytes.saturating_sub(bytes);
 
         self.released_bytes_total = self.released_bytes_total.saturating_add(bytes);
@@ -635,7 +655,7 @@ impl MutableDimensionStatistics {
         self.release_count = self.release_count.saturating_add(1);
     }
 
-    fn snapshot(&self) -> DimensionStatistics {
+    const fn snapshot(&self) -> DimensionStatistics {
         DimensionStatistics {
             current_bytes: self.current_bytes,
             peak_bytes: self.peak_bytes,
@@ -678,6 +698,7 @@ impl MemoryPressure {
     ///
     /// Values outside that range are clamped rather than rejected because
     /// diagnostics must remain non-failing.
+    #[must_use]
     pub fn from_ratio(ratio: f64) -> Self {
         if !ratio.is_finite() {
             return Self::Unknown;
@@ -697,6 +718,7 @@ impl MemoryPressure {
     }
 
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -733,6 +755,7 @@ pub enum DiagnosticsHealth {
 
 impl DiagnosticsHealth {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Healthy => "healthy",
@@ -1011,6 +1034,7 @@ impl Default for MemoryDiagnostics {
 
 impl MemoryDiagnostics {
     /// Creates a diagnostics collector with default bounded dimensions.
+    #[must_use]
     pub fn new() -> Self {
         Self::with_max_dimension_entries(DEFAULT_MAX_DIMENSION_ENTRIES)
     }
@@ -1019,6 +1043,7 @@ impl MemoryDiagnostics {
     /// dynamic dimension.
     ///
     /// A zero capacity is accepted and means dynamic dimensions are disabled.
+    #[must_use]
     pub fn with_max_dimension_entries(max_dimension_entries: usize) -> Self {
         Self {
             inner: Arc::new(DiagnosticsInner {
@@ -1091,6 +1116,7 @@ impl MemoryDiagnostics {
     }
 
     /// Returns whether collection is enabled.
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.inner.enabled.load(Ordering::Acquire)
     }
@@ -1104,6 +1130,7 @@ impl MemoryDiagnostics {
     }
 
     /// Returns the current diagnostics health.
+    #[must_use]
     pub fn health(&self) -> DiagnosticsHealth {
         if !self.is_enabled() {
             DiagnosticsHealth::Disabled
@@ -1504,6 +1531,7 @@ impl MemoryDiagnostics {
     // =========================================================================
 
     /// Returns a point-in-time counter snapshot.
+    #[must_use]
     pub fn counters(&self) -> DiagnosticsCounters {
         DiagnosticsCounters {
             allocations: self.inner.allocations.load(),
@@ -1524,36 +1552,43 @@ impl MemoryDiagnostics {
     }
 
     /// Returns the total current memory attributed to diagnostics.
+    #[must_use]
     pub fn current_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.total_current.load())
     }
 
     /// Returns the peak total memory attributed to diagnostics.
+    #[must_use]
     pub fn peak_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.total_peak.load())
     }
 
     /// Returns current quantum-state memory.
+    #[must_use]
     pub fn state_current_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.state_current.load())
     }
 
     /// Returns peak quantum-state memory.
+    #[must_use]
     pub fn state_peak_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.state_peak.load())
     }
 
     /// Returns the current provider/device memory attributed to diagnostics.
+    #[must_use]
     pub fn provider_current_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.provider_current.load())
     }
 
     /// Returns peak provider/device memory.
+    #[must_use]
     pub fn provider_peak_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.provider_peak.load())
     }
 
     /// Returns the current number of logically live allocation events.
+    #[must_use]
     pub fn live_allocations(&self) -> u64 {
         self.inner.live_allocations.load()
     }
@@ -1561,6 +1596,11 @@ impl MemoryDiagnostics {
     /// Returns the cache hit ratio.
     ///
     /// If no cache accesses have been recorded, returns `None`.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn cache_hit_ratio(&self) -> Option<f64> {
         let hits = self.inner.cache_hits.load();
         let misses = self.inner.cache_misses.load();
@@ -1580,6 +1620,11 @@ impl MemoryDiagnostics {
     /// Classifies memory pressure using a caller-provided capacity.
     ///
     /// This method never queries OS, GPU or QPU APIs.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn memory_pressure(&self, capacity: Option<ByteCount>) -> MemoryPressure {
         match capacity {
             Some(capacity) if capacity.get() > 0 => {
@@ -1599,6 +1644,7 @@ impl MemoryDiagnostics {
     ///
     /// Dynamic maps are copied under short-lived mutex guards. No lock is held
     /// while constructing the complete snapshot.
+    #[must_use]
     pub fn snapshot(&self) -> MemoryDiagnosticsSnapshot {
         let by_storage = snapshot_dimension(&self.inner.by_storage);
         let by_allocation_class = snapshot_dimension(&self.inner.by_allocation_class);
@@ -1713,6 +1759,7 @@ impl MemoryDiagnostics {
 ///
 /// This is not a secret detector. Callers remain responsible for not supplying
 /// credentials or sensitive data.
+#[must_use]
 pub fn sanitize_label(value: &str) -> String {
     value
         .chars()

@@ -78,7 +78,7 @@
 //!
 //! No QPU vendor appears in this module.
 //!
-//! IBM, Rigetti, Quantinuum, IonQ, superconducting systems, trapped-ion
+//! IBM, Rigetti, Quantinuum, `IonQ`, superconducting systems, trapped-ion
 //! systems, neutral-atom systems, photonic systems, simulators, GPUs, CPUs,
 //! distributed simulators, and future hardware providers can all consume the
 //! same reservation contract.
@@ -202,11 +202,13 @@ impl ResourceKind {
 
     /// Returns the zero-based array index associated with this resource.
     #[inline]
+    #[must_use]
     pub const fn index(self) -> usize {
         self as usize
     }
 
     /// Returns a stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Host => "host",
@@ -250,6 +252,7 @@ pub struct ResourceAmounts {
 
 impl ResourceAmounts {
     /// Creates an all-zero quantity.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             amounts: [0; RESOURCE_KIND_COUNT],
@@ -257,6 +260,7 @@ impl ResourceAmounts {
     }
 
     /// Creates a quantity containing one resource amount.
+    #[must_use]
     pub const fn single(kind: ResourceKind, bytes: usize) -> Self {
         let mut amounts = [0; RESOURCE_KIND_COUNT];
         amounts[kind.index()] = bytes;
@@ -266,11 +270,13 @@ impl ResourceAmounts {
 
     /// Returns the amount assigned to `kind`.
     #[inline]
-    pub const fn get(&self, kind: ResourceKind) -> usize {
+    #[must_use]
+    pub const fn amount(&self, kind: ResourceKind) -> usize {
         self.amounts[kind.index()]
     }
 
     /// Returns true when every resource quantity is zero.
+    #[must_use]
     pub const fn is_zero(&self) -> bool {
         let mut index = 0;
 
@@ -290,17 +296,20 @@ impl ResourceAmounts {
     /// This is primarily diagnostic. Different resource domains are not
     /// physically interchangeable, so callers must not use this value for
     /// capacity decisions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: internal arithmetic overflow occurred.
     pub fn checked_total(&self) -> Result<usize, ReservationError> {
         let mut total = 0usize;
 
         for kind in ResourceKind::ALL {
-            total =
-                total
-                    .checked_add(self.get(kind))
-                    .ok_or(ReservationError::ArithmeticOverflow {
-                        operation: ArithmeticOperation::Total,
-                        resource: Some(kind),
-                    })?;
+            total = total.checked_add(self.amount(kind)).ok_or(
+                ReservationError::ArithmeticOverflow {
+                    operation: ArithmeticOperation::Total,
+                    resource: Some(kind),
+                },
+            )?;
         }
 
         Ok(total)
@@ -311,24 +320,29 @@ impl ResourceAmounts {
         ResourceKind::ALL
             .iter()
             .copied()
-            .map(|kind| (kind, self.get(kind)))
+            .map(|kind| (kind, self.amount(kind)))
     }
 
     /// Returns true when this quantity is less than or equal to `capacity` in
     /// every resource domain.
+    #[must_use]
     pub fn fits_within(&self, capacity: &Self) -> bool {
         ResourceKind::ALL
             .iter()
             .copied()
-            .all(|kind| self.get(kind) <= capacity.get(kind))
+            .all(|kind| self.amount(kind) <= capacity.amount(kind))
     }
 
     /// Adds two quantities using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: internal arithmetic overflow occurred.
     pub fn checked_add(&self, other: &Self) -> Result<Self, ReservationError> {
         let mut amounts = [0usize; RESOURCE_KIND_COUNT];
 
         for kind in ResourceKind::ALL {
-            amounts[kind.index()] = self.get(kind).checked_add(other.get(kind)).ok_or(
+            amounts[kind.index()] = self.amount(kind).checked_add(other.amount(kind)).ok_or(
                 ReservationError::ArithmeticOverflow {
                     operation: ArithmeticOperation::Add,
                     resource: Some(kind),
@@ -340,11 +354,15 @@ impl ResourceAmounts {
     }
 
     /// Subtracts `other` from this quantity using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: internal arithmetic underflow occurred.
     pub fn checked_sub(&self, other: &Self) -> Result<Self, ReservationError> {
         let mut amounts = [0usize; RESOURCE_KIND_COUNT];
 
         for kind in ResourceKind::ALL {
-            amounts[kind.index()] = self.get(kind).checked_sub(other.get(kind)).ok_or(
+            amounts[kind.index()] = self.amount(kind).checked_sub(other.amount(kind)).ok_or(
                 ReservationError::ArithmeticUnderflow {
                     operation: ArithmeticOperation::Subtract,
                     resource: Some(kind),
@@ -359,6 +377,7 @@ impl ResourceAmounts {
     ///
     /// This is a `const` constructor-style method so callers can build
     /// quantities without introducing a mutable collection.
+    #[must_use]
     pub const fn with(mut self, kind: ResourceKind, bytes: usize) -> Self {
         self.amounts[kind.index()] = bytes;
         self
@@ -367,6 +386,7 @@ impl ResourceAmounts {
     /// Returns the underlying fixed-size quantities.
     ///
     /// The array is copied, so callers cannot mutate manager-owned state.
+    #[must_use]
     pub const fn as_array(&self) -> [usize; RESOURCE_KIND_COUNT] {
         self.amounts
     }
@@ -395,6 +415,7 @@ pub struct ReservationRequest {
 
 impl ReservationRequest {
     /// Creates a request containing no resources.
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             amounts: ResourceAmounts::zero(),
@@ -402,6 +423,7 @@ impl ReservationRequest {
     }
 
     /// Creates a request for one resource domain.
+    #[must_use]
     pub const fn single(kind: ResourceKind, bytes: usize) -> Self {
         Self {
             amounts: ResourceAmounts::single(kind, bytes),
@@ -409,6 +431,7 @@ impl ReservationRequest {
     }
 
     /// Creates a request from resource amounts.
+    #[must_use]
     pub const fn from_amounts(amounts: ResourceAmounts) -> Self {
         Self { amounts }
     }
@@ -416,6 +439,10 @@ impl ReservationRequest {
     /// Adds one resource requirement.
     ///
     /// Returns an error on arithmetic overflow.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when the value is rejected.
     pub fn try_with(self, kind: ResourceKind, bytes: usize) -> Result<Self, ReservationError> {
         let addition = ResourceAmounts::single(kind, bytes);
 
@@ -425,16 +452,19 @@ impl ReservationRequest {
     }
 
     /// Returns the resource amounts.
+    #[must_use]
     pub const fn amounts(&self) -> ResourceAmounts {
         self.amounts
     }
 
     /// Returns the amount requested from one resource domain.
+    #[must_use]
     pub const fn amount(&self, kind: ResourceKind) -> usize {
-        self.amounts.get(kind)
+        self.amounts.amount(kind)
     }
 
     /// Returns true if this request reserves nothing.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.amounts.is_zero()
     }
@@ -444,6 +474,10 @@ impl ReservationRequest {
     /// An empty request is rejected because a successful reservation of zero
     /// resources is almost always an integration bug and provides no useful
     /// ownership guarantee.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: A reservation request contains no resources.
     pub const fn validate(&self) -> Result<(), ReservationError> {
         if self.is_empty() {
             return Err(ReservationError::EmptyRequest);
@@ -465,6 +499,7 @@ pub struct ReservationId(u64);
 
 impl ReservationId {
     /// Returns the raw numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -505,6 +540,7 @@ pub struct ReservationMetadata {
 
 impl ReservationMetadata {
     /// Creates empty metadata.
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             operation: None,
@@ -521,7 +557,8 @@ impl ReservationMetadata {
     }
 
     /// Creates metadata with both operation and subsystem labels.
-    pub fn new(operation: Option<String>, subsystem: Option<String>) -> Self {
+    #[must_use]
+    pub const fn new(operation: Option<String>, subsystem: Option<String>) -> Self {
         Self {
             operation,
             subsystem,
@@ -529,11 +566,13 @@ impl ReservationMetadata {
     }
 
     /// Returns the optional operation label.
+    #[must_use]
     pub fn operation_name(&self) -> Option<&str> {
         self.operation.as_deref()
     }
 
     /// Returns the optional subsystem label.
+    #[must_use]
     pub fn subsystem_name(&self) -> Option<&str> {
         self.subsystem.as_deref()
     }
@@ -784,6 +823,7 @@ pub struct ReservationCapacity {
 
 impl ReservationCapacity {
     /// Creates zero capacity for every resource.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             amounts: ResourceAmounts::zero(),
@@ -791,6 +831,7 @@ impl ReservationCapacity {
     }
 
     /// Creates capacity for one resource.
+    #[must_use]
     pub const fn single(kind: ResourceKind, bytes: usize) -> Self {
         Self {
             amounts: ResourceAmounts::single(kind, bytes),
@@ -798,21 +839,25 @@ impl ReservationCapacity {
     }
 
     /// Creates capacity from resource amounts.
+    #[must_use]
     pub const fn from_amounts(amounts: ResourceAmounts) -> Self {
         Self { amounts }
     }
 
     /// Returns the capacity for one resource.
+    #[must_use]
     pub const fn amount(&self, kind: ResourceKind) -> usize {
-        self.amounts.get(kind)
+        self.amounts.amount(kind)
     }
 
     /// Returns all capacity amounts.
+    #[must_use]
     pub const fn amounts(&self) -> ResourceAmounts {
         self.amounts
     }
 
     /// Returns a copy with one resource capacity changed.
+    #[must_use]
     pub const fn with(mut self, kind: ResourceKind, bytes: usize) -> Self {
         self.amounts.amounts[kind.index()] = bytes;
         self
@@ -832,7 +877,7 @@ struct ReservationLedger {
 }
 
 impl ReservationLedger {
-    fn new(capacity: ReservationCapacity) -> Self {
+    const fn new(capacity: ReservationCapacity) -> Self {
         Self {
             capacity,
             committed: ResourceAmounts::zero(),
@@ -862,8 +907,8 @@ impl ReservationLedger {
                 continue;
             }
 
-            let committed = self.committed.get(kind);
-            let reserved = self.reserved.get(kind);
+            let committed = self.committed.amount(kind);
+            let reserved = self.reserved.amount(kind);
 
             let used =
                 committed
@@ -942,7 +987,7 @@ impl ReservationLedger {
 /// # Example
 ///
 /// ```
-/// use zamani_quantum_memory_reservation::{
+/// use zamani_compiler::quantum::memory::reservation::{
 ///     ReservationCapacity,
 ///     ReservationManager,
 ///     ReservationRequest,
@@ -961,7 +1006,7 @@ impl ReservationLedger {
 ///     512,
 /// );
 ///
-/// let reservation = manager.reserve(request).unwrap();
+/// let mut reservation = manager.reserve(request).unwrap();
 /// reservation.commit().unwrap();
 ///
 /// assert_eq!(
@@ -982,6 +1027,7 @@ pub struct ReservationManager {
 
 impl ReservationManager {
     /// Creates a new reservation manager.
+    #[must_use]
     pub fn new(capacity: ReservationCapacity) -> Self {
         Self {
             inner: Arc::new(Mutex::new(ReservationLedger::new(capacity))),
@@ -995,6 +1041,7 @@ impl ReservationManager {
     ///
     /// Concrete production code should normally construct capacity explicitly
     /// from the actual memory policy.
+    #[must_use]
     pub const fn unlimited_capacity() -> ReservationCapacity {
         ReservationCapacity::from_amounts(ResourceAmounts {
             amounts: [usize::MAX; RESOURCE_KIND_COUNT],
@@ -1002,11 +1049,16 @@ impl ReservationManager {
     }
 
     /// Creates a manager using the maximum representable capacity.
+    #[must_use]
     pub fn unlimited() -> Self {
         Self::new(Self::unlimited_capacity())
     }
 
     /// Returns the configured capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when `lock` fails.
     pub fn capacity(&self) -> Result<ReservationCapacity, ReservationError> {
         let ledger = self.lock()?;
         Ok(ledger.capacity)
@@ -1015,6 +1067,14 @@ impl ReservationManager {
     /// Attempts to reserve all resources in `request` atomically.
     ///
     /// If any requested resource cannot fit, no resource is reserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when `lock` or `reserve` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn reserve(
         &self,
         request: ReservationRequest,
@@ -1033,6 +1093,14 @@ impl ReservationManager {
     }
 
     /// Reserves resources with caller-supplied metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when `lock` or `reserve` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn reserve_with_metadata(
         &self,
         request: ReservationRequest,
@@ -1052,11 +1120,19 @@ impl ReservationManager {
     }
 
     /// Returns currently reserved resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when `lock` fails.
     pub fn reserved(&self) -> Result<ResourceAmounts, ReservationError> {
         Ok(self.lock()?.reserved)
     }
 
     /// Returns currently committed resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when `lock` fails.
     pub fn committed(&self) -> Result<ResourceAmounts, ReservationError> {
         Ok(self.lock()?.committed)
     }
@@ -1064,6 +1140,10 @@ impl ReservationManager {
     /// Returns currently available resources.
     ///
     /// Available = capacity - committed - reserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when `lock` fails.
     pub fn available(&self) -> Result<ResourceAmounts, ReservationError> {
         let ledger = self.lock()?;
 
@@ -1077,6 +1157,10 @@ impl ReservationManager {
     /// This is a non-reserving probe. Another thread may consume the capacity
     /// immediately after this call, so callers that need a guarantee must call
     /// [`ReservationManager::reserve`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: the requested resource exceeds the configured capacity; or when `lock` fails.
     pub fn can_reserve(&self, request: ReservationRequest) -> Result<bool, ReservationError> {
         let ledger = self.lock()?;
 
@@ -1088,6 +1172,10 @@ impl ReservationManager {
     }
 
     /// Returns a diagnostic snapshot of the manager.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when `lock` fails.
     pub fn snapshot(&self) -> Result<ReservationSnapshot, ReservationError> {
         let ledger = self.lock()?;
 
@@ -1127,6 +1215,10 @@ pub struct ReservationSnapshot {
 
 impl ReservationSnapshot {
     /// Returns resources currently available.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] when the input violates this function's preconditions.
     pub fn available(&self) -> Result<ResourceAmounts, ReservationError> {
         let used = self.committed.checked_add(&self.reserved)?;
 
@@ -1197,41 +1289,49 @@ pub struct ReservationToken {
 
 impl ReservationToken {
     /// Returns the reservation identifier.
+    #[must_use]
     pub const fn id(&self) -> ReservationId {
         self.id
     }
 
     /// Returns the requested resources.
+    #[must_use]
     pub const fn request(&self) -> ReservationRequest {
         self.request
     }
 
     /// Returns the resource amounts.
+    #[must_use]
     pub const fn amounts(&self) -> ResourceAmounts {
         self.request.amounts()
     }
 
     /// Returns the current lifecycle state.
+    #[must_use]
     pub const fn state(&self) -> ReservationState {
         self.state
     }
 
     /// Returns immutable reservation metadata.
+    #[must_use]
     pub const fn metadata(&self) -> &ReservationMetadata {
         &self.metadata
     }
 
     /// Returns true if the token is currently reserved.
+    #[must_use]
     pub const fn is_reserved(&self) -> bool {
         matches!(self.state, ReservationState::Reserved)
     }
 
     /// Returns true if the token has been committed.
+    #[must_use]
     pub const fn is_committed(&self) -> bool {
         matches!(self.state, ReservationState::Committed)
     }
 
     /// Returns true if the token has been released.
+    #[must_use]
     pub const fn is_released(&self) -> bool {
         matches!(self.state, ReservationState::Released)
     }
@@ -1244,11 +1344,16 @@ impl ReservationToken {
     ///
     /// The caller should invoke this only after the corresponding concrete
     /// allocation has successfully been established.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: commit was requested for a reservation that was already committed; an operation was attempted on an invalid lifecycle transition; or when `lock` or `commit` fails.
     pub fn commit(&mut self) -> Result<(), ReservationError> {
         match self.state {
             ReservationState::Reserved => {
                 let mut ledger = self.lock()?;
                 ledger.commit(&self.request)?;
+                drop(ledger);
                 self.state = ReservationState::Committed;
                 Ok(())
             }
@@ -1269,11 +1374,16 @@ impl ReservationToken {
     ///
     /// This is the explicit form of the automatic rollback performed by
     /// `Drop`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: an operation was attempted on an invalid lifecycle transition; rollback was requested for a reservation that was already released; or when `lock` or `rollback` fails.
     pub fn rollback(&mut self) -> Result<(), ReservationError> {
         match self.state {
             ReservationState::Reserved => {
                 let mut ledger = self.lock()?;
                 ledger.rollback(&self.request)?;
+                drop(ledger);
                 self.state = ReservationState::Released;
                 Ok(())
             }
@@ -1297,11 +1407,16 @@ impl ReservationToken {
     ///
     /// For a committed token this returns committed accounting to the
     /// available capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReservationError`] in these cases: A token operation was attempted after release; or when `lock`, `rollback` or `release_committed` fails.
     pub fn release(&mut self) -> Result<(), ReservationError> {
         match self.state {
             ReservationState::Reserved => {
                 let mut ledger = self.lock()?;
                 ledger.rollback(&self.request)?;
+                drop(ledger);
                 self.state = ReservationState::Released;
                 Ok(())
             }
@@ -1309,6 +1424,7 @@ impl ReservationToken {
             ReservationState::Committed => {
                 let mut ledger = self.lock()?;
                 ledger.release_committed(&self.request)?;
+                drop(ledger);
                 self.state = ReservationState::Released;
                 Ok(())
             }
@@ -1387,8 +1503,8 @@ mod tests {
         let amounts = ResourceAmounts::zero();
 
         assert!(amounts.is_zero());
-        assert_eq!(amounts.get(ResourceKind::Host), 0);
-        assert_eq!(amounts.get(ResourceKind::Device), 0);
+        assert_eq!(amounts.amount(ResourceKind::Host), 0);
+        assert_eq!(amounts.amount(ResourceKind::Device), 0);
     }
 
     #[test]
@@ -1398,9 +1514,9 @@ mod tests {
             .with(ResourceKind::Device, 200)
             .with(ResourceKind::Temporary, 50);
 
-        assert_eq!(amounts.get(ResourceKind::Host), 100);
-        assert_eq!(amounts.get(ResourceKind::Device), 200);
-        assert_eq!(amounts.get(ResourceKind::Temporary), 50);
+        assert_eq!(amounts.amount(ResourceKind::Host), 100);
+        assert_eq!(amounts.amount(ResourceKind::Device), 200);
+        assert_eq!(amounts.amount(ResourceKind::Temporary), 50);
         assert_eq!(amounts.checked_total().unwrap(), 350);
     }
 
@@ -1734,11 +1850,11 @@ mod tests {
 
         let amounts = reservation.amounts();
 
-        assert_eq!(amounts.get(ResourceKind::Host), 800);
+        assert_eq!(amounts.amount(ResourceKind::Host), 800);
 
-        assert_eq!(amounts.get(ResourceKind::Device), 400);
+        assert_eq!(amounts.amount(ResourceKind::Device), 400);
 
-        assert_eq!(amounts.get(ResourceKind::Temporary), 200);
+        assert_eq!(amounts.amount(ResourceKind::Temporary), 200);
     }
 
     #[test]
@@ -1825,7 +1941,7 @@ mod tests {
 
         let reservation = manager.reserve(request).unwrap();
 
-        assert_eq!(reservation.amounts().get(ResourceKind::Host), usize::MAX);
+        assert_eq!(reservation.amounts().amount(ResourceKind::Host), usize::MAX);
     }
 
     #[test]
@@ -1891,9 +2007,12 @@ mod tests {
             .reserve(ReservationRequest::single(ResourceKind::Device, 1000))
             .unwrap();
 
-        assert_eq!(manager.reserved().unwrap().get(ResourceKind::Host), 100);
+        assert_eq!(manager.reserved().unwrap().amount(ResourceKind::Host), 100);
 
-        assert_eq!(manager.reserved().unwrap().get(ResourceKind::Device), 1000);
+        assert_eq!(
+            manager.reserved().unwrap().amount(ResourceKind::Device),
+            1000
+        );
 
         drop(host);
         drop(device);
@@ -2007,7 +2126,7 @@ mod tests {
 
         let second = manager.reserve(host_request(1000)).unwrap();
 
-        assert_eq!(second.amounts().get(ResourceKind::Host), 1000);
+        assert_eq!(second.amounts().amount(ResourceKind::Host), 1000);
     }
 
     #[test]
@@ -2021,7 +2140,7 @@ mod tests {
 
         let second = manager.reserve(host_request(1000)).unwrap();
 
-        assert_eq!(second.amounts().get(ResourceKind::Host), 1000);
+        assert_eq!(second.amounts().amount(ResourceKind::Host), 1000);
     }
 
     #[test]

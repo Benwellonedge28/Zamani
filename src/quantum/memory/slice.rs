@@ -388,6 +388,10 @@ pub struct QubitSlice {
 
 impl QubitSlice {
     /// Creates a selection containing every qubit in canonical order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn all(source_qubits: QubitCount) -> Result<Self, MemoryError> {
         let count = source_qubits.get();
 
@@ -406,6 +410,7 @@ impl QubitSlice {
     /// - tracing out an entire state;
     /// - constructing zero-dimensional subsystem descriptors;
     /// - validating complete projection/discard plans.
+    #[must_use]
     pub const fn empty(source_qubits: QubitCount) -> Self {
         Self {
             source_qubits,
@@ -416,6 +421,10 @@ impl QubitSlice {
     /// Creates a validated ordered selection from logical qubit identifiers.
     ///
     /// The supplied order is preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_selection` fails.
     pub fn try_new(source_qubits: QubitCount, selected: Vec<QubitId>) -> Result<Self, MemoryError> {
         validate_selection(source_qubits, &selected)?;
 
@@ -426,6 +435,10 @@ impl QubitSlice {
     }
 
     /// Creates a validated selection from a slice of logical qubit IDs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input is invalid.
     pub fn from_ids(source_qubits: QubitCount, selected: &[QubitId]) -> Result<Self, MemoryError> {
         Self::try_new(source_qubits, selected.to_vec())
     }
@@ -437,6 +450,10 @@ impl QubitSlice {
     /// ```text
     /// 1..4 -> q1, q2, q3
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn range(
         source_qubits: QubitCount,
         range: std::ops::Range<usize>,
@@ -462,6 +479,10 @@ impl QubitSlice {
     }
 
     /// Creates a single-qubit selection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn single(source_qubits: QubitCount, qubit: QubitId) -> Result<Self, MemoryError> {
         Self::try_new(source_qubits, vec![qubit])
     }
@@ -474,13 +495,13 @@ impl QubitSlice {
 
     /// Returns the number of selected qubits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.selected.len()
     }
 
     /// Returns whether no qubits are selected.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.selected.is_empty()
     }
 
@@ -519,6 +540,14 @@ impl QubitSlice {
     /// ```
     ///
     /// with selected qubits removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn complement(&self) -> Result<Self, MemoryError> {
         let mut selected =
             Vec::with_capacity(self.source_qubits.get().saturating_sub(self.selected.len()));
@@ -551,6 +580,10 @@ impl QubitSlice {
     ///
     /// This does not perform a copy or allocation of quantum state. It only
     /// resolves logical identities to storage positions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn storage_positions(&self, layout: &MemoryLayout) -> Result<Vec<usize>, MemoryError> {
         if layout.num_qubits() != self.source_qubits.get() {
             return Err(invalid_slice(format!(
@@ -576,6 +609,10 @@ impl QubitSlice {
 
     /// Returns the basis-index bit positions corresponding to the selected
     /// qubits under the supplied layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn bit_positions(&self, layout: &MemoryLayout) -> Result<Vec<usize>, MemoryError> {
         if layout.num_qubits() != self.source_qubits.get() {
             return Err(invalid_slice(format!(
@@ -604,6 +641,10 @@ impl QubitSlice {
     ///
     /// This is useful when a tensor/state representation needs an explicit
     /// output ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn reorder(&self, order: &[QubitId]) -> Result<Self, MemoryError> {
         if order.len() != self.selected.len() {
             return Err(invalid_slice(format!(
@@ -638,18 +679,26 @@ impl QubitSlice {
 
     /// Returns whether this selection contains all source qubits.
     #[must_use]
-    pub fn is_full(&self) -> bool {
+    pub const fn is_full(&self) -> bool {
         self.selected.len() == self.source_qubits.get()
     }
 
     /// Returns whether this selection is a strict subset of the source.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_partial(&self) -> bool {
         !self.is_full() && !self.is_empty()
     }
 
     /// Returns whether this selection is empty.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn selects_none(&self) -> bool {
         self.is_empty()
     }
@@ -681,16 +730,28 @@ pub struct SlicePlan {
 
 impl SlicePlan {
     /// Creates a view plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn view(selection: QubitSlice) -> Result<Self, MemoryError> {
         Self::new(selection, SliceOperation::View, Vec::new())
     }
 
     /// Creates a copy plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn copy(selection: QubitSlice) -> Result<Self, MemoryError> {
         Self::new(selection, SliceOperation::Copy, Vec::new())
     }
 
     /// Creates a partial-trace plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn partial_trace(selection: QubitSlice) -> Result<Self, MemoryError> {
         Self::new(selection, SliceOperation::PartialTrace, Vec::new())
     }
@@ -699,6 +760,10 @@ impl SlicePlan {
     ///
     /// Every discarded qubit must have exactly one computational-basis
     /// assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn projection(
         selection: QubitSlice,
         assignments: Vec<BasisAssignment>,
@@ -707,6 +772,10 @@ impl SlicePlan {
     }
 
     /// Creates a fully validated plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_operation` fails.
     pub fn new(
         selection: QubitSlice,
         operation: SliceOperation,
@@ -742,18 +811,30 @@ impl SlicePlan {
     }
 
     /// Returns the discarded subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn discarded(&self) -> Result<QubitSlice, MemoryError> {
         self.selection.complement()
     }
 
     /// Returns the number of retained qubits.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn retained_qubits(&self) -> QubitCount {
         QubitCount::new(self.selection.len())
     }
 
     /// Returns the number of discarded qubits.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn discarded_qubits(&self) -> QubitCount {
         QubitCount::new(
             self.selection
@@ -765,17 +846,29 @@ impl SlicePlan {
 
     /// Returns whether the operation retains every source qubit.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn retains_all_qubits(&self) -> bool {
         self.selection.is_full()
     }
 
     /// Returns whether the operation discards at least one qubit.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn discards_qubits(&self) -> bool {
         !self.selection.is_full()
     }
 
     /// Returns the source-to-storage positions for retained qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn retained_storage_positions(
         &self,
         layout: &MemoryLayout,
@@ -784,11 +877,19 @@ impl SlicePlan {
     }
 
     /// Returns the source-to-basis-bit positions for retained qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn retained_bit_positions(&self, layout: &MemoryLayout) -> Result<Vec<usize>, MemoryError> {
         self.selection.bit_positions(layout)
     }
 
     /// Returns the source-to-storage positions for discarded qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `discarded` fails.
     pub fn discarded_storage_positions(
         &self,
         layout: &MemoryLayout,
@@ -797,6 +898,10 @@ impl SlicePlan {
     }
 
     /// Returns the source-to-basis-bit positions for discarded qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `discarded` fails.
     pub fn discarded_bit_positions(
         &self,
         layout: &MemoryLayout,
@@ -811,7 +916,7 @@ impl SlicePlan {
         self.projection
             .iter()
             .find(|assignment| assignment.qubit() == qubit)
-            .map(BasisAssignment::value)
+            .map(|assignment| assignment.value())
     }
 
     /// Returns the assignment for a discarded qubit as a typed object.
@@ -833,6 +938,10 @@ impl SlicePlan {
     ///
     /// This checks that the layout describes the same logical source
     /// namespace. It does not inspect or modify quantum state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `retained_storage_positions` or `discarded_storage_positions` fails.
     pub fn validate_layout(&self, layout: &MemoryLayout) -> Result<(), MemoryError> {
         if layout.num_qubits() != self.selection.source_qubits().get() {
             return Err(invalid_slice(format!(

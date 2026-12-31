@@ -115,6 +115,7 @@
 use std::cmp::Ordering;
 use std::error::Error;
 use std::fmt;
+use std::fmt::Write as _;
 use std::ops::{BitAnd, BitOr, BitXor, Not};
 use std::sync::{Arc, RwLock};
 
@@ -341,6 +342,10 @@ pub struct BitVector {
 
 impl BitVector {
     /// Creates an all-zero bit vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `validate_width` or `word_count_for_width` fails.
     pub fn zero(width: usize) -> ClassicalResult<Self> {
         Self::validate_width(width)?;
 
@@ -355,6 +360,10 @@ impl BitVector {
     /// Creates a bit vector from a `u64`.
     ///
     /// The value must fit within the requested width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A value cannot be represented by the requested type/width; or when `validate_width` or `zero` fails.
     pub fn from_u64(value: u64, width: usize) -> ClassicalResult<Self> {
         Self::validate_width(width)?;
 
@@ -375,6 +384,10 @@ impl BitVector {
     /// The caller must provide exactly the number of words required by `width`.
     ///
     /// Unused high bits in the final word must already be zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: the number of words does not match a bit-vector width; unused bits in the last word are non-zero; or when `validate_width` or `word_count_for_width` fails.
     pub fn from_words(width: usize, words: Vec<u64>) -> ClassicalResult<Self> {
         Self::validate_width(width)?;
 
@@ -398,21 +411,28 @@ impl BitVector {
     }
 
     /// Returns the declared width.
+    #[must_use]
     pub const fn width(&self) -> usize {
         self.width
     }
 
     /// Returns the number of backing words.
-    pub fn word_count(&self) -> usize {
+    #[must_use]
+    pub const fn word_count(&self) -> usize {
         self.words.len()
     }
 
     /// Returns the canonical little-endian words.
+    #[must_use]
     pub fn words(&self) -> &[u64] {
         &self.words
     }
 
     /// Reads one logical bit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace.
     pub fn get_bit(&self, index: usize) -> ClassicalResult<bool> {
         if index >= self.width {
             return Err(ClassicalMemoryError::OutOfBounds {
@@ -428,6 +448,10 @@ impl BitVector {
     }
 
     /// Returns a copy with one bit changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace.
     pub fn with_bit(&self, index: usize, value: bool) -> ClassicalResult<Self> {
         if index >= self.width {
             return Err(ClassicalMemoryError::OutOfBounds {
@@ -452,6 +476,10 @@ impl BitVector {
     }
 
     /// Converts to `u64`, failing if significant bits above bit 63 exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A value cannot be represented by the requested type/width.
     pub fn to_u64(&self) -> ClassicalResult<u64> {
         if self.width > 64 && self.words[1..].iter().any(|word| *word != 0) {
             return Err(ClassicalMemoryError::ValueOutOfRange);
@@ -461,16 +489,19 @@ impl BitVector {
     }
 
     /// Returns true when all bits are zero.
+    #[must_use]
     pub fn is_zero(&self) -> bool {
         self.words.iter().all(|word| *word == 0)
     }
 
     /// Returns true when bit zero is set.
+    #[must_use]
     pub fn is_odd(&self) -> bool {
         (self.words[0] & 1) != 0
     }
 
     /// Returns the width-preserving bitwise complement.
+    #[must_use]
     pub fn bit_not(&self) -> Self {
         let mut result = self.clone();
 
@@ -484,6 +515,10 @@ impl BitVector {
     }
 
     /// Returns a width-preserving bitwise AND.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `ensure_same_width` fails.
     pub fn bit_and(&self, rhs: &Self) -> ClassicalResult<Self> {
         self.ensure_same_width(rhs)?;
 
@@ -501,6 +536,10 @@ impl BitVector {
     }
 
     /// Returns a width-preserving bitwise OR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `ensure_same_width` fails.
     pub fn bit_or(&self, rhs: &Self) -> ClassicalResult<Self> {
         self.ensure_same_width(rhs)?;
 
@@ -518,6 +557,10 @@ impl BitVector {
     }
 
     /// Returns a width-preserving bitwise XOR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `ensure_same_width` fails.
     pub fn bit_xor(&self, rhs: &Self) -> ClassicalResult<Self> {
         self.ensure_same_width(rhs)?;
 
@@ -535,6 +578,10 @@ impl BitVector {
     }
 
     /// Unsigned numeric comparison.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `ensure_same_width` fails.
     pub fn unsigned_cmp(&self, rhs: &Self) -> ClassicalResult<Ordering> {
         self.ensure_same_width(rhs)?;
 
@@ -549,6 +596,10 @@ impl BitVector {
     }
 
     /// Zero-extends the vector to `new_width`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A value cannot be represented by the requested type/width; or when `validate_width` or `zero` fails.
     pub fn zero_extend(&self, new_width: usize) -> ClassicalResult<Self> {
         if new_width < self.width {
             return Err(ClassicalMemoryError::ValueOutOfRange);
@@ -570,6 +621,10 @@ impl BitVector {
     /// Truncates to the low `new_width` bits.
     ///
     /// Increasing the width is treated as zero-extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `validate_width` or `zero` fails.
     pub fn truncate(&self, new_width: usize) -> ClassicalResult<Self> {
         Self::validate_width(new_width)?;
 
@@ -589,6 +644,7 @@ impl BitVector {
     }
 
     /// Returns a hexadecimal representation without a `0x` prefix.
+    #[must_use]
     pub fn to_hex(&self) -> String {
         if self.width <= 64 {
             return format!("{:x}", self.words[0]);
@@ -597,11 +653,12 @@ impl BitVector {
         let mut output = String::new();
 
         for word in self.words.iter().rev() {
-            if output.is_empty() {
-                output.push_str(&format!("{:x}", word));
+            // Writing to a `String` cannot fail.
+            let _ = if output.is_empty() {
+                write!(output, "{word:x}")
             } else {
-                output.push_str(&format!("{:016x}", word));
-            }
+                write!(output, "{word:016x}")
+            };
         }
 
         if output.is_empty() {
@@ -611,7 +668,7 @@ impl BitVector {
         output
     }
 
-    fn validate_width(width: usize) -> ClassicalResult<()> {
+    const fn validate_width(width: usize) -> ClassicalResult<()> {
         if width == 0 {
             return Err(ClassicalMemoryError::ZeroWidth);
         }
@@ -660,7 +717,7 @@ impl BitVector {
         }
     }
 
-    fn ensure_same_width(&self, rhs: &Self) -> ClassicalResult<()> {
+    const fn ensure_same_width(&self, rhs: &Self) -> ClassicalResult<()> {
         if self.width != rhs.width {
             return Err(ClassicalMemoryError::TypeMismatch {
                 expected: "equal-width bit vectors",
@@ -735,6 +792,7 @@ pub enum ClassicalValue {
 
 impl ClassicalValue {
     /// Returns the stable semantic type name.
+    #[must_use]
     pub const fn type_name(&self) -> &'static str {
         match self {
             Self::Bit(_) => "bit",
@@ -747,7 +805,8 @@ impl ClassicalValue {
     }
 
     /// Returns the underlying bit vector for integer values.
-    pub fn as_bits(&self) -> Option<&BitVector> {
+    #[must_use]
+    pub const fn as_bits(&self) -> Option<&BitVector> {
         match self {
             Self::UInt(bits) | Self::Int(bits) => Some(bits),
             Self::Bit(_) | Self::Bool(_) | Self::Float64(_) | Self::DurationPs(_) => None,
@@ -755,7 +814,11 @@ impl ClassicalValue {
     }
 
     /// Converts a bit/bool to `bool`.
-    pub fn as_bool(&self) -> ClassicalResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: two classical values cannot participate in the requested operation.
+    pub const fn as_bool(&self) -> ClassicalResult<bool> {
         match self {
             Self::Bit(value) | Self::Bool(value) => Ok(*value),
 
@@ -767,6 +830,10 @@ impl ClassicalValue {
     }
 
     /// Converts an integer-like value to `u64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: two classical values cannot participate in the requested operation.
     pub fn as_u64(&self) -> ClassicalResult<u64> {
         match self {
             Self::Bit(value) | Self::Bool(value) => Ok(u64::from(*value)),
@@ -783,6 +850,10 @@ impl ClassicalValue {
     }
 
     /// Converts a signed integer-like value to `i64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A value cannot be represented by the requested type/width; two classical values cannot participate in the requested operation; or when `to_u64` fails.
     pub fn as_i64(&self) -> ClassicalResult<i64> {
         match self {
             Self::Int(bits) => signed_to_i64(bits),
@@ -807,7 +878,11 @@ impl ClassicalValue {
     }
 
     /// Validates the value.
-    pub fn validate(&self) -> ClassicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A floating-point value is NaN or infinite.
+    pub const fn validate(&self) -> ClassicalResult<()> {
         if let Self::Float64(value) = self {
             if !value.is_finite() {
                 return Err(ClassicalMemoryError::NonFiniteFloat);
@@ -833,11 +908,13 @@ pub struct ClassicalRegisterId(usize);
 
 impl ClassicalRegisterId {
     /// Creates a runtime register identifier.
+    #[must_use]
     pub const fn new(index: usize) -> Self {
         Self(index)
     }
 
     /// Returns the zero-based runtime identifier.
+    #[must_use]
     pub const fn index(self) -> usize {
         self.0
     }
@@ -878,6 +955,10 @@ pub struct ClassicalRegisterMemory {
 
 impl ClassicalRegisterMemory {
     /// Creates a contiguous register.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: checked arithmetic overflowed; A non-empty bit vector/register was required; or when `validate_name` fails.
     pub fn new(
         id: ClassicalRegisterId,
         name: impl Into<String>,
@@ -904,6 +985,10 @@ impl ClassicalRegisterMemory {
     }
 
     /// Creates a register over an explicit bit list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A non-empty bit vector/register was required; serialization/version boundary failure; or when `validate_name` fails.
     pub fn from_bits(
         id: ClassicalRegisterId,
         name: impl Into<String>,
@@ -931,27 +1016,32 @@ impl ClassicalRegisterMemory {
     }
 
     /// Returns runtime register identity.
+    #[must_use]
     pub const fn id(&self) -> ClassicalRegisterId {
         self.id
     }
 
     /// Returns register name.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns canonical logical classical bits.
+    #[must_use]
     pub fn bits(&self) -> &[ClassicalBitId] {
         &self.bits
     }
 
     /// Returns register width.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     /// Returns true when empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 }
@@ -975,6 +1065,7 @@ pub enum ClassicalBitState {
 
 impl ClassicalBitState {
     /// Converts into `Option<bool>`.
+    #[must_use]
     pub const fn as_option(self) -> Option<bool> {
         match self {
             Self::Uninitialized => None,
@@ -984,6 +1075,7 @@ impl ClassicalBitState {
     }
 
     /// Returns true when initialized.
+    #[must_use]
     pub const fn is_initialized(self) -> bool {
         !matches!(self, Self::Uninitialized)
     }
@@ -1025,7 +1117,11 @@ impl Default for ClassicalMemoryLimits {
 
 impl ClassicalMemoryLimits {
     /// Validates the policy itself.
-    pub fn validate(&self) -> ClassicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A non-empty bit vector/register was required.
+    pub const fn validate(&self) -> ClassicalResult<()> {
         if self.max_bits == 0 || self.max_registers == 0 || self.max_bit_width == 0 {
             return Err(ClassicalMemoryError::ZeroWidth);
         }
@@ -1034,6 +1130,10 @@ impl ClassicalMemoryLimits {
     }
 
     /// Returns packed bytes required for `bits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A configured resource limit was exceeded; checked arithmetic overflowed.
     pub fn packed_bit_bytes(&self, bits: usize) -> ClassicalResult<usize> {
         if bits > self.max_bits {
             return Err(ClassicalMemoryError::LimitExceeded {
@@ -1062,7 +1162,11 @@ impl ClassicalMemoryLimits {
     }
 
     /// Validates a bit-vector width.
-    pub fn validate_width(&self, width: usize) -> ClassicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A non-empty bit vector/register was required; A configured resource limit was exceeded.
+    pub const fn validate_width(&self, width: usize) -> ClassicalResult<()> {
         if width == 0 {
             return Err(ClassicalMemoryError::ZeroWidth);
         }
@@ -1098,6 +1202,7 @@ pub struct ClassicalMemory {
 
 impl ClassicalMemory {
     /// Creates empty classical memory with the standalone default policy.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             limits: ClassicalMemoryLimits::default(),
@@ -1108,6 +1213,10 @@ impl ClassicalMemory {
     }
 
     /// Creates empty classical memory with an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `validate` fails.
     pub fn with_limits(limits: ClassicalMemoryLimits) -> ClassicalResult<Self> {
         limits.validate()?;
 
@@ -1120,6 +1229,7 @@ impl ClassicalMemory {
     }
 
     /// Returns the configured limits.
+    #[must_use]
     pub const fn limits(&self) -> ClassicalMemoryLimits {
         self.limits
     }
@@ -1127,17 +1237,20 @@ impl ClassicalMemory {
     /// Returns the current monotonic memory generation.
     ///
     /// The generation changes after successful mutations.
+    #[must_use]
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 
     /// Returns the number of canonical classical bits.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     /// Returns whether there are no canonical bits.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 
@@ -1147,6 +1260,10 @@ impl ClassicalMemory {
     ///
     /// The operation validates the complete resulting size before changing
     /// memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: checked arithmetic overflowed; or when `packed_bit_bytes` or `bump_generation` fails.
     pub fn allocate_bits(&mut self, count: usize) -> ClassicalResult<Vec<ClassicalBitId>> {
         let new_len =
             self.len()
@@ -1171,6 +1288,10 @@ impl ClassicalMemory {
     }
 
     /// Resets every classical bit to explicit uninitialized state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     pub fn clear(&mut self) -> ClassicalResult<()> {
         for bit in &mut self.bits {
             *bit = ClassicalBitState::Uninitialized;
@@ -1182,6 +1303,10 @@ impl ClassicalMemory {
     /// Reads a classical bit.
     ///
     /// An uninitialized bit is an error rather than silently becoming zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical location has not received a value; or when `read_bit_state` fails.
     pub fn read_bit(&self, id: ClassicalBitId) -> ClassicalResult<bool> {
         match self.read_bit_state(id)? {
             ClassicalBitState::Zero => Ok(false),
@@ -1194,25 +1319,34 @@ impl ClassicalMemory {
     }
 
     /// Reads the explicit three-state bit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace.
     pub fn read_bit_state(&self, id: ClassicalBitId) -> ClassicalResult<ClassicalBitState> {
         self.bits
             .get(id.index())
             .copied()
-            .ok_or(ClassicalMemoryError::OutOfBounds {
+            .ok_or_else(|| ClassicalMemoryError::OutOfBounds {
                 index: id.index(),
                 len: self.len(),
             })
     }
 
     /// Writes one classical bit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace; or when `get_mut` fails.
     pub fn write_bit(&mut self, id: ClassicalBitId, value: bool) -> ClassicalResult<()> {
-        let slot = self
-            .bits
-            .get_mut(id.index())
-            .ok_or(ClassicalMemoryError::OutOfBounds {
-                index: id.index(),
-                len: self.len(),
-            })?;
+        let len = self.len();
+        let slot =
+            self.bits
+                .get_mut(id.index())
+                .ok_or_else(|| ClassicalMemoryError::OutOfBounds {
+                    index: id.index(),
+                    len,
+                })?;
 
         *slot = if value {
             ClassicalBitState::One
@@ -1224,18 +1358,23 @@ impl ClassicalMemory {
     }
 
     /// Writes one bit and returns its previous state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace; or when `get_mut` or `bump_generation` fails.
     pub fn swap_bit(
         &mut self,
         id: ClassicalBitId,
         value: bool,
     ) -> ClassicalResult<ClassicalBitState> {
-        let slot = self
-            .bits
-            .get_mut(id.index())
-            .ok_or(ClassicalMemoryError::OutOfBounds {
-                index: id.index(),
-                len: self.len(),
-            })?;
+        let len = self.len();
+        let slot =
+            self.bits
+                .get_mut(id.index())
+                .ok_or_else(|| ClassicalMemoryError::OutOfBounds {
+                    index: id.index(),
+                    len,
+                })?;
 
         let old = *slot;
 
@@ -1255,14 +1394,19 @@ impl ClassicalMemory {
     /// This is useful for dynamic-circuit epochs, discarded readout data, or
     /// execution boundaries where a previous value must not accidentally be
     /// reused.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace; or when `get_mut` fails.
     pub fn invalidate_bit(&mut self, id: ClassicalBitId) -> ClassicalResult<()> {
-        let slot = self
-            .bits
-            .get_mut(id.index())
-            .ok_or(ClassicalMemoryError::OutOfBounds {
-                index: id.index(),
-                len: self.len(),
-            })?;
+        let len = self.len();
+        let slot =
+            self.bits
+                .get_mut(id.index())
+                .ok_or_else(|| ClassicalMemoryError::OutOfBounds {
+                    index: id.index(),
+                    len,
+                })?;
 
         *slot = ClassicalBitState::Uninitialized;
 
@@ -1270,6 +1414,10 @@ impl ClassicalMemory {
     }
 
     /// Reads a runtime register as an unsigned bit vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A non-empty bit vector/register was required; or when `zero`, `read_bit` or `with_bit` fails.
     pub fn read_register(&self, register: &ClassicalRegisterMemory) -> ClassicalResult<BitVector> {
         if register.is_empty() {
             return Err(ClassicalMemoryError::ZeroWidth);
@@ -1288,6 +1436,10 @@ impl ClassicalMemory {
     /// Writes a bit vector to a runtime register.
     ///
     /// The entire width must match. No truncation occurs implicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: two classical values cannot participate in the requested operation; A classical identifier is outside the allocated namespace; or when `get_bit` fails.
     pub fn write_register(
         &mut self,
         register: &ClassicalRegisterMemory,
@@ -1330,13 +1482,17 @@ impl ClassicalMemory {
     /// Allocates a named runtime register over newly allocated bits.
     ///
     /// The register is only published after all validation succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A configured resource limit was exceeded; A register name is already present; A non-empty bit vector/register was required; or when `validate_name`, `validate_width`, `allocate_bits` or `from_bits` fails.
     pub fn allocate_register(
         &mut self,
         name: impl Into<String>,
         width: usize,
     ) -> ClassicalResult<ClassicalRegisterMemory> {
         if self.registers.len() >= self.limits.max_registers {
-            let requested = self.registers.len().checked_add(1).unwrap_or(usize::MAX);
+            let requested = self.registers.len().saturating_add(1);
 
             return Err(ClassicalMemoryError::LimitExceeded {
                 resource: "registers",
@@ -1377,16 +1533,24 @@ impl ClassicalMemory {
     }
 
     /// Returns a runtime register by ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace.
     pub fn register(&self, id: ClassicalRegisterId) -> ClassicalResult<&ClassicalRegisterMemory> {
         self.registers
             .get(id.index())
-            .ok_or(ClassicalMemoryError::OutOfBounds {
+            .ok_or_else(|| ClassicalMemoryError::OutOfBounds {
                 index: id.index(),
                 len: self.registers.len(),
             })
     }
 
     /// Returns a runtime register by name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A requested register does not exist.
     pub fn register_by_name(&self, name: &str) -> ClassicalResult<&ClassicalRegisterMemory> {
         self.registers
             .iter()
@@ -1395,6 +1559,7 @@ impl ClassicalMemory {
     }
 
     /// Returns runtime register metadata in deterministic order.
+    #[must_use]
     pub fn registers(&self) -> &[ClassicalRegisterMemory] {
         &self.registers
     }
@@ -1403,6 +1568,10 @@ impl ClassicalMemory {
     /// classical destination.
     ///
     /// Sampling and quantum-state collapse remain outside this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when writing fails.
     pub fn write_measurement(
         &mut self,
         destination: ClassicalBitId,
@@ -1412,11 +1581,16 @@ impl ClassicalMemory {
     }
 
     /// Evaluates a dynamic-circuit condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, condition: &ClassicalCondition) -> ClassicalResult<bool> {
         condition.evaluate(self)
     }
 
     /// Creates an immutable snapshot.
+    #[must_use]
     pub fn snapshot(&self) -> ClassicalMemorySnapshot {
         ClassicalMemorySnapshot {
             generation: self.generation,
@@ -1426,7 +1600,8 @@ impl ClassicalMemory {
     }
 
     /// Creates an optimistic transaction against the current generation.
-    pub fn transaction(&self) -> ClassicalTransaction {
+    #[must_use]
+    pub const fn transaction(&self) -> ClassicalTransaction {
         ClassicalTransaction {
             expected_generation: self.generation,
             writes: Vec::new(),
@@ -1468,20 +1643,23 @@ pub struct ClassicalMemorySnapshot {
 
 impl ClassicalMemorySnapshot {
     /// Returns the captured generation.
+    #[must_use]
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 
     /// Reads a bit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A classical identifier is outside the allocated namespace; A classical location has not received a value.
     pub fn read_bit(&self, id: ClassicalBitId) -> ClassicalResult<bool> {
-        match self
-            .bits
-            .get(id.index())
-            .copied()
-            .ok_or(ClassicalMemoryError::OutOfBounds {
+        match self.bits.get(id.index()).copied().ok_or_else(|| {
+            ClassicalMemoryError::OutOfBounds {
                 index: id.index(),
                 len: self.bits.len(),
-            })? {
+            }
+        })? {
             ClassicalBitState::Zero => Ok(false),
             ClassicalBitState::One => Ok(true),
 
@@ -1492,6 +1670,7 @@ impl ClassicalMemorySnapshot {
     }
 
     /// Returns register metadata captured by the snapshot.
+    #[must_use]
     pub fn registers(&self) -> &[ClassicalRegisterMemory] {
         &self.registers
     }
@@ -1513,6 +1692,7 @@ pub struct ClassicalTransaction {
 
 impl ClassicalTransaction {
     /// Returns the generation against which this transaction was created.
+    #[must_use]
     pub const fn expected_generation(&self) -> u64 {
         self.expected_generation
     }
@@ -1523,16 +1703,22 @@ impl ClassicalTransaction {
     }
 
     /// Returns queued write count.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.writes.len()
     }
 
     /// Returns whether no writes are queued.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.writes.is_empty()
     }
 
     /// Atomically commits all queued writes after validating every destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: optimistic transaction generation mismatch; A classical identifier is outside the allocated namespace; or when `bump_generation` fails.
     pub fn commit(self, memory: &mut ClassicalMemory) -> ClassicalResult<()> {
         if memory.generation != self.expected_generation {
             return Err(ClassicalMemoryError::ConcurrentModification {
@@ -1590,6 +1776,7 @@ impl fmt::Debug for ClassicalSynchronizedMemory {
 
 impl ClassicalSynchronizedMemory {
     /// Wraps existing classical memory.
+    #[must_use]
     pub fn new(memory: ClassicalMemory) -> Self {
         Self {
             inner: Arc::new(RwLock::new(memory)),
@@ -1597,11 +1784,16 @@ impl ClassicalSynchronizedMemory {
     }
 
     /// Creates empty synchronized classical memory.
+    #[must_use]
     pub fn empty() -> Self {
         Self::new(ClassicalMemory::new())
     }
 
     /// Executes a read-only operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A concurrent memory lock was poisoned; or when `read` fails.
     pub fn read<T, F>(&self, operation: F) -> ClassicalResult<T>
     where
         F: FnOnce(&ClassicalMemory) -> ClassicalResult<T>,
@@ -1615,6 +1807,10 @@ impl ClassicalSynchronizedMemory {
     }
 
     /// Executes an exclusive mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A concurrent memory lock was poisoned; or when `write` fails.
     pub fn write<T, F>(&self, operation: F) -> ClassicalResult<T>
     where
         F: FnOnce(&mut ClassicalMemory) -> ClassicalResult<T>,
@@ -1628,6 +1824,10 @@ impl ClassicalSynchronizedMemory {
     }
 
     /// Takes a consistent snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     pub fn snapshot(&self) -> ClassicalResult<ClassicalMemorySnapshot> {
         self.read(|memory| Ok(memory.snapshot()))
     }
@@ -1642,7 +1842,7 @@ impl ClassicalSynchronizedMemory {
 /// This deliberately models execution conditions rather than becoming a
 /// complete source-language expression AST. Full classical expression parsing
 /// belongs to the frontend/IR layer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClassicalCondition {
     /// Test one classical bit.
     Bit(ClassicalBitId),
@@ -1661,17 +1861,21 @@ pub enum ClassicalCondition {
     },
 
     /// Logical AND.
-    And(Box<ClassicalCondition>, Box<ClassicalCondition>),
+    And(Box<Self>, Box<Self>),
 
     /// Logical OR.
-    Or(Box<ClassicalCondition>, Box<ClassicalCondition>),
+    Or(Box<Self>, Box<Self>),
 
     /// Logical NOT.
-    Not(Box<ClassicalCondition>),
+    Not(Box<Self>),
 }
 
 impl ClassicalCondition {
     /// Evaluates this condition against classical runtime memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A condition is malformed or semantically incompatible; or when `register`, `read_register`, `resolve` or `evaluate` fails.
     pub fn evaluate(&self, memory: &ClassicalMemory) -> ClassicalResult<bool> {
         match self {
             Self::Bit(bit) => memory.read_bit(*bit),
@@ -1706,7 +1910,7 @@ impl ClassicalCondition {
 }
 
 /// Operand of a runtime classical condition.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClassicalOperand {
     /// One canonical IR classical bit.
     Bit(ClassicalBitId),
@@ -1752,19 +1956,27 @@ pub enum ComparisonOperator {
 
 impl ComparisonOperator {
     /// Evaluates two resolved classical values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] in these cases: A floating-point value is NaN or infinite; A condition is malformed or semantically incompatible; or when `unsigned_cmp`, `signed_cmp` or `partial_cmp` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn evaluate(&self, left: ClassicalValue, right: ClassicalValue) -> ClassicalResult<bool> {
         match (&left, &right) {
             (ClassicalValue::Bit(a), ClassicalValue::Bit(b))
             | (ClassicalValue::Bool(a), ClassicalValue::Bool(b)) => {
-                compare_ordering(self, a.cmp(b))
+                compare_ordering(*self, a.cmp(b))
             }
 
             (ClassicalValue::UInt(left), ClassicalValue::UInt(right)) => {
-                compare_ordering(self, left.unsigned_cmp(right)?)
+                compare_ordering(*self, left.unsigned_cmp(right)?)
             }
 
             (ClassicalValue::Int(left), ClassicalValue::Int(right)) => {
-                compare_ordering(self, signed_cmp(left, right)?)
+                compare_ordering(*self, signed_cmp(left, right)?)
             }
 
             (ClassicalValue::Float64(left), ClassicalValue::Float64(right)) => {
@@ -1773,14 +1985,14 @@ impl ComparisonOperator {
                 }
 
                 compare_ordering(
-                    self,
+                    *self,
                     left.partial_cmp(right)
                         .ok_or(ClassicalMemoryError::NonFiniteFloat)?,
                 )
             }
 
             (ClassicalValue::DurationPs(left), ClassicalValue::DurationPs(right)) => {
-                compare_ordering(self, left.cmp(right))
+                compare_ordering(*self, left.cmp(right))
             }
 
             _ => Err(ClassicalMemoryError::InvalidCondition(
@@ -1790,7 +2002,11 @@ impl ComparisonOperator {
     }
 }
 
-fn compare_ordering(operator: &ComparisonOperator, ordering: Ordering) -> ClassicalResult<bool> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+fn compare_ordering(operator: ComparisonOperator, ordering: Ordering) -> ClassicalResult<bool> {
     Ok(match operator {
         ComparisonOperator::Equal => ordering == Ordering::Equal,
 
@@ -1814,6 +2030,10 @@ fn compare_ordering(operator: &ComparisonOperator, ordering: Ordering) -> Classi
 ///
 /// Values wider than 64 bits cannot be represented by this convenience
 /// conversion. The underlying `BitVector` remains fully arbitrary-width.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
 fn signed_to_i64(bits: &BitVector) -> ClassicalResult<i64> {
     if bits.width() == 0 || bits.width() > 64 {
         return Err(ClassicalMemoryError::ValueOutOfRange);
@@ -1858,7 +2078,7 @@ fn signed_cmp(left: &BitVector, right: &BitVector) -> ClassicalResult<Ordering> 
 
         (false, false) => left.unsigned_cmp(right),
 
-        (true, true) => left.unsigned_cmp(right).map(|ordering| ordering.reverse()),
+        (true, true) => left.unsigned_cmp(right).map(std::cmp::Ordering::reverse),
     }
 }
 

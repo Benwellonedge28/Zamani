@@ -39,7 +39,7 @@
 //!
 //! - Quantum IR;
 //! - gate syntax;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - routing;
 //! - scheduling;
 //! - QPU communication;
@@ -101,13 +101,13 @@
 //! - Google type;
 //! - Quantinuum type;
 //! - Rigetti type;
-//! - IonQ type;
+//! - `IonQ` type;
 //! - IQM type;
 //! - Pasqal type;
 //! - neutral-atom type;
 //! - photonic vendor type;
 //! - CUDA type;
-//! - ROCm type;
+//! - `ROCm` type;
 //! - Metal type.
 //!
 //! QPU adapters may consume or produce compatible state information through
@@ -197,14 +197,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use core::fmt;
-use core::ops::{Add, Div, Mul, Sub};
-
 use super::complex::{
     Complex32, Complex64, ComplexError, ComplexScalar, DEFAULT_F32_ABS_TOLERANCE,
     DEFAULT_F64_ABS_TOLERANCE,
 };
 use super::errors::MemoryError;
+use super::numeric::RealScalar;
 use super::types::QubitCount;
 
 /// Stable identifier for the density-matrix memory representation.
@@ -226,76 +224,6 @@ pub const DEFAULT_DENSITY_MATRIX_F32_TOLERANCE: f32 = DEFAULT_F32_ABS_TOLERANCE;
 /// diagnostic `f64`. These operations are kept local so `complex.rs` does not
 /// need to be reopened later merely because density-matrix validation needs
 /// them.
-trait DensityReal:
-    Copy
-    + Clone
-    + PartialEq
-    + PartialOrd
-    + Add<Output = Self>
-    + Sub<Output = Self>
-    + Mul<Output = Self>
-    + Div<Output = Self>
-{
-    fn zero() -> Self;
-    fn one() -> Self;
-    fn abs(self) -> Self;
-    fn sqrt(self) -> Self;
-    fn is_finite(self) -> bool;
-    fn to_f64(self) -> f64;
-}
-
-impl DensityReal for f32 {
-    fn zero() -> Self {
-        0.0
-    }
-
-    fn one() -> Self {
-        1.0
-    }
-
-    fn abs(self) -> Self {
-        f32::abs(self)
-    }
-
-    fn sqrt(self) -> Self {
-        f32::sqrt(self)
-    }
-
-    fn is_finite(self) -> bool {
-        f32::is_finite(self)
-    }
-
-    fn to_f64(self) -> f64 {
-        self as f64
-    }
-}
-
-impl DensityReal for f64 {
-    fn zero() -> Self {
-        0.0
-    }
-
-    fn one() -> Self {
-        1.0
-    }
-
-    fn abs(self) -> Self {
-        f64::abs(self)
-    }
-
-    fn sqrt(self) -> Self {
-        f64::sqrt(self)
-    }
-
-    fn is_finite(self) -> bool {
-        f64::is_finite(self)
-    }
-
-    fn to_f64(self) -> f64 {
-        self
-    }
-}
-
 /// Result type used by this module.
 pub type DensityMatrixResult<T> = Result<T, MemoryError>;
 
@@ -325,26 +253,31 @@ pub struct DensityMatrixMemoryRequirement {
 
 impl DensityMatrixMemoryRequirement {
     /// Returns the number of qubits.
+    #[must_use]
     pub const fn qubits(self) -> QubitCount {
         self.qubits
     }
 
     /// Returns the matrix dimension.
+    #[must_use]
     pub const fn dimension(self) -> usize {
         self.dimension
     }
 
     /// Returns the number of matrix elements.
+    #[must_use]
     pub const fn elements(self) -> usize {
         self.elements
     }
 
     /// Returns the required bytes.
+    #[must_use]
     pub const fn bytes(self) -> u64 {
         self.bytes
     }
 
     /// Returns the bytes occupied by one scalar.
+    #[must_use]
     pub const fn scalar_bytes(self) -> usize {
         self.scalar_bytes
     }
@@ -357,7 +290,7 @@ impl DensityMatrixMemoryRequirement {
 ///
 /// The type is generic over Zamani's canonical `ComplexScalar`, allowing the
 /// same mathematical implementation to support `Complex32` and `Complex64`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DensityMatrix<T: ComplexScalar> {
     qubits: QubitCount,
     dimension: usize,
@@ -367,7 +300,7 @@ pub struct DensityMatrix<T: ComplexScalar> {
 impl<T> DensityMatrix<T>
 where
     T: ComplexScalar,
-    T::Real: DensityReal,
+    T::Real: RealScalar,
 {
     // =========================================================================
     // Construction and planning
@@ -378,6 +311,14 @@ where
     /// This function must be called by higher-level memory-management code
     /// before a production allocation is committed to an allocator, budget,
     /// device, or distributed memory provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn memory_requirement(
         qubits: QubitCount,
     ) -> DensityMatrixResult<DensityMatrixMemoryRequirement> {
@@ -438,6 +379,10 @@ where
     /// Higher-level production memory managers must additionally apply the
     /// repository's `MemoryLimits` and `MemoryBudget` policies before invoking
     /// this constructor when operating under a configured resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `memory_requirement` fails.
     pub fn zero_state(qubits: QubitCount) -> DensityMatrixResult<Self> {
         let requirement = Self::memory_requirement(qubits)?;
 
@@ -461,11 +406,22 @@ where
     /// Creates a maximally mixed state:
     ///
     /// `ρ = I / d`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `memory_requirement`, `from_real`, `checked_div` or `matrix_index` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn maximally_mixed(qubits: QubitCount) -> DensityMatrixResult<Self> {
         let requirement = Self::memory_requirement(qubits)?;
 
-        let dimension_real = T::from_real(T::Real::from_f64(requirement.dimension as f64)?)
-            .map_err(map_complex_error)?;
+        let dimension_real = T::from_real(
+            T::Real::from_f64(requirement.dimension as f64)
+                .ok_or_else(|| map_complex_error(ComplexError::ConversionNonFinite))?,
+        )
+        .map_err(map_complex_error)?;
 
         let inverse_dimension = T::one()
             .checked_div(dimension_real)
@@ -494,6 +450,10 @@ where
     ///
     /// Mathematical physical-state validation is deliberately separate and
     /// available through `validate_physical`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `memory_requirement` fails.
     pub fn from_elements(qubits: QubitCount, data: Vec<T>) -> DensityMatrixResult<Self> {
         let requirement = Self::memory_requirement(qubits)?;
 
@@ -525,6 +485,10 @@ where
     ///
     /// The supplied vector must already be normalized within the supplied
     /// tolerance. This method never silently normalizes user input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `qubits_from_dimension` or `matrix_index` fails.
     pub fn from_pure_state(amplitudes: &[T], tolerance: T::Real) -> DensityMatrixResult<Self> {
         let dimension = amplitudes.len();
 
@@ -578,6 +542,10 @@ where
     ///
     /// Normalization is explicit in the method name; callers cannot
     /// accidentally obtain implicit normalization through `from_pure_state`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `from_real` or `checked_div` fails.
     pub fn from_pure_state_normalized(amplitudes: &[T]) -> DensityMatrixResult<Self> {
         if amplitudes.is_empty() {
             return Err(MemoryError::InvalidState {
@@ -610,33 +578,38 @@ where
             );
         }
 
-        Self::from_pure_state(
-            &normalized,
-            T::Real::from_f64(default_tolerance::<T::Real>())?,
-        )
+        Self::from_pure_state(&normalized, default_tolerance::<T::Real>())
     }
 
     /// Returns the number of qubits.
+    #[must_use]
     pub const fn qubit_count(&self) -> QubitCount {
         self.qubits
     }
 
     /// Returns the matrix dimension.
+    #[must_use]
     pub const fn dimension(&self) -> usize {
         self.dimension
     }
 
     /// Returns the number of stored elements.
+    #[must_use]
     pub const fn element_count(&self) -> usize {
         self.data.len()
     }
 
     /// Returns the required bytes for this matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `memory_requirement` fails.
     pub fn memory_bytes(&self) -> DensityMatrixResult<u64> {
         Ok(Self::memory_requirement(self.qubits)?.bytes())
     }
 
     /// Returns a read-only view of the row-major storage.
+    #[must_use]
     pub fn as_slice(&self) -> &[T] {
         &self.data
     }
@@ -656,6 +629,10 @@ where
     // =========================================================================
 
     /// Returns one matrix element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `matrix_index` fails.
     pub fn get(&self, row: usize, column: usize) -> DensityMatrixResult<T> {
         let index = matrix_index(row, column, self.dimension)?;
         self.data
@@ -674,6 +651,10 @@ where
     ///
     /// Because arbitrary mutation may break Hermiticity, trace, or positivity,
     /// the matrix should be validated before being used as a physical state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `matrix_index` or `get_mut` fails.
     pub fn set(&mut self, row: usize, column: usize, value: T) -> DensityMatrixResult<()> {
         if !value.is_finite() {
             return Err(MemoryError::NonFiniteValue {
@@ -683,12 +664,13 @@ where
 
         let index = matrix_index(row, column, self.dimension)?;
 
+        let length = self.data.len() as u64;
         let slot = self
             .data
             .get_mut(index)
             .ok_or_else(|| MemoryError::OutOfBounds {
                 index: index as u64,
-                length: self.data.len() as u64,
+                length,
                 resource: "density-matrix storage".to_owned(),
             })?;
 
@@ -698,11 +680,19 @@ where
     }
 
     /// Returns the diagonal element at `index`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn diagonal(&self, index: usize) -> DensityMatrixResult<T> {
         self.get(index, index)
     }
 
     /// Returns the Born-rule probability of computational-basis state `|index>`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `diagonal` fails.
     pub fn basis_probability(&self, index: usize) -> DensityMatrixResult<T::Real> {
         let value = self.diagonal(index)?;
 
@@ -730,6 +720,10 @@ where
 
     /// Returns the probability that a qubit is measured as `0` or `1` in the
     /// computational basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit` or `basis_probability` fails.
     pub fn qubit_probability(&self, qubit: usize, one: bool) -> DensityMatrixResult<T::Real> {
         validate_qubit(qubit, self.qubits)?;
 
@@ -739,7 +733,7 @@ where
             let bit_is_one = ((basis >> qubit) & 1) != 0;
 
             if bit_is_one == one {
-                probability = probability + self.basis_probability(basis)?;
+                probability += self.basis_probability(basis)?;
             }
         }
 
@@ -751,11 +745,15 @@ where
     // =========================================================================
 
     /// Returns the complex trace.
-    pub fn trace(&self) -> T {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `matrix_index` fails.
+    pub fn trace(&self) -> DensityMatrixResult<T> {
         let mut result = T::zero();
 
         for index in 0..self.dimension {
-            result = result + self.data[matrix_index(index, index, self.dimension)?];
+            result += self.data[matrix_index(index, index, self.dimension)?];
         }
 
         Ok(result)
@@ -765,6 +763,10 @@ where
     ///
     /// This returns an error if the imaginary component of the trace is larger
     /// than the supplied tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `trace` fails.
     pub fn real_trace(&self, tolerance: T::Real) -> DensityMatrixResult<T::Real> {
         let trace = self.trace()?;
 
@@ -781,6 +783,10 @@ where
     /// Returns the maximum absolute entrywise Hermiticity deviation:
     ///
     /// `max |ρ_ij - conj(ρ_ji)|`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `matrix_index` fails.
     pub fn max_hermiticity_deviation(&self) -> DensityMatrixResult<T::Real> {
         let mut maximum = T::Real::zero();
 
@@ -802,6 +808,10 @@ where
     }
 
     /// Checks Hermiticity without changing the state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `max_hermiticity_deviation` fails.
     pub fn validate_hermitian(&self, tolerance: T::Real) -> DensityMatrixResult<()> {
         let deviation = self.max_hermiticity_deviation()?;
 
@@ -816,6 +826,10 @@ where
     }
 
     /// Checks that the trace is one within `tolerance`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `trace` fails.
     pub fn validate_trace(&self, tolerance: T::Real) -> DensityMatrixResult<()> {
         let trace = self.trace()?;
 
@@ -839,6 +853,10 @@ where
     ///
     /// This does not perform the potentially expensive positive-semidefinite
     /// check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_finite`, `validate_hermitian` or `validate_trace` fails.
     pub fn validate_basic(&self, tolerance: T::Real) -> DensityMatrixResult<()> {
         self.validate_finite()?;
         self.validate_hermitian(tolerance)?;
@@ -856,6 +874,10 @@ where
     ///
     /// Positive-semidefinite validation uses a Cholesky-style factorization
     /// with explicit tolerance handling for semidefinite zero pivots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_basic` or `validate_positive_semidefinite` fails.
     pub fn validate_physical(&self, tolerance: T::Real) -> DensityMatrixResult<()> {
         self.validate_basic(tolerance)?;
         self.validate_positive_semidefinite(tolerance)?;
@@ -864,6 +886,10 @@ where
     }
 
     /// Validates that every matrix element is finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate_finite(&self) -> DensityMatrixResult<()> {
         for (index, value) in self.data.iter().copied().enumerate() {
             if !value.is_finite() {
@@ -882,6 +908,10 @@ where
     ///
     /// This operation is intentionally separate from `validate_basic` because
     /// PSD validation is O(d^3), where `d = 2^n`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate_hermitian`, `matrix_index`, `from_real` or `checked_div` fails.
     pub fn validate_positive_semidefinite(&self, tolerance: T::Real) -> DensityMatrixResult<()> {
         self.validate_hermitian(tolerance)?;
 
@@ -901,7 +931,7 @@ where
 
             for k in 0..i {
                 let l = lower[matrix_index(i, k, d)?];
-                diagonal = diagonal - (l * l.conjugate()).real();
+                diagonal -= (l * l.conjugate()).real();
             }
 
             if diagonal < -tolerance {
@@ -923,7 +953,7 @@ where
                         let a = lower[matrix_index(row, k, d)?];
                         let b = lower[matrix_index(i, k, d)?];
 
-                        residual = residual - a * b.conjugate();
+                        residual -= a * b.conjugate();
                     }
 
                     if residual.magnitude() > tolerance {
@@ -955,7 +985,7 @@ where
                     let a = lower[matrix_index(row, k, d)?];
                     let b = lower[matrix_index(i, k, d)?];
 
-                    residual = residual - a * b.conjugate();
+                    residual -= a * b.conjugate();
                 }
 
                 lower[matrix_index(row, i, d)?] = residual
@@ -970,6 +1000,10 @@ where
     /// Returns the purity:
     ///
     /// `Tr(ρ²)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `matrix_index` fails.
     pub fn purity(&self) -> DensityMatrixResult<T::Real> {
         let mut result = T::Real::zero();
 
@@ -979,7 +1013,7 @@ where
 
                 let rho_ji = self.data[matrix_index(column, row, self.dimension)?];
 
-                result = result + (rho_ij * rho_ji).real();
+                result += (rho_ij * rho_ji).real();
             }
         }
 
@@ -987,6 +1021,10 @@ where
     }
 
     /// Returns whether the state is approximately pure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `purity` fails.
     pub fn is_pure(&self, tolerance: T::Real) -> DensityMatrixResult<bool> {
         let purity = self.purity()?;
 
@@ -1002,6 +1040,10 @@ where
     /// `ρ' = UρU†`.
     ///
     /// `unitary` must contain exactly `d*d` elements where `d = 2^n`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_operator_dimension`, `validate_unitary` or `conjugate_by_operator` fails.
     pub fn apply_unitary(&mut self, unitary: &[T], tolerance: T::Real) -> DensityMatrixResult<()> {
         validate_operator_dimension(unitary, self.dimension)?;
         validate_unitary(unitary, self.dimension, tolerance)?;
@@ -1014,6 +1056,10 @@ where
     }
 
     /// Returns a transformed copy under a full-system unitary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `apply_unitary` fails.
     pub fn transformed_by_unitary(
         &self,
         unitary: &[T],
@@ -1036,6 +1082,10 @@ where
     /// This operation is representation-level and therefore works regardless
     /// of whether the physical implementation later maps the operation to a
     /// CPU, GPU, distributed simulator, or another execution substrate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_target_qubits`, `checked_dimension`, `validate_operator_dimension` or `validate_unitary` fails.
     pub fn apply_unitary_on_qubits(
         &mut self,
         qubits: &[usize],
@@ -1064,6 +1114,10 @@ where
     /// Every Kraus operator must have dimension `2^k × 2^k`.
     ///
     /// The channel is validated as trace-preserving before application.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_target_qubits`, `checked_dimension`, `validate_operator_dimension` or `validate_trace_preserving_kraus` fails.
     pub fn apply_kraus_operators_on_qubits(
         &mut self,
         qubits: &[usize],
@@ -1093,7 +1147,7 @@ where
             let transformed = apply_local_operator(&self.data, self.dimension, qubits, operator)?;
 
             for index in 0..result.len() {
-                result[index] = result[index] + transformed[index];
+                result[index] += transformed[index];
             }
         }
 
@@ -1103,6 +1157,10 @@ where
     }
 
     /// Applies a full-system Kraus channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the change cannot be applied.
     pub fn apply_kraus_operators(
         &mut self,
         kraus_operators: &[Vec<T>],
@@ -1127,6 +1185,10 @@ where
     /// outcome bit 0 -> q2
     /// outcome bit 1 -> q5
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_target_qubits`, `checked_dimension` or `basis_probability` fails.
     pub fn measurement_probability(
         &self,
         qubits: &[usize],
@@ -1148,7 +1210,7 @@ where
 
         for basis in 0..self.dimension {
             if extract_bits(basis, qubits) == outcome {
-                probability = probability + self.basis_probability(basis)?;
+                probability += self.basis_probability(basis)?;
             }
         }
 
@@ -1173,6 +1235,10 @@ where
     ///
     /// Sampling belongs to `measurement.rs` and must use an explicitly
     /// injected RNG.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_target_qubits`, `checked_dimension`, `measurement_probability` or `from_real` fails.
     pub fn project_measurement(
         &mut self,
         qubits: &[usize],
@@ -1225,6 +1291,10 @@ where
     /// qubits without selecting a measurement outcome.
     ///
     /// This implements the non-selective computational-basis dephasing map.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_target_qubits` or `matrix_index` fails.
     pub fn dephase_qubits(&mut self, qubits: &[usize]) -> DensityMatrixResult<()> {
         validate_target_qubits(qubits, self.qubits)?;
 
@@ -1248,6 +1318,10 @@ where
     /// `ρ -> |0><0| ⊗ Tr_target(ρ)`
     ///
     /// with the selected qubits restored to their canonical positions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_target_qubits`, `mask_for_qubits`, `checked_dimension` or `insert_bits` fails.
     pub fn reset_qubits(&mut self, qubits: &[usize]) -> DensityMatrixResult<()> {
         validate_target_qubits(qubits, self.qubits)?;
 
@@ -1276,7 +1350,7 @@ where
 
                     let old_index = matrix_index(old_row, old_column, self.dimension)?;
 
-                    value = value + self.data[old_index];
+                    value += self.data[old_index];
                 }
 
                 let new_index = matrix_index(row, column, self.dimension)?;
@@ -1303,6 +1377,10 @@ where
     /// ```text
     /// ρ_AB --partial_trace([B])--> ρ_A
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate_target_qubits`, `unique_sorted`, `complement_qubits` or `checked_dimension` fails.
     pub fn partial_trace(&self, traced_qubits: &[usize]) -> DensityMatrixResult<Self> {
         validate_target_qubits(traced_qubits, self.qubits)?;
 
@@ -1334,7 +1412,7 @@ where
 
                     let source = matrix_index(row, column, self.dimension)?;
 
-                    value = value + self.data[source];
+                    value += self.data[source];
                 }
 
                 let destination = matrix_index(retained_row, retained_column, retained_dimension)?;
@@ -1351,6 +1429,10 @@ where
     }
 
     /// Returns the reduced density matrix for all qubits except `qubit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn reduced_without_qubit(&self, qubit: usize) -> DensityMatrixResult<Self> {
         self.partial_trace(&[qubit])
     }
@@ -1358,6 +1440,10 @@ where
     /// Returns the reduced density matrix of the selected qubits.
     ///
     /// This is equivalent to tracing out every other qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_target_qubits`, `unique_sorted` or `complement_qubits` fails.
     pub fn reduced_to_qubits(&self, retained_qubits: &[usize]) -> DensityMatrixResult<Self> {
         validate_target_qubits(retained_qubits, self.qubits)?;
 
@@ -1378,6 +1464,10 @@ where
     ///
     /// The qubits of `self` occupy the higher-order portion of the resulting
     /// basis index and `other` occupies the lower-order portion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `memory_requirement` or `matrix_index` fails.
     pub fn tensor_product(&self, other: &Self) -> DensityMatrixResult<Self> {
         let total_qubits = self.qubits.checked_add(other.qubits).ok_or_else(|| {
             MemoryError::ArithmeticOverflow {
@@ -1435,6 +1525,10 @@ where
     /// `Tr(ρ O)`
     ///
     /// for a full-system observable `O`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_operator_dimension` or `matrix_index` fails.
     pub fn expectation_value(&self, observable: &[T]) -> DensityMatrixResult<T> {
         validate_operator_dimension(observable, self.dimension)?;
 
@@ -1446,7 +1540,7 @@ where
 
                 let operator = observable[matrix_index(column, row, self.dimension)?];
 
-                result = result + rho * operator;
+                result += rho * operator;
             }
         }
 
@@ -1460,6 +1554,10 @@ where
     /// This is useful for diagnostics and state-comparison infrastructure but
     /// is intentionally not called "fidelity", because quantum fidelity has a
     /// stricter mathematical definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `ensure_same_dimension` or `matrix_index` fails.
     pub fn hilbert_schmidt_overlap(&self, other: &Self) -> DensityMatrixResult<T> {
         self.ensure_same_dimension(other)?;
 
@@ -1471,7 +1569,7 @@ where
 
                 let rhs = other.data[matrix_index(row, column, self.dimension)?];
 
-                result = result + lhs * rhs;
+                result += lhs * rhs;
             }
         }
 
@@ -1483,6 +1581,10 @@ where
     // =========================================================================
 
     /// Returns the maximum entrywise absolute difference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `ensure_same_dimension` fails.
     pub fn max_difference(&self, other: &Self) -> DensityMatrixResult<T::Real> {
         self.ensure_same_dimension(other)?;
 
@@ -1500,11 +1602,16 @@ where
     }
 
     /// Returns whether two density matrices are approximately equal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `max_difference` fails.
     pub fn approx_eq(&self, other: &Self, tolerance: T::Real) -> DensityMatrixResult<bool> {
         Ok(self.max_difference(other)? <= tolerance)
     }
 
     /// Returns a deep copy.
+    #[must_use]
     pub fn snapshot_copy(&self) -> Self {
         self.clone()
     }
@@ -1514,7 +1621,11 @@ where
     // =========================================================================
 
     /// Ensures another density matrix has the same number of qubits.
-    pub fn ensure_same_dimension(&self, other: &Self) -> DensityMatrixResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub const fn ensure_same_dimension(&self, other: &Self) -> DensityMatrixResult<()> {
         if self.dimension != other.dimension {
             return Err(MemoryError::StateDimensionMismatch {
                 expected: self.dimension as u64,
@@ -1532,17 +1643,29 @@ where
 
 impl DensityMatrix<Complex64> {
     /// Creates a `Complex64` zero state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn zero_state_f64(qubits: QubitCount) -> DensityMatrixResult<Self> {
         Self::zero_state(qubits)
     }
 
     /// Validates using Zamani's canonical double-precision tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate_physical_f64(&self) -> DensityMatrixResult<()> {
         self.validate_physical(DEFAULT_DENSITY_MATRIX_F64_TOLERANCE)
     }
 
     /// Validates basic invariants using the canonical double-precision
     /// tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate_basic_f64(&self) -> DensityMatrixResult<()> {
         self.validate_basic(DEFAULT_DENSITY_MATRIX_F64_TOLERANCE)
     }
@@ -1550,17 +1673,29 @@ impl DensityMatrix<Complex64> {
 
 impl DensityMatrix<Complex32> {
     /// Creates a `Complex32` zero state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn zero_state_f32(qubits: QubitCount) -> DensityMatrixResult<Self> {
         Self::zero_state(qubits)
     }
 
     /// Validates using Zamani's canonical single-precision tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate_physical_f32(&self) -> DensityMatrixResult<()> {
         self.validate_physical(DEFAULT_DENSITY_MATRIX_F32_TOLERANCE)
     }
 
     /// Validates basic invariants using the canonical single-precision
     /// tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate_basic_f32(&self) -> DensityMatrixResult<()> {
         self.validate_basic(DEFAULT_DENSITY_MATRIX_F32_TOLERANCE)
     }
@@ -1594,6 +1729,10 @@ fn matrix_index(row: usize, column: usize, dimension: usize) -> DensityMatrixRes
         })
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_dimension(qubits: usize) -> DensityMatrixResult<usize> {
     if qubits >= usize::BITS as usize {
         return Err(MemoryError::ArithmeticOverflow {
@@ -1629,12 +1768,12 @@ fn qubits_from_dimension(dimension: usize) -> DensityMatrixResult<QubitCount> {
 fn vector_norm_squared<T>(values: &[T]) -> T::Real
 where
     T: ComplexScalar,
-    T::Real: DensityReal,
+    T::Real: RealScalar,
 {
     let mut result = T::Real::zero();
 
     for value in values.iter().copied() {
-        result = result + value.norm_squared();
+        result += value.norm_squared();
     }
 
     result
@@ -1642,49 +1781,24 @@ where
 
 fn default_tolerance<R>() -> R
 where
-    R: DensityReal,
+    R: RealScalar,
 {
     R::from_f64(if core::mem::size_of::<R>() == 4 {
-        DEFAULT_F32_ABS_TOLERANCE as f64
+        f64::from(DEFAULT_F32_ABS_TOLERANCE)
     } else {
         DEFAULT_F64_ABS_TOLERANCE
     })
-    .unwrap_or_else(|_| R::zero())
-}
-
-trait DensityRealFromF64: DensityReal {
-    fn from_f64(value: f64) -> Result<Self, ComplexError>;
-}
-
-impl DensityRealFromF64 for f32 {
-    fn from_f64(value: f64) -> Result<Self, ComplexError> {
-        let converted = value as f32;
-
-        if !converted.is_finite() && value.is_finite() {
-            return Err(ComplexError::ConversionNonFinite);
-        }
-
-        Ok(converted)
-    }
-}
-
-impl DensityRealFromF64 for f64 {
-    fn from_f64(value: f64) -> Result<Self, ComplexError> {
-        if !value.is_finite() {
-            return Err(ComplexError::NonFinite);
-        }
-
-        Ok(value)
-    }
+    .unwrap_or_else(R::zero)
 }
 
 // Make the conversion helper available through the private bound used above.
 impl<T> DensityMatrix<T>
 where
     T: ComplexScalar,
-    T::Real: DensityReal + DensityRealFromF64,
+    T::Real: RealScalar,
 {
     /// Returns the default tolerance for this scalar precision.
+    #[must_use]
     pub fn default_tolerance() -> T::Real {
         default_tolerance::<T::Real>()
     }
@@ -1784,6 +1898,10 @@ fn extract_bits(value: usize, qubits: &[usize]) -> usize {
     result
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn insert_bits(
     base_without_targets: usize,
     qubits: &[usize],
@@ -1811,6 +1929,10 @@ fn insert_bits(
     Ok(result)
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn embed_two_bitsets(
     first_value: usize,
     first_qubits: &[usize],
@@ -1846,6 +1968,10 @@ fn embed_two_bitsets(
     Ok(result)
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn mask_for_qubits(qubits: &[usize]) -> DensityMatrixResult<usize> {
     let mut mask = 0usize;
 
@@ -1903,7 +2029,7 @@ fn validate_unitary<T>(
 ) -> DensityMatrixResult<()>
 where
     T: ComplexScalar,
-    T::Real: DensityReal,
+    T::Real: RealScalar,
 {
     validate_operator_dimension(unitary, dimension)?;
 
@@ -1916,7 +2042,7 @@ where
 
                 let rhs = unitary[matrix_index(k, column, dimension)?];
 
-                value = value + lhs * rhs;
+                value += lhs * rhs;
             }
 
             let expected = if row == column { T::one() } else { T::zero() };
@@ -1939,7 +2065,7 @@ fn validate_trace_preserving_kraus<T>(
 ) -> DensityMatrixResult<()>
 where
     T: ComplexScalar,
-    T::Real: DensityReal,
+    T::Real: RealScalar,
 {
     for row in 0..dimension {
         for column in 0..dimension {
@@ -1961,7 +2087,7 @@ where
 
                     let right = operator[matrix_index(k, column, dimension)?];
 
-                    value = value + left * right;
+                    value += left * right;
                 }
             }
 
@@ -2026,7 +2152,7 @@ where
                         continue;
                     }
 
-                    value = value + u_left * rho * u_right;
+                    value += u_left * rho * u_right;
                 }
             }
 
@@ -2097,7 +2223,7 @@ where
                         continue;
                     }
 
-                    value = value + left * rho * right;
+                    value += left * rho * right;
                 }
             }
 
@@ -2108,6 +2234,10 @@ where
     Ok(result)
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn replace_bits(
     original: usize,
     qubits: &[usize],
@@ -2135,7 +2265,7 @@ fn replace_bits(
 
 fn clamp_probability<R>(value: R) -> R
 where
-    R: DensityReal,
+    R: RealScalar,
 {
     let zero = R::zero();
     let one = R::one();
@@ -2154,6 +2284,10 @@ where
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "the compared values are exactly representable, so exact equality is the intended check"
+)]
 mod tests {
     use super::*;
 
@@ -2348,7 +2482,7 @@ mod tests {
         )
         .expect("plus state");
 
-        assert!(state.get(0, 1).expect("coherence").magnitude() > 0.9);
+        assert!(state.get(0, 1).expect("coherence").magnitude() > 0.49);
 
         state.dephase_qubits(&[0]).expect("dephase");
 

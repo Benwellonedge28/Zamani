@@ -310,6 +310,7 @@ pub enum MeasurementBasis {
 
 impl MeasurementBasis {
     /// Returns the canonical basis name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Z => "z",
@@ -319,6 +320,7 @@ impl MeasurementBasis {
     }
 
     /// Returns the corresponding Pauli-axis vector.
+    #[must_use]
     pub const fn axis(self) -> BlochAxis {
         match self {
             Self::Z => BlochAxis::new_const(0.0, 0.0, 1.0),
@@ -356,6 +358,10 @@ pub struct BlochAxis {
 
 impl BlochAxis {
     /// Creates and validates a Bloch axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(x: f64, y: f64, z: f64) -> MeasurementResult<Self> {
         if !x.is_finite() || !y.is_finite() || !z.is_finite() {
             return Err(invalid_measurement(
@@ -377,26 +383,31 @@ impl BlochAxis {
     }
 
     /// Creates a compile-time-known normalized axis.
+    #[must_use]
     pub const fn new_const(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
     }
 
     /// X component.
+    #[must_use]
     pub const fn x(self) -> f64 {
         self.x
     }
 
     /// Y component.
+    #[must_use]
     pub const fn y(self) -> f64 {
         self.y
     }
 
     /// Z component.
+    #[must_use]
     pub const fn z(self) -> f64 {
         self.z
     }
 
     /// Returns the squared norm.
+    #[must_use]
     pub fn norm_squared(self) -> f64 {
         self.x
             .mul_add(self.x, self.y.mul_add(self.y, self.z * self.z))
@@ -432,6 +443,10 @@ pub enum MeasurementObservable {
 
 impl MeasurementObservable {
     /// Validates the observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_text` fails.
     pub fn validate(&self) -> MeasurementResult<()> {
         match self {
             Self::Standard(_) | Self::BlochAxis(_) => Ok(()),
@@ -486,6 +501,7 @@ pub enum MeasurementMode {
 
 impl MeasurementMode {
     /// Returns whether execution can continue after the measurement.
+    #[must_use]
     pub const fn allows_continuation(self) -> bool {
         matches!(self, Self::MidCircuit | Self::NonDestructive)
     }
@@ -498,8 +514,10 @@ impl MeasurementMode {
 /// Policy describing what happens to the quantum state after measurement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum CollapsePolicy {
     /// Apply the mathematically correct projective collapse.
+    #[default]
     Collapse,
 
     /// Preserve the state if and only if the provider supports it.
@@ -507,12 +525,6 @@ pub enum CollapsePolicy {
 
     /// The provider determines the post-measurement behavior and reports it.
     ProviderDefined,
-}
-
-impl Default for CollapsePolicy {
-    fn default() -> Self {
-        Self::Collapse
-    }
 }
 
 // =============================================================================
@@ -531,6 +543,7 @@ pub struct ClassicalDestination {
 
 impl ClassicalDestination {
     /// Creates a destination mapping.
+    #[must_use]
     pub const fn new(qubit: QubitId, classical_bit: ClassicalBitId) -> Self {
         Self {
             qubit,
@@ -591,6 +604,10 @@ pub struct MeasurementRequest {
 
 impl MeasurementRequest {
     /// Creates a computational-basis measurement request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn new(qubits: Vec<QubitId>, shots: NonZeroU64) -> MeasurementResult<Self> {
         let request = Self {
             qubits,
@@ -611,6 +628,10 @@ impl MeasurementRequest {
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `validate_unique_qubits` or `validate_destinations` fails.
     pub fn validate(&self) -> MeasurementResult<()> {
         if self.qubits.is_empty() {
             return Err(invalid_measurement(
@@ -670,17 +691,20 @@ impl MeasurementRequest {
     }
 
     /// Returns the number of measured qubits.
-    pub fn qubit_count(&self) -> usize {
+    #[must_use]
+    pub const fn qubit_count(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns the requested shot count.
-    pub fn shot_count(&self) -> u64 {
+    #[must_use]
+    pub const fn shot_count(&self) -> u64 {
         self.shots.get()
     }
 
     /// Returns whether this request requires deterministic simulator sampling.
-    pub fn requires_deterministic_sampling(&self) -> bool {
+    #[must_use]
+    pub const fn requires_deterministic_sampling(&self) -> bool {
         self.deterministic_seed.is_some()
     }
 }
@@ -701,6 +725,7 @@ pub enum MeasurementBit {
 
 impl MeasurementBit {
     /// Converts to a numerical bit.
+    #[must_use]
     pub const fn as_u8(self) -> u8 {
         match self {
             Self::Zero => 0,
@@ -709,6 +734,10 @@ impl MeasurementBit {
     }
 
     /// Creates a measurement bit from 0/1.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input is invalid.
     pub fn from_u8(value: u8) -> MeasurementResult<Self> {
         match value {
             0 => Ok(Self::Zero),
@@ -739,6 +768,10 @@ pub struct MeasurementBitString(Vec<u8>);
 
 impl MeasurementBitString {
     /// Creates a validated bit string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(bits: Vec<u8>) -> MeasurementResult<Self> {
         if bits.len() > MAX_MEASUREMENT_QUBITS {
             return Err(invalid_measurement(
@@ -756,6 +789,10 @@ impl MeasurementBitString {
     }
 
     /// Creates a zero-filled bit string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn zeros(width: usize) -> MeasurementResult<Self> {
         if width > MAX_MEASUREMENT_QUBITS {
             return Err(invalid_measurement(
@@ -767,16 +804,19 @@ impl MeasurementBitString {
     }
 
     /// Returns the number of bits.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Returns whether there are no bits.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Returns one bit.
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<MeasurementBit> {
         self.0
             .get(index)
@@ -785,6 +825,7 @@ impl MeasurementBitString {
     }
 
     /// Returns the raw bits.
+    #[must_use]
     pub fn as_bits(&self) -> &[u8] {
         &self.0
     }
@@ -792,12 +833,13 @@ impl MeasurementBitString {
     /// Returns a hexadecimal representation when the result fits into bytes.
     ///
     /// The representation is informational; it does not change bit ordering.
+    #[must_use]
     pub fn to_hex_string(&self) -> String {
         if self.0.is_empty() {
             return String::new();
         }
 
-        let mut output = String::with_capacity((self.0.len() + 3) / 4);
+        let mut output = String::with_capacity(self.0.len().div_ceil(4));
 
         let mut index = 0usize;
 
@@ -860,6 +902,10 @@ pub struct MeasurementShot {
 
 impl MeasurementShot {
     /// Creates a shot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(
         outcome: MeasurementBitString,
         classical_values: Vec<MeasurementBit>,
@@ -890,11 +936,16 @@ pub struct MeasurementHistogram {
 
 impl MeasurementHistogram {
     /// Creates an empty histogram.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds one occurrence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the record is rejected.
     pub fn record(&mut self, outcome: MeasurementBitString) -> MeasurementResult<()> {
         if !self.counts.contains_key(&outcome) && self.counts.len() >= MAX_HISTOGRAM_OUTCOMES {
             return Err(invalid_measurement(
@@ -919,6 +970,10 @@ impl MeasurementHistogram {
     }
 
     /// Adds a pre-aggregated count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the record is rejected.
     pub fn record_count(
         &mut self,
         outcome: MeasurementBitString,
@@ -951,16 +1006,19 @@ impl MeasurementHistogram {
     }
 
     /// Returns total shots.
+    #[must_use]
     pub const fn total_shots(&self) -> u64 {
         self.total_shots
     }
 
     /// Returns number of distinct outcomes.
+    #[must_use]
     pub fn outcome_count(&self) -> usize {
         self.counts.len()
     }
 
     /// Returns one count.
+    #[must_use]
     pub fn count(&self, outcome: &MeasurementBitString) -> u64 {
         self.counts.get(outcome).copied().unwrap_or(0)
     }
@@ -971,6 +1029,14 @@ impl MeasurementHistogram {
     }
 
     /// Returns a probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probabilities(&self) -> MeasurementResult<MeasurementDistribution> {
         if self.total_shots == 0 {
             return Err(invalid_measurement(
@@ -988,6 +1054,10 @@ impl MeasurementHistogram {
     }
 
     /// Validates histogram invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(&self) -> MeasurementResult<()> {
         let mut total = 0u64;
 
@@ -1019,6 +1089,10 @@ pub struct MeasurementDistribution {
 
 impl MeasurementDistribution {
     /// Creates and validates a distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(probabilities: BTreeMap<MeasurementBitString, f64>) -> MeasurementResult<Self> {
         if probabilities.is_empty() {
             return Err(invalid_measurement(
@@ -1048,6 +1122,7 @@ impl MeasurementDistribution {
     }
 
     /// Returns the probability of an outcome.
+    #[must_use]
     pub fn probability(&self, outcome: &MeasurementBitString) -> f64 {
         self.probabilities.get(outcome).copied().unwrap_or(0.0)
     }
@@ -1058,11 +1133,13 @@ impl MeasurementDistribution {
     }
 
     /// Returns number of outcomes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.probabilities.len()
     }
 
     /// Returns whether the distribution is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.probabilities.is_empty()
     }
@@ -1075,6 +1152,7 @@ impl MeasurementDistribution {
 /// Readout information supplied by a simulator or hardware provider.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
+#[derive(Default)]
 pub struct ReadoutMetadata {
     /// Whether the provider reports calibrated readout data.
     pub calibrated: bool,
@@ -1093,19 +1171,12 @@ pub struct ReadoutMetadata {
     pub calibration_id: Option<String>,
 }
 
-impl Default for ReadoutMetadata {
-    fn default() -> Self {
-        Self {
-            calibrated: false,
-            assignment_error_rates: Vec::new(),
-            mitigated: false,
-            calibration_id: None,
-        }
-    }
-}
-
 impl ReadoutMetadata {
     /// Validates readout metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_text` fails.
     pub fn validate(&self, measured_qubits: usize) -> MeasurementResult<()> {
         if self.assignment_error_rates.len() > measured_qubits {
             return Err(invalid_measurement(
@@ -1149,11 +1220,16 @@ pub struct MeasurementProviderMetadata {
 
 impl MeasurementProviderMetadata {
     /// Creates empty metadata.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Inserts a safe metadata field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_text` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1239,6 +1315,7 @@ pub struct MeasurementExecution {
 
 impl MeasurementExecution {
     /// Creates an empty execution result.
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             schema_id: MEASUREMENT_SCHEMA_ID,
@@ -1254,6 +1331,10 @@ impl MeasurementExecution {
     }
 
     /// Validates the execution against the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(&self, request: &MeasurementRequest) -> MeasurementResult<()> {
         if self.schema_id != MEASUREMENT_SCHEMA_ID {
             return Err(invalid_measurement(
@@ -1321,6 +1402,10 @@ impl MeasurementExecution {
     }
 
     /// Converts raw shots into a histogram.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `as_ref` or `record` fails.
     pub fn histogram_from_shots(&self) -> MeasurementResult<MeasurementHistogram> {
         let shots = self
             .shots
@@ -1337,6 +1422,10 @@ impl MeasurementExecution {
     }
 
     /// Returns a histogram from either provider counts or raw shots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn effective_histogram(&self) -> MeasurementResult<MeasurementHistogram> {
         if let Some(histogram) = &self.histogram {
             return Ok(histogram.clone());
@@ -1383,6 +1472,10 @@ pub struct FinalMeasurementResult {
 
 impl FinalMeasurementResult {
     /// Builds a normalized final result from a provider execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `effective_histogram` or `probabilities` fails.
     pub fn from_execution(
         request: MeasurementRequest,
         execution: MeasurementExecution,
@@ -1424,27 +1517,34 @@ impl FinalMeasurementResult {
     }
 
     /// Returns the number of measured shots.
+    #[must_use]
     pub const fn shots(&self) -> u64 {
         self.histogram.total_shots()
     }
 
     /// Returns the count for one outcome.
+    #[must_use]
     pub fn count(&self, outcome: &MeasurementBitString) -> u64 {
         self.histogram.count(outcome)
     }
 
     /// Returns the probability of one outcome.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probability(&self, outcome: &MeasurementBitString) -> f64 {
-        self.probabilities
-            .as_ref()
-            .map(|distribution| distribution.probability(outcome))
-            .unwrap_or_else(|| {
+        self.probabilities.as_ref().map_or_else(
+            || {
                 if self.shots() == 0 {
                     0.0
                 } else {
                     self.count(outcome) as f64 / self.shots() as f64
                 }
-            })
+            },
+            |distribution| distribution.probability(outcome),
+        )
     }
 
     /// Computes the expectation value of the parity observable:
@@ -1452,6 +1552,14 @@ impl FinalMeasurementResult {
     /// `+1` for even parity and `-1` for odd parity.
     ///
     /// This is useful for Z-basis multi-qubit parity measurements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn parity_expectation(&self) -> MeasurementResult<f64> {
         if self.shots() == 0 {
             return Err(invalid_measurement(
@@ -1484,6 +1592,14 @@ impl FinalMeasurementResult {
     /// Computes the expectation value of a single measured qubit.
     ///
     /// Bit `0` is treated as eigenvalue `+1`, bit `1` as eigenvalue `-1`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn single_qubit_expectation(&self, qubit_index: usize) -> MeasurementResult<f64> {
         if qubit_index >= self.request.qubit_count() {
             return Err(invalid_measurement(
@@ -1594,26 +1710,31 @@ impl MeasurementCapabilities {
     pub const DISTRIBUTED: Self = Self(1 << 18);
 
     /// Returns raw bits.
+    #[must_use]
     pub const fn bits(self) -> u64 {
         self.0
     }
 
     /// Creates capabilities from raw bits.
+    #[must_use]
     pub const fn from_bits(bits: u64) -> Self {
         Self(bits)
     }
 
     /// Tests whether all requested capabilities exist.
+    #[must_use]
     pub const fn contains(self, required: Self) -> bool {
         self.0 & required.0 == required.0
     }
 
     /// Combines capabilities.
+    #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
 
     /// Returns whether no capabilities exist.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.0 == 0
     }
@@ -1646,6 +1767,10 @@ pub trait MeasurementRandomSource: Send {
     fn next_u64(&mut self) -> u64;
 
     /// Returns a uniformly distributed value in `[0, 1)`.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn next_unit_f64(&mut self) -> f64 {
         const SCALE: f64 = 1.0 / ((u64::MAX as f64) + 1.0);
 
@@ -1665,6 +1790,7 @@ impl DeterministicMeasurementRng {
     /// Creates a deterministic RNG.
     ///
     /// A zero seed is replaced with a fixed non-zero state.
+    #[must_use]
     pub const fn new(seed: u64) -> Self {
         let state = if seed == 0 {
             0x9E37_79B9_7F4A_7C15
@@ -1676,6 +1802,7 @@ impl DeterministicMeasurementRng {
     }
 
     /// Returns the current internal state.
+    #[must_use]
     pub const fn state(&self) -> u64 {
         self.state
     }
@@ -1705,6 +1832,10 @@ impl MeasurementRandomSource for DeterministicMeasurementRng {
 ///
 /// State representations calculate the actual probabilities; this utility
 /// performs only the statistical sampling.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `record` or `validate` fails.
 pub fn sample_distribution(
     distribution: &MeasurementDistribution,
     shots: NonZeroU64,
@@ -1771,6 +1902,10 @@ pub trait MeasurementProvider: Send + Sync {
     fn capabilities(&self) -> MeasurementCapabilities;
 
     /// Executes a measurement request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn measure(&mut self, request: &MeasurementRequest) -> MeasurementResult<MeasurementExecution>;
 
     /// Optional provider name.
@@ -1779,6 +1914,10 @@ pub trait MeasurementProvider: Send + Sync {
     }
 
     /// Validates whether the provider can execute a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` or `validate_capabilities` fails.
     fn supports_request(&self, request: &MeasurementRequest) -> MeasurementResult<()> {
         request.validate()?;
 
@@ -1790,6 +1929,10 @@ pub trait MeasurementProvider: Send + Sync {
     }
 
     /// Executes and normalizes a measurement request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `supports_request` or `measure` fails.
     fn measure_final(
         &mut self,
         request: MeasurementRequest,
@@ -1807,6 +1950,10 @@ pub trait MeasurementProvider: Send + Sync {
 // =============================================================================
 
 /// Validates a measurement request against provider capabilities.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
 pub fn validate_capabilities(
     request: &MeasurementRequest,
     capabilities: MeasurementCapabilities,
@@ -1824,14 +1971,14 @@ pub fn validate_capabilities(
     };
 
     if !capabilities.contains(observable_capability) {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "requested measurement basis",
             "measurement provider",
         ));
     }
 
     if request.qubits.len() > 1 && !capabilities.contains(MeasurementCapabilities::MULTI_QUBIT) {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "multi-qubit measurement",
             "measurement provider",
         ));
@@ -1840,7 +1987,7 @@ pub fn validate_capabilities(
     if request.mode == MeasurementMode::MidCircuit
         && !capabilities.contains(MeasurementCapabilities::MID_CIRCUIT)
     {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "mid-circuit measurement",
             "measurement provider",
         ));
@@ -1849,7 +1996,7 @@ pub fn validate_capabilities(
     if request.mode == MeasurementMode::NonDestructive
         && !capabilities.contains(MeasurementCapabilities::NON_DESTRUCTIVE)
     {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "non-destructive measurement",
             "measurement provider",
         ));
@@ -1858,7 +2005,7 @@ pub fn validate_capabilities(
     if request.collapse == CollapsePolicy::Collapse
         && !capabilities.contains(MeasurementCapabilities::COLLAPSE)
     {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "measurement collapse",
             "measurement provider",
         ));
@@ -1867,21 +2014,21 @@ pub fn validate_capabilities(
     if !request.classical_destinations.is_empty()
         && !capabilities.contains(MeasurementCapabilities::CLASSICAL_DESTINATION)
     {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "classical measurement destinations",
             "measurement provider",
         ));
     }
 
     if request.retain_shots && !capabilities.contains(MeasurementCapabilities::RAW_SHOTS) {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "raw measurement shots",
             "measurement provider",
         ));
     }
 
     if request.retain_counts && !capabilities.contains(MeasurementCapabilities::HISTOGRAM) {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "measurement histogram",
             "measurement provider",
         ));
@@ -1892,7 +2039,7 @@ pub fn validate_capabilities(
         && !capabilities.contains(MeasurementCapabilities::HISTOGRAM)
         && !capabilities.contains(MeasurementCapabilities::RAW_SHOTS)
     {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "measurement probability calculation",
             "measurement provider",
         ));
@@ -1901,7 +2048,7 @@ pub fn validate_capabilities(
     if request.requires_deterministic_sampling()
         && !capabilities.contains(MeasurementCapabilities::DETERMINISTIC_SAMPLING)
     {
-        return Err(MemoryError::unsupported_operation(
+        return Err(MemoryError::unsupported_operation_for(
             "deterministic measurement sampling",
             "measurement provider",
         ));

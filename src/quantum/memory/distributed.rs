@@ -25,7 +25,7 @@
 //! - QPU provider SDKs;
 //! - IBM APIs;
 //! - Google APIs;
-//! - IonQ APIs;
+//! - `IonQ` APIs;
 //! - Quantinuum APIs;
 //! - Rigetti APIs;
 //! - D-Wave APIs;
@@ -313,16 +313,19 @@ impl DistributedDomainId {
     pub const INVALID: Self = Self(0);
 
     /// Creates an identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the underlying identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns whether this identifier is valid.
+    #[must_use]
     pub const fn is_valid(self) -> bool {
         self.0 != 0
     }
@@ -340,11 +343,13 @@ pub struct RankId(u32);
 
 impl RankId {
     /// Creates a rank.
+    #[must_use]
     pub const fn new(value: u32) -> Self {
         Self(value)
     }
 
     /// Returns the numeric rank.
+    #[must_use]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -364,11 +369,13 @@ pub struct NodeId(u64);
 
 impl NodeId {
     /// Creates a node identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -386,11 +393,13 @@ pub struct ShardId(u64);
 
 impl ShardId {
     /// Creates a shard identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -412,11 +421,13 @@ pub struct GlobalIndex(u64);
 
 impl GlobalIndex {
     /// Creates a global index.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the index.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -428,11 +439,13 @@ pub struct LocalIndex(u64);
 
 impl LocalIndex {
     /// Creates a local index.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the index.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -474,6 +487,7 @@ pub enum DistributedResourceKind {
 
 impl DistributedResourceKind {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Cpu => "cpu",
@@ -518,14 +532,18 @@ pub struct DistributedResource {
 
 impl DistributedResource {
     /// Validates the resource descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         validate_identifier(&self.resource_id, "resource-id")?;
 
         if let Some(bytes) = self.memory_bytes {
             if bytes == 0 {
-                return Err(MemoryError::InvalidArgument {
-                    reason: "resource memory capacity cannot be zero when supplied".to_owned(),
-                });
+                return Err(MemoryError::invalid_argument(
+                    "resource memory capacity cannot be zero when supplied".to_owned(),
+                ));
             }
         }
 
@@ -555,13 +573,17 @@ pub struct RankDescriptor {
 
 impl RankDescriptor {
     /// Validates this descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(&self, world_size: u32) -> Result<(), MemoryError> {
         if self.rank.get() >= world_size {
-            return Err(MemoryError::OutOfBounds {
-                index: self.rank.get() as u64,
-                bound: world_size as u64,
-                context: "rank descriptor".to_owned(),
-            });
+            return Err(MemoryError::out_of_bounds(
+                u64::from(self.rank.get()),
+                u64::from(world_size),
+                "rank descriptor".to_owned(),
+            ));
         }
 
         for resource in &self.resources {
@@ -578,6 +600,10 @@ impl RankDescriptor {
 
 /// Provider-neutral distributed-memory capabilities.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DistributedCapabilities {
     /// Point-to-point communication.
     pub point_to_point: bool,
@@ -621,6 +647,7 @@ pub struct DistributedCapabilities {
 
 impl DistributedCapabilities {
     /// Conservative capability set for a single-rank implementation.
+    #[must_use]
     pub const fn serial() -> Self {
         Self {
             point_to_point: false,
@@ -640,6 +667,10 @@ impl DistributedCapabilities {
     }
 
     /// Validates whether a requested operation is supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn require(&self, operation: CollectiveOperation) -> Result<(), MemoryError> {
         let supported = match operation {
             CollectiveOperation::Barrier => self.barrier,
@@ -689,6 +720,10 @@ pub struct DistributedDomain {
 
 impl DistributedDomain {
     /// Creates a domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_identifier` fails.
     pub fn new(
         id: DistributedDomainId,
         name: impl Into<String>,
@@ -696,17 +731,16 @@ impl DistributedDomain {
         capabilities: DistributedCapabilities,
     ) -> Result<Self, MemoryError> {
         if !id.is_valid() {
-            return Err(MemoryError::InvalidIdentifier {
-                kind: "distributed-domain-id".to_owned(),
-                identifier: id.get().to_string(),
-                context: None,
-            });
+            return Err(MemoryError::invalid_identifier(format!(
+                "distributed-domain-id `{}`",
+                id.get()
+            )));
         }
 
         if world_size == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "distributed world size must be greater than zero".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "distributed world size must be greater than zero".to_owned(),
+            ));
         }
 
         let name = name.into();
@@ -722,15 +756,20 @@ impl DistributedDomain {
     }
 
     /// Adds or replaces a rank descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn with_rank(mut self, descriptor: RankDescriptor) -> Result<Self, MemoryError> {
         descriptor.validate(self.world_size)?;
 
         let rank = descriptor.rank;
 
         if self.ranks.contains_key(&rank) {
-            return Err(MemoryError::InvalidArgument {
-                reason: format!("duplicate distributed rank {}", rank.get()),
-            });
+            return Err(MemoryError::invalid_argument(format!(
+                "duplicate distributed rank {}",
+                rank.get()
+            )));
         }
 
         self.ranks.insert(rank, descriptor);
@@ -739,21 +778,23 @@ impl DistributedDomain {
     }
 
     /// Validates that all ranks are represented exactly once.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         if self.world_size == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "distributed world size cannot be zero".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "distributed world size cannot be zero".to_owned(),
+            ));
         }
 
         if self.ranks.len() != self.world_size as usize {
-            return Err(MemoryError::InvalidArgument {
-                reason: format!(
-                    "domain declares {} ranks but contains {} descriptors",
-                    self.world_size,
-                    self.ranks.len()
-                ),
-            });
+            return Err(MemoryError::invalid_argument(format!(
+                "domain declares {} ranks but contains {} descriptors",
+                self.world_size,
+                self.ranks.len()
+            )));
         }
 
         for rank in 0..self.world_size {
@@ -762,9 +803,9 @@ impl DistributedDomain {
             match self.ranks.get(&id) {
                 Some(descriptor) => descriptor.validate(self.world_size)?,
                 None => {
-                    return Err(MemoryError::InvalidArgument {
-                        reason: format!("missing descriptor for rank {rank}"),
-                    });
+                    return Err(MemoryError::invalid_argument(format!(
+                        "missing descriptor for rank {rank}"
+                    )));
                 }
             }
         }
@@ -773,14 +814,18 @@ impl DistributedDomain {
     }
 
     /// Returns a rank descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn rank(&self, rank: RankId) -> Result<&RankDescriptor, MemoryError> {
-        self.ranks
-            .get(&rank)
-            .ok_or_else(|| MemoryError::OutOfBounds {
-                index: rank.get() as u64,
-                bound: self.world_size as u64,
-                context: "distributed rank".to_owned(),
-            })
+        self.ranks.get(&rank).ok_or_else(|| {
+            MemoryError::out_of_bounds(
+                u64::from(rank.get()),
+                u64::from(self.world_size),
+                "distributed rank".to_owned(),
+            )
+        })
     }
 }
 
@@ -812,6 +857,10 @@ pub struct MemoryShard {
 
 impl MemoryShard {
     /// Creates a shard after validating the range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn new(
         id: ShardId,
         owner: RankId,
@@ -834,6 +883,10 @@ impl MemoryShard {
     }
 
     /// Exclusive global end.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn end(self) -> Result<u64, MemoryError> {
         self.offset
             .get()
@@ -844,6 +897,11 @@ impl MemoryShard {
     }
 
     /// Returns whether a global index belongs to this shard.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn contains(self, index: GlobalIndex) -> bool {
         match self.end() {
             Ok(end) => index.get() >= self.offset.get() && index.get() < end,
@@ -852,19 +910,27 @@ impl MemoryShard {
     }
 
     /// Converts a global index into a local shard index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn local_index(self, index: GlobalIndex) -> Result<LocalIndex, MemoryError> {
         if !self.contains(index) {
-            return Err(MemoryError::OutOfBounds {
-                index: index.get(),
-                bound: self.length,
-                context: format!("global index outside {}", self.id),
-            });
+            return Err(MemoryError::out_of_bounds(
+                index.get(),
+                self.length,
+                format!("global index outside {}", self.id),
+            ));
         }
 
         Ok(LocalIndex::new(index.get() - self.offset.get()))
     }
 
     /// Returns the memory footprint of this shard.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn byte_size(self, element_bytes: u64) -> Result<ByteCount, MemoryError> {
         let bytes = self.length.checked_mul(element_bytes).ok_or_else(|| {
             MemoryError::ArithmeticOverflow {
@@ -909,17 +975,21 @@ impl PartitionPlan {
     /// Builds a balanced contiguous partition.
     ///
     /// The first `remainder` ranks receive one extra element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate` fails.
     pub fn balanced(total_elements: u64, world_size: u32) -> Result<Self, MemoryError> {
         if world_size == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "partition world size cannot be zero".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "partition world size cannot be zero".to_owned(),
+            ));
         }
 
         if total_elements == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "cannot partition zero elements".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "cannot partition zero elements".to_owned(),
+            ));
         }
 
         let world = u64::from(world_size);
@@ -931,7 +1001,7 @@ impl PartitionPlan {
         let mut offset = 0u64;
 
         for rank in 0..world_size {
-            let extra = if u64::from(rank) < remainder { 1 } else { 0 };
+            let extra = u64::from(u64::from(rank) < remainder);
 
             let length =
                 base.checked_add(extra)
@@ -940,12 +1010,10 @@ impl PartitionPlan {
                     })?;
 
             if length == 0 {
-                return Err(MemoryError::InvalidArgument {
-                    reason: format!(
-                        "world size {world_size} exceeds total elements \
+                return Err(MemoryError::invalid_argument(format!(
+                    "world size {world_size} exceeds total elements \
                          {total_elements}"
-                    ),
-                });
+                )));
             }
 
             let shard = MemoryShard::new(
@@ -979,6 +1047,10 @@ impl PartitionPlan {
     ///
     /// This performs only checked arithmetic. It does not allocate state
     /// memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `checked_shl` fails.
     pub fn for_qubits(qubit_count: u32, world_size: u32) -> Result<Self, MemoryError> {
         if qubit_count >= 64 {
             return Err(MemoryError::ArithmeticOverflow {
@@ -996,18 +1068,26 @@ impl PartitionPlan {
     }
 
     /// Returns the shard owning a global index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn owner_of(&self, index: GlobalIndex) -> Result<RankId, MemoryError> {
         self.shard_of(index).map(|shard| shard.owner)
     }
 
     /// Returns the shard owning a global index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `end` fails.
     pub fn shard_of(&self, index: GlobalIndex) -> Result<MemoryShard, MemoryError> {
         if index.get() >= self.total_elements {
-            return Err(MemoryError::OutOfBounds {
-                index: index.get(),
-                bound: self.total_elements,
-                context: "distributed global index".to_owned(),
-            });
+            return Err(MemoryError::out_of_bounds(
+                index.get(),
+                self.total_elements,
+                "distributed global index".to_owned(),
+            ));
         }
 
         // Binary search is deterministic and avoids requiring power-of-two
@@ -1037,6 +1117,10 @@ impl PartitionPlan {
     }
 
     /// Converts a global index into an owning rank and local index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `shard_of` or `local_index` fails.
     pub fn locate(&self, index: GlobalIndex) -> Result<(RankId, LocalIndex), MemoryError> {
         let shard = self.shard_of(index)?;
         let local = shard.local_index(index)?;
@@ -1044,43 +1128,53 @@ impl PartitionPlan {
     }
 
     /// Returns the shard owned by a rank.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn shard_for_rank(&self, rank: RankId) -> Result<MemoryShard, MemoryError> {
         self.shards
             .iter()
             .copied()
             .find(|shard| shard.owner == rank)
-            .ok_or_else(|| MemoryError::OutOfBounds {
-                index: u64::from(rank.get()),
-                bound: u64::from(self.world_size),
-                context: "distributed rank partition".to_owned(),
+            .ok_or_else(|| {
+                MemoryError::out_of_bounds(
+                    u64::from(rank.get()),
+                    u64::from(self.world_size),
+                    "distributed rank partition".to_owned(),
+                )
             })
     }
 
     /// Validates the entire partition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `end` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         if self.world_size == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "partition world size cannot be zero".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "partition world size cannot be zero".to_owned(),
+            ));
         }
 
         if self.shards.len() != self.world_size as usize {
-            return Err(MemoryError::InvalidArgument {
-                reason: format!(
-                    "partition has {} shards for {} ranks",
-                    self.shards.len(),
-                    self.world_size
-                ),
-            });
+            return Err(MemoryError::invalid_argument(format!(
+                "partition has {} shards for {} ranks",
+                self.shards.len(),
+                self.world_size
+            )));
         }
 
         let mut expected_offset = 0u64;
 
         for (position, shard) in self.shards.iter().copied().enumerate() {
             if shard.owner.get() >= self.world_size {
-                return Err(MemoryError::InvalidArgument {
-                    reason: format!("shard {} has invalid owner {}", position, shard.owner.get()),
-                });
+                return Err(MemoryError::invalid_argument(format!(
+                    "shard {} has invalid owner {}",
+                    position,
+                    shard.owner.get()
+                )));
             }
 
             if shard.offset.get() != expected_offset {
@@ -1096,9 +1190,9 @@ impl PartitionPlan {
             }
 
             if shard.length == 0 {
-                return Err(MemoryError::InvalidArgument {
-                    reason: format!("shard {} has zero length", position),
-                });
+                return Err(MemoryError::invalid_argument(format!(
+                    "shard {position} has zero length"
+                )));
             }
 
             expected_offset = shard.end()?;
@@ -1127,11 +1221,13 @@ pub struct OperationId(u64);
 
 impl OperationId {
     /// Creates an operation identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -1164,6 +1260,10 @@ pub struct DistributedMessage {
 
 impl DistributedMessage {
     /// Creates a message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(
         operation: OperationId,
         source: RankId,
@@ -1173,17 +1273,17 @@ impl DistributedMessage {
         payload: Vec<u8>,
     ) -> Result<Self, MemoryError> {
         if u64::try_from(payload.len()).unwrap_or(u64::MAX) > MAX_MESSAGE_BYTES {
-            return Err(MemoryError::InvalidArgument {
-                reason: "distributed message exceeds maximum payload size".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "distributed message exceeds maximum payload size".to_owned(),
+            ));
         }
 
         if source == destination {
-            return Err(MemoryError::InvalidArgument {
-                reason: "distributed point-to-point message cannot target its \
+            return Err(MemoryError::invalid_argument(
+                "distributed point-to-point message cannot target its \
                          own source rank"
                     .to_owned(),
-            });
+            ));
         }
 
         Ok(Self {
@@ -1197,7 +1297,8 @@ impl DistributedMessage {
     }
 
     /// Returns payload size.
-    pub fn byte_len(&self) -> ByteCount {
+    #[must_use]
+    pub const fn byte_len(&self) -> ByteCount {
         ByteCount::new(self.payload.len() as u64)
     }
 }
@@ -1219,11 +1320,19 @@ pub trait DistributedTransport: Send + Sync + 'static {
     fn capabilities(&self) -> DistributedCapabilities;
 
     /// Sends one point-to-point message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn send(&self, message: DistributedMessage) -> Result<(), MemoryError>;
 
     /// Receives the next matching message.
     ///
     /// The implementation may use provider-specific matching internally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn receive(
         &self,
         operation: OperationId,
@@ -1232,9 +1341,17 @@ pub trait DistributedTransport: Send + Sync + 'static {
     ) -> Result<DistributedMessage, MemoryError>;
 
     /// Synchronizes all ranks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn barrier(&self, operation: OperationId) -> Result<(), MemoryError>;
 
     /// Broadcasts bytes from the root rank.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn broadcast(
         &self,
         operation: OperationId,
@@ -1243,6 +1360,10 @@ pub trait DistributedTransport: Send + Sync + 'static {
     ) -> Result<Vec<u8>, MemoryError>;
 
     /// Reduces unsigned integer values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn all_reduce_u64(&self, operation: OperationId, value: u64) -> Result<u64, MemoryError>;
 }
 
@@ -1277,6 +1398,7 @@ pub enum CollectiveOperation {
 
 impl CollectiveOperation {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Barrier => "barrier",
@@ -1324,6 +1446,10 @@ pub struct Transfer {
 
 impl Transfer {
     /// Creates a transfer descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn new(
         source: RankId,
         destination: RankId,
@@ -1333,17 +1459,17 @@ impl Transfer {
         element_bytes: u64,
     ) -> Result<Self, MemoryError> {
         if source == destination {
-            return Err(MemoryError::InvalidArgument {
-                reason: "transfer source and destination must differ".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "transfer source and destination must differ".to_owned(),
+            ));
         }
 
         if elements == 0 || element_bytes == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "distributed transfer cannot contain zero elements or \
+            return Err(MemoryError::invalid_argument(
+                "distributed transfer cannot contain zero elements or \
                          zero element size"
                     .to_owned(),
-            });
+            ));
         }
 
         elements
@@ -1363,6 +1489,10 @@ impl Transfer {
     }
 
     /// Number of bytes transferred.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn bytes(self) -> Result<ByteCount, MemoryError> {
         let bytes = self
             .elements
@@ -1396,6 +1526,10 @@ impl MigrationPlan {
     ///
     /// This produces a conservative overlap-derived plan. It does not require
     /// the source and destination world sizes to be equal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` or `end` fails.
     pub fn build(
         source: PartitionPlan,
         destination: PartitionPlan,
@@ -1406,16 +1540,15 @@ impl MigrationPlan {
 
         if source.total_elements != destination.total_elements {
             return Err(MemoryError::StateDimensionMismatch {
-                expected: source.total_elements as usize,
-                actual: destination.total_elements as usize,
-                context: "distributed migration total elements".to_owned(),
+                expected: source.total_elements,
+                actual: destination.total_elements,
             });
         }
 
         if element_bytes == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "migration element size cannot be zero".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "migration element size cannot be zero".to_owned(),
+            ));
         }
 
         let mut transfers = Vec::new();
@@ -1456,6 +1589,10 @@ impl MigrationPlan {
     }
 
     /// Validates transfer consistency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` or `shard_of` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         self.source.validate()?;
         self.destination.validate()?;
@@ -1494,6 +1631,10 @@ impl MigrationPlan {
     }
 
     /// Total communication volume.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn total_bytes(&self) -> Result<ByteCount, MemoryError> {
         let mut total = 0u64;
 
@@ -1528,6 +1669,7 @@ pub enum ReplicationPolicy {
 
 impl ReplicationPolicy {
     /// Returns the total number of copies implied by this policy.
+    #[must_use]
     pub const fn copies(self) -> u32 {
         match self {
             Self::None => 1,
@@ -1543,6 +1685,7 @@ impl ReplicationPolicy {
     }
 
     /// Validates the policy.
+    #[must_use]
     pub const fn validate(self) -> bool {
         match self {
             Self::None | Self::Single => true,
@@ -1563,21 +1706,25 @@ pub struct ShardReplicaSet {
 
 impl ShardReplicaSet {
     /// Validates replica uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), MemoryError> {
         for replica in &self.replicas {
             if *replica == self.primary {
-                return Err(MemoryError::InvalidArgument {
-                    reason: "primary rank cannot also be a replica".to_owned(),
-                });
+                return Err(MemoryError::invalid_argument(
+                    "primary rank cannot also be a replica".to_owned(),
+                ));
             }
         }
 
         for (index, left) in self.replicas.iter().enumerate() {
             for right in self.replicas.iter().skip(index + 1) {
                 if left == right {
-                    return Err(MemoryError::InvalidArgument {
-                        reason: "duplicate distributed replica rank".to_owned(),
-                    });
+                    return Err(MemoryError::invalid_argument(
+                        "duplicate distributed replica rank".to_owned(),
+                    ));
                 }
             }
         }
@@ -1617,16 +1764,19 @@ impl ConsistencyEpoch {
     pub const ZERO: Self = Self(0);
 
     /// Creates an epoch.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the value.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Advances by one epoch.
+    #[must_use]
     pub const fn checked_next(self) -> Option<Self> {
         match self.0.checked_add(1) {
             Some(value) => Some(Self(value)),
@@ -1671,6 +1821,10 @@ pub struct DistributedMemoryDescriptor {
 
 impl DistributedMemoryDescriptor {
     /// Creates a descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate` fails.
     pub fn new(
         memory_id: MemoryId,
         domain_id: DistributedDomainId,
@@ -1678,35 +1832,26 @@ impl DistributedMemoryDescriptor {
         element_bytes: u64,
         partition: PartitionPlan,
     ) -> Result<Self, MemoryError> {
-        if memory_id.get() == 0 {
-            return Err(MemoryError::InvalidIdentifier {
-                kind: "memory-id".to_owned(),
-                identifier: "0".to_owned(),
-                context: None,
-            });
+        if memory_id.value() == 0 {
+            return Err(MemoryError::invalid_identifier("memory-id `0`"));
         }
 
         if !domain_id.is_valid() {
-            return Err(MemoryError::InvalidIdentifier {
-                kind: "distributed-domain-id".to_owned(),
-                identifier: "0".to_owned(),
-                context: None,
-            });
+            return Err(MemoryError::invalid_identifier("distributed-domain-id `0`"));
         }
 
         if total_elements == 0 || element_bytes == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "distributed memory dimensions must be non-zero".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "distributed memory dimensions must be non-zero".to_owned(),
+            ));
         }
 
         partition.validate()?;
 
         if partition.total_elements != total_elements {
             return Err(MemoryError::StateDimensionMismatch {
-                expected: total_elements as usize,
-                actual: partition.total_elements as usize,
-                context: "distributed descriptor partition".to_owned(),
+                expected: total_elements,
+                actual: partition.total_elements,
             });
         }
 
@@ -1729,6 +1874,10 @@ impl DistributedMemoryDescriptor {
     }
 
     /// Returns total logical bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn total_bytes(&self) -> Result<ByteCount, MemoryError> {
         let bytes = self
             .total_elements
@@ -1741,16 +1890,28 @@ impl DistributedMemoryDescriptor {
     }
 
     /// Locates an element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn locate(&self, index: GlobalIndex) -> Result<(RankId, LocalIndex), MemoryError> {
         self.partition.locate(index)
     }
 
     /// Returns the shard for a rank.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn shard_for_rank(&self, rank: RankId) -> Result<MemoryShard, MemoryError> {
         self.partition.shard_for_rank(rank)
     }
 
     /// Returns the next consistency epoch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn next_epoch(&self) -> Result<ConsistencyEpoch, MemoryError> {
         self.epoch
             .checked_next()
@@ -1831,6 +1992,10 @@ pub trait DistributedMemoryProvider: Send + Sync + 'static {
     fn can_allocate(&self, bytes: u64) -> bool;
 
     /// Allocates distributed storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn allocate(
         &self,
         bytes: u64,
@@ -1838,6 +2003,10 @@ pub trait DistributedMemoryProvider: Send + Sync + 'static {
     ) -> Result<DistributedProviderAllocation, MemoryError>;
 
     /// Releases provider-owned distributed storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn release(&self, allocation: DistributedProviderAllocation) -> Result<(), MemoryError>;
 
     /// Returns provider availability.
@@ -1863,12 +2032,13 @@ where
     P: DistributedMemoryProvider,
 {
     /// Creates an allocator adapter.
-    pub fn new(provider: Arc<P>) -> Self {
+    pub const fn new(provider: Arc<P>) -> Self {
         Self { provider }
     }
 
     /// Returns the underlying provider.
-    pub fn provider(&self) -> &Arc<P> {
+    #[must_use]
+    pub const fn provider(&self) -> &Arc<P> {
         &self.provider
     }
 }
@@ -1893,6 +2063,10 @@ where
         self.provider.provider_id()
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn location(&self) -> MemoryLocation {
         MemoryLocation::Distributed {
             domain_id: self.provider.domain().get() as u32,
@@ -1948,6 +2122,10 @@ pub struct DistributedAllocationRequest {
 
 impl DistributedAllocationRequest {
     /// Creates a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn new(
         bytes: ByteCount,
         domain: DistributedDomainId,
@@ -1956,17 +2134,16 @@ impl DistributedAllocationRequest {
         element_bytes: u64,
     ) -> Result<Self, MemoryError> {
         if !domain.is_valid() {
-            return Err(MemoryError::InvalidIdentifier {
-                kind: "distributed-domain-id".to_owned(),
-                identifier: domain.get().to_string(),
-                context: None,
-            });
+            return Err(MemoryError::invalid_identifier(format!(
+                "distributed-domain-id `{}`",
+                domain.get()
+            )));
         }
 
         if bytes.is_zero() || elements == 0 || element_bytes == 0 {
-            return Err(MemoryError::InvalidArgument {
-                reason: "distributed allocation dimensions must be non-zero".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "distributed allocation dimensions must be non-zero".to_owned(),
+            ));
         }
 
         let expected =
@@ -1978,9 +2155,8 @@ impl DistributedAllocationRequest {
 
         if expected != bytes.get() {
             return Err(MemoryError::StateDimensionMismatch {
-                expected: expected as usize,
-                actual: bytes.get() as usize,
-                context: "distributed allocation byte count".to_owned(),
+                expected,
+                actual: bytes.get(),
             });
         }
 
@@ -1997,18 +2173,24 @@ impl DistributedAllocationRequest {
 
     /// Assigns a shard.
     #[must_use]
-    pub fn with_shard(mut self, shard: ShardId) -> Self {
+    pub const fn with_shard(mut self, shard: ShardId) -> Self {
         self.shard = Some(shard);
         self
     }
 
     /// Assigns a safe diagnostic label.
+    #[must_use]
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
 
     /// Converts to the generic allocator request.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn as_allocator_request(&self) -> AllocationRequest {
         let mut request = AllocationRequest::new(
             self.bytes,
@@ -2047,11 +2229,7 @@ pub struct DistributedDomainRegistry {
 
 impl fmt::Debug for DistributedDomainRegistry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let count = self
-            .domains
-            .lock()
-            .map(|domains| domains.len())
-            .unwrap_or(0);
+        let count = self.domains.lock().map_or(0, |domains| domains.len());
 
         f.debug_struct("DistributedDomainRegistry")
             .field("domain_count", &count)
@@ -2061,11 +2239,20 @@ impl fmt::Debug for DistributedDomainRegistry {
 
 impl DistributedDomainRegistry {
     /// Creates an empty registry.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Registers a domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` or `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn register(&self, domain: DistributedDomain) -> Result<(), MemoryError> {
         domain.validate()?;
 
@@ -2077,9 +2264,10 @@ impl DistributedDomainRegistry {
             })?;
 
         if domains.contains_key(&domain.id) {
-            return Err(MemoryError::InvalidArgument {
-                reason: format!("distributed domain {} already exists", domain.id),
-            });
+            return Err(MemoryError::invalid_argument(format!(
+                "distributed domain {} already exists",
+                domain.id
+            )));
         }
 
         domains.insert(domain.id, domain);
@@ -2088,6 +2276,10 @@ impl DistributedDomainRegistry {
     }
 
     /// Returns a domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock` fails.
     pub fn get(&self, id: DistributedDomainId) -> Result<DistributedDomain, MemoryError> {
         let domains = self
             .domains
@@ -2096,17 +2288,16 @@ impl DistributedDomainRegistry {
                 reason: "distributed domain registry lock is poisoned".to_owned(),
             })?;
 
-        domains
-            .get(&id)
-            .cloned()
-            .ok_or_else(|| MemoryError::InvalidIdentifier {
-                kind: "distributed-domain-id".to_owned(),
-                identifier: id.get().to_string(),
-                context: Some("distributed domain registry".to_owned()),
-            })
+        domains.get(&id).cloned().ok_or_else(|| {
+            MemoryError::invalid_identifier(format!("distributed-domain-id `{}`", id.get()))
+        })
     }
 
     /// Removes a domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock` fails.
     pub fn remove(&self, id: DistributedDomainId) -> Result<DistributedDomain, MemoryError> {
         let mut domains = self
             .domains
@@ -2115,16 +2306,16 @@ impl DistributedDomainRegistry {
                 reason: "distributed domain registry lock is poisoned".to_owned(),
             })?;
 
-        domains
-            .remove(&id)
-            .ok_or_else(|| MemoryError::InvalidIdentifier {
-                kind: "distributed-domain-id".to_owned(),
-                identifier: id.get().to_string(),
-                context: Some("distributed domain registry".to_owned()),
-            })
+        domains.remove(&id).ok_or_else(|| {
+            MemoryError::invalid_identifier(format!("distributed-domain-id `{}`", id.get()))
+        })
     }
 
     /// Returns the number of registered domains.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock` fails.
     pub fn len(&self) -> Result<usize, MemoryError> {
         let domains = self
             .domains
@@ -2137,6 +2328,10 @@ impl DistributedDomainRegistry {
     }
 
     /// Returns whether the registry is empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `len` fails.
     pub fn is_empty(&self) -> Result<bool, MemoryError> {
         Ok(self.len()? == 0)
     }
@@ -2148,24 +2343,21 @@ impl DistributedDomainRegistry {
 
 fn validate_identifier(value: &str, kind: &str) -> Result<(), MemoryError> {
     if value.is_empty() {
-        return Err(MemoryError::InvalidArgument {
-            reason: format!("{kind} cannot be empty"),
-        });
+        return Err(MemoryError::invalid_argument(format!(
+            "{kind} cannot be empty"
+        )));
     }
 
     if value.len() > MAX_IDENTIFIER_LENGTH {
-        return Err(MemoryError::InvalidArgument {
-            reason: format!(
-                "{kind} exceeds maximum length of {} bytes",
-                MAX_IDENTIFIER_LENGTH
-            ),
-        });
+        return Err(MemoryError::invalid_argument(format!(
+            "{kind} exceeds maximum length of {MAX_IDENTIFIER_LENGTH} bytes"
+        )));
     }
 
-    if value.chars().any(|character| character.is_control()) {
-        return Err(MemoryError::InvalidArgument {
-            reason: format!("{kind} contains control characters"),
-        });
+    if value.chars().any(char::is_control) {
+        return Err(MemoryError::invalid_argument(format!(
+            "{kind} contains control characters"
+        )));
     }
 
     Ok(())

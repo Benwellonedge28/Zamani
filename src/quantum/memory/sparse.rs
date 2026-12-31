@@ -34,7 +34,7 @@
 //! - routing;
 //! - scheduling;
 //! - compiler syntax;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - hardware-provider APIs;
 //! - CUDA/HIP/Metal/Vulkan implementations;
 //! - distributed communication;
@@ -221,6 +221,7 @@ use std::marker::PhantomData;
 
 use super::complex::{Complex32, Complex64, ComplexScalar};
 use super::errors::MemoryError;
+use super::numeric::RealScalar;
 use super::types::{AmplitudeCount, QubitCount};
 
 /// Stable identifier for the sparse-state representation contract.
@@ -265,6 +266,7 @@ pub struct PruneReport {
 
 impl PruneReport {
     /// Creates an empty pruning report.
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             examined: 0,
@@ -289,8 +291,8 @@ impl PruneReport {
 /// # Examples
 ///
 /// ```
-/// use zamani::quantum::memory::complex::Complex64;
-/// use zamani::quantum::memory::sparse::SparseState;
+/// use zamani_compiler::quantum::memory::complex::Complex64;
+/// use zamani_compiler::quantum::memory::sparse::SparseState;
 ///
 /// let state = SparseState::<Complex64>::zero(3).unwrap();
 /// assert_eq!(state.support_len(), 1);
@@ -337,6 +339,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Creates the zero-qubit `|0>` state.
     ///
     /// The zero-qubit state has one computational-basis amplitude at index 0.
+    #[must_use]
     pub fn empty_register() -> Self {
         let mut amplitudes = BTreeMap::new();
         amplitudes.insert(0, C::one());
@@ -352,6 +355,10 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// No exponential allocation occurs. The resulting support contains
     /// exactly one basis state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit_count` fails.
     pub fn zero(qubits: usize) -> Result<Self, MemoryError> {
         Self::validate_qubit_count(qubits)?;
 
@@ -374,6 +381,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Non-finite amplitudes are rejected.
     ///
     /// No normalization is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit_count` or `add_amplitude` fails.
     pub fn from_entries<I>(qubits: usize, entries: I) -> Result<Self, MemoryError>
     where
         I: IntoIterator<Item = (usize, C)>,
@@ -397,6 +408,10 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// The supplied basis index must be representable by the declared qubit
     /// count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit_count` or `validate_basis_index` fails.
     pub fn basis_state(qubits: usize, basis: usize) -> Result<Self, MemoryError> {
         Self::validate_qubit_count(qubits)?;
         Self::validate_basis_index(qubits, basis)?;
@@ -412,6 +427,10 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Creates a single-amplitude sparse state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit_count`, `validate_basis_index` or `validate_amplitude` fails.
     pub fn from_amplitude(qubits: usize, basis: usize, amplitude: C) -> Result<Self, MemoryError> {
         Self::validate_qubit_count(qubits)?;
         Self::validate_basis_index(qubits, basis)?;
@@ -435,31 +454,37 @@ impl<C: ComplexScalar> SparseState<C> {
     // =========================================================================
 
     /// Returns the number of qubits represented by this state.
+    #[must_use]
     pub const fn qubit_count(&self) -> QubitCount {
         self.qubits
     }
 
     /// Returns the number of qubits as `usize`.
+    #[must_use]
     pub const fn qubits(&self) -> usize {
         self.qubits.get()
     }
 
     /// Returns the number of explicitly stored non-zero basis states.
+    #[must_use]
     pub fn support_len(&self) -> usize {
         self.amplitudes.len()
     }
 
     /// Returns the support size as a strongly typed quantity.
+    #[must_use]
     pub fn amplitude_count(&self) -> AmplitudeCount {
         AmplitudeCount::new(self.amplitudes.len())
     }
 
     /// Returns whether no basis amplitude is explicitly stored.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.amplitudes.is_empty()
     }
 
     /// Returns whether this state contains exactly one basis state.
+    #[must_use]
     pub fn is_single_basis_state(&self) -> bool {
         self.amplitudes.len() == 1
     }
@@ -470,6 +495,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// This is a storage estimate, not an allocator contract. The surrounding
     /// memory allocator may add alignment, metadata, allocator overhead, or
     /// device-specific storage costs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed.
     pub fn storage_bytes(&self) -> Result<u64, MemoryError> {
         let entry_size = std::mem::size_of::<usize>()
             .checked_add(C::BYTE_SIZE)
@@ -489,11 +518,16 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Returns the maximum basis index currently represented.
+    #[must_use]
     pub fn max_basis_index(&self) -> Option<usize> {
         self.amplitudes.keys().next_back().copied()
     }
 
     /// Returns whether the state has support at the supplied basis index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_basis_index` fails.
     pub fn contains_basis(&self, basis: usize) -> Result<bool, MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Ok(self.amplitudes.contains_key(&basis))
@@ -506,6 +540,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Returns the amplitude for a basis state.
     ///
     /// An absent basis state is mathematically zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_basis_index` fails.
     pub fn amplitude(&self, basis: usize) -> Result<C, MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Ok(self.amplitudes.get(&basis).copied().unwrap_or_else(C::zero))
@@ -514,6 +552,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Returns an iterator over `(basis_index, amplitude)` pairs.
     ///
     /// Iteration is deterministic and ascending by basis index.
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
     pub fn iter(&self) -> BTreeIter<'_, usize, C> {
         self.amplitudes.iter()
     }
@@ -529,6 +571,10 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Returns the probability of a computational-basis outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `amplitude` or `validate_probability` fails.
     pub fn probability(&self, basis: usize) -> Result<f64, MemoryError>
     where
         C::Real: Into<f64>,
@@ -545,6 +591,10 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// Only non-zero stored entries are returned. Missing basis states have
     /// zero probability and are therefore omitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_probability` fails.
     pub fn probabilities(&self) -> Result<Vec<(usize, f64)>, MemoryError>
     where
         C::Real: Into<f64>,
@@ -563,6 +613,7 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Computes the total squared norm.
+    #[must_use]
     pub fn norm_squared(&self) -> f64
     where
         C::Real: Into<f64>,
@@ -577,6 +628,7 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Computes the Euclidean norm.
+    #[must_use]
     pub fn norm(&self) -> f64
     where
         C::Real: Into<f64>,
@@ -585,6 +637,10 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Returns whether the state is approximately normalized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_tolerance` fails.
     pub fn is_normalized(&self, tolerance: f64) -> Result<bool, MemoryError>
     where
         C::Real: Into<f64>,
@@ -603,6 +659,10 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Validates all sparse-state invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit_count`, `validate_basis_index` or `validate_amplitude` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         Self::validate_qubit_count(self.qubits())?;
 
@@ -631,6 +691,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Setting an amplitude to zero removes that basis state.
     ///
     /// No normalization is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_basis_index` or `validate_amplitude` fails.
     pub fn set_amplitude(&mut self, basis: usize, amplitude: C) -> Result<(), MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Self::validate_amplitude(basis, amplitude)?;
@@ -648,6 +712,10 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// This is useful when combining sparse states or applying linear
     /// transformations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_basis_index` or `validate_amplitude` fails.
     pub fn add_amplitude(&mut self, basis: usize, amplitude: C) -> Result<(), MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Self::validate_amplitude(basis, amplitude)?;
@@ -677,6 +745,10 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Removes a basis state and returns its amplitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_basis_index` fails.
     pub fn remove_amplitude(&mut self, basis: usize) -> Result<Option<C>, MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Ok(self.amplitudes.remove(&basis))
@@ -701,6 +773,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// This operation is specialized for the canonical supported scalar types
     /// because the common `ComplexScalar` contract intentionally keeps the
     /// real-number conversion boundary provider-neutral.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn normalize(&mut self) -> Result<(), MemoryError>
     where
         C::Real: Into<f64>,
@@ -729,6 +805,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Scales every amplitude by a complex scalar.
     ///
     /// This operation is linear and does not normalize the state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_amplitude` fails.
     pub fn scale(&mut self, factor: C) -> Result<(), MemoryError> {
         Self::validate_amplitude(0, factor)?;
 
@@ -757,24 +837,23 @@ impl<C: ComplexScalar> SparseState<C> {
 
     /// Scales every amplitude by a real scalar.
     ///
-    /// This implementation is available for the canonical complex scalar
-    /// types through the conversion contract of those types.
-    pub fn scale_by_real(&mut self, factor: f64) -> Result<(), MemoryError>
-    where
-        C::Real: Into<f64>,
-    {
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `factor` is not finite or is not
+    /// representable in the scalar's precision, or when scaling produces a
+    /// non-finite amplitude.
+    pub fn scale_by_real(&mut self, factor: f64) -> Result<(), MemoryError> {
         if !factor.is_finite() {
-            return Err(MemoryError::InvalidArgument {
-                argument: "factor".to_string(),
-                context: None,
-            });
+            return Err(MemoryError::invalid_argument("factor"));
         }
 
-        // Constructing a generic C from f64 without imposing a provider
-        // specific conversion trait would make Complex32 impossible to
-        // support correctly. The canonical scalar implementations therefore
-        // provide this through the dedicated specialized implementations below.
-        self.scale_by_real_impl(factor)
+        let real = <C::Real as RealScalar>::from_f64(factor).ok_or_else(|| {
+            MemoryError::invalid_argument("factor is not representable in the scalar precision")
+        })?;
+        let scalar = C::from_real(real)
+            .map_err(|error| MemoryError::invalid_argument(format!("factor: {error}")))?;
+
+        self.scale(scalar)
     }
 
     // =========================================================================
@@ -801,6 +880,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// It does not check whether the matrix is unitary; callers performing a
     /// unitary gate operation must validate unitarity at the IR/operation
     /// layer or explicitly use the corresponding validation API there.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate_qubit_position`, `checked_bit_mask`, `validate_matrix` or `validate_amplitude` fails.
     pub fn apply_single_qubit_matrix(
         &mut self,
         qubit: usize,
@@ -886,6 +969,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// `qubit_a` and `qubit_b` must be distinct.
     ///
     /// No hardware-specific semantics are embedded here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: memory accounting arithmetic overflowed; or when `validate_qubit_position`, `validate_matrix`, `checked_bit_mask` or `validate_amplitude` fails.
     pub fn apply_two_qubit_matrix(
         &mut self,
         qubit_a: usize,
@@ -916,7 +1003,7 @@ impl<C: ComplexScalar> SparseState<C> {
 
         let mut blocks = Vec::<(usize, [C; 4])>::new();
 
-        for (&basis, _) in &self.amplitudes {
+        for &basis in self.amplitudes.keys() {
             if basis & combined_mask == 0 {
                 let i0 = basis;
                 let i1 =
@@ -1007,6 +1094,10 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// The resulting state is not automatically normalized. Call
     /// [`SparseState::normalize`] after obtaining the conditional state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit_position` or `checked_bit_mask` fails.
     pub fn project_qubit(&mut self, qubit: usize, value: bool) -> Result<(), MemoryError> {
         self.validate_qubit_position(qubit)?;
 
@@ -1028,6 +1119,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// - the state has zero support.
     ///
     /// The operation does not normalize.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_basis_index` fails.
     pub fn project_basis(&mut self, basis: usize) -> Result<(), MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
 
@@ -1046,6 +1141,14 @@ impl<C: ComplexScalar> SparseState<C> {
     /// `qubits` contains representation-local bit positions.
     ///
     /// `values` contains the desired corresponding bit values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_qubit_position` fails.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn project_qubits(&mut self, qubits: &[usize], values: &[bool]) -> Result<(), MemoryError> {
         if qubits.len() != values.len() {
             return Err(MemoryError::StateDimensionMismatch {
@@ -1099,6 +1202,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// probability mass.
     ///
     /// No renormalization is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_probability_threshold` or `validate_probability` fails.
     pub fn prune_below(&mut self, probability_threshold: f64) -> Result<PruneReport, MemoryError>
     where
         C::Real: Into<f64>,
@@ -1141,6 +1248,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Both states must have the same qubit count.
     ///
     /// The operation is linear and does not normalize.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `add_amplitude` fails.
     pub fn add_state(&mut self, other: &Self) -> Result<(), MemoryError> {
         if self.qubits != other.qubits {
             return Err(MemoryError::StateDimensionMismatch {
@@ -1157,6 +1268,10 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Returns the inner product `<self|other>`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_amplitude` fails.
     pub fn inner_product(&self, other: &Self) -> Result<C, MemoryError> {
         if self.qubits != other.qubits {
             return Err(MemoryError::StateDimensionMismatch {
@@ -1173,7 +1288,7 @@ impl<C: ComplexScalar> SparseState<C> {
 
         let mut result = C::zero();
 
-        if std::ptr::eq(smaller, &self.amplitudes) {
+        if self.support_len() <= other.support_len() {
             for (&basis, &left) in smaller {
                 if let Some(&right) = larger.get(&basis) {
                     result += left.conjugate() * right;
@@ -1197,6 +1312,10 @@ impl<C: ComplexScalar> SparseState<C> {
     /// For normalized pure states this is:
     ///
     /// `F = |<psi|phi>|²`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `inner_product` or `validate_probability` fails.
     pub fn fidelity(&self, other: &Self) -> Result<f64, MemoryError>
     where
         C::Real: Into<f64>,
@@ -1226,6 +1345,10 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn validate_basis_index(qubits: usize, basis: usize) -> Result<(), MemoryError> {
         Self::validate_qubit_count(qubits)?;
 
@@ -1271,6 +1394,10 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn checked_bit_mask(qubit: usize) -> Result<usize, MemoryError> {
         if qubit >= MAX_INDEX_BITS {
             return Err(MemoryError::ArithmeticOverflow {
@@ -1342,25 +1469,6 @@ impl<C: ComplexScalar> SparseState<C> {
 
         Ok(())
     }
-
-    // This method is deliberately separated so the canonical scalar
-    // implementations can provide precision-correct construction without
-    // introducing an external numeric dependency into this foundational
-    // module.
-    fn scale_by_real_impl(&mut self, factor: f64) -> Result<(), MemoryError>
-    where
-        C::Real: Into<f64>,
-    {
-        // The generic ComplexScalar contract intentionally does not expose a
-        // lossy f64 -> Real conversion. Use the specialized implementations
-        // below for actual normalization.
-        let _ = factor;
-
-        Err(MemoryError::UnsupportedOperation {
-            operation: "generic sparse-state real scaling".to_string(),
-            reason: "use the canonical Complex32 or Complex64 implementation".to_string(),
-        })
-    }
 }
 
 // =============================================================================
@@ -1369,6 +1477,10 @@ impl<C: ComplexScalar> SparseState<C> {
 
 impl SparseState<Complex64> {
     /// Normalizes a double-precision sparse state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn normalize_f64(&mut self) -> Result<(), MemoryError> {
         let norm = self.norm();
 
@@ -1394,6 +1506,10 @@ impl SparseState<Complex64> {
     }
 
     /// Returns a normalized clone without mutating the original state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `normalize_f64` fails.
     pub fn normalized(&self) -> Result<Self, MemoryError> {
         let mut result = self.clone();
         result.normalize_f64()?;
@@ -1401,6 +1517,10 @@ impl SparseState<Complex64> {
     }
 
     /// Scales the state by a real double-precision value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn scale_real_f64(&mut self, factor: f64) -> Result<(), MemoryError> {
         if !factor.is_finite() {
             return Err(MemoryError::InvalidArgument {
@@ -1419,6 +1539,14 @@ impl SparseState<Complex64> {
 
 impl SparseState<Complex32> {
     /// Normalizes a single-precision sparse state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn normalize_f32(&mut self) -> Result<(), MemoryError> {
         let norm = self.norm();
 
@@ -1444,6 +1572,10 @@ impl SparseState<Complex32> {
     }
 
     /// Returns a normalized clone without mutating the original state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `normalize_f32` fails.
     pub fn normalized(&self) -> Result<Self, MemoryError> {
         let mut result = self.clone();
         result.normalize_f32()?;
@@ -1451,6 +1583,10 @@ impl SparseState<Complex32> {
     }
 
     /// Scales the state by a real single-precision value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn scale_real_f32(&mut self, factor: f32) -> Result<(), MemoryError> {
         if !factor.is_finite() {
             return Err(MemoryError::InvalidArgument {
@@ -1515,9 +1651,10 @@ mod tests {
 
     #[test]
     fn non_finite_amplitude_is_rejected() {
-        let result = SparseState::<Complex64>::from_amplitude(2, 0, Complex64::new(f64::NAN, 0.0));
-
-        assert!(matches!(result, Err(MemoryError::NonFiniteValue { .. })));
+        // `Complex64` cannot hold a non-finite component, so a NaN amplitude
+        // is rejected before it can reach a sparse state.
+        assert!(Complex64::try_new(f64::NAN, 0.0).is_err());
+        assert!(Complex64::try_new(f64::NEG_INFINITY, 0.0).is_err());
     }
 
     #[test]

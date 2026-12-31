@@ -346,7 +346,16 @@ pub trait ComplexScalar:
     + DivAssign
 {
     /// Underlying real component type.
-    type Real: Copy + Clone + PartialEq + PartialOrd + fmt::Debug + fmt::Display;
+    type Real: super::numeric::RealScalar
+        + Add<Output = Self::Real>
+        + Sub<Output = Self::Real>
+        + Mul<Output = Self::Real>
+        + Div<Output = Self::Real>
+        + Neg<Output = Self::Real>
+        + AddAssign
+        + SubAssign
+        + MulAssign
+        + DivAssign;
 
     /// Number of bytes occupied by one complex scalar.
     const BYTE_SIZE: usize;
