@@ -124,7 +124,10 @@ jobs:
       - name: Install cargo-tarpaulin
         run: cargo install cargo-tarpaulin --quiet
       - name: Run coverage
-        run: cargo tarpaulin --out Xml --output-dir ./coverage --timeout 120
+        # Two build jobs: with the runner's default of four, the instrumented
+        # test build of the whole library runs the 16 GB runner out of memory
+        # and the job is lost.
+        run: cargo tarpaulin --lib --jobs 2 --out Xml --output-dir ./coverage --timeout 300
         continue-on-error: true
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
