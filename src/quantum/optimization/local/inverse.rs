@@ -42,7 +42,7 @@
 //! The authoritative representations remain:
 //!
 //! - `crate::quantum::ir::Gate`
-//! - `crate::quantum::ir::QuantumCircuit`
+//! - `GateCircuit`
 //!
 //! Optimization-layer semantic classification is provided by:
 //!
@@ -261,6 +261,13 @@ use std::fmt;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
+use crate::quantum::optimization::context::OptimizationContext;
+use crate::quantum::optimization::errors::{OptimizationError, PassIdentifier};
+use crate::quantum::optimization::gate_circuit::GateCircuit;
+use crate::quantum::optimization::pass::{
+    OptimizationPass, PassCapability, PassComplexity, PassExecutionResult, PassKind, PassMetadata,
+    PassOutcome, PassScope,
+};
 
 use super::super::operation::{inverse_kind, InverseKind, OperationView};
 
@@ -299,7 +306,7 @@ pub const MAX_PARAMETERS_PER_GATE: usize = 64;
 /// The canonical IR normally guarantees that a `Gate` is valid. This error
 /// type exists because optimization code must remain robust when handed gates
 /// from deserialization, tests, future IR adapters, or other compiler stages.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InverseCancellationError {
     /// A supplied gate failed canonical IR validation.
     InvalidGate {
@@ -484,6 +491,10 @@ impl InverseCandidate {
 
 /// Configuration for inverse cancellation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct InverseCancellationConfig {
     /// Whether self-inverse pairs should be cancelled.
     pub cancel_self_inverse: bool,
@@ -606,6 +617,10 @@ impl InverseCancellationPass {
     /// input except for cancelled operations, which are omitted.
     ///
     /// No canonical IR object is mutated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InverseCancellationError`] in these cases: the supplied circuit length cannot be represented in the resulting vector capacity calculation; or when `validate_operations` or `validate_parameter_arity` fails.
     pub fn optimize(
         &self,
         operations: &[Gate],
@@ -678,6 +693,10 @@ impl InverseCancellationPass {
     ///
     /// This is still safe Rust; "trusted" refers only to the caller's
     /// established IR invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InverseCancellationError`] when the input violates this function's preconditions.
     pub fn optimize_validated(
         &self,
         operations: &[Gate],
@@ -754,17 +773,17 @@ impl InverseCancellationPass {
         // Fixed inverse operations
         // ---------------------------------------------------------------------
 
-        if self.config.cancel_fixed_inverse {
-            if fixed_inverse_pair(
+        if self.config.cancel_fixed_inverse
+            && fixed_inverse_pair(
                 first.kind(),
                 second.kind(),
                 first.parameters(),
                 second.parameters(),
                 first_inverse,
                 second_inverse,
-            ) {
-                return Some(CancellationReason::FixedInverse);
-            }
+            )
+        {
+            return Some(CancellationReason::FixedInverse);
         }
 
         // ---------------------------------------------------------------------
@@ -784,7 +803,11 @@ impl InverseCancellationPass {
     // Validation
     // =========================================================================
 
-    fn validate_operations(&self, operations: &[Gate]) -> Result<(), InverseCancellationError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_operations(self, operations: &[Gate]) -> Result<(), InverseCancellationError> {
         for (index, operation) in operations.iter().enumerate() {
             operation
                 .validate()
@@ -805,10 +828,11 @@ impl InverseCancellationPass {
         Ok(())
     }
 
-    fn validate_parameter_arity(
-        &self,
-        operations: &[Gate],
-    ) -> Result<(), InverseCancellationError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_parameter_arity(self, operations: &[Gate]) -> Result<(), InverseCancellationError> {
         for (index, operation) in operations.iter().enumerate() {
             if operation.parameters().len() > MAX_PARAMETERS_PER_GATE {
                 return Err(InverseCancellationError::ParameterArityExceeded {
@@ -974,7 +998,7 @@ fn parameters_are_exact_negations(first: &Parameter, second: &Parameter) -> bool
     // first == -(second)
     if let Parameter::Expression(expression) = second {
         if let ParameterExpression::Negate(inner) = expression.as_ref() {
-            if inner.as_ref() == first {
+            if &Parameter::from(inner.as_ref()) == first {
                 return true;
             }
         }
@@ -983,7 +1007,7 @@ fn parameters_are_exact_negations(first: &Parameter, second: &Parameter) -> bool
     // second == -(first)
     if let Parameter::Expression(expression) = first {
         if let ParameterExpression::Negate(inner) = expression.as_ref() {
-            if inner.as_ref() == second {
+            if &Parameter::from(inner.as_ref()) == second {
                 return true;
             }
         }
@@ -1011,6 +1035,10 @@ fn parameters_are_exact_negations(first: &Parameter, second: &Parameter) -> bool
 ///
 /// This is the simplest API for callers that do not need a persistent pass
 /// object.
+///
+/// # Errors
+///
+/// Returns an [`InverseCancellationError`] when the input violates this function's preconditions.
 pub fn optimize(
     operations: &[Gate],
 ) -> Result<(Vec<Gate>, InverseCancellationStatistics), InverseCancellationError> {
@@ -1037,6 +1065,108 @@ pub fn classify_inverse_pair(first: &Gate, second: &Gate) -> Option<Cancellation
 // =============================================================================
 // Tests
 // =============================================================================
+
+// =============================================================================
+// Pipeline pass
+// =============================================================================
+
+/// Pipeline pass that runs [`InverseCancellationPass`] over a circuit.
+#[derive(Debug, Clone)]
+pub struct InversePass {
+    metadata: PassMetadata,
+    optimizer: InverseCancellationPass,
+}
+
+impl InversePass {
+    /// Creates the production inverse-cancellation pipeline pass.
+    ///
+    /// # Panics
+    ///
+    /// Never panics in practice: the identifier and name are static and
+    /// valid.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::with_optimizer(InverseCancellationPass::new())
+    }
+
+    /// Creates the pass around an explicitly configured optimizer.
+    ///
+    /// # Panics
+    ///
+    /// Never panics in practice: the identifier and name are static and
+    /// valid.
+    #[must_use]
+    pub fn with_optimizer(optimizer: InverseCancellationPass) -> Self {
+        let identifier = PassIdentifier::new(PASS_ID)
+            .expect("the inverse-cancellation pass has a valid static identifier");
+
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::LocalRewrite)
+            .expect("the inverse-cancellation pass has valid static metadata")
+            .with_scope(PassScope::LocalWindow)
+            .with_complexity(PassComplexity::Linear)
+            .with_fixed_point_safe(true)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ChangesGateCount);
+
+        Self {
+            metadata,
+            optimizer,
+        }
+    }
+
+    /// Returns the wrapped optimizer.
+    #[must_use]
+    pub const fn optimizer(&self) -> &InverseCancellationPass {
+        &self.optimizer
+    }
+}
+
+impl Default for InversePass {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl OptimizationPass for InversePass {
+    fn metadata(&self) -> &PassMetadata {
+        &self.metadata
+    }
+
+    fn run(
+        &self,
+        circuit: &mut GateCircuit,
+        context: &mut OptimizationContext,
+    ) -> PassExecutionResult {
+        context.check_limits()?;
+
+        let before = u64::try_from(circuit.len()).unwrap_or(u64::MAX);
+
+        let (optimized, statistics) = self
+            .optimizer
+            .optimize(circuit.operations())
+            .map_err(|error| OptimizationError::pass_failure(PASS_ID, error.to_string()))?;
+
+        if statistics.pairs_cancelled == 0 {
+            return Ok(PassOutcome::unchanged(before, before));
+        }
+
+        circuit.replace_operations(optimized).map_err(|error| {
+            OptimizationError::pass_failure(
+                PASS_ID,
+                format!("the reduced circuit is invalid: {error}"),
+            )
+        })?;
+
+        let after = u64::try_from(circuit.len()).unwrap_or(u64::MAX);
+        let removed = u64::try_from(statistics.operations_removed).unwrap_or(u64::MAX);
+        let rewrites = u64::try_from(statistics.pairs_cancelled).unwrap_or(u64::MAX);
+
+        Ok(PassOutcome::modified(before, after)
+            .with_operations_removed(removed)
+            .with_rewrites(rewrites)
+            .with_iterations(1))
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -1243,8 +1373,8 @@ mod tests {
     #[test]
     fn cancels_rx_theta_rx_negative_theta() {
         let circuit = vec![
-            Gate::rx(q(0), PI / 4.0).expect("valid RX"),
-            Gate::rx(q(0), -PI / 4.0).expect("valid RX"),
+            Gate::rx(q(0), Parameter::from(PI / 4.0)).expect("valid RX"),
+            Gate::rx(q(0), Parameter::from(-PI / 4.0)).expect("valid RX"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1253,8 +1383,8 @@ mod tests {
     #[test]
     fn cancels_ry_theta_ry_negative_theta() {
         let circuit = vec![
-            Gate::ry(q(0), PI / 3.0).expect("valid RY"),
-            Gate::ry(q(0), -PI / 3.0).expect("valid RY"),
+            Gate::ry(q(0), Parameter::from(PI / 3.0)).expect("valid RY"),
+            Gate::ry(q(0), Parameter::from(-PI / 3.0)).expect("valid RY"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1263,8 +1393,8 @@ mod tests {
     #[test]
     fn cancels_rz_theta_rz_negative_theta() {
         let circuit = vec![
-            Gate::rz(q(0), PI / 5.0).expect("valid RZ"),
-            Gate::rz(q(0), -PI / 5.0).expect("valid RZ"),
+            Gate::rz(q(0), Parameter::from(PI / 5.0)).expect("valid RZ"),
+            Gate::rz(q(0), Parameter::from(-PI / 5.0)).expect("valid RZ"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1273,8 +1403,8 @@ mod tests {
     #[test]
     fn cancels_phase_theta_phase_negative_theta() {
         let circuit = vec![
-            Gate::phase(q(0), PI / 7.0).expect("valid phase"),
-            Gate::phase(q(0), -PI / 7.0).expect("valid phase"),
+            Gate::phase(q(0), Parameter::from(PI / 7.0)).expect("valid phase"),
+            Gate::phase(q(0), Parameter::from(-PI / 7.0)).expect("valid phase"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1283,8 +1413,8 @@ mod tests {
     #[test]
     fn cancels_u1_theta_u1_negative_theta() {
         let circuit = vec![
-            Gate::u1(q(0), PI / 9.0).expect("valid U1"),
-            Gate::u1(q(0), -PI / 9.0).expect("valid U1"),
+            Gate::u1(q(0), Parameter::from(PI / 9.0)).expect("valid U1"),
+            Gate::u1(q(0), Parameter::from(-PI / 9.0)).expect("valid U1"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1298,9 +1428,10 @@ mod tests {
     fn cancels_symbolic_explicit_negation() {
         let theta = Parameter::symbol("theta").expect("valid symbol");
 
-        let negative_theta =
-            Parameter::expression(ParameterExpression::Negate(Box::new(theta.clone())))
-                .expect("valid negation");
+        let negative_theta = Parameter::expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(theta.clone()),
+        )))
+        .expect("valid negation");
 
         let first =
             Gate::parameterized(GateKind::RX, vec![q(0)], vec![theta]).expect("valid symbolic RX");
@@ -1366,7 +1497,7 @@ mod tests {
 
     #[test]
     fn does_not_cancel_across_measurement() {
-        let measure = Gate::measure(q(0), 0).expect("valid measurement");
+        let measure = Gate::measure_to(q(0), 0).expect("valid measurement");
 
         let circuit = vec![
             Gate::x(q(0)).expect("valid X"),
@@ -1519,8 +1650,8 @@ mod tests {
         let pass = InverseCancellationPass::with_config(config);
 
         let circuit = vec![
-            Gate::rx(q(0), PI / 4.0).expect("valid RX"),
-            Gate::rx(q(0), -PI / 4.0).expect("valid RX"),
+            Gate::rx(q(0), Parameter::from(PI / 4.0)).expect("valid RX"),
+            Gate::rx(q(0), Parameter::from(-PI / 4.0)).expect("valid RX"),
         ];
 
         let (optimized, _) = pass
@@ -1537,8 +1668,8 @@ mod tests {
     #[test]
     fn does_not_use_approximate_parameter_equality() {
         let circuit = vec![
-            Gate::rx(q(0), 1.0).expect("valid RX"),
-            Gate::rx(q(0), -1.0 + 1.0e-15).expect("valid RX"),
+            Gate::rx(q(0), Parameter::from(1.0)).expect("valid RX"),
+            Gate::rx(q(0), Parameter::from(-1.0 + 1.0e-15)).expect("valid RX"),
         ];
 
         assert_optimized_len(&circuit, 2);

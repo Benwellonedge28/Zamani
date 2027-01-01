@@ -250,7 +250,7 @@
 //! ## `quantum::ir`
 //!
 //! The region abstraction reads canonical operations through `CircuitView`.
-//! It never introduces another `Gate`, `QuantumCircuit`, qubit, parameter, or
+//! It never introduces another `Gate`, `GateCircuit`, qubit, parameter, or
 //! measurement representation.
 //!
 //! # Rust compatibility
@@ -594,6 +594,7 @@ impl RegionKind {
                 | Self::TargetSpecific
                 | Self::ClassicalControl
                 | Self::ConditionalArm
+                | Self::LoopBody
                 | Self::LoopCarried
         )
     }
@@ -640,9 +641,10 @@ impl PartialOrd for RegionKind {
 /// This is deliberately independent from a particular gate or operation name.
 /// Gate-level analyses decide whether a specific operation actually creates
 /// such a boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RegionBoundary {
     /// No additional movement restriction is implied.
+    #[default]
     Open,
 
     /// Operations must not be moved across this boundary by ordinary local
@@ -679,12 +681,6 @@ impl RegionBoundary {
     }
 }
 
-impl Default for RegionBoundary {
-    fn default() -> Self {
-        Self::Open
-    }
-}
-
 // =============================================================================
 // Region label
 // =============================================================================
@@ -701,6 +697,10 @@ impl RegionLabel {
     ///
     /// Empty labels are rejected because they provide no useful identity in
     /// diagnostics or provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> RegionResult<Self> {
         let value = value.into();
 
@@ -737,6 +737,10 @@ impl fmt::Display for RegionLabel {
 /// The policy is intentionally declarative. It does not execute an optimizer
 /// pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RegionPolicy {
     /// Whether local gate rewrites may occur inside the region.
     pub allow_local_rewrites: bool,
@@ -761,6 +765,7 @@ pub struct RegionPolicy {
 
 impl RegionPolicy {
     /// Conservative policy for arbitrary regions.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             allow_local_rewrites: true,
@@ -773,6 +778,7 @@ impl RegionPolicy {
     }
 
     /// Policy appropriate for an ordinary local optimization block.
+    #[must_use]
     pub const fn local() -> Self {
         Self {
             allow_local_rewrites: true,
@@ -785,6 +791,7 @@ impl RegionPolicy {
     }
 
     /// Fully protected policy.
+    #[must_use]
     pub const fn protected() -> Self {
         Self {
             allow_local_rewrites: false,
@@ -825,6 +832,10 @@ pub struct Region {
 
 impl Region {
     /// Creates a validated region over a circuit view.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `validate_range` fails.
     pub fn new(
         id: RegionId,
         range: Range<usize>,
@@ -848,6 +859,10 @@ impl Region {
     }
 
     /// Creates an empty region at a valid insertion point.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the input violates this function's preconditions.
     pub fn empty(
         id: RegionId,
         index: usize,
@@ -885,7 +900,7 @@ impl Region {
     ///
     /// This is always safe because the range is validated on construction.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.range.end - self.range.start
     }
 
@@ -927,30 +942,34 @@ impl Region {
 
     /// Returns the optional diagnostic/provenance label.
     #[must_use]
-    pub fn label(&self) -> Option<&RegionLabel> {
+    pub const fn label(&self) -> Option<&RegionLabel> {
         self.label.as_ref()
     }
 
     /// Sets the region's entry and exit boundary policies.
-    pub fn with_boundaries(mut self, entry: RegionBoundary, exit: RegionBoundary) -> Self {
+    #[must_use]
+    pub const fn with_boundaries(mut self, entry: RegionBoundary, exit: RegionBoundary) -> Self {
         self.entry_boundary = entry;
         self.exit_boundary = exit;
         self
     }
 
     /// Sets the region optimization policy.
-    pub fn with_policy(mut self, policy: RegionPolicy) -> Self {
+    #[must_use]
+    pub const fn with_policy(mut self, policy: RegionPolicy) -> Self {
         self.policy = policy;
         self
     }
 
     /// Sets the parent region.
-    pub fn with_parent(mut self, parent: RegionId) -> Self {
+    #[must_use]
+    pub const fn with_parent(mut self, parent: RegionId) -> Self {
         self.parent = Some(parent);
         self
     }
 
     /// Sets a diagnostic/provenance label.
+    #[must_use]
     pub fn with_label(mut self, label: RegionLabel) -> Self {
         self.label = Some(label);
         self
@@ -971,7 +990,7 @@ impl Region {
 
     /// Returns true when this region fully contains another region.
     #[must_use]
-    pub fn contains_region(&self, other: &Self) -> bool {
+    pub const fn contains_region(&self, other: &Self) -> bool {
         self.range.start <= other.range.start && other.range.end <= self.range.end
     }
 
@@ -985,19 +1004,19 @@ impl Region {
     ///
     /// Two empty regions at the same insertion point do not overlap.
     #[must_use]
-    pub fn overlaps(&self, other: &Self) -> bool {
+    pub const fn overlaps(&self, other: &Self) -> bool {
         self.range.start < other.range.end && other.range.start < self.range.end
     }
 
     /// Returns true when the two regions are adjacent.
     #[must_use]
-    pub fn is_adjacent(&self, other: &Self) -> bool {
+    pub const fn is_adjacent(&self, other: &Self) -> bool {
         self.range.end == other.range.start || other.range.end == self.range.start
     }
 
     /// Returns true when the two regions are disjoint.
     #[must_use]
-    pub fn is_disjoint(&self, other: &Self) -> bool {
+    pub const fn is_disjoint(&self, other: &Self) -> bool {
         !self.overlaps(other)
     }
 
@@ -1046,11 +1065,19 @@ impl Region {
     }
 
     /// Validates this region against a circuit view.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when validation finds a violated invariant.
     pub fn validate(&self, view: &CircuitView<'_>) -> RegionResult<()> {
         validate_range(&self.range, view.len())
     }
 
     /// Creates an immutable view over this region.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `validate` fails.
     pub fn view<'a>(&'a self, circuit: &'a CircuitView<'a>) -> RegionResult<RegionView<'a>> {
         self.validate(circuit)?;
 
@@ -1100,7 +1127,7 @@ pub struct RegionView<'a> {
     circuit: CircuitView<'a>,
 }
 
-impl<'a> fmt::Debug for RegionView<'a> {
+impl fmt::Debug for RegionView<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RegionView")
@@ -1137,7 +1164,7 @@ impl<'a> RegionView<'a> {
 
     /// Returns the number of operations in the region.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.region.len()
     }
 
@@ -1154,6 +1181,10 @@ impl<'a> RegionView<'a> {
     }
 
     /// Returns an operation by region-relative index.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the input violates this function's preconditions.
     pub fn operation(&self, relative_index: usize) -> RegionResult<OperationRef<'a>> {
         let absolute_index = self.region.start().checked_add(relative_index).ok_or(
             RegionError::ArithmeticOverflow {
@@ -1178,6 +1209,10 @@ impl<'a> RegionView<'a> {
 
     /// Returns an operation by absolute circuit index after verifying that the
     /// operation belongs to this region.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the input violates this function's preconditions.
     pub fn operation_absolute(&self, absolute_index: usize) -> RegionResult<OperationRef<'a>> {
         if !self.region.contains_index(absolute_index) {
             return Err(RegionError::OperationOutsideRegion {
@@ -1195,7 +1230,12 @@ impl<'a> RegionView<'a> {
     }
 
     /// Returns a deterministic iterator over operations in the region.
-    pub fn iter(&self) -> RegionOperationIter<'a> {
+    #[must_use]
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
+    pub const fn iter(&self) -> RegionOperationIter<'a> {
         RegionOperationIter {
             circuit: self.circuit,
             next: self.region.start(),
@@ -1205,14 +1245,14 @@ impl<'a> RegionView<'a> {
 
     /// Returns the logical number of qubits in the underlying circuit.
     #[must_use]
-    pub fn num_qubits(&self) -> usize {
+    pub const fn num_qubits(&self) -> usize {
         self.circuit.num_qubits()
     }
 
     /// Returns the logical number of classical bits in the underlying
     /// circuit.
     #[must_use]
-    pub fn num_classical_bits(&self) -> usize {
+    pub const fn num_classical_bits(&self) -> usize {
         self.circuit.num_classical_bits()
     }
 
@@ -1240,7 +1280,7 @@ impl<'a> RegionView<'a> {
 // =============================================================================
 
 /// Deterministic immutable iterator over canonical operations in a region.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct RegionOperationIter<'a> {
     circuit: CircuitView<'a>,
     next: usize,
@@ -1313,17 +1353,21 @@ impl RegionSet {
 
     /// Returns the number of regions.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.regions.len()
     }
 
     /// Returns true if there are no regions.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.regions.is_empty()
     }
 
     /// Returns the region at a deterministic collection index.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the item is not found.
     pub fn get(&self, index: usize) -> RegionResult<&Region> {
         self.regions.get(index).ok_or(RegionError::IndexOutOfRange {
             index,
@@ -1343,6 +1387,10 @@ impl RegionSet {
     }
 
     /// Adds a region after validating ID uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, region: Region) -> RegionResult<()> {
         if self
             .regions
@@ -1408,6 +1456,10 @@ impl RegionSet {
     }
 
     /// Validates IDs, ranges, and nesting relationships.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `validate` fails.
     pub fn validate(&self, view: &CircuitView<'_>) -> RegionResult<()> {
         for region in &self.regions {
             region.validate(view)?;
@@ -1443,6 +1495,10 @@ impl RegionSet {
     ///
     /// Nested regions are not valid in a partition because a partition is
     /// specifically a flat decomposition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when validation finds a violated invariant.
     pub fn validate_partition(&self, range: Range<usize>) -> RegionResult<()> {
         let mut regions: Vec<&Region> = self
             .regions
@@ -1532,6 +1588,10 @@ impl RegionTree {
     /// Parent relationships explicitly declared through `Region::with_parent`
     /// are checked. For regions without an explicit parent, the smallest
     /// strictly containing region is selected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `find` fails.
     pub fn build(regions: &RegionSet) -> RegionResult<Self> {
         let mut sorted = regions.sorted();
 
@@ -1548,14 +1608,13 @@ impl RegionTree {
 
         for region in &sorted {
             let parent = if let Some(explicit_parent) = region.parent() {
-                let parent_region =
-                    regions
-                        .find(explicit_parent)
-                        .ok_or(RegionError::InvalidRelationship {
-                            first: region.id(),
-                            second: explicit_parent,
-                            message: "explicit parent does not exist",
-                        })?;
+                let parent_region = regions.find(explicit_parent).ok_or_else(|| {
+                    RegionError::InvalidRelationship {
+                        first: region.id(),
+                        second: explicit_parent,
+                        message: "explicit parent does not exist",
+                    }
+                })?;
 
                 if !parent_region.strictly_contains_region(region) {
                     return Err(RegionError::ParentDoesNotContainChild {
@@ -1647,8 +1706,7 @@ impl RegionTree {
         self.children
             .iter()
             .find(|(id, _)| *id == parent)
-            .map(|(_, children)| children.as_slice())
-            .unwrap_or(&[])
+            .map_or(&[], |(_, children)| children.as_slice())
     }
 
     /// Returns whether a region has children.
@@ -1673,6 +1731,10 @@ impl RegionTree {
 ///
 /// Every requested length must be non-overflowing and the lengths must sum
 /// exactly to the requested range length.
+///
+/// # Errors
+///
+/// Returns an [`IrSemanticError`] when `validate_range_basic` fails.
 pub fn partition_by_lengths(
     range: Range<usize>,
     lengths: &[usize],
@@ -1692,9 +1754,11 @@ pub fn partition_by_lengths(
     }
 
     if total != expected {
+        let start = range.start;
+
         return Err(RegionError::InvalidPartition {
             expected: range,
-            actual: range.start..range.start + total,
+            actual: start..start + total,
         });
     }
 
@@ -1722,6 +1786,10 @@ pub fn partition_by_lengths(
 /// ```text
 /// 0..=2 -> 0..3
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`IrSemanticError`] when the input violates this function's preconditions.
 pub fn inclusive_ranges_to_regions(
     ranges: &[RangeInclusive<usize>],
 ) -> RegionResult<Vec<Range<usize>>> {
@@ -1769,7 +1837,7 @@ fn validate_range(range: &Range<usize>, circuit_len: usize) -> RegionResult<()> 
     Ok(())
 }
 
-fn validate_range_basic(range: &Range<usize>) -> RegionResult<()> {
+const fn validate_range_basic(range: &Range<usize>) -> RegionResult<()> {
     if range.start > range.end {
         return Err(RegionError::RangeOutOfBounds {
             start: range.start,
@@ -1781,6 +1849,10 @@ fn validate_range_basic(range: &Range<usize>) -> RegionResult<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 const fn default_policy_for_kind(kind: RegionKind) -> RegionPolicy {
     match kind {
         RegionKind::Linear | RegionKind::Block => RegionPolicy::local(),
@@ -1861,14 +1933,6 @@ mod tests {
     // Test helpers
     // -------------------------------------------------------------------------
 
-    fn empty_view<'a>() -> CircuitView<'a> {
-        panic!(
-            "These tests intentionally avoid constructing a repository-specific \
-             QuantumCircuit because region.rs must remain independent of circuit \
-             construction APIs."
-        );
-    }
-
     // -------------------------------------------------------------------------
     // Pure range semantics
     // -------------------------------------------------------------------------
@@ -1880,7 +1944,7 @@ mod tests {
 
     #[test]
     fn reversed_range_is_rejected() {
-        assert!(validate_range_basic(&(5..4)).is_err());
+        assert!(validate_range_basic(&std::ops::Range { start: 5, end: 4 }).is_err());
     }
 
     #[test]
@@ -2046,7 +2110,7 @@ mod tests {
     // -------------------------------------------------------------------------
     //
     // This does not bypass production validation. It is deliberately limited to
-    // pure range/relationship tests where no QuantumCircuit construction should
+    // pure range/relationship tests where no GateCircuit construction should
     // be required.
 
     fn test_region_unchecked(id: RegionId, range: Range<usize>, kind: RegionKind) -> Region {

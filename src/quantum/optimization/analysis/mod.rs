@@ -146,7 +146,7 @@
 //! Analyses are conceptually evaluated as follows:
 //!
 //! ```text
-//! QuantumCircuit
+//! GateCircuit
 //!       │
 //!       ▼
 //! validate canonical IR
@@ -545,60 +545,51 @@
 ///
 /// Provides first/last use, use counts, measurement/reset use, and related
 /// logical-qubit usage information.
-#[cfg(feature = "full")]
 pub mod qubit_use;
 
 /// Logical operation dependency analysis.
 ///
 /// Provides the dependency relationships required by optimization and
 /// critical-path reasoning.
-#[cfg(feature = "full")]
 pub mod dependency;
 
 /// Gate-operation commutation analysis.
 ///
 /// Determines conservative commutation relationships without modifying the
 /// circuit.
-#[cfg(feature = "full")]
 pub mod commutation;
 
 /// Logical qubit liveness analysis.
 ///
 /// Determines logical lifetime/use information needed by width and resource
 /// optimization.
-#[cfg(feature = "full")]
 pub mod liveness;
 
 /// Backend-independent logical circuit-depth analysis.
 ///
 /// Computes logical ASAP depth and related layer metrics. It does not perform
 /// hardware scheduling.
-#[cfg(feature = "full")]
 pub mod depth;
 
 /// Logical circuit-width/resource analysis.
 ///
 /// Computes logical width and related resource metrics.
-#[cfg(feature = "full")]
 pub mod width;
 
 /// Critical-path analysis.
 ///
 /// Identifies dependency/depth information relevant to critical-path
 /// optimization.
-#[cfg(feature = "full")]
 pub mod critical_path;
 
 /// Gate/operation resource-count analysis.
 ///
 /// Counts logical operation resources independently from depth analysis.
-#[cfg(feature = "full")]
 pub mod gate_counts;
 
 /// Symbolic parameter-usage analysis.
 ///
 /// Tracks parameter references and their use across the canonical circuit.
-#[cfg(feature = "full")]
 pub mod parameter_usage;
 
 /// Conservative interaction/entanglement analysis.

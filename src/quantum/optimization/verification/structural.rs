@@ -6,7 +6,7 @@
 //!
 //! The canonical quantum representation is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! The canonical qubit identity is:
 //!
@@ -66,7 +66,7 @@
 //!
 //! This module therefore delegates those checks to:
 //!
-//! `crate::quantum::ir::validation::validate_circuit_with_config`
+//! `GateCircuit::validate` and `Gate::validate_complete`
 //!
 //! and adds only optimizer-verification policy around that canonical contract.
 //!
@@ -193,8 +193,8 @@
 use std::fmt;
 
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::validation::{validate_circuit_with_config, ValidationConfig};
-use crate::quantum::ir::{QuantumCircuit, QuantumIrLimits};
+use crate::quantum::ir::QuantumIrLimits;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public contract identifiers
@@ -213,12 +213,13 @@ pub const STRUCTURAL_VERIFICATION_VERSION: u32 = 1;
 // ============================================================================
 
 /// Controls structural verification strictness.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum StructuralVerificationMode {
     /// Production verification.
     ///
     /// Canonical IR validation is performed with strict structural and
     /// semantic checks.
+    #[default]
     Production,
 
     /// Strict verification for compiler/release boundaries.
@@ -242,12 +243,6 @@ pub enum StructuralVerificationMode {
     Minimal,
 }
 
-impl Default for StructuralVerificationMode {
-    fn default() -> Self {
-        Self::Production
-    }
-}
-
 // ============================================================================
 // Policy
 // ============================================================================
@@ -258,6 +253,10 @@ impl Default for StructuralVerificationMode {
 /// optimizer configuration. This keeps this file independent from
 /// `optimization::config`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct StructuralVerificationPolicy {
     mode: StructuralVerificationMode,
 
@@ -576,7 +575,7 @@ impl std::error::Error for StructuralVerificationError {}
 ///
 /// These counters are intentionally compact. They do not retain one record per
 /// operation and therefore remain O(1) in memory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StructuralVerificationCounters {
     /// Number of logical qubits observed.
     qubits: usize,
@@ -595,6 +594,20 @@ pub struct StructuralVerificationCounters {
 
     /// Number of direct qubit-namespace checks.
     qubit_namespace_checks: u64,
+}
+
+impl Default for StructuralVerificationCounters {
+    /// Counters for a circuit with no operations, which is empty.
+    fn default() -> Self {
+        Self {
+            qubits: 0,
+            classical_bits: 0,
+            operations: 0,
+            empty: true,
+            canonical_validations: 0,
+            qubit_namespace_checks: 0,
+        }
+    }
 }
 
 impl StructuralVerificationCounters {
@@ -657,7 +670,7 @@ pub struct StructuralVerificationReport {
 }
 
 impl StructuralVerificationReport {
-    fn valid(
+    const fn valid(
         counters: StructuralVerificationCounters,
         policy: StructuralVerificationPolicy,
     ) -> Self {
@@ -671,7 +684,7 @@ impl StructuralVerificationReport {
         }
     }
 
-    fn invalid(
+    const fn invalid(
         counters: StructuralVerificationCounters,
         policy: StructuralVerificationPolicy,
         error: StructuralVerificationError,
@@ -686,7 +699,7 @@ impl StructuralVerificationReport {
         }
     }
 
-    fn limit_exceeded(
+    const fn limit_exceeded(
         counters: StructuralVerificationCounters,
         policy: StructuralVerificationPolicy,
         error: StructuralVerificationError,
@@ -759,6 +772,14 @@ impl StructuralVerificationReport {
     ///
     /// A valid report becomes `Ok(())`. An invalid or limit-exceeded report
     /// becomes the corresponding verification error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructuralVerificationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn into_result(self) -> Result<(), StructuralVerificationError> {
         match self.error {
             Some(error) => Err(error),
@@ -795,7 +816,8 @@ impl fmt::Display for StructuralVerificationReport {
 /// Performs production structural verification.
 ///
 /// This is the primary entry point intended for optimizer pipelines.
-pub fn verify_structural(circuit: &QuantumCircuit) -> StructuralVerificationReport {
+#[must_use]
+pub fn verify_structural(circuit: &GateCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -807,7 +829,8 @@ pub fn verify_structural(circuit: &QuantumCircuit) -> StructuralVerificationRepo
 ///
 /// This is intended for compiler release boundaries, generated IR, replay,
 /// deserialization, and optimizer output verification.
-pub fn verify_structural_strict(circuit: &QuantumCircuit) -> StructuralVerificationReport {
+#[must_use]
+pub fn verify_structural_strict(circuit: &GateCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -819,7 +842,8 @@ pub fn verify_structural_strict(circuit: &QuantumCircuit) -> StructuralVerificat
 ///
 /// Optional canonical semantic checks are disabled, but canonical structural
 /// validation and resource validation remain active.
-pub fn verify_structural_only(circuit: &QuantumCircuit) -> StructuralVerificationReport {
+#[must_use]
+pub fn verify_structural_only(circuit: &GateCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -828,7 +852,8 @@ pub fn verify_structural_only(circuit: &QuantumCircuit) -> StructuralVerificatio
 }
 
 /// Performs minimal optimizer-entry verification.
-pub fn verify_structural_minimal(circuit: &QuantumCircuit) -> StructuralVerificationReport {
+#[must_use]
+pub fn verify_structural_minimal(circuit: &GateCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -839,8 +864,9 @@ pub fn verify_structural_minimal(circuit: &QuantumCircuit) -> StructuralVerifica
 /// Performs structural verification with explicit Quantum IR limits.
 ///
 /// This function uses the production policy.
+#[must_use]
 pub fn verify_structural_with_limits(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &QuantumIrLimits,
 ) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
@@ -853,8 +879,9 @@ pub fn verify_structural_with_limits(
 /// Performs structural verification with explicit limits and policy.
 ///
 /// This is the most general stable entry point.
+#[must_use]
 pub fn verify_structural_with_limits_and_policy(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &QuantumIrLimits,
     policy: &StructuralVerificationPolicy,
 ) -> StructuralVerificationReport {
@@ -897,9 +924,7 @@ pub fn verify_structural_with_limits_and_policy(
         }
     }
 
-    let canonical_config = canonical_validation_config(limits, policy);
-
-    match validate_circuit_with_config(circuit, &canonical_config) {
+    match validate_gate_circuit(circuit, limits) {
         Ok(()) => {
             let counters = StructuralVerificationCounters {
                 canonical_validations: 1,
@@ -918,9 +943,7 @@ pub fn verify_structural_with_limits_and_policy(
             StructuralVerificationReport::invalid(
                 counters,
                 policy.clone(),
-                StructuralVerificationError::CanonicalValidationFailed {
-                    message: error.to_string(),
-                },
+                StructuralVerificationError::CanonicalValidationFailed { message: error },
             )
         }
     }
@@ -938,8 +961,12 @@ pub fn verify_structural_with_limits_and_policy(
 ///
 /// The canonical circuit validator remains authoritative for operation-level
 /// operand validation.
-pub fn verify_qubit_id(
-    circuit: &QuantumCircuit,
+///
+/// # Errors
+///
+/// Returns a [`StructuralVerificationError`] in these cases: A `QubitId` supplied directly by a caller is outside the circuit logical namespace.
+pub const fn verify_qubit_id(
+    circuit: &GateCircuit,
     qubit: QubitId,
 ) -> Result<(), StructuralVerificationError> {
     let index = qubit.index();
@@ -961,8 +988,12 @@ pub fn verify_qubit_id(
 ///
 /// It is useful to future structural verification code that has already
 /// extracted canonical qubit operands from `Gate`.
+///
+/// # Errors
+///
+/// Returns a [`StructuralVerificationError`] when `verify_qubit_id` fails.
 pub fn verify_qubit_ids<'a, I>(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     qubits: I,
 ) -> Result<(), StructuralVerificationError>
 where
@@ -981,13 +1012,13 @@ where
 
 /// Returns true when the circuit passes production structural verification.
 #[must_use]
-pub fn is_structurally_valid(circuit: &QuantumCircuit) -> bool {
+pub fn is_structurally_valid(circuit: &GateCircuit) -> bool {
     verify_structural(circuit).is_valid()
 }
 
 /// Returns true when the circuit passes strict structural verification.
 #[must_use]
-pub fn is_structurally_valid_strict(circuit: &QuantumCircuit) -> bool {
+pub fn is_structurally_valid_strict(circuit: &GateCircuit) -> bool {
     verify_structural_strict(circuit).is_valid()
 }
 
@@ -995,7 +1026,11 @@ pub fn is_structurally_valid_strict(circuit: &QuantumCircuit) -> bool {
 // Internal limit validation
 // ============================================================================
 
-fn validate_limits(limits: &QuantumIrLimits) -> Result<(), StructuralVerificationError> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_limits(limits: &QuantumIrLimits) -> Result<(), StructuralVerificationError> {
     /*
      * QuantumIrLimits owns the authoritative validity rules for its own
      * configuration.
@@ -1019,7 +1054,7 @@ fn validate_limits(limits: &QuantumIrLimits) -> Result<(), StructuralVerificatio
 // Limit checks
 // ============================================================================
 
-fn check_qubit_limit(
+const fn check_qubit_limit(
     requested: usize,
     limits: &QuantumIrLimits,
 ) -> Option<StructuralVerificationError> {
@@ -1041,7 +1076,7 @@ fn check_qubit_limit(
     None
 }
 
-fn check_classical_bit_limit(
+const fn check_classical_bit_limit(
     requested: usize,
     limits: &QuantumIrLimits,
 ) -> Option<StructuralVerificationError> {
@@ -1051,7 +1086,7 @@ fn check_classical_bit_limit(
     None
 }
 
-fn check_operation_limit(
+const fn check_operation_limit(
     requested: usize,
     limits: &QuantumIrLimits,
 ) -> Option<StructuralVerificationError> {
@@ -1065,17 +1100,18 @@ fn check_operation_limit(
 // Canonical validation configuration
 // ============================================================================
 
-fn canonical_validation_config(
-    limits: &QuantumIrLimits,
-    policy: &StructuralVerificationPolicy,
-) -> ValidationConfig {
-    ValidationConfig::new(limits.clone())
-        .with_strict(matches!(
-            policy.mode(),
-            StructuralVerificationMode::Production | StructuralVerificationMode::Strict
-        ))
-        .with_empty_circuits(policy.allow_empty_circuit())
-        .with_semantic_checks(policy.semantic_checks())
+/// Canonical validation of a gate-level circuit: the circuit's own
+/// invariants, then every gate against the supplied IR limits and the
+/// circuit's qubit and classical-bit namespaces.
+fn validate_gate_circuit(circuit: &GateCircuit, limits: &QuantumIrLimits) -> Result<(), String> {
+    circuit.validate().map_err(|error| error.to_string())?;
+
+    for (index, gate) in circuit.operations().iter().enumerate() {
+        gate.validate_complete(limits, circuit.num_qubits(), circuit.num_classical_bits())
+            .map_err(|error| format!("operation {index}: {error}"))?;
+    }
+
+    Ok(())
 }
 
 // ============================================================================

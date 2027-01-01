@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Logical Qubit Liveness Analysis
 //!
 //! Production-grade logical-state liveness analysis over the canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                   │
 //!                                   ▼
 //!                         analysis::liveness
@@ -197,7 +197,7 @@
 //! This module does NOT define:
 //!
 //! - another `QubitId`;
-//! - another `QuantumCircuit`;
+//! - another `GateCircuit`;
 //! - another gate representation;
 //! - routing;
 //! - physical allocation;
@@ -216,7 +216,7 @@
 //!
 //! This module consumes:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `Gate`;
 //! - `GateKind`;
 //! - `QubitId`.
@@ -318,7 +318,7 @@
 //!
 //! # Control-flow limitation
 //!
-//! The current canonical `QuantumCircuit` representation is an ordered
+//! The current canonical `GateCircuit` representation is an ordered
 //! operation sequence. This implementation therefore computes exact liveness
 //! for that ordered representation.
 //!
@@ -381,9 +381,9 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::quantum::ir::gate::{Gate, GateKind};
+use crate::quantum::ir::gate::Gate;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 /// Zero-based operation position in the canonical circuit.
 pub type OperationIndex = usize;
@@ -531,6 +531,10 @@ pub struct LivenessInterval {
 }
 
 impl LivenessInterval {
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn new(
         qubit: QubitId,
         generation: usize,
@@ -565,7 +569,9 @@ impl LivenessInterval {
                     end,
                 });
             }
-        } else if end != expected_end {
+        } else if end < expected_end {
+            // A state that is never reset stays live until the circuit ends,
+            // which may be after its last use.
             return Err(LivenessError::InvalidInterval {
                 qubit,
                 generation,
@@ -710,19 +716,6 @@ pub struct QubitLiveness {
 }
 
 impl QubitLiveness {
-    fn unused(qubit: QubitId) -> Self {
-        Self {
-            qubit,
-            lifetime_start: 0,
-            lifetime_count: 0,
-            first_use: None,
-            last_use: None,
-            total_use_count: 0,
-            total_measurement_count: 0,
-            total_reset_count: 0,
-        }
-    }
-
     /// Returns the logical qubit.
     #[must_use]
     pub const fn qubit(&self) -> QubitId {
@@ -808,7 +801,11 @@ struct ActiveLifetime {
 }
 
 impl ActiveLifetime {
-    fn new(
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    const fn new(
         generation: usize,
         operation: OperationIndex,
         gate: &Gate,
@@ -916,7 +913,11 @@ impl LivenessAnalysis {
     /// ```text
     /// O(K + L)
     /// ```
-    pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, LivenessError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: the canonical circuit failed validation; or when `validate` fails.
+    pub fn analyze(circuit: &GateCircuit) -> Result<Self, LivenessError> {
         circuit
             .validate()
             .map_err(|error| LivenessError::InvalidCircuit {
@@ -932,8 +933,16 @@ impl LivenessAnalysis {
     /// pipeline.
     ///
     /// The caller is responsible for the validation precondition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: A logical operand lies outside the circuit namespace; checked arithmetic overflow occurred; or when `record` or `try_fold` fails.
     #[must_use = "liveness results should not be silently discarded"]
-    pub fn analyze_validated(circuit: &QuantumCircuit) -> Result<Self, LivenessError> {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    pub fn analyze_validated(circuit: &GateCircuit) -> Result<Self, LivenessError> {
         let declared_qubits = circuit.num_qubits();
         let operations = circuit.operations();
         let operation_count = operations.len();
@@ -995,22 +1004,18 @@ impl LivenessAnalysis {
                     continue;
                 }
 
-                match active.get_mut(&qubit) {
-                    Some(state) => {
-                        state.record(operation_index, gate)?;
-                    }
+                if let Some(state) = active.get_mut(&qubit) {
+                    state.record(operation_index, gate)?;
+                } else {
+                    let generation = intervals
+                        .iter()
+                        .filter(|interval| interval.qubit() == qubit)
+                        .count();
 
-                    None => {
-                        let generation = intervals
-                            .iter()
-                            .filter(|interval| interval.qubit() == qubit)
-                            .count();
-
-                        active.insert(
-                            qubit,
-                            ActiveLifetime::new(generation, operation_index, gate)?,
-                        );
-                    }
+                    active.insert(
+                        qubit,
+                        ActiveLifetime::new(generation, operation_index, gate)?,
+                    );
                 }
             }
         }
@@ -1321,17 +1326,14 @@ impl LivenessAnalysis {
     /// Returns the number of logical-state generations for a qubit.
     #[must_use]
     pub fn lifetime_count_for(&self, qubit: QubitId) -> usize {
-        self.qubit(qubit)
-            .map(QubitLiveness::lifetime_count)
-            .unwrap_or(0)
+        self.qubit(qubit).map_or(0, QubitLiveness::lifetime_count)
     }
 
     /// Returns whether a qubit has been reused after a reset.
     #[must_use]
     pub fn was_reused_after_reset(&self, qubit: QubitId) -> bool {
         self.qubit(qubit)
-            .map(QubitLiveness::was_reused_after_reset)
-            .unwrap_or(false)
+            .is_some_and(QubitLiveness::was_reused_after_reset)
     }
 
     /// Returns whether a logical state is live at a given operation boundary.
@@ -1350,7 +1352,7 @@ impl LivenessAnalysis {
     /// This is a convenience wrapper for callers implementing resource
     /// allocation/reuse planning.
     #[must_use]
-    pub fn lifetimes_overlap(&self, left: LivenessInterval, right: LivenessInterval) -> bool {
+    pub const fn lifetimes_overlap(&self, left: LivenessInterval, right: LivenessInterval) -> bool {
         left.overlaps(right)
     }
 
@@ -1360,6 +1362,10 @@ impl LivenessAnalysis {
     /// This does not mean that the physical qubit may necessarily be released.
     /// Hardware and dynamic-circuit semantics remain outside this analysis.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn is_dead_after(&self, qubit: QubitId, boundary: OperationBoundary) -> bool {
         match self.last_use(qubit) {
             Some(last_use) => last_use < boundary,
@@ -1411,6 +1417,10 @@ impl LivenessAnalysis {
     ///
     /// Returns `0.0` for a zero-qubit circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn qubit_utilization(&self) -> f64 {
         if self.declared_qubits == 0 {
             return 0.0;
@@ -1423,6 +1433,10 @@ impl LivenessAnalysis {
     ///
     /// Returns `0.0` when no qubits are used.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_lifetimes_per_used_qubit(&self) -> f64 {
         if self.used_qubit_count == 0 {
             return 0.0;
@@ -1433,7 +1447,7 @@ impl LivenessAnalysis {
 
     /// Returns an immutable compact summary.
     #[must_use]
-    pub fn summary(&self) -> LivenessSummary {
+    pub const fn summary(&self) -> LivenessSummary {
         LivenessSummary {
             declared_qubits: self.declared_qubits,
             used_qubits: self.used_qubit_count,
@@ -1519,8 +1533,12 @@ impl LivenessSummary {
 // ============================================================================
 
 /// Analyze logical qubit liveness in a canonical quantum circuit.
+///
+/// # Errors
+///
+/// Returns a [`LivenessError`] when the analysis input is invalid.
 #[must_use = "liveness results should not be silently discarded"]
-pub fn analyze_liveness(circuit: &QuantumCircuit) -> Result<LivenessAnalysis, LivenessError> {
+pub fn analyze_liveness(circuit: &GateCircuit) -> Result<LivenessAnalysis, LivenessError> {
     LivenessAnalysis::analyze(circuit)
 }
 
@@ -1535,11 +1553,14 @@ mod tests {
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
 
-    fn circuit_with_qubits(qubits: usize) -> QuantumCircuit {
-        QuantumCircuit::new(qubits, 0).expect("valid test circuit")
+    fn circuit_with_qubits(qubits: usize) -> GateCircuit {
+        // One classical bit receives every test measurement. Unbounded
+        // limits let the sparse-namespace test declare a million qubits.
+        GateCircuit::with_limits(qubits, 1, crate::quantum::ir::QuantumIrLimits::unbounded())
+            .expect("valid test circuit")
     }
 
-    fn append_gate(circuit: &mut QuantumCircuit, kind: GateKind, qubits: &[usize]) {
+    fn append_gate(circuit: &mut GateCircuit, kind: GateKind, qubits: &[usize]) {
         let operands = qubits.iter().copied().map(QubitId::new).collect::<Vec<_>>();
 
         let parameters = match kind.parameter_count() {
@@ -1564,10 +1585,13 @@ mod tests {
             None
         };
 
-        let gate =
-            Gate::new(kind, operands, parameters, classical_target, None).expect("valid test gate");
+        let gate = if kind == GateKind::Measure {
+            Gate::measure_to(operands[0], 0).expect("valid test measurement")
+        } else {
+            Gate::new(kind, operands, parameters, classical_target, None).expect("valid test gate")
+        };
 
-        circuit.push_gate(gate).expect("valid gate insertion");
+        circuit.push(gate).expect("valid gate insertion");
     }
 
     #[test]
@@ -1848,9 +1872,9 @@ mod tests {
         append_gate(&mut circuit, GateKind::Reset, &[0]);
         append_gate(&mut circuit, GateKind::Z, &[0]);
 
-        let intervals = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis")
-            .lifetimes_for(QubitId::new(0));
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis");
+
+        let intervals = analysis.lifetimes_for(QubitId::new(0));
 
         assert_eq!(intervals.len(), 3);
 

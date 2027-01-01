@@ -381,6 +381,10 @@ impl CostValue {
     }
 
     /// Creates a validated floating-point cost value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A floating-point cost or weight is not finite; A floating-point cost or weight is negative where negative values are not semantically meaningful.
     pub fn floating(value: f64) -> CostResult<Self> {
         if !value.is_finite() {
             return Err(CostError::NonFiniteValue {
@@ -583,6 +587,10 @@ impl GateCost {
     }
 
     /// Adds another gate cost using checked integer arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `checked_float_add` fails.
     pub fn checked_add(self, other: Self) -> CostResult<Self> {
         Ok(Self {
             gate_count: checked_add(self.gate_count, other.gate_count, "gate_count")?,
@@ -863,6 +871,10 @@ impl ResourceWeights {
     /// Sets one weight and returns the modified value.
     ///
     /// Invalid floating-point values are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `validate_weight` fails.
     pub fn with(self, metric: CostMetric, value: f64) -> CostResult<Self> {
         validate_weight(metric.as_str(), value)?;
 
@@ -894,6 +906,10 @@ impl ResourceWeights {
     }
 
     /// Validates every configured weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `validate_weight` fails.
     pub fn validate(self) -> CostResult<()> {
         validate_weight("gate_count", self.gate_count)?;
         validate_weight("single_qubit_gate_count", self.single_qubit_gate_count)?;
@@ -1069,6 +1085,10 @@ impl CostVector {
     }
 
     /// Adds two cost vectors with overflow checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `checked_float_add` fails.
     pub fn checked_add(self, other: Self) -> CostResult<Self> {
         Ok(Self {
             gate_count: checked_add(self.gate_count, other.gate_count, "gate_count")?,
@@ -1164,6 +1184,10 @@ impl CostVector {
     }
 
     /// Calculates the weighted scalar cost.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A weighted objective has no effective dimensions; A floating-point cost or weight is not finite; or when `validate` or `integer_to_f64` fails.
     pub fn weighted_cost(self, weights: ResourceWeights) -> CostResult<f64> {
         weights.validate()?;
 
@@ -1173,7 +1197,7 @@ impl CostVector {
 
         let mut total = 0.0_f64;
 
-        for metric in ALL_METRICS {
+        for &metric in ALL_METRICS {
             let weight = weights.get(metric);
 
             if weight == 0.0 {
@@ -1418,6 +1442,10 @@ impl OptimizationObjective {
     }
 
     /// Validates the objective.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A weighted objective has no effective dimensions; A supplied objective contains an invalid configuration; or when `validate` fails.
     pub fn validate(&self) -> CostResult<()> {
         match self {
             Self::Minimize(_) => Ok(()),
@@ -1480,6 +1508,10 @@ pub enum CostComparison {
 ///
 /// All objectives represent minimization. `Better` therefore means that
 /// `left` has a lower optimization cost than `right`.
+///
+/// # Errors
+///
+/// Returns a [`CostError`] when `validate` or `weighted_cost` fails.
 pub fn compare_costs(
     left: CostVector,
     right: CostVector,
@@ -1488,10 +1520,10 @@ pub fn compare_costs(
     objective.validate()?;
 
     match objective {
-        OptimizationObjective::Minimize(metric) => Ok(compare_metric(left, right, *metric)),
+        OptimizationObjective::Minimize(metric) => Ok(compare_metric(&left, &right, *metric)),
 
         OptimizationObjective::Lexicographic(metrics) => {
-            Ok(compare_lexicographic(left, right, metrics))
+            Ok(compare_lexicographic(&left, &right, metrics))
         }
 
         OptimizationObjective::Weighted(weights) => {
@@ -1501,19 +1533,19 @@ pub fn compare_costs(
             Ok(compare_f64(left_cost, right_cost))
         }
 
-        OptimizationObjective::Pareto(metrics) => Ok(compare_pareto(left, right, metrics)),
+        OptimizationObjective::Pareto(metrics) => Ok(compare_pareto(&left, &right, metrics)),
 
         OptimizationObjective::PrimaryThenTieBreak {
             primary,
             tie_breakers,
         } => {
-            let primary_result = compare_metric(left, right, *primary);
+            let primary_result = compare_metric(&left, &right, *primary);
 
             if primary_result != CostComparison::Equivalent {
                 return Ok(primary_result);
             }
 
-            Ok(compare_lexicographic(left, right, tie_breakers))
+            Ok(compare_lexicographic(&left, &right, tie_breakers))
         }
     }
 }
@@ -1578,6 +1610,10 @@ impl GateCostModel {
     }
 
     /// Validates the model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `validate_non_negative_finite` fails.
     pub fn validate(&self) -> CostResult<()> {
         validate_non_negative_finite("single_qubit_duration", self.single_qubit_duration)?;
         validate_non_negative_finite("two_qubit_duration", self.two_qubit_duration)?;
@@ -1596,6 +1632,7 @@ impl GateCostModel {
     ///
     /// This method deliberately uses the canonical `GateKind` rather than a
     /// private optimizer gate representation.
+    #[must_use]
     pub fn cost_for_gate(&self, kind: GateKind) -> GateCost {
         if kind.is_measurement() {
             return GateCost::measurement();
@@ -1664,6 +1701,10 @@ impl GateCostModel {
 /// This is the stable object future optimization context/configuration code can
 /// own.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CostModel {
     /// Per-gate resource model.
     pub gate_costs: GateCostModel,
@@ -1703,6 +1744,10 @@ impl CostModel {
     }
 
     /// Validates the model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `validate` or `validate_non_negative_finite` fails.
     pub fn validate(&self) -> CostResult<()> {
         self.gate_costs.validate()?;
 
@@ -1715,6 +1760,10 @@ impl CostModel {
     }
 
     /// Returns the cost of one gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `validate` fails.
     pub fn cost_for_gate(&self, kind: GateKind) -> CostResult<GateCost> {
         self.validate()?;
 
@@ -1745,6 +1794,10 @@ impl CostModel {
     /// This method accepts an iterator instead of a concrete circuit so that
     /// analysis code can feed it any canonical IR traversal without creating a
     /// second circuit abstraction here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `validate`, `cost_for_gate` or `checked_float_add` fails.
     pub fn cost_for_gates<I>(&self, gates: I) -> CostResult<CostVector>
     where
         I: IntoIterator<Item = GateKind>,
@@ -1859,43 +1912,47 @@ trait GateKindCostExt {
 }
 
 impl GateKindCostExt for GateKind {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn operand_count_value(self) -> usize {
         match self {
-            GateKind::I
-            | GateKind::X
-            | GateKind::Y
-            | GateKind::Z
-            | GateKind::H
-            | GateKind::S
-            | GateKind::Sdg
-            | GateKind::T
-            | GateKind::Tdg
-            | GateKind::V
-            | GateKind::Vdg
-            | GateKind::RX
-            | GateKind::RY
-            | GateKind::RZ
-            | GateKind::Phase
-            | GateKind::U1
-            | GateKind::U2
-            | GateKind::U3
-            | GateKind::Measure
-            | GateKind::Reset => 1,
+            Self::I
+            | Self::X
+            | Self::Y
+            | Self::Z
+            | Self::H
+            | Self::S
+            | Self::Sdg
+            | Self::T
+            | Self::Tdg
+            | Self::V
+            | Self::Vdg
+            | Self::RX
+            | Self::RY
+            | Self::RZ
+            | Self::Phase
+            | Self::U1
+            | Self::U2
+            | Self::U3
+            | Self::Measure
+            | Self::Reset => 1,
 
-            GateKind::CX
-            | GateKind::CY
-            | GateKind::CZ
-            | GateKind::CH
-            | GateKind::SWAP
-            | GateKind::ISWAP
-            | GateKind::ECR
-            | GateKind::CRX
-            | GateKind::CRY
-            | GateKind::CRZ => 2,
+            Self::CX
+            | Self::CY
+            | Self::CZ
+            | Self::CH
+            | Self::SWAP
+            | Self::ISWAP
+            | Self::ECR
+            | Self::CRX
+            | Self::CRY
+            | Self::CRZ => 2,
 
-            GateKind::CCX | GateKind::CSWAP => 3,
+            Self::CCX | Self::CSWAP => 3,
 
-            GateKind::Barrier => 1,
+            Self::Barrier => 1,
         }
     }
 }
@@ -1933,7 +1990,11 @@ fn saturating_float_add(left: f64, right: f64) -> f64 {
     }
 }
 
-fn signed_difference(left: u128, right: u128) -> i128 {
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+const fn signed_difference(left: u128, right: u128) -> i128 {
     if left >= right {
         let difference = left - right;
 
@@ -1953,7 +2014,11 @@ fn signed_difference(left: u128, right: u128) -> i128 {
     }
 }
 
-fn integer_to_f64(value: u128, resource: &'static str) -> CostResult<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+const fn integer_to_f64(value: u128, resource: &'static str) -> CostResult<f64> {
     let converted = value as f64;
 
     if !converted.is_finite() {
@@ -1995,7 +2060,7 @@ fn compare_f64(left: f64, right: f64) -> CostComparison {
     }
 }
 
-fn compare_metric(left: CostVector, right: CostVector, metric: CostMetric) -> CostComparison {
+fn compare_metric(left: &CostVector, right: &CostVector, metric: CostMetric) -> CostComparison {
     match (left.get(metric), right.get(metric)) {
         (CostValue::Integer(left), CostValue::Integer(right)) => match left.cmp(&right) {
             Ordering::Less => CostComparison::Better,
@@ -2012,8 +2077,8 @@ fn compare_metric(left: CostVector, right: CostVector, metric: CostMetric) -> Co
 }
 
 fn compare_lexicographic(
-    left: CostVector,
-    right: CostVector,
+    left: &CostVector,
+    right: &CostVector,
     metrics: &[CostMetric],
 ) -> CostComparison {
     for metric in metrics {
@@ -2027,7 +2092,7 @@ fn compare_lexicographic(
     CostComparison::Equivalent
 }
 
-fn compare_pareto(left: CostVector, right: CostVector, metrics: &[CostMetric]) -> CostComparison {
+fn compare_pareto(left: &CostVector, right: &CostVector, metrics: &[CostMetric]) -> CostComparison {
     let mut left_better = false;
     let mut right_better = false;
 
@@ -2052,6 +2117,10 @@ fn compare_pareto(left: CostVector, right: CostVector, metrics: &[CostMetric]) -
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2132,7 +2201,8 @@ mod tests {
             .unwrap();
 
         assert_eq!(cost.gate_count, 5);
-        assert_eq!(cost.single_qubit_gate_count, 4);
+        // Measurements are counted on their own, not as single-qubit gates.
+        assert_eq!(cost.single_qubit_gate_count, 3);
         assert_eq!(cost.two_qubit_gate_count, 1);
         assert_eq!(cost.clifford_gate_count, 2);
         assert_eq!(cost.non_clifford_gate_count, 2);

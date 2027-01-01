@@ -16,7 +16,7 @@
 //! ```text
 //! quantum::ir
 //!      │
-//!      ├── QuantumCircuit
+//!      ├── GateCircuit
 //!      ├── Gate
 //!      ├── GateKind
 //!      ├── Parameter
@@ -142,11 +142,11 @@ use std::time::Duration;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
 use crate::quantum::optimization::equivalence::{
     structural_fingerprint, verify, verify_structural, verify_unitary, EquivalenceConfig,
     EquivalenceLimits, EquivalenceMethod, EquivalenceVerdict, InconclusiveReason, UnitaryRelation,
 };
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // -----------------------------------------------------------------------------
 // Test helpers
@@ -222,8 +222,8 @@ fn parameterized_gate_3(
 }
 
 /// Creates a circuit from an owned operation list.
-fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
-    QuantumCircuit::from_operations(num_qubits, 0, operations)
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
         .expect("test circuit must satisfy canonical IR invariants")
 }
 
@@ -232,8 +232,8 @@ fn circuit_with_classical_bits(
     num_qubits: usize,
     num_classical_bits: usize,
     operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(num_qubits, num_classical_bits, operations)
+) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, num_classical_bits, operations)
         .expect("test circuit must satisfy canonical IR invariants")
 }
 

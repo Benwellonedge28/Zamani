@@ -124,7 +124,9 @@
 //! Safety: no `unsafe` code.
 
 use crate::quantum::ir::errors::{IrError, IrParameterError, IrResult};
-use crate::quantum::ir::parameter::{GateParameter, Parameter, ParameterExpression};
+use crate::quantum::ir::parameter::{
+    GateParameter, Parameter, ParameterExpression, ParameterFunction,
+};
 
 /// Default maximum number of expression nodes a single folding invocation
 /// will inspect.
@@ -163,14 +165,22 @@ impl Default for ConstantFoldConfig {
 
 impl ConstantFoldConfig {
     /// Creates a configuration with the supplied node budget.
+    #[must_use]
     pub const fn new(max_nodes: usize) -> Self {
         Self { max_nodes }
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when validation finds a violated invariant.
     pub fn validate(self) -> IrResult<()> {
         if self.max_nodes == 0 {
-            return Err(IrParameterError::InvalidExpression.into());
+            return Err(IrParameterError::InvalidStructure {
+                reason: "invalid parameter expression",
+            }
+            .into());
         }
 
         Ok(())
@@ -201,6 +211,7 @@ pub struct ConstantFoldStats {
 
 impl ConstantFoldStats {
     /// Returns whether the folding operation changed the parameter.
+    #[must_use]
     pub const fn changed(self) -> bool {
         self.constants_folded > 0
             || self.identities_applied > 0
@@ -210,7 +221,7 @@ impl ConstantFoldStats {
     }
 
     /// Adds another statistics record to this record.
-    fn accumulate(&mut self, other: Self) {
+    const fn accumulate(&mut self, other: Self) {
         self.nodes_visited = self.nodes_visited.saturating_add(other.nodes_visited);
 
         self.constants_folded = self.constants_folded.saturating_add(other.constants_folded);
@@ -234,7 +245,7 @@ impl ConstantFoldStats {
 }
 
 /// Output of folding a single parameter.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoldedParameter {
     /// Simplified parameter.
     pub parameter: Parameter,
@@ -245,13 +256,14 @@ pub struct FoldedParameter {
 
 impl FoldedParameter {
     /// Returns whether the parameter changed.
+    #[must_use]
     pub const fn changed(&self) -> bool {
         self.stats.changed()
     }
 }
 
 /// Output of folding a gate parameter group.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoldedGateParameter {
     /// Simplified gate parameter group.
     pub parameter: GateParameter,
@@ -262,6 +274,7 @@ pub struct FoldedGateParameter {
 
 impl FoldedGateParameter {
     /// Returns whether any parameter changed.
+    #[must_use]
     pub const fn changed(&self) -> bool {
         self.stats.changed()
     }
@@ -285,6 +298,7 @@ impl Default for ConstantFolder {
 
 impl ConstantFolder {
     /// Creates a folder with production defaults.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             config: ConstantFoldConfig::new(DEFAULT_MAX_FOLD_NODES),
@@ -294,6 +308,10 @@ impl ConstantFolder {
     /// Creates a folder with an explicit configuration.
     ///
     /// The configuration is validated before any folding operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate` fails.
     pub fn with_config(config: ConstantFoldConfig) -> IrResult<Self> {
         config.validate()?;
 
@@ -301,6 +319,7 @@ impl ConstantFolder {
     }
 
     /// Returns the current configuration.
+    #[must_use]
     pub const fn config(&self) -> ConstantFoldConfig {
         self.config
     }
@@ -308,6 +327,10 @@ impl ConstantFolder {
     /// Folds one canonical Quantum IR parameter.
     ///
     /// This is the primary integration API for later optimization passes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate` or `fold_parameter_recursive` fails.
     pub fn fold_parameter(&self, parameter: &Parameter) -> IrResult<FoldedParameter> {
         self.config.validate()?;
         parameter.validate()?;
@@ -326,6 +349,10 @@ impl ConstantFolder {
     /// The original value is replaced only after the entire transformation
     /// succeeds. Therefore a failed fold leaves the caller's parameter
     /// untouched.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `fold_parameter` fails.
     pub fn fold_parameter_in_place(
         &self,
         parameter: &mut Parameter,
@@ -340,6 +367,10 @@ impl ConstantFolder {
     /// Folds every parameter in a [`GateParameter`].
     ///
     /// Gate arity and representation are preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate`, `fold_parameter_recursive` or `many` fails.
     pub fn fold_gate_parameter(&self, parameter: &GateParameter) -> IrResult<FoldedGateParameter> {
         self.config.validate()?;
         parameter.validate()?;
@@ -350,20 +381,20 @@ impl ConstantFolder {
             GateParameter::Angle(value) => {
                 let (value, stats) = fold_parameter_recursive(value, &mut budget)?;
 
-                (GateParameter::angle(value)?, stats)
+                (GateParameter::angle(value), stats)
             }
 
-            GateParameter::TwoAngles { theta, phi } => {
+            GateParameter::TwoAngles(theta, phi) => {
                 let (theta, mut theta_stats) = fold_parameter_recursive(theta, &mut budget)?;
 
                 let (phi, phi_stats) = fold_parameter_recursive(phi, &mut budget)?;
 
                 theta_stats.accumulate(phi_stats);
 
-                (GateParameter::two_angles(theta, phi)?, theta_stats)
+                (GateParameter::two_angles(theta, phi), theta_stats)
             }
 
-            GateParameter::ThreeAngles { theta, phi, lambda } => {
+            GateParameter::ThreeAngles(theta, phi, lambda) => {
                 let (theta, mut stats) = fold_parameter_recursive(theta, &mut budget)?;
 
                 let (phi, phi_stats) = fold_parameter_recursive(phi, &mut budget)?;
@@ -374,7 +405,20 @@ impl ConstantFolder {
 
                 stats.accumulate(lambda_stats);
 
-                (GateParameter::three_angles(theta, phi, lambda)?, stats)
+                (GateParameter::three_angles(theta, phi, lambda), stats)
+            }
+
+            GateParameter::Many(values) => {
+                let mut stats = ConstantFoldStats::default();
+                let mut folded = Vec::with_capacity(values.len());
+
+                for value in values {
+                    let (value, value_stats) = fold_parameter_recursive(value, &mut budget)?;
+                    stats.accumulate(value_stats);
+                    folded.push(value);
+                }
+
+                (GateParameter::many(folded)?, stats)
             }
         };
 
@@ -384,6 +428,10 @@ impl ConstantFolder {
     }
 
     /// Folds a gate parameter group in place.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `fold_gate_parameter` fails.
     pub fn fold_gate_parameter_in_place(
         &self,
         parameter: &mut GateParameter,
@@ -409,7 +457,9 @@ impl NodeBudget {
 
     fn consume(&mut self) -> IrResult<()> {
         if self.remaining == 0 {
-            return Err(IrError::from(IrParameterError::InvalidExpression));
+            return Err(IrError::from(IrParameterError::InvalidStructure {
+                reason: "constant folding node budget exhausted",
+            }));
         }
 
         self.remaining -= 1;
@@ -436,7 +486,10 @@ fn fold_parameter_recursive(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(IrParameterError::NonFinite.into());
+                return Err(IrParameterError::NonFiniteValue {
+                    context: "parameter optimization",
+                }
+                .into());
             }
 
             let normalized = normalize_zero(*value);
@@ -482,9 +535,9 @@ fn fold_expression(
 
     match expression {
         ParameterExpression::Add(left, right) => {
-            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(&Parameter::from(left), budget)?;
 
-            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(&Parameter::from(right), budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -493,9 +546,9 @@ fn fold_expression(
         }
 
         ParameterExpression::Subtract(left, right) => {
-            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(&Parameter::from(left), budget)?;
 
-            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(&Parameter::from(right), budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -504,9 +557,9 @@ fn fold_expression(
         }
 
         ParameterExpression::Multiply(left, right) => {
-            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(&Parameter::from(left), budget)?;
 
-            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(&Parameter::from(right), budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -515,9 +568,9 @@ fn fold_expression(
         }
 
         ParameterExpression::Divide(left, right) => {
-            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(&Parameter::from(left), budget)?;
 
-            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(&Parameter::from(right), budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -526,13 +579,52 @@ fn fold_expression(
         }
 
         ParameterExpression::Negate(value) => {
-            let (value, value_stats) = fold_parameter_recursive(value, budget)?;
+            let (value, value_stats) = fold_parameter_recursive(&Parameter::from(value), budget)?;
 
             stats.accumulate(value_stats);
 
             fold_negate(value, &mut stats)
         }
+
+        ParameterExpression::Function { function, argument } => {
+            let (argument, argument_stats) =
+                fold_parameter_recursive(&Parameter::from(argument), budget)?;
+
+            stats.accumulate(argument_stats);
+
+            fold_function(*function, argument, &mut stats)
+        }
+
+        leaf @ (ParameterExpression::Constant(_) | ParameterExpression::Symbol(_)) => {
+            fold_parameter_recursive(&Parameter::from(leaf), budget)
+        }
     }
+}
+
+/// Folds a scalar function call whose argument is constant and inside the
+/// function's domain. Anything else stays symbolic.
+fn fold_function(
+    function: ParameterFunction,
+    argument: Parameter,
+    stats: &mut ConstantFoldStats,
+) -> IrResult<(Parameter, ConstantFoldStats)> {
+    if let Some(value) = constant_value(&argument) {
+        if let Ok(result) = function.evaluate(value) {
+            if result.is_finite() {
+                stats.constants_folded += 1;
+
+                return Ok((Parameter::Constant(result), *stats));
+            }
+        }
+    }
+
+    Ok((
+        expression_parameter(ParameterExpression::Function {
+            function,
+            argument: Box::new(ParameterExpression::from(argument)),
+        })?,
+        *stats,
+    ))
 }
 
 /// Folds addition.
@@ -564,7 +656,10 @@ fn fold_add(
     }
 
     Ok((
-        expression_parameter(ParameterExpression::Add(Box::new(left), Box::new(right)))?,
+        expression_parameter(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))?,
         *stats,
     ))
 }
@@ -599,8 +694,8 @@ fn fold_subtract(
 
     Ok((
         expression_parameter(ParameterExpression::Subtract(
-            Box::new(left),
-            Box::new(right),
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
         ))?,
         *stats,
     ))
@@ -643,8 +738,8 @@ fn fold_multiply(
 
     Ok((
         expression_parameter(ParameterExpression::Multiply(
-            Box::new(left),
-            Box::new(right),
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
         ))?,
         *stats,
     ))
@@ -658,7 +753,10 @@ fn fold_divide(
 ) -> IrResult<(Parameter, ConstantFoldStats)> {
     if let Some(denominator) = constant_value(&right) {
         if denominator == 0.0 {
-            return Err(IrParameterError::InvalidExpression.into());
+            return Err(IrParameterError::InvalidStructure {
+                reason: "invalid parameter expression",
+            }
+            .into());
         }
     }
 
@@ -680,7 +778,10 @@ fn fold_divide(
     }
 
     Ok((
-        expression_parameter(ParameterExpression::Divide(Box::new(left), Box::new(right)))?,
+        expression_parameter(ParameterExpression::Divide(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))?,
         *stats,
     ))
 }
@@ -705,23 +806,25 @@ fn fold_negate(
             stats.negations_simplified += 1;
             stats.expressions_simplified += 1;
 
-            return Ok((inner.as_ref().clone(), *stats));
+            return Ok((Parameter::from(inner.as_ref().clone()), *stats));
         }
     }
 
     Ok((
-        expression_parameter(ParameterExpression::Negate(Box::new(value)))?,
+        expression_parameter(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(value),
+        )))?,
         *stats,
     ))
 }
 
 /// Creates a validated expression parameter.
 fn expression_parameter(expression: ParameterExpression) -> IrResult<Parameter> {
-    Parameter::expression(expression)
+    Parameter::expression(expression).map_err(IrError::from)
 }
 
 /// Returns the concrete value of a constant parameter.
-fn constant_value(parameter: &Parameter) -> Option<f64> {
+const fn constant_value(parameter: &Parameter) -> Option<f64> {
     match parameter {
         Parameter::Constant(value) => Some(*value),
 
@@ -742,6 +845,10 @@ fn is_exact_zero(parameter: &Parameter) -> bool {
 }
 
 /// Returns true for exactly +1.0.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn is_exact_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
@@ -775,7 +882,10 @@ fn checked_add(left: f64, right: f64) -> IrResult<f64> {
     if value.is_finite() {
         Ok(normalize_zero(value))
     } else {
-        Err(IrParameterError::NonFinite.into())
+        Err(IrParameterError::NonFiniteValue {
+            context: "parameter optimization",
+        }
+        .into())
     }
 }
 
@@ -786,7 +896,10 @@ fn checked_sub(left: f64, right: f64) -> IrResult<f64> {
     if value.is_finite() {
         Ok(normalize_zero(value))
     } else {
-        Err(IrParameterError::NonFinite.into())
+        Err(IrParameterError::NonFiniteValue {
+            context: "parameter optimization",
+        }
+        .into())
     }
 }
 
@@ -797,14 +910,20 @@ fn checked_mul(left: f64, right: f64) -> IrResult<f64> {
     if value.is_finite() {
         Ok(normalize_zero(value))
     } else {
-        Err(IrParameterError::NonFinite.into())
+        Err(IrParameterError::NonFiniteValue {
+            context: "parameter optimization",
+        }
+        .into())
     }
 }
 
 /// Performs checked finite floating-point division.
 fn checked_div(left: f64, right: f64) -> IrResult<f64> {
     if right == 0.0 {
-        return Err(IrParameterError::InvalidExpression.into());
+        return Err(IrParameterError::InvalidStructure {
+            reason: "invalid parameter expression",
+        }
+        .into());
     }
 
     let value = left / right;
@@ -812,7 +931,10 @@ fn checked_div(left: f64, right: f64) -> IrResult<f64> {
     if value.is_finite() {
         Ok(normalize_zero(value))
     } else {
-        Err(IrParameterError::NonFinite.into())
+        Err(IrParameterError::NonFiniteValue {
+            context: "parameter optimization",
+        }
+        .into())
     }
 }
 
@@ -823,7 +945,10 @@ fn checked_neg(value: f64) -> IrResult<f64> {
     if result.is_finite() {
         Ok(normalize_zero(result))
     } else {
-        Err(IrParameterError::NonFinite.into())
+        Err(IrParameterError::NonFiniteValue {
+            context: "parameter optimization",
+        }
+        .into())
     }
 }
 
@@ -844,29 +969,37 @@ mod tests {
     }
 
     fn add(left: Parameter, right: Parameter) -> Parameter {
-        expression(ParameterExpression::Add(Box::new(left), Box::new(right)))
+        expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
     }
 
     fn subtract(left: Parameter, right: Parameter) -> Parameter {
         expression(ParameterExpression::Subtract(
-            Box::new(left),
-            Box::new(right),
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
         ))
     }
 
     fn multiply(left: Parameter, right: Parameter) -> Parameter {
         expression(ParameterExpression::Multiply(
-            Box::new(left),
-            Box::new(right),
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
         ))
     }
 
     fn divide(left: Parameter, right: Parameter) -> Parameter {
-        expression(ParameterExpression::Divide(Box::new(left), Box::new(right)))
+        expression(ParameterExpression::Divide(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
     }
 
     fn negate(value: Parameter) -> Parameter {
-        expression(ParameterExpression::Negate(Box::new(value)))
+        expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(value),
+        )))
     }
 
     #[test]
@@ -1083,15 +1216,13 @@ mod tests {
         let parameter = GateParameter::two_angles(
             add(constant(2.0), constant(3.0)),
             multiply(constant(4.0), constant(5.0)),
-        )
-        .expect("test gate parameter must be valid");
+        );
 
         let result = ConstantFolder::new()
             .fold_gate_parameter(&parameter)
             .expect("folding should succeed");
 
-        let expected = GateParameter::two_angles(constant(5.0), constant(20.0))
-            .expect("expected gate parameter must be valid");
+        let expected = GateParameter::two_angles(constant(5.0), constant(20.0));
 
         assert_eq!(result.parameter, expected);
     }
@@ -1102,14 +1233,13 @@ mod tests {
             add(constant(1.0), constant(2.0)),
             symbol("phi"),
             negate(constant(3.0)),
-        )
-        .expect("test gate parameter must be valid");
+        );
 
         let result = ConstantFolder::new()
             .fold_gate_parameter(&parameter)
             .expect("folding should succeed");
 
-        assert_eq!(result.parameter.arity(), 3);
+        assert_eq!(result.parameter.len(), 3);
     }
 
     #[test]
@@ -1129,7 +1259,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(IrError::Parameter(IrParameterError::NonFinite))
+            Err(ref error) if error.kind() == crate::quantum::ir::core::errors::IrErrorKind::Parameter
         ));
     }
 
@@ -1141,7 +1271,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(IrError::Parameter(IrParameterError::NonFinite))
+            Err(ref error) if error.kind() == crate::quantum::ir::core::errors::IrErrorKind::Parameter
         ));
     }
 

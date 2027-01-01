@@ -548,6 +548,10 @@ impl std::error::Error for CliffordTError {}
 
 /// Configuration for exact Clifford+T optimization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CliffordTConfig {
     /// Whether explicit identity gates should be removed.
     pub remove_identities: bool,
@@ -609,6 +613,10 @@ impl CliffordTConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordTError`] in these cases: the configured operation budget was exceeded.
     pub const fn validate(self) -> CliffordTResult<()> {
         if self.max_output_operations == 0 {
             return Err(CliffordTError::OperationLimitExceeded {
@@ -671,13 +679,13 @@ pub struct CliffordTStatistics {
 impl CliffordTStatistics {
     /// Returns the exact reduction in operation count.
     #[must_use]
-    pub fn operations_removed(self) -> usize {
+    pub const fn operations_removed(self) -> usize {
         self.input_operations.saturating_sub(self.output_operations)
     }
 
     /// Returns whether the optimizer changed the sequence.
     #[must_use]
-    pub fn changed(self) -> bool {
+    pub const fn changed(self) -> bool {
         self.input_operations != self.output_operations
             || self.rewrites != 0
             || self.phase_gates_normalized != 0
@@ -795,7 +803,7 @@ pub const fn inverse_phase_gate(kind: GateKind) -> Option<GateKind> {
 /// Tdg  = T^-1
 /// ```
 #[must_use]
-fn phase_exponent(kind: GateKind) -> Option<i32> {
+const fn phase_exponent(kind: GateKind) -> Option<i32> {
     match kind {
         GateKind::T => Some(1),
         GateKind::Tdg => Some(-1),
@@ -881,6 +889,10 @@ impl CliffordTOptimizer {
     }
 
     /// Creates an optimizer with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordTError`] when the value is rejected.
     pub const fn with_config(config: CliffordTConfig) -> CliffordTResult<Self> {
         match config.validate() {
             Ok(()) => Ok(Self { config }),
@@ -899,6 +911,14 @@ impl CliffordTOptimizer {
     /// The input is never modified.
     ///
     /// The transformation is deterministic and exact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordTError`] in these cases: the output allocation could not be reserved; internal optimizer invariant failed; an arithmetic counter overflowed; A gate is structurally invalid for this optimization layer; or when `validate`, `try_reserve`, `validate_operation` or `push_checked` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn optimize(
         &self,
         operations: &[Gate],
@@ -961,15 +981,12 @@ impl CliffordTOptimizer {
                 continue;
             }
 
-            let qubit = match gate.qubits().first().copied() {
-                Some(value) => value,
-                None => {
-                    return Err(CliffordTError::InvalidGate {
-                        operation: index,
-                        gate: gate.kind(),
-                        reason: "Clifford+T single-qubit operation has no operand",
-                    });
-                }
+            let Some(qubit) = gate.qubits().first().copied() else {
+                return Err(CliffordTError::InvalidGate {
+                    operation: index,
+                    gate: gate.kind(),
+                    reason: "Clifford+T single-qubit operation has no operand",
+                });
             };
 
             if gate.qubits().len() != 1 {
@@ -1050,6 +1067,10 @@ impl CliffordTOptimizer {
 
     /// Validates that an operation belongs to the exact domain this pass can
     /// reason about.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_operation(&self, operation: usize, gate: &Gate) -> CliffordTResult<()> {
         let kind = gate.kind();
 
@@ -1127,6 +1148,10 @@ impl CliffordTOptimizer {
     }
 
     /// Optimizes one maximal single-qubit Clifford+T chain.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn optimize_single_qubit_chain(
         &self,
         chain: &[Gate],
@@ -1245,9 +1270,8 @@ impl CliffordTOptimizer {
                         break;
                     }
 
-                    let candidate_exponent = match phase_exponent(candidate.kind()) {
-                        Some(value) => value,
-                        None => break,
+                    let Some(candidate_exponent) = phase_exponent(candidate.kind()) else {
+                        break;
                     };
 
                     exponent = exponent.checked_add(candidate_exponent).ok_or(
@@ -1354,6 +1378,10 @@ impl Default for CliffordTOptimizer {
 // =============================================================================
 
 /// Optimizes a canonical operation sequence using production defaults.
+///
+/// # Errors
+///
+/// Returns a [`CliffordTError`] when the input violates this function's preconditions.
 pub fn optimize(operations: &[Gate]) -> CliffordTResult<(Vec<Gate>, CliffordTStatistics)> {
     CliffordTOptimizer::new().optimize(operations)
 }
@@ -1361,13 +1389,13 @@ pub fn optimize(operations: &[Gate]) -> CliffordTResult<(Vec<Gate>, CliffordTSta
 /// Returns whether a canonical gate belongs to the exact Clifford+T basis
 /// recognized by this module.
 #[must_use]
-pub fn supports_gate(gate: &Gate) -> bool {
+pub const fn supports_gate(gate: &Gate) -> bool {
     is_clifford_t_gate(gate.kind())
 }
 
 /// Returns the exact T exponent associated with a supported phase gate.
 #[must_use]
-pub fn exact_phase_exponent(gate: &Gate) -> Option<i32> {
+pub const fn exact_phase_exponent(gate: &Gate) -> Option<i32> {
     phase_exponent(gate.kind())
 }
 
@@ -1380,7 +1408,7 @@ mod tests {
     use super::*;
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index).expect("test qubit identifier should be valid")
+        QubitId::new(index)
     }
 
     fn gate(kind: GateKind, index: usize) -> Gate {
@@ -1578,7 +1606,7 @@ mod tests {
         let parameterized = Gate::new(
             GateKind::RZ,
             vec![q(0)],
-            vec![crate::quantum::ir::GateParameter::Constant(0.5)],
+            vec![crate::quantum::ir::parameter::Parameter::from(0.5)],
             None,
             None,
         )

@@ -1,7 +1,7 @@
 //! Zamani Quantum Optimization — Canonical Circuit Access Layer
 //!
 //! This module provides the optimizer's safe view and transactional editing
-//! layer over the canonical `quantum::ir::QuantumCircuit`.
+//! layer over the canonical `quantum::ir::GateCircuit`.
 //!
 //! # Architectural rule
 //!
@@ -9,7 +9,7 @@
 //!
 //! The authoritative representation is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and the authoritative operation representation is:
 //!
@@ -53,7 +53,7 @@
 //! Optimization passes should prefer:
 //!
 //! ```text
-//! QuantumCircuit
+//! GateCircuit
 //!       |
 //!       v
 //! CircuitView
@@ -85,9 +85,9 @@ use std::ops::Range;
 
 use crate::quantum::ir::gate::Gate;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
-use super::limits::{OptimizationLimits, OptimizationLimitsError, OptimizationResource};
+use super::limits::{OptimizationLimits, OptimizationLimitsError};
 
 // ============================================================================
 // IDs
@@ -396,19 +396,19 @@ pub struct OperationSlice<'a> {
 }
 
 impl<'a> OperationSlice<'a> {
-    fn new(operations: &'a [Gate], start: usize) -> Self {
+    const fn new(operations: &'a [Gate], start: usize) -> Self {
         Self { operations, start }
     }
 
     /// Number of operations in the slice.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns true when the slice contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -424,7 +424,7 @@ impl<'a> OperationSlice<'a> {
 
     /// Returns the immutable canonical gates.
     #[must_use]
-    pub fn gates(&self) -> &'a [Gate] {
+    pub const fn gates(&self) -> &'a [Gate] {
         self.operations
     }
 
@@ -449,7 +449,7 @@ impl<'a> IntoIterator for OperationSlice<'a> {
     >;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn map_operation<'a>(item: (usize, &'a Gate)) -> OperationRef<'a> {
+        const fn map_operation(item: (usize, &Gate)) -> OperationRef<'_> {
             OperationRef {
                 id: OperationId::new(item.0),
                 index: item.0,
@@ -472,7 +472,7 @@ impl<'a> IntoIterator for OperationSlice<'a> {
 /// This is the preferred object for analyses and read-only optimization passes.
 #[derive(Debug, Clone, Copy)]
 pub struct CircuitView<'a> {
-    circuit: &'a QuantumCircuit,
+    circuit: &'a GateCircuit,
     operations: &'a [Gate],
 }
 
@@ -480,7 +480,11 @@ impl<'a> CircuitView<'a> {
     /// Creates a view over a canonical circuit.
     ///
     /// The canonical circuit is validated before the view is returned.
-    pub fn new(circuit: &'a QuantumCircuit) -> Result<Self, CircuitViewError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] in these cases: A supplied canonical circuit is already invalid; or when `validate` fails.
+    pub fn new(circuit: &'a GateCircuit) -> Result<Self, CircuitViewError> {
         circuit
             .validate()
             .map_err(|error| CircuitViewError::InvalidInputCircuit {
@@ -505,7 +509,7 @@ impl<'a> CircuitView<'a> {
     /// This method exists to prevent repeated O(n) validation in pipelines that
     /// have already established the invariant.
     #[must_use]
-    pub const fn from_validated(circuit: &'a QuantumCircuit) -> Self {
+    pub fn from_validated(circuit: &'a GateCircuit) -> Self {
         Self {
             circuit,
             operations: circuit.operations(),
@@ -514,35 +518,39 @@ impl<'a> CircuitView<'a> {
 
     /// Returns the canonical circuit.
     #[must_use]
-    pub const fn canonical(&self) -> &'a QuantumCircuit {
+    pub const fn canonical(&self) -> &'a GateCircuit {
         self.circuit
     }
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn num_qubits(&self) -> usize {
+    pub const fn num_qubits(&self) -> usize {
         self.circuit.num_qubits()
     }
 
     /// Returns the number of classical bits.
     #[must_use]
-    pub fn num_classical_bits(&self) -> usize {
+    pub const fn num_classical_bits(&self) -> usize {
         self.circuit.num_classical_bits()
     }
 
     /// Returns the number of operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns true if the circuit has no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
     /// Returns an operation by index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] in these cases: the requested operation does not exist.
     pub fn operation(&self, index: usize) -> Result<OperationRef<'a>, CircuitViewError> {
         self.operations
             .get(index)
@@ -558,11 +566,19 @@ impl<'a> CircuitView<'a> {
     }
 
     /// Returns an operation by invocation-local ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the input violates this function's preconditions.
     pub fn operation_by_id(&self, id: OperationId) -> Result<OperationRef<'a>, CircuitViewError> {
         self.operation(id.index())
     }
 
     /// Returns an immutable operation slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] in these cases: the requested range is invalid.
     pub fn slice(&self, range: Range<usize>) -> Result<OperationSlice<'a>, CircuitViewError> {
         if range.start > range.end || range.end > self.operations.len() {
             return Err(CircuitViewError::InvalidRange {
@@ -572,12 +588,14 @@ impl<'a> CircuitView<'a> {
             });
         }
 
-        Ok(OperationSlice::new(&self.operations[range], range.start))
+        let start = range.start;
+
+        Ok(OperationSlice::new(&self.operations[range], start))
     }
 
     /// Returns all canonical operations.
     #[must_use]
-    pub fn operations(&self) -> &'a [Gate] {
+    pub const fn operations(&self) -> &'a [Gate] {
         self.operations
     }
 
@@ -606,7 +624,6 @@ impl<'a> CircuitView<'a> {
     }
 
     /// Returns the operation ID range.
-    #[must_use]
     pub fn operation_ids(&self) -> impl Iterator<Item = OperationId> + '_ {
         (0..self.operations.len()).map(OperationId::new)
     }
@@ -631,7 +648,10 @@ impl<'a> CircuitView<'a> {
     }
 
     /// Returns whether an operation touches a logical qubit.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when `operation_by_id` fails.
     pub fn touches_qubit(
         &self,
         operation: OperationId,
@@ -646,7 +666,7 @@ impl<'a> CircuitView<'a> {
 
     /// Creates an immutable cursor.
     #[must_use]
-    pub fn cursor(&self) -> CircuitCursor<'a> {
+    pub const fn cursor(&self) -> CircuitCursor<'a> {
         CircuitCursor {
             view: *self,
             position: 0,
@@ -655,7 +675,7 @@ impl<'a> CircuitView<'a> {
 
     /// Creates an edit plan.
     #[must_use]
-    pub fn edit_plan(&self) -> CircuitEditPlan<'a> {
+    pub const fn edit_plan(&self) -> CircuitEditPlan<'a> {
         CircuitEditPlan::new(*self)
     }
 
@@ -693,11 +713,15 @@ impl<'a> CircuitCursor<'a> {
 
     /// Returns true when the cursor is at the end.
     #[must_use]
-    pub fn is_finished(&self) -> bool {
+    pub const fn is_finished(&self) -> bool {
         self.position >= self.view.len()
     }
 
     /// Returns the current operation without advancing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the input violates this function's preconditions.
     pub fn current(&self) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
         if self.is_finished() {
             return Ok(None);
@@ -707,6 +731,10 @@ impl<'a> CircuitCursor<'a> {
     }
 
     /// Advances the cursor by one operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when `operation` fails.
     pub fn advance(&mut self) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
         if self.is_finished() {
             return Ok(None);
@@ -719,7 +747,11 @@ impl<'a> CircuitCursor<'a> {
     }
 
     /// Moves the cursor to a specific operation.
-    pub fn seek(&mut self, position: usize) -> Result<(), CircuitViewError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] in these cases: the requested operation does not exist.
+    pub const fn seek(&mut self, position: usize) -> Result<(), CircuitViewError> {
         if position > self.view.len() {
             return Err(CircuitViewError::OperationOutOfRange {
                 index: position,
@@ -733,6 +765,10 @@ impl<'a> CircuitCursor<'a> {
     }
 
     /// Returns the next operation without changing the cursor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the input violates this function's preconditions.
     pub fn peek(&self) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
         self.current()
     }
@@ -749,7 +785,7 @@ impl<'a> CircuitCursor<'a> {
 /// It is a temporary transactional workspace containing canonical `Gate`
 /// values plus the logical namespace sizes required to rebuild a canonical
 /// circuit.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CircuitSnapshot {
     num_qubits: usize,
     num_classical_bits: usize,
@@ -758,7 +794,8 @@ pub struct CircuitSnapshot {
 
 impl CircuitSnapshot {
     /// Creates a snapshot from validated canonical components.
-    pub fn new(num_qubits: usize, num_classical_bits: usize, operations: Vec<Gate>) -> Self {
+    #[must_use]
+    pub const fn new(num_qubits: usize, num_classical_bits: usize, operations: Vec<Gate>) -> Self {
         Self {
             num_qubits,
             num_classical_bits,
@@ -780,13 +817,13 @@ impl CircuitSnapshot {
 
     /// Returns the operation count.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns true if there are no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -796,10 +833,9 @@ impl CircuitSnapshot {
         &self.operations
     }
 
-    /// Returns mutable access only to the private optimizer workspace.
-    ///
-    /// This does not expose mutable access to the canonical IR.
-    pub(crate) fn operations_mut(&mut self) -> &mut Vec<Gate> {
+    /// Returns the snapshot's own operations for editing. The snapshot is a
+    /// copy, so edits never reach the circuit it was taken from.
+    pub const fn operations_mut(&mut self) -> &mut Vec<Gate> {
         &mut self.operations
     }
 
@@ -817,7 +853,7 @@ impl CircuitSnapshot {
 /// One atomic circuit edit.
 ///
 /// Edits refer to operation IDs from the source `CircuitView`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CircuitEdit {
     /// Remove one operation.
     Remove {
@@ -865,7 +901,7 @@ pub enum CircuitEdit {
 }
 
 impl CircuitEdit {
-    fn primary_operation(&self) -> OperationId {
+    const fn primary_operation(&self) -> OperationId {
         match self {
             Self::Remove { operation }
             | Self::Replace { operation, .. }
@@ -875,7 +911,7 @@ impl CircuitEdit {
         }
     }
 
-    fn inserted_count(&self) -> usize {
+    const fn inserted_count(&self) -> usize {
         match self {
             Self::Remove { .. } => 0,
 
@@ -887,7 +923,7 @@ impl CircuitEdit {
         }
     }
 
-    fn removed_count(&self) -> usize {
+    const fn removed_count(&self) -> usize {
         match self {
             Self::Remove { .. } | Self::Replace { .. } | Self::ReplaceWith { .. } => 1,
 
@@ -951,7 +987,7 @@ pub struct CircuitEditPlan<'a> {
 }
 
 impl<'a> CircuitEditPlan<'a> {
-    fn new(view: CircuitView<'a>) -> Self {
+    const fn new(view: CircuitView<'a>) -> Self {
         Self {
             view,
             edits: Vec::new(),
@@ -966,21 +1002,38 @@ impl<'a> CircuitEditPlan<'a> {
 
     /// Returns the number of pending edits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.edits.len()
     }
 
     /// Returns true when no edits have been recorded.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.edits.is_empty()
     }
 
     /// Adds an edit to the transaction.
     ///
     /// No mutation occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] in these cases: an edit plan contains conflicting edits; or when `validate_edit` fails.
     pub fn push(&mut self, edit: CircuitEdit) -> Result<(), CircuitViewError> {
         self.validate_edit(&edit)?;
+
+        // Reject a second mutation of the same operation as soon as it is
+        // added, rather than only when the plan is applied.
+        if let Some(existing) = self
+            .edits
+            .iter()
+            .find(|existing| edits_conflict(existing, &edit))
+        {
+            return Err(CircuitViewError::ConflictingEdits {
+                first: existing.primary_operation(),
+                second: edit.primary_operation(),
+            });
+        }
 
         self.edits.push(edit);
 
@@ -988,11 +1041,19 @@ impl<'a> CircuitEditPlan<'a> {
     }
 
     /// Removes an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the item is not present.
     pub fn remove(&mut self, operation: OperationId) -> Result<(), CircuitViewError> {
         self.push(CircuitEdit::Remove { operation })
     }
 
     /// Replaces one operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the replacement is rejected.
     pub fn replace(
         &mut self,
         operation: OperationId,
@@ -1005,6 +1066,10 @@ impl<'a> CircuitEditPlan<'a> {
     }
 
     /// Replaces one operation by zero or more operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the replacement is rejected.
     pub fn replace_with(
         &mut self,
         operation: OperationId,
@@ -1017,6 +1082,10 @@ impl<'a> CircuitEditPlan<'a> {
     }
 
     /// Inserts operations before an existing operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_before(
         &mut self,
         anchor: OperationId,
@@ -1026,6 +1095,10 @@ impl<'a> CircuitEditPlan<'a> {
     }
 
     /// Inserts operations after an existing operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_after(
         &mut self,
         anchor: OperationId,
@@ -1070,7 +1143,7 @@ impl<'a> CircuitEditPlan<'a> {
                 let qubits = operations
                     .iter()
                     .map(|gate| gate.qubits().len())
-                    .try_fold(0usize, |accumulator, count| accumulator.checked_add(count))
+                    .try_fold(0usize, usize::checked_add)
                     .ok_or(CircuitViewError::ArithmeticOverflow {
                         calculation: "edit qubit references",
                     })?;
@@ -1096,7 +1169,7 @@ impl<'a> CircuitEditPlan<'a> {
 
         resulting_operations = resulting_operations
             .checked_sub(edit.removed_count())
-            .ok_or(CircuitViewError::InvalidOperation {
+            .ok_or_else(|| CircuitViewError::InvalidOperation {
                 message: "edit would produce a negative operation count".to_string(),
             })?;
 
@@ -1113,6 +1186,10 @@ impl<'a> CircuitEditPlan<'a> {
     }
 
     /// Validates all edits and calculates the resulting operation count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] in these cases: the operation supplied by an edit is not valid for the target circuit; arithmetic overflow occurred while calculating a new circuit size; the edit would exceed the optimizer's configured circuit-operation budget; or when `validate_conflicts` fails.
     pub fn validate(&self, limits: &OptimizationLimits) -> Result<usize, CircuitViewError> {
         let mut resulting_operations = self.view.len();
 
@@ -1121,7 +1198,7 @@ impl<'a> CircuitEditPlan<'a> {
         for edit in &self.edits {
             resulting_operations = resulting_operations
                 .checked_sub(edit.removed_count())
-                .ok_or(CircuitViewError::InvalidOperation {
+                .ok_or_else(|| CircuitViewError::InvalidOperation {
                     message: "edit sequence removes more operations than exist".to_string(),
                 })?;
 
@@ -1146,35 +1223,13 @@ impl<'a> CircuitEditPlan<'a> {
 
     fn validate_conflicts(&self) -> Result<(), CircuitViewError> {
         for (left_index, left) in self.edits.iter().enumerate() {
-            let left_operation = left.primary_operation();
-
             for right in self.edits.iter().skip(left_index + 1) {
-                let right_operation = right.primary_operation();
-
-                if left_operation != right_operation {
-                    continue;
+                if edits_conflict(left, right) {
+                    return Err(CircuitViewError::ConflictingEdits {
+                        first: left.primary_operation(),
+                        second: right.primary_operation(),
+                    });
                 }
-
-                let left_is_insert = matches!(
-                    left,
-                    CircuitEdit::InsertBefore { .. } | CircuitEdit::InsertAfter { .. }
-                );
-
-                let right_is_insert = matches!(
-                    right,
-                    CircuitEdit::InsertBefore { .. } | CircuitEdit::InsertAfter { .. }
-                );
-
-                // Multiple insertions around the same anchor are allowed.
-                // Multiple mutations of the same operation are not.
-                if left_is_insert && right_is_insert {
-                    continue;
-                }
-
-                return Err(CircuitViewError::ConflictingEdits {
-                    first: left_operation,
-                    second: right_operation,
-                });
             }
         }
 
@@ -1185,6 +1240,18 @@ impl<'a> CircuitEditPlan<'a> {
     ///
     /// This operation is atomic from the caller's perspective: a failure
     /// returns an error and the supplied snapshot remains untouched.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] in these cases: the operation supplied by an edit is not valid for the target circuit; the edit would exceed the optimizer's configured circuit-operation budget; or when `validate` fails.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn apply(
         &self,
         snapshot: &CircuitSnapshot,
@@ -1300,8 +1367,12 @@ pub struct CircuitEditor {
 
 impl CircuitEditor {
     /// Creates an editor from a canonical circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when the arguments are invalid.
     pub fn new(
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         limits: OptimizationLimits,
     ) -> Result<Self, CircuitViewError> {
         let view = CircuitView::new(circuit)?;
@@ -1310,6 +1381,10 @@ impl CircuitEditor {
     }
 
     /// Creates an editor from an already validated view.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when `validate` or `validate_snapshot` fails.
     pub fn from_view(
         view: CircuitView<'_>,
         limits: OptimizationLimits,
@@ -1325,16 +1400,8 @@ impl CircuitEditor {
 
     /// Returns the optimizer-local snapshot.
     #[must_use]
-    pub fn snapshot(&self) -> &CircuitSnapshot {
+    pub const fn snapshot(&self) -> &CircuitSnapshot {
         &self.snapshot
-    }
-
-    /// Returns a mutable optimizer-local snapshot.
-    ///
-    /// This is crate-private deliberately. Public passes should use edit plans
-    /// so transformations remain transactional.
-    pub(crate) fn snapshot_mut(&mut self) -> &mut CircuitSnapshot {
-        &mut self.snapshot
     }
 
     /// Returns the active optimizer limits.
@@ -1344,6 +1411,10 @@ impl CircuitEditor {
     }
 
     /// Applies an edit plan atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitViewError`] when `apply` or `validate_snapshot` fails.
     pub fn apply(&mut self, plan: &CircuitEditPlan<'_>) -> Result<(), CircuitViewError> {
         let candidate = plan.apply(&self.snapshot, &self.limits)?;
 
@@ -1356,13 +1427,13 @@ impl CircuitEditor {
 
     /// Returns the current number of operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.snapshot.len()
     }
 
     /// Returns true if the current optimizer circuit is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.snapshot.is_empty()
     }
 
@@ -1433,6 +1504,10 @@ pub fn operations_disjoint(first: &Gate, second: &Gate) -> bool {
 }
 
 /// Returns the number of distinct logical qubits touched by a sequence.
+///
+/// # Errors
+///
+/// Returns a [`CircuitViewError`] in these cases: arithmetic overflow occurred while calculating a new circuit size; or when `try_reserve` fails.
 pub fn distinct_qubit_count(operations: &[Gate]) -> Result<usize, CircuitViewError> {
     let mut qubits = Vec::<QubitId>::new();
 
@@ -1456,6 +1531,10 @@ pub fn distinct_qubit_count(operations: &[Gate]) -> Result<usize, CircuitViewErr
 /// Returns the operation indices touching a qubit.
 ///
 /// The returned vector is deterministic and sorted by circuit order.
+///
+/// # Errors
+///
+/// Returns a [`CircuitViewError`] in these cases: arithmetic overflow occurred while calculating a new circuit size; or when `try_reserve` fails.
 pub fn operation_indices_on_qubit(
     operations: &[Gate],
     qubit: QubitId,
@@ -1480,6 +1559,7 @@ pub fn operation_indices_on_qubit(
 /// Returns the inclusive operation interval covering all uses of a qubit.
 ///
 /// `None` means that the qubit is unused.
+#[must_use]
 pub fn qubit_live_interval(operations: &[Gate], qubit: QubitId) -> Option<Range<usize>> {
     let mut first = None;
     let mut last = None;
@@ -1509,14 +1589,14 @@ pub fn qubit_live_interval(operations: &[Gate], qubit: QubitId) -> Option<Range<
 /// More sophisticated semantic classification belongs in `operation.rs` and
 /// analysis modules.
 #[must_use]
-pub fn is_hard_boundary(gate: &Gate) -> bool {
+pub const fn is_hard_boundary(gate: &Gate) -> bool {
     gate.is_measurement() || gate.is_reset() || gate.is_barrier()
 }
 
 /// Returns whether an operation can be considered unitary at the canonical
 /// logical level.
 #[must_use]
-pub fn is_unitary(gate: &Gate) -> bool {
+pub const fn is_unitary(gate: &Gate) -> bool {
     gate.is_unitary()
 }
 
@@ -1524,13 +1604,21 @@ pub fn is_unitary(gate: &Gate) -> bool {
 ///
 /// This is the preferred public convenience function for optimizer entry
 /// points.
-pub fn view(circuit: &QuantumCircuit) -> Result<CircuitView<'_>, CircuitViewError> {
+///
+/// # Errors
+///
+/// Returns a [`CircuitViewError`] when the input violates this function's preconditions.
+pub fn view(circuit: &GateCircuit) -> Result<CircuitView<'_>, CircuitViewError> {
     CircuitView::new(circuit)
 }
 
 /// Validates a canonical circuit and creates a transactional editor.
+///
+/// # Errors
+///
+/// Returns a [`CircuitViewError`] when the input violates this function's preconditions.
 pub fn editor(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: OptimizationLimits,
 ) -> Result<CircuitEditor, CircuitViewError> {
     CircuitEditor::new(circuit, limits)
@@ -1540,13 +1628,26 @@ pub fn editor(
 // Tests
 // ============================================================================
 
+/// Two edits conflict when they mutate the same operation. Several
+/// insertions around one anchor are allowed.
+fn edits_conflict(left: &CircuitEdit, right: &CircuitEdit) -> bool {
+    let is_insert = |edit: &CircuitEdit| {
+        matches!(
+            edit,
+            CircuitEdit::InsertBefore { .. } | CircuitEdit::InsertAfter { .. }
+        )
+    };
+
+    left.primary_operation() == right.primary_operation() && !(is_insert(left) && is_insert(right))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::quantum::ir::gate::{Gate, GateKind};
-    use crate::quantum::ir::parameter::Parameter;
+
     use crate::quantum::ir::qubit::QubitId;
-    use crate::quantum::ir::QuantumCircuit;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
 
     fn x(qubit: usize) -> Gate {
         Gate::new(
@@ -1572,7 +1673,7 @@ mod tests {
 
     #[test]
     fn operation_ids_are_deterministic() {
-        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
+        let circuit = GateCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
             .expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
@@ -1591,7 +1692,7 @@ mod tests {
 
     #[test]
     fn slice_preserves_absolute_operation_ids() {
-        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
+        let circuit = GateCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
             .expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
@@ -1605,8 +1706,8 @@ mod tests {
 
     #[test]
     fn cursor_is_deterministic() {
-        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1)])
-            .expect("circuit should be valid");
+        let circuit =
+            GateCircuit::from_operations(2, 0, vec![x(0), h(1)]).expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
 
@@ -1660,7 +1761,7 @@ mod tests {
 
     #[test]
     fn edit_plan_is_atomic() {
-        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
+        let circuit = GateCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
             .expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
@@ -1685,7 +1786,7 @@ mod tests {
     #[test]
     fn replacement_is_atomic() {
         let circuit =
-            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
+            GateCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
 
@@ -1706,7 +1807,7 @@ mod tests {
     #[test]
     fn conflicting_mutations_are_rejected() {
         let circuit =
-            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
+            GateCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
 
@@ -1726,7 +1827,7 @@ mod tests {
     #[test]
     fn multiple_insertions_at_same_anchor_are_allowed() {
         let circuit =
-            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
+            GateCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
 
@@ -1748,7 +1849,7 @@ mod tests {
     #[test]
     fn snapshot_is_independent_from_canonical_circuit() {
         let circuit =
-            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
+            GateCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
 
@@ -1794,7 +1895,7 @@ mod tests {
     #[test]
     fn invalid_operation_id_is_rejected() {
         let circuit =
-            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
+            GateCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
         let view = CircuitView::new(&circuit).expect("view should be valid");
 

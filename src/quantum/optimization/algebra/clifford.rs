@@ -359,6 +359,14 @@ pub struct CliffordClassification {
 ///
 /// This classification is intentionally semantic and is independent of the
 /// conservative `GateKind::is_clifford()` helper in the IR.
+///
+/// # Errors
+///
+/// Returns a [`CliffordError`] in these cases: A non-unitary operation was supplied to the Clifford algebra; A parameterized operation cannot be classified exactly by this module; A gate is not Clifford; A gate has an unsupported arity.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn classify_gate(gate: &Gate) -> CliffordResult<CliffordClassification> {
     let kind = gate.kind();
 
@@ -389,8 +397,8 @@ pub fn classify_gate(gate: &Gate) -> CliffordResult<CliffordClassification> {
         | GateKind::SWAP
         | GateKind::ISWAP => CliffordGateClass::TwoQubit,
 
-        GateKind::CCX | GateKind::CSWAP => {
-            // CCX and CSWAP are not Clifford.
+        GateKind::T | GateKind::Tdg | GateKind::CCX | GateKind::CSWAP => {
+            // T, T-dagger, CCX and CSWAP are not Clifford.
             return Err(CliffordError::NotClifford { gate: kind });
         }
 
@@ -457,11 +465,19 @@ pub struct Pauli {
 
 impl Pauli {
     /// Creates an identity Pauli on `qubit_count` qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when the input violates this function's preconditions.
     pub fn identity(qubit_count: usize) -> CliffordResult<Self> {
         Self::zero(qubit_count)
     }
 
     /// Creates a zero Pauli.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A bit-vector allocation failed; or when `words_for_qubits` or `try_reserve_exact` fails.
     pub fn zero(qubit_count: usize) -> CliffordResult<Self> {
         let words = words_for_qubits(qubit_count)?;
 
@@ -490,6 +506,10 @@ impl Pauli {
     }
 
     /// Creates a single-qubit Pauli X.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `zero` or `set_x` fails.
     pub fn x(qubit_count: usize, qubit: usize) -> CliffordResult<Self> {
         let mut result = Self::zero(qubit_count)?;
         result.set_x(qubit)?;
@@ -497,6 +517,10 @@ impl Pauli {
     }
 
     /// Creates a single-qubit Pauli Y.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `zero`, `set_x` or `set_z` fails.
     pub fn y(qubit_count: usize, qubit: usize) -> CliffordResult<Self> {
         let mut result = Self::zero(qubit_count)?;
         result.set_x(qubit)?;
@@ -506,6 +530,10 @@ impl Pauli {
     }
 
     /// Creates a single-qubit Pauli Z.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `zero` or `set_z` fails.
     pub fn z(qubit_count: usize, qubit: usize) -> CliffordResult<Self> {
         let mut result = Self::zero(qubit_count)?;
         result.set_z(qubit)?;
@@ -543,8 +571,8 @@ impl Pauli {
     /// A physical Pauli observable must have phase 0 or 2 in this
     /// representation when its support is non-empty.
     #[must_use]
-    pub fn is_hermitian(&self) -> bool {
-        self.phase % 2 == 0
+    pub const fn is_hermitian(&self) -> bool {
+        self.phase.is_multiple_of(2)
     }
 
     /// Returns whether the operator contains X support on `qubit`.
@@ -572,6 +600,10 @@ impl Pauli {
     }
 
     /// Sets X support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_qubit` fails.
     pub fn set_x(&mut self, qubit: usize) -> CliffordResult<()> {
         Self::validate_qubit(qubit, self.qubit_count)?;
         set_bit(&mut self.x, qubit);
@@ -579,6 +611,10 @@ impl Pauli {
     }
 
     /// Sets Z support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_qubit` fails.
     pub fn set_z(&mut self, qubit: usize) -> CliffordResult<()> {
         Self::validate_qubit(qubit, self.qubit_count)?;
         set_bit(&mut self.z, qubit);
@@ -586,6 +622,10 @@ impl Pauli {
     }
 
     /// Clears X support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_qubit` fails.
     pub fn clear_x(&mut self, qubit: usize) -> CliffordResult<()> {
         Self::validate_qubit(qubit, self.qubit_count)?;
         clear_bit(&mut self.x, qubit);
@@ -593,6 +633,10 @@ impl Pauli {
     }
 
     /// Clears Z support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_qubit` fails.
     pub fn clear_z(&mut self, qubit: usize) -> CliffordResult<()> {
         Self::validate_qubit(qubit, self.qubit_count)?;
         clear_bit(&mut self.z, qubit);
@@ -600,7 +644,11 @@ impl Pauli {
     }
 
     /// Changes the phase modulo four.
-    pub fn set_phase(&mut self, phase: u8) -> CliffordResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A Pauli phase was outside the canonical modulo-four range.
+    pub const fn set_phase(&mut self, phase: u8) -> CliffordResult<()> {
         if phase > 3 {
             return Err(CliffordError::InvalidPhase { phase });
         }
@@ -610,7 +658,7 @@ impl Pauli {
     }
 
     /// Adds a phase modulo four.
-    pub fn add_phase(&mut self, phase: u8) {
+    pub const fn add_phase(&mut self, phase: u8) {
         self.phase = (self.phase + phase) & 3;
     }
 
@@ -627,6 +675,10 @@ impl Pauli {
     /// then:
     ///
     /// `PQ = i^(a+b+2 z·u) X^(x⊕u) Z^(z⊕v)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: two Pauli values have different widths; or when `multiply_assign` fails.
     pub fn multiply(&self, other: &Self) -> CliffordResult<Self> {
         if self.qubit_count != other.qubit_count {
             return Err(CliffordError::PauliWidthMismatch {
@@ -641,6 +693,10 @@ impl Pauli {
     }
 
     /// Multiplies this Pauli by another Pauli in place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: two Pauli values have different widths.
     pub fn multiply_assign(&mut self, other: &Self) -> CliffordResult<()> {
         if self.qubit_count != other.qubit_count {
             return Err(CliffordError::PauliWidthMismatch {
@@ -665,6 +721,10 @@ impl Pauli {
     ///
     /// `0` means commuting and `2` means anticommuting in modulo-four phase
     /// notation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: two Pauli values have different widths.
     pub fn commutation_phase(&self, other: &Self) -> CliffordResult<u8> {
         if self.qubit_count != other.qubit_count {
             return Err(CliffordError::PauliWidthMismatch {
@@ -680,11 +740,16 @@ impl Pauli {
     }
 
     /// Returns true when the two Paulis commute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `commutation_phase` fails.
     pub fn commutes_with(&self, other: &Self) -> CliffordResult<bool> {
         Ok(self.commutation_phase(other)? == 0)
     }
 
     /// Returns the support qubits in ascending order.
+    #[must_use]
     pub fn support(&self) -> Vec<usize> {
         let mut result = Vec::new();
 
@@ -718,7 +783,7 @@ impl Pauli {
         }
     }
 
-    fn validate_qubit(qubit: usize, qubit_count: usize) -> CliffordResult<()> {
+    const fn validate_qubit(qubit: usize, qubit_count: usize) -> CliffordResult<()> {
         if qubit >= qubit_count {
             return Err(CliffordError::QubitOutOfRange {
                 qubit: QubitId::new(qubit),
@@ -784,6 +849,10 @@ pub struct CliffordTableau {
 
 impl CliffordTableau {
     /// Creates the identity Clifford on `qubit_count` qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A bit-vector allocation failed; or when `try_reserve_exact`, `x` or `z` fails.
     pub fn identity(qubit_count: usize) -> CliffordResult<Self> {
         let mut x_images = Vec::new();
         x_images
@@ -814,6 +883,10 @@ impl CliffordTableau {
     }
 
     /// Creates a Clifford tableau by applying an IR gate sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `identity` or `apply_gate` fails.
     pub fn from_gates<'a, I>(qubit_count: usize, gates: I) -> CliffordResult<Self>
     where
         I: IntoIterator<Item = &'a Gate>,
@@ -834,6 +907,10 @@ impl CliffordTableau {
     }
 
     /// Returns the image of `X_qubit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: the requested operation references a qubit outside the tableau.
     pub fn x_image(&self, qubit: usize) -> CliffordResult<&Pauli> {
         if qubit >= self.qubit_count {
             return Err(CliffordError::QubitOutOfRange {
@@ -846,6 +923,10 @@ impl CliffordTableau {
     }
 
     /// Returns the image of `Z_qubit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: the requested operation references a qubit outside the tableau.
     pub fn z_image(&self, qubit: usize) -> CliffordResult<&Pauli> {
         if qubit >= self.qubit_count {
             return Err(CliffordError::QubitOutOfRange {
@@ -858,6 +939,10 @@ impl CliffordTableau {
     }
 
     /// Returns the image of an arbitrary Pauli under Clifford conjugation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: two Pauli values have different widths; or when `identity` or `multiply_assign` fails.
     pub fn conjugate_pauli(&self, pauli: &Pauli) -> CliffordResult<Pauli> {
         if pauli.qubit_count != self.qubit_count {
             return Err(CliffordError::PauliWidthMismatch {
@@ -881,6 +966,10 @@ impl CliffordTableau {
     }
 
     /// Applies a canonical IR Clifford gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `classify_gate`, `validate_qubit` or `transform_pauli_by_gate` fails.
     pub fn apply_gate(&mut self, gate: &Gate) -> CliffordResult<()> {
         let classification = classify_gate(gate)?;
 
@@ -910,6 +999,10 @@ impl CliffordTableau {
     }
 
     /// Applies a sequence of canonical IR Clifford gates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `apply_gate` fails.
     pub fn apply_gates<'a, I>(&mut self, gates: I) -> CliffordResult<()>
     where
         I: IntoIterator<Item = &'a Gate>,
@@ -923,6 +1016,10 @@ impl CliffordTableau {
 
     /// Returns true if this tableau is the identity Clifford.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn is_identity(&self) -> bool {
         for qubit in 0..self.qubit_count {
             if self.x_images[qubit]
@@ -944,6 +1041,10 @@ impl CliffordTableau {
     /// Compares two Cliffords up to global phase.
     ///
     /// Global phase is intentionally invisible to conjugation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when the input violates this function's preconditions.
     pub fn equivalent_up_to_global_phase(&self, other: &Self) -> CliffordResult<bool> {
         if self.qubit_count != other.qubit_count {
             return Ok(false);
@@ -956,6 +1057,13 @@ impl CliffordTableau {
     ///
     /// For every pair of canonical generators, the images must preserve their
     /// original commutation relation.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: an internal tableau invariant was violated; or when `commutes_with` fails.
     pub fn validate(&self) -> CliffordResult<()> {
         if self.x_images.len() != self.qubit_count {
             return Err(CliffordError::InvalidTableau {
@@ -1012,7 +1120,7 @@ impl CliffordTableau {
         Ok(())
     }
 
-    fn validate_qubit(&self, qubit: usize) -> CliffordResult<()> {
+    const fn validate_qubit(&self, qubit: usize) -> CliffordResult<()> {
         if qubit >= self.qubit_count {
             return Err(CliffordError::QubitOutOfRange {
                 qubit: QubitId::new(qubit),
@@ -1040,6 +1148,10 @@ pub struct CliffordCircuit {
 
 impl CliffordCircuit {
     /// Creates an empty Clifford circuit view.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `identity` fails.
     pub fn new(qubit_count: usize) -> CliffordResult<Self> {
         Ok(Self {
             tableau: CliffordTableau::identity(qubit_count)?,
@@ -1048,6 +1160,10 @@ impl CliffordCircuit {
     }
 
     /// Creates a Clifford view from canonical IR gates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `apply_gate` fails.
     pub fn from_gates<'a, I>(qubit_count: usize, gates: I) -> CliffordResult<Self>
     where
         I: IntoIterator<Item = &'a Gate>,
@@ -1062,6 +1178,10 @@ impl CliffordCircuit {
     }
 
     /// Applies one canonical IR Clifford gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: an internal tableau invariant was violated; or when `apply_gate` fails.
     pub fn apply_gate(&mut self, gate: &Gate) -> CliffordResult<()> {
         self.tableau.apply_gate(gate)?;
 
@@ -1095,6 +1215,10 @@ impl CliffordCircuit {
     }
 
     /// Validates the underlying tableau.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when validation finds a violated invariant.
     pub fn validate(&self) -> CliffordResult<()> {
         self.tableau.validate()
     }
@@ -1111,7 +1235,6 @@ impl CliffordCircuit {
 /// implementation detail for exact conjugation formulas.
 #[derive(Debug, Clone, Copy)]
 enum Primitive {
-    I,
     X(usize),
     Y(usize),
     Z(usize),
@@ -1120,7 +1243,7 @@ enum Primitive {
     Sdg(usize),
     CX(usize, usize),
     CZ(usize, usize),
-    SWAP(usize, usize),
+    Swap(usize, usize),
 }
 
 /// Applies a canonical gate's conjugation action to one Pauli.
@@ -1177,7 +1300,7 @@ fn transform_pauli_by_gate(
 
         GateKind::CZ => transform_by_primitive(pauli, Primitive::CZ(indices[0], indices[1])),
 
-        GateKind::SWAP => transform_by_primitive(pauli, Primitive::SWAP(indices[0], indices[1])),
+        GateKind::SWAP => transform_by_primitive(pauli, Primitive::Swap(indices[0], indices[1])),
 
         GateKind::CY => {
             // CY = (I ⊗ S) CX (I ⊗ S†).
@@ -1215,14 +1338,16 @@ fn transform_pauli_by_gate(
                 pauli,
                 &[
                     Primitive::CZ(indices[0], indices[1]),
-                    Primitive::SWAP(indices[0], indices[1]),
+                    Primitive::Swap(indices[0], indices[1]),
                     Primitive::S(indices[0]),
                     Primitive::S(indices[1]),
                 ],
             )
         }
 
-        GateKind::CCX
+        GateKind::T
+        | GateKind::Tdg
+        | GateKind::CCX
         | GateKind::CSWAP
         | GateKind::ECR
         | GateKind::RX
@@ -1255,8 +1380,6 @@ fn transform_sequence(pauli: &Pauli, sequence: &[Primitive]) -> CliffordResult<P
 /// Applies one primitive Clifford conjugation.
 fn transform_by_primitive(pauli: &Pauli, primitive: Primitive) -> CliffordResult<Pauli> {
     match primitive {
-        Primitive::I => Ok(pauli.clone()),
-
         Primitive::X(qubit) => {
             let x_image = Pauli::x(pauli.qubit_count, qubit)?;
             let mut z_image = Pauli::z(pauli.qubit_count, qubit)?;
@@ -1315,13 +1438,17 @@ fn transform_by_primitive(pauli: &Pauli, primitive: Primitive) -> CliffordResult
             transform_two_qubit_generators(pauli, control, target, TwoQubitMap::CZ)
         }
 
-        Primitive::SWAP(left, right) => {
-            transform_two_qubit_generators(pauli, left, right, TwoQubitMap::SWAP)
+        Primitive::Swap(left, right) => {
+            transform_two_qubit_generators(pauli, left, right, TwoQubitMap::Swap)
         }
     }
 }
 
 /// Applies a single-qubit generator transformation.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn transform_using_generators(
     pauli: &Pauli,
     qubit: usize,
@@ -1368,7 +1495,7 @@ fn transform_using_generators(
 enum TwoQubitMap {
     CX,
     CZ,
-    SWAP,
+    Swap,
 }
 
 fn transform_two_qubit_generators(
@@ -1439,7 +1566,7 @@ fn two_qubit_x_image(
             }
         }
 
-        TwoQubitMap::SWAP => {
+        TwoQubitMap::Swap => {
             if index == first || index == second {
                 result.clear_x(index)?;
 
@@ -1477,7 +1604,7 @@ fn two_qubit_z_image(
             }
         }
 
-        TwoQubitMap::SWAP => {
+        TwoQubitMap::Swap => {
             if index == first || index == second {
                 result.clear_z(index)?;
 
@@ -1583,10 +1710,18 @@ mod tests {
         let x = Pauli::x(1, 0).expect("X");
         let z = Pauli::z(1, 0).expect("Z");
 
-        let y = x.multiply(&z).expect("XZ");
+        let xz = x.multiply(&z).expect("XZ");
 
-        assert_eq!(y.character_at(0), 'Y');
-        assert_eq!(y.phase(), 2);
+        // In the i^phase X^x Z^z form, XZ has phase 0 and equals -iY, while
+        // Y itself is i XZ with phase 1.
+        assert_eq!(xz.character_at(0), 'Y');
+        assert_eq!(xz.phase(), 0);
+        assert_eq!(Pauli::y(1, 0).expect("Y").phase(), 1);
+
+        let zx = z.multiply(&x).expect("ZX");
+
+        // ZX = -XZ, so the phase gains a factor of -1.
+        assert_eq!(zx.phase(), 2);
     }
 
     #[test]

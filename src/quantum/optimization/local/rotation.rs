@@ -26,13 +26,13 @@
 //! # Architectural boundary
 //!
 //! ```text
-//!                  quantum::ir::QuantumCircuit
+//!                  quantum::ir::GateCircuit
 //!                              │
 //!                              ▼
 //!                  local::rotation::RotationFusion
 //!                              │
 //!                              ▼
-//!                  optimized QuantumCircuit
+//!                  optimized GateCircuit
 //! ```
 //!
 //! This module:
@@ -40,7 +40,7 @@
 //! - uses the canonical `crate::quantum::ir::Gate`;
 //! - uses the canonical `crate::quantum::ir::Parameter`;
 //! - uses the canonical `crate::quantum::ir::ParameterExpression`;
-//! - mutates only through validated `QuantumCircuit` APIs;
+//! - mutates only through validated `GateCircuit` APIs;
 //! - does not define another quantum IR;
 //! - does not perform routing;
 //! - does not perform scheduling;
@@ -173,10 +173,10 @@
 //!
 //! Uses:
 //!
-//! - `QuantumCircuit::operations()`;
-//! - `QuantumCircuit::replace()`;
-//! - `QuantumCircuit::remove()`;
-//! - `QuantumCircuit::validate()`.
+//! - `GateCircuit::operations()`;
+//! - `GateCircuit::replace()`;
+//! - `GateCircuit::remove()`;
+//! - `GateCircuit::validate()`.
 //!
 //! All canonical mutation therefore remains validated by the IR.
 //!
@@ -307,13 +307,13 @@ use std::f64::consts::PI;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{OptimizationError, OptimizationResult};
+use super::super::errors::{OptimizationError, PassIdentifier};
 use super::super::pass::{
     OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
-    PassExecutionPolicy, PassKind, PassMetadata, PassOutcome, PassScope,
+    PassExecutionPolicy, PassKind, PassMetadata, PassMetadataError, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -406,6 +406,14 @@ impl RotationFusion {
     ///
     /// Metadata is constructed once and stored in the pass, so the pipeline
     /// does not need to reconstruct it on every invocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `build_metadata` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new() -> Result<Self, OptimizationError> {
         let metadata = build_metadata()?;
 
@@ -424,18 +432,38 @@ impl RotationFusion {
     ///
     /// It intentionally uses the same canonical circuit and context contract
     /// as `OptimizationPass::run`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn optimize(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         self.run_impl(circuit, context)
     }
 
     /// Performs the actual single-pass transformation.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         circuit.validate().map_err(|error| {
@@ -477,7 +505,7 @@ impl RotationFusion {
         // This avoids rescanning the whole circuit and keeps the pass O(n).
         //
         // A successful replacement is validated atomically by
-        // `QuantumCircuit::replace`.
+        // `GateCircuit::replace`.
         // ---------------------------------------------------------------------
 
         let mut index = 0usize;
@@ -487,7 +515,7 @@ impl RotationFusion {
             // periodically rather than on every operation. The interval keeps
             // overhead low on very large circuits while still cooperating with
             // optimizer-level cancellation/deadline policies.
-            if index & 0x3ff == 0 {
+            if index.trailing_zeros() >= 10 {
                 context.check_limits().map_err(|error| {
                     optimization_error(
                         PASS_ID,
@@ -620,7 +648,7 @@ impl RotationFusion {
             "no adjacent compatible rotations found".to_string()
         };
 
-        Ok(PassOutcome::changed(operations_before, operations_after)
+        Ok(PassOutcome::modified(operations_before, operations_after)
             .with_change(change)
             .with_operations_removed(statistics.operations_removed)
             .with_operations_replaced(statistics.operations_replaced)
@@ -637,7 +665,7 @@ impl OptimizationPass for RotationFusion {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         self.run_impl(circuit, context)
@@ -652,31 +680,51 @@ impl OptimizationPass for RotationFusion {
 // Metadata
 // =============================================================================
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn build_metadata() -> Result<PassMetadata, OptimizationError> {
-    let metadata = PassMetadata::new(
-        PASS_ID,
-        PASS_NAME,
-        "Combines adjacent compatible parameterized rotations using exact ".to_string()
-            + "canonical parameter arithmetic.",
-        PassKind::LocalRewrite,
-        PassScope::LocalWindow,
-        PassComplexity::Linear,
-        PassDeterminism::Deterministic,
-    )
-    .with_capabilities([
-        PassCapability::ReplacesOperations,
-        PassCapability::RemovesOperations,
-        PassCapability::FusesOperations,
-        PassCapability::ChangesParameters,
-        PassCapability::ChangesGateCount,
-    ])
-    .with_semantic_preservation(true)
-    .supports_empty_circuit(true)
-    .supports_single_operation(true)
-    .supports_large_circuits(true)
-    .requires_target(false)
-    .requires_verification(false)
-    .fixed_point_safe(true);
+    let invalid = |error: PassMetadataError| {
+        optimization_error(
+            PASS_ID,
+            "invalid rotation-fusion pass metadata",
+            error.to_string(),
+        )
+    };
+
+    let identifier = PassIdentifier::new(PASS_ID).map_err(|error| {
+        optimization_error(
+            PASS_ID,
+            "invalid rotation-fusion pass identifier",
+            error.to_string(),
+        )
+    })?;
+
+    let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::LocalRewrite)
+        .map_err(invalid)?
+        .with_description(
+            "Combines adjacent compatible parameterized rotations using exact \
+             canonical parameter arithmetic.",
+        )
+        .map_err(invalid)?
+        .with_scope(PassScope::LocalWindow)
+        .with_complexity(PassComplexity::Linear)
+        .with_determinism(PassDeterminism::Deterministic)
+        .with_capabilities([
+            PassCapability::ReplacesOperations,
+            PassCapability::RemovesOperations,
+            PassCapability::FusesOperations,
+            PassCapability::ChangesParameters,
+            PassCapability::ChangesGateCount,
+        ])
+        .with_semantic_preservation(true)
+        .with_supports_empty_circuit(true)
+        .with_supports_single_operation(true)
+        .with_supports_large_circuits(true)
+        .with_requires_target(false)
+        .with_requires_verification(false)
+        .with_fixed_point_safe(true);
 
     metadata.validate().map_err(|error| {
         optimization_error(
@@ -706,6 +754,10 @@ enum CombinedRotation {
 /// Combines two adjacent gates when the operation is mathematically valid.
 ///
 /// No circuit mutation occurs here.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn combine_adjacent_rotations(
     first: &Gate,
     second: &Gate,
@@ -735,7 +787,7 @@ fn combine_adjacent_rotations(
             PASS_ID,
             "rotation gate has invalid parameter arity",
             format!(
-                "gate kind {:?} requires exactly one parameter for " + "rotation fusion",
+                "gate kind {:?} requires exactly one parameter for rotation fusion",
                 first.kind(),
             ),
         ));
@@ -786,64 +838,60 @@ enum CombinedParameter {
 ///
 /// This function deliberately does not attempt aggressive symbolic algebra.
 /// That responsibility belongs to `parameter::simplification`.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn combine_parameters(
     left: &Parameter,
     right: &Parameter,
 ) -> Result<CombinedParameter, OptimizationError> {
-    match (left, right) {
-        (Parameter::Constant(left_value), Parameter::Constant(right_value)) => {
-            let sum = left_value.checked_add(*right_value).ok_or_else(|| {
-                optimization_error(
-                    PASS_ID,
-                    "rotation parameter arithmetic overflow",
-                    "finite floating-point addition produced ".to_string() + "a non-finite value",
-                )
-            })?;
+    if let (Parameter::Constant(left_value), Parameter::Constant(right_value)) = (left, right) {
+        let sum = left_value + right_value;
 
-            if !sum.is_finite() {
-                return Err(optimization_error(
-                    PASS_ID,
-                    "rotation parameter became non-finite",
-                    format!("sum={sum:?}"),
-                ));
-            }
-
-            let normalized = normalize_constant_angle(sum);
-
-            if is_effectively_zero(normalized) {
-                return Ok(CombinedParameter::Zero);
-            }
-
-            let parameter = Parameter::constant(normalized).map_err(|error| {
-                optimization_error(
-                    PASS_ID,
-                    "failed to construct normalized rotation parameter",
-                    error.to_string(),
-                )
-            })?;
-
-            Ok(CombinedParameter::Parameter(parameter))
+        if !sum.is_finite() {
+            return Err(optimization_error(
+                PASS_ID,
+                "rotation parameter became non-finite",
+                format!("sum={sum:?}"),
+            ));
         }
 
-        _ => {
-            // Preserve symbolic information exactly.
-            //
-            // No evaluation is attempted. If `left` or `right` contains
-            // symbols, the expression remains symbolic until a later explicit
-            // parameter-binding stage.
-            let expression =
-                ParameterExpression::Add(Box::new(left.clone()), Box::new(right.clone()));
+        let normalized = normalize_constant_angle(sum);
 
-            let parameter = Parameter::expression(expression).map_err(|error| {
-                optimization_error(
-                    PASS_ID,
-                    "failed to construct symbolic rotation expression",
-                    error.to_string(),
-                )
-            })?;
-
-            Ok(CombinedParameter::Parameter(parameter))
+        if is_effectively_zero(normalized) {
+            return Ok(CombinedParameter::Zero);
         }
+
+        let parameter = Parameter::constant(normalized).map_err(|error| {
+            optimization_error(
+                PASS_ID,
+                "failed to construct normalized rotation parameter",
+                error.to_string(),
+            )
+        })?;
+
+        Ok(CombinedParameter::Parameter(parameter))
+    } else {
+        // Preserve symbolic information exactly.
+        //
+        // No evaluation is attempted. If `left` or `right` contains
+        // symbols, the expression remains symbolic until a later explicit
+        // parameter-binding stage.
+        let expression = ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left.clone())),
+            Box::new(ParameterExpression::from(right.clone())),
+        );
+
+        let parameter = Parameter::expression(expression).map_err(|error| {
+            optimization_error(
+                PASS_ID,
+                "failed to construct symbolic rotation expression",
+                error.to_string(),
+            )
+        })?;
+
+        Ok(CombinedParameter::Parameter(parameter))
     }
 }
 
@@ -910,10 +958,18 @@ const fn is_effectively_zero(value: f64) -> bool {
 // Error helpers
 // =============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn optimization_error(pass_id: &str, operation: &str, detail: String) -> OptimizationError {
     OptimizationError::pass_failure(pass_id, format!("{operation}: {detail}"))
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         optimization_error(
@@ -924,6 +980,10 @@ fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
     })
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn checked_increment(value: u64, resource: &'static str) -> Result<u64, OptimizationError> {
     value.checked_add(1).ok_or_else(|| {
         optimization_error(PASS_ID, "statistics counter overflow", resource.to_string())
@@ -944,19 +1004,19 @@ mod tests {
         QubitId::new(index)
     }
 
-    fn circuit(operations: Vec<Gate>) -> QuantumCircuit {
-        QuantumCircuit::from_operations(4, 0, operations).expect("test circuit must be valid")
+    fn circuit(operations: Vec<Gate>) -> GateCircuit {
+        GateCircuit::from_operations(4, 0, operations).expect("test circuit must be valid")
     }
 
     fn context() -> OptimizationContext {
-        OptimizationContext::default_for_testing().expect("test optimization context must be valid")
+        OptimizationContext::standalone().expect("test optimization context must be valid")
     }
 
     #[test]
     fn fuses_rx_constants() {
         let mut circuit = circuit(vec![
-            Gate::rx(q(0), 0.25).expect("rx must be valid"),
-            Gate::rx(q(0), 0.5).expect("rx must be valid"),
+            Gate::rx(q(0), Parameter::from(0.25)).expect("rx must be valid"),
+            Gate::rx(q(0), Parameter::from(0.5)).expect("rx must be valid"),
         ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
@@ -977,8 +1037,8 @@ mod tests {
     #[test]
     fn fuses_ry_constants() {
         let mut circuit = circuit(vec![
-            Gate::ry(q(0), 0.25).expect("ry must be valid"),
-            Gate::ry(q(0), 0.75).expect("ry must be valid"),
+            Gate::ry(q(0), Parameter::from(0.25)).expect("ry must be valid"),
+            Gate::ry(q(0), Parameter::from(0.75)).expect("ry must be valid"),
         ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
@@ -996,8 +1056,8 @@ mod tests {
     #[test]
     fn fuses_rz_constants_across_period() {
         let mut circuit = circuit(vec![
-            Gate::rz(q(0), PI).expect("rz must be valid"),
-            Gate::rz(q(0), PI).expect("rz must be valid"),
+            Gate::rz(q(0), Parameter::from(PI)).expect("rz must be valid"),
+            Gate::rz(q(0), Parameter::from(PI)).expect("rz must be valid"),
         ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
@@ -1011,8 +1071,8 @@ mod tests {
     #[test]
     fn removes_zero_rotation() {
         let mut circuit = circuit(vec![
-            Gate::rz(q(0), 1.25).expect("rz must be valid"),
-            Gate::rz(q(0), -1.25).expect("rz must be valid"),
+            Gate::rz(q(0), Parameter::from(1.25)).expect("rz must be valid"),
+            Gate::rz(q(0), Parameter::from(-1.25)).expect("rz must be valid"),
         ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
@@ -1026,8 +1086,8 @@ mod tests {
     #[test]
     fn fuses_phase_gates() {
         let mut circuit = circuit(vec![
-            Gate::phase(q(0), 0.2).expect("phase must be valid"),
-            Gate::phase(q(0), 0.3).expect("phase must be valid"),
+            Gate::phase(q(0), Parameter::from(0.2)).expect("phase must be valid"),
+            Gate::phase(q(0), Parameter::from(0.3)).expect("phase must be valid"),
         ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
@@ -1044,9 +1104,9 @@ mod tests {
 
     #[test]
     fn fuses_controlled_rotations_only_when_operand_order_matches() {
-        let first = Gate::crz(q(0), q(1), 0.2).expect("crz must be valid");
+        let first = Gate::crz(q(0), q(1), Parameter::from(0.2)).expect("crz must be valid");
 
-        let second = Gate::crz(q(0), q(1), 0.3).expect("crz must be valid");
+        let second = Gate::crz(q(0), q(1), Parameter::from(0.3)).expect("crz must be valid");
 
         let mut circuit = circuit(vec![first, second]);
 
@@ -1064,9 +1124,9 @@ mod tests {
 
     #[test]
     fn does_not_fuse_controlled_rotations_with_reversed_operands() {
-        let first = Gate::crz(q(0), q(1), 0.2).expect("crz must be valid");
+        let first = Gate::crz(q(0), q(1), Parameter::from(0.2)).expect("crz must be valid");
 
-        let second = Gate::crz(q(1), q(0), 0.3).expect("crz must be valid");
+        let second = Gate::crz(q(1), q(0), Parameter::from(0.3)).expect("crz must be valid");
 
         let mut circuit = circuit(vec![first, second]);
 
@@ -1081,9 +1141,9 @@ mod tests {
     #[test]
     fn does_not_cross_non_rotation_operation() {
         let mut circuit = circuit(vec![
-            Gate::rx(q(0), 0.2).expect("rx must be valid"),
+            Gate::rx(q(0), Parameter::from(0.2)).expect("rx must be valid"),
             Gate::x(q(0)).expect("x must be valid"),
-            Gate::rx(q(0), 0.3).expect("rx must be valid"),
+            Gate::rx(q(0), Parameter::from(0.3)).expect("rx must be valid"),
         ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
@@ -1097,8 +1157,8 @@ mod tests {
     #[test]
     fn does_not_fuse_different_rotation_families() {
         let mut circuit = circuit(vec![
-            Gate::rx(q(0), 0.2).expect("rx must be valid"),
-            Gate::ry(q(0), 0.3).expect("ry must be valid"),
+            Gate::rx(q(0), Parameter::from(0.2)).expect("rx must be valid"),
+            Gate::ry(q(0), Parameter::from(0.3)).expect("ry must be valid"),
         ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
@@ -1115,10 +1175,10 @@ mod tests {
 
         let phi = Parameter::symbol("phi").expect("symbol must be valid");
 
-        let first = Gate::new(GateKind::RX, vec![q(0)], vec![theta.clone()], None, None)
+        let first = Gate::new(GateKind::RX, vec![q(0)], vec![theta], None, None)
             .expect("symbolic rx must be valid");
 
-        let second = Gate::new(GateKind::RX, vec![q(0)], vec![phi.clone()], None, None)
+        let second = Gate::new(GateKind::RX, vec![q(0)], vec![phi], None, None)
             .expect("symbolic rx must be valid");
 
         let mut circuit = circuit(vec![first, second]);
@@ -1137,7 +1197,9 @@ mod tests {
 
     #[test]
     fn preserves_single_operation_circuit() {
-        let mut circuit = circuit(vec![Gate::rx(q(0), 0.2).expect("rx must be valid")]);
+        let mut circuit = circuit(vec![
+            Gate::rx(q(0), Parameter::from(0.2)).expect("rx must be valid")
+        ]);
 
         let pass = RotationFusion::new().expect("metadata must be valid");
 
@@ -1187,8 +1249,8 @@ mod tests {
     #[test]
     fn pass_is_deterministic() {
         let mut first = circuit(vec![
-            Gate::rx(q(0), 0.2).expect("rx must be valid"),
-            Gate::rx(q(0), 0.3).expect("rx must be valid"),
+            Gate::rx(q(0), Parameter::from(0.2)).expect("rx must be valid"),
+            Gate::rx(q(0), Parameter::from(0.3)).expect("rx must be valid"),
         ]);
 
         let mut second = first.clone();

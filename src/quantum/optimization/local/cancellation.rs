@@ -8,13 +8,13 @@
 //! Zamani source
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! optimization::local::cancellation
 //!      │
 //!      ▼
-//! optimized quantum::ir::QuantumCircuit
+//! optimized quantum::ir::GateCircuit
 //! ```
 //!
 //! This pass deliberately operates on the canonical:
@@ -22,7 +22,7 @@
 //! - [`crate::quantum::ir::Gate`];
 //! - [`crate::quantum::ir::GateKind`];
 //! - [`crate::quantum::ir::Parameter`];
-//! - [`crate::quantum::ir::QuantumCircuit`];
+//! - [`GateCircuit`];
 //!
 //! It does NOT define another `QuantumGate`, `QuantumOperation`, or circuit
 //! representation.
@@ -180,7 +180,7 @@
 //! optimizer failure. The replacement vector is completely constructed before
 //! the circuit is cleared and rebuilt.
 //!
-//! `QuantumCircuit::clear()` followed by `push()` is safe here because every
+//! `GateCircuit::clear()` followed by `push()` is safe here because every
 //! element in the replacement vector originated from an already-valid
 //! canonical circuit and the replacement sequence can never contain more
 //! operations than the input circuit.
@@ -224,7 +224,7 @@
 //! # Security / robustness
 //!
 //! This pass does not trust optimizer-generated input blindly. The canonical
-//! `QuantumCircuit` API is responsible for maintaining IR invariants, while
+//! `GateCircuit` API is responsible for maintaining IR invariants, while
 //! the pass validates cancellation conditions from the immutable operation
 //! representation before making any change.
 
@@ -232,7 +232,7 @@
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
 use super::super::errors::{OptimizationError, OptimizationStage};
@@ -276,6 +276,10 @@ impl CancellationPass {
     /// static identifier would indicate a programmer error rather than an
     /// input/runtime condition.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
         let identifier =
             PassIdentifier::new(PASS_ID).expect("local.cancellation has a valid static identifier");
@@ -294,6 +298,14 @@ impl CancellationPass {
     ///
     /// This method constructs the optimized operation sequence without
     /// mutating the canonical circuit.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn transform(
         &self,
         operations: &[Gate],
@@ -393,7 +405,7 @@ impl OptimizationPass for CancellationPass {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
         context.check_cancelled().map_err(|error| {
@@ -477,7 +489,7 @@ impl OptimizationPass for CancellationPass {
             )
         })?;
 
-        Ok(PassOutcome::changed(
+        Ok(PassOutcome::modified(
             usize_to_u64(operations_before, "operation count before cancellation")?,
             usize_to_u64(operations_after, "operation count after cancellation")?,
         ))
@@ -590,8 +602,7 @@ fn parameters_are_exact_negatives(first: &Parameter, second: &Parameter) -> bool
             matches!(
                 second_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref()
-                        == &Parameter::Symbol(first_symbol.clone())
+                    if Parameter::from(inner.as_ref()) == Parameter::Symbol(first_symbol.clone())
             )
         }
 
@@ -599,8 +610,7 @@ fn parameters_are_exact_negatives(first: &Parameter, second: &Parameter) -> bool
             matches!(
                 first_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref()
-                        == &Parameter::Symbol(second_symbol.clone())
+                    if Parameter::from(inner.as_ref()) == Parameter::Symbol(second_symbol.clone())
             )
         }
 
@@ -608,7 +618,7 @@ fn parameters_are_exact_negatives(first: &Parameter, second: &Parameter) -> bool
             matches!(
                 first_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref() == second_parameter
+                    if &Parameter::from(inner.as_ref()) == second_parameter
             )
         }
 
@@ -616,7 +626,7 @@ fn parameters_are_exact_negatives(first: &Parameter, second: &Parameter) -> bool
             matches!(
                 second_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref() == first_parameter
+                    if &Parameter::from(inner.as_ref()) == first_parameter
             )
         }
 
@@ -681,6 +691,10 @@ fn is_exact_zero_rotation(gate: &Gate) -> bool {
 ///
 /// The checked conversion prevents silent truncation on platforms where
 /// `usize` could theoretically exceed `u64`.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn usize_to_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::internal(
@@ -701,13 +715,13 @@ mod tests {
     use crate::quantum::ir::gate::Gate;
     use crate::quantum::ir::parameter::Parameter;
     use crate::quantum::ir::qubit::QubitId;
-    use crate::quantum::ir::QuantumCircuit;
     use crate::quantum::optimization::config::OptimizationConfig;
     use crate::quantum::optimization::context::OptimizationContext;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
     use crate::quantum::optimization::limits::OptimizationLimits;
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index).expect("test qubit identifier should be valid")
+        QubitId::new(index)
     }
 
     fn context() -> OptimizationContext {
@@ -718,8 +732,8 @@ mod tests {
         .expect("production optimization context should construct")
     }
 
-    fn circuit_with(gates: Vec<Gate>) -> QuantumCircuit {
-        let mut circuit = QuantumCircuit::new(8, 8).expect("test circuit should construct");
+    fn circuit_with(gates: Vec<Gate>) -> GateCircuit {
+        let mut circuit = GateCircuit::new(8, 8).expect("test circuit should construct");
 
         for gate in gates {
             circuit.push(gate).expect("test gate should be accepted");
@@ -872,8 +886,10 @@ mod tests {
     fn cancels_symbolic_negation_pair() {
         let theta = Parameter::symbol("theta").expect("symbol should be valid");
 
-        let neg_theta = Parameter::expression(ParameterExpression::Negate(Box::new(theta.clone())))
-            .expect("negated symbol should be valid");
+        let neg_theta = Parameter::expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(theta.clone()),
+        )))
+        .expect("negated symbol should be valid");
 
         let first = gate(GateKind::RX, vec![q(0)], vec![theta]);
 
@@ -1120,7 +1136,7 @@ mod tests {
     fn handles_large_linear_cancellation_workload() {
         let count = 10_000usize;
 
-        let mut circuit = QuantumCircuit::new(1, 1).expect("large test circuit should construct");
+        let mut circuit = GateCircuit::new(1, 1).expect("large test circuit should construct");
 
         for _ in 0..count {
             circuit

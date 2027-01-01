@@ -58,7 +58,7 @@
 //! ```
 //!
 //! Optimization MUST NOT define a competing `QuantumGate`, `QuantumOperation`,
-//! `QuantumCircuit`, `QubitId`, or equivalent semantic representation.
+//! `GateCircuit`, `QubitId`, or equivalent semantic representation.
 //!
 //! In particular, code requiring qubit identifiers MUST use the canonical:
 //!
@@ -691,101 +691,84 @@ pub mod algebra;
 pub mod analysis;
 
 /// Canonical optimization normalization and canonical-form handling.
-#[cfg(feature = "full")]
 pub mod canonical;
 
 /// Optimization-specific circuit views and transactional editing facilities.
-#[cfg(feature = "full")]
 pub mod circuit;
 
+/// Gate-level working circuit and lossless split/rebuild of IR circuits.
+pub mod gate_circuit;
+
 /// User/compiler-facing optimization configuration.
-#[cfg(feature = "full")]
 pub mod config;
 
 /// Invocation-scoped optimization context and analysis/resource state.
-#[cfg(feature = "full")]
 pub mod context;
 
 /// Quantum optimization cost models and objectives.
-#[cfg(feature = "full")]
 pub mod cost;
 
 /// Bounded equality-saturation/e-graph optimization infrastructure.
-#[cfg(feature = "full")]
 pub mod egraph;
 
 /// Circuit semantic-equivalence policy and equivalence services.
-#[cfg(feature = "full")]
 pub mod equivalence;
 
 /// Optimization-specific error vocabulary.
 pub mod errors;
 
 /// Fault-tolerant and logical-resource optimization.
-#[cfg(feature = "full")]
 pub mod fault_tolerant;
 
 /// Global optimization resource limits and policies.
-#[cfg(feature = "full")]
 pub mod limits;
 
 /// Local circuit simplification and rewrite passes.
-#[cfg(feature = "full")]
 pub mod local;
 
 /// Pattern matching support.
-#[cfg(feature = "full")]
 pub mod matcher;
 
 /// Optimization-level semantic operation classification.
 pub mod operation;
 
 /// Symbolic and constant parameter optimization.
-#[cfg(feature = "full")]
 pub mod parameter;
 
 /// Stable optimization-pass contract.
-#[cfg(feature = "full")]
 pub mod pass;
 
 /// Composite, user-facing optimization strategies.
 pub mod passes;
 
 /// Generic rewrite-pattern representation.
-#[cfg(feature = "full")]
 pub mod pattern;
 
 /// Optimization pipeline execution engine.
-#[cfg(feature = "full")]
 pub mod pipeline;
 
 /// Automatic optimization pipeline planning.
-#[cfg(feature = "full")]
 pub mod planner;
 
 /// Named optimization profiles.
-#[cfg(feature = "full")]
 pub mod profile;
 
 /// Optimization provenance and reproducibility metadata.
 pub mod provenance;
 
 /// Pass registry and pass discovery.
-#[cfg(feature = "full")]
 pub mod registry;
 
 /// Final optimization result/reporting types.
 pub mod result;
 
 /// Generic circuit rewrite engine.
-#[cfg(feature = "full")]
 pub mod rewrite;
 
 /// Rewrite-rule metadata and rule catalog.
 pub mod rules;
 
 /// Optimization-pass scheduling and analysis scheduling.
-#[cfg(feature = "full")]
 pub mod scheduler;
 
 /// Serialization adapters for optimization artifacts.
@@ -798,7 +781,6 @@ pub mod statistics;
 pub mod stochastic;
 
 /// Structural/control-flow optimization.
-#[cfg(feature = "full")]
 pub mod structure;
 
 /// Unitary, Clifford, phase, isometry, and decomposition synthesis.
@@ -808,7 +790,6 @@ pub mod synthesis;
 pub mod targets;
 
 /// Optimization-specific structural and semantic validation.
-#[cfg(feature = "full")]
 pub mod validation;
 
 /// Semantic, structural, randomized, exhaustive, and certificate verification.
@@ -822,6 +803,26 @@ pub mod verification;
 ///
 /// The `tests/mod.rs` file owns its own test-module composition, keeping this
 /// root namespace independent from individual test files.
+/// Builds a valid gate of any kind for tests: every parameter is zero and a
+/// measuring gate writes classical bit 0.
+#[cfg(test)]
+pub(crate) fn test_gate(
+    kind: crate::quantum::ir::gate::GateKind,
+    qubits: &[usize],
+) -> crate::quantum::ir::gate::Gate {
+    use crate::quantum::ir::parameter::Parameter;
+    use crate::quantum::ir::QubitId;
+
+    let operands = qubits.iter().copied().map(QubitId::new).collect();
+    let parameters = (0..kind.parameter_count())
+        .map(|_| Parameter::from(0.0))
+        .collect();
+    let classical_target = kind.requires_classical_target().then_some(0);
+
+    crate::quantum::ir::gate::Gate::new(kind, operands, parameters, classical_target, None)
+        .expect("valid test gate")
+}
+
 #[cfg(test)]
 mod tests;
 

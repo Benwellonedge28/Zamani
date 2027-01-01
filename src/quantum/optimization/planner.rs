@@ -3,14 +3,14 @@
 //! The planner is the policy-to-plan boundary of `quantum::optimization`.
 //!
 //! It does not execute passes and does not mutate the canonical Quantum IR.
-//! It inspects a canonical `QuantumCircuit`, combines circuit characteristics
+//! It inspects a canonical `GateCircuit`, combines circuit characteristics
 //! with `OptimizationConfig`, and produces a deterministic, bounded plan that
 //! the registry/pipeline can execute later.
 //!
 //! Architectural direction:
 //!
 //! ```text
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!          │
 //!          ▼
 //!     OptimizationConfig
@@ -77,7 +77,7 @@
 
 use std::fmt;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::config::{
     Determinism, FixedPointPolicy, OptimizationConfig, OptimizationLevel, OptimizationObjective,
@@ -639,22 +639,6 @@ pub struct PlannedPass {
 }
 
 impl PlannedPass {
-    fn new(
-        id: &'static str,
-        stage: PlanStage,
-        reason: PlanReason,
-        priority: u16,
-        repeatable: bool,
-    ) -> Self {
-        Self {
-            id: id.to_owned(),
-            stage,
-            reason,
-            priority,
-            repeatable,
-        }
-    }
-
     /// Stable pass identifier resolved by `registry.rs`.
     #[must_use]
     pub fn id(&self) -> &str {
@@ -723,7 +707,7 @@ impl OptimizationPlan {
 
     /// Returns the selected target.
     #[must_use]
-    pub fn target(&self) -> &TargetSelection {
+    pub const fn target(&self) -> &TargetSelection {
         &self.target
     }
 
@@ -788,7 +772,6 @@ impl OptimizationPlan {
     }
 
     /// Returns only the stable pass identifiers.
-    #[must_use]
     pub fn pass_ids(&self) -> impl Iterator<Item = &str> {
         self.passes.iter().map(PlannedPass::id)
     }
@@ -843,9 +826,13 @@ impl OptimizationPlanner {
     /// The returned pass identifiers are resolved by `pipeline.rs` through the
     /// pass registry. This method is useful during compiler bootstrap and unit
     /// testing where no registry is available yet.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerError`] when the input violates this function's preconditions.
     pub fn plan(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         config: &OptimizationConfig,
     ) -> PlannerResult<OptimizationPlan> {
         let characteristics = characterize(circuit);
@@ -858,9 +845,13 @@ impl OptimizationPlanner {
     /// Explicitly enabled passes are required to exist. Automatically selected
     /// passes are omitted when unavailable; this permits reduced compiler builds
     /// to use the same planner without pretending an absent optional pass exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerError`] in these cases: A required explicit pass is unavailable in a supplied catalog; A requested target is unsupported by the supplied catalog; A plan would exceed the planner's explicit pass-count safety boundary; or when `plan` or `recompute_work_estimate` fails.
     pub fn plan_with_catalog<C: PlannerCatalog>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         config: &OptimizationConfig,
         catalog: &C,
     ) -> PlannerResult<OptimizationPlan> {
@@ -905,7 +896,7 @@ impl OptimizationPlanner {
                     id: requested.clone(),
                     stage: PlanStage::Objective,
                     reason: PlanReason::ExplicitUserSelection,
-                    priority: 90_000,
+                    priority: 60_000,
                     repeatable: false,
                 });
             }
@@ -922,6 +913,18 @@ impl OptimizationPlanner {
     /// This API is useful for incremental compilation, cached analyses, and
     /// distributed planning where the complete circuit is not retained by the
     /// planner process.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerError`] in these cases: the supplied optimizer configuration is invalid; an explicitly requested pass is disabled by configuration; or when `validate`, `check_limits`, `add` or `validate_pass_identifier` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn plan_from_characteristics(
         &self,
         characteristics: CircuitCharacteristics,
@@ -933,9 +936,9 @@ impl OptimizationPlanner {
                 message: error.to_string(),
             })?;
 
-        check_limits(characteristics, config)?;
+        check_limits(&characteristics, config)?;
 
-        let mut builder = PlanBuilder::new(characteristics);
+        let mut builder = PlanBuilder::new(&characteristics);
 
         // ---------------------------------------------------------------------
         // Mandatory normalization
@@ -1430,7 +1433,7 @@ impl OptimizationPlanner {
                     requested,
                     PlanStage::Objective,
                     PlanReason::ExplicitUserSelection,
-                    90_000,
+                    60_000,
                     false,
                 )?;
             }
@@ -1495,9 +1498,9 @@ struct PlanBuilder {
 }
 
 impl PlanBuilder {
-    fn new(characteristics: CircuitCharacteristics) -> Self {
+    const fn new(characteristics: &CircuitCharacteristics) -> Self {
         Self {
-            characteristics,
+            characteristics: *characteristics,
             passes: Vec::new(),
             notes: Vec::new(),
         }
@@ -1612,7 +1615,7 @@ impl PlanBuilder {
 // Circuit characterization
 // =============================================================================
 
-fn characterize(circuit: &QuantumCircuit) -> CircuitCharacteristics {
+fn characterize(circuit: &GateCircuit) -> CircuitCharacteristics {
     let mut result = CircuitCharacteristics {
         qubits: circuit.num_qubits() as u128,
         operations: circuit.len() as u128,
@@ -1693,7 +1696,7 @@ fn characterize(circuit: &QuantumCircuit) -> CircuitCharacteristics {
 // =============================================================================
 
 fn check_limits(
-    characteristics: CircuitCharacteristics,
+    characteristics: &CircuitCharacteristics,
     config: &OptimizationConfig,
 ) -> PlannerResult<()> {
     let operations = usize_from_u128(characteristics.operations, "circuit operation count")?;
@@ -1746,7 +1749,7 @@ fn validate_pass_identifier(value: &str) -> PlannerResult<()> {
     Ok(())
 }
 
-fn target_identifier(target: &TargetSelection) -> &str {
+const fn target_identifier(target: &TargetSelection) -> &str {
     match target {
         TargetSelection::Auto => "auto",
         TargetSelection::Generic => "generic",
@@ -1837,11 +1840,11 @@ fn recompute_work_estimate(plan: &mut OptimizationPlan) -> PlannerResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::QuantumCircuit;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
 
     #[test]
     fn empty_circuit_gets_bounded_normalization_plan() {
-        let circuit = QuantumCircuit::new(0, 0).expect("empty circuit must be valid");
+        let circuit = GateCircuit::new(0, 0).expect("empty circuit must be valid");
 
         let config = OptimizationConfig::o0();
 
@@ -1856,7 +1859,7 @@ mod tests {
 
     #[test]
     fn planning_is_deterministic() {
-        let circuit = QuantumCircuit::new(4, 0).expect("circuit must be valid");
+        let circuit = GateCircuit::new(4, 0).expect("circuit must be valid");
 
         let config = OptimizationConfig::balanced();
 
@@ -1871,7 +1874,7 @@ mod tests {
 
     #[test]
     fn explicit_disabled_pass_is_removed() {
-        let circuit = QuantumCircuit::new(2, 0).expect("circuit must be valid");
+        let circuit = GateCircuit::new(2, 0).expect("circuit must be valid");
 
         let mut config = OptimizationConfig::balanced();
 
@@ -1888,7 +1891,7 @@ mod tests {
 
     #[test]
     fn invalid_pass_identifier_is_rejected() {
-        let circuit = QuantumCircuit::new(1, 0).expect("circuit must be valid");
+        let circuit = GateCircuit::new(1, 0).expect("circuit must be valid");
 
         let mut config = OptimizationConfig::balanced();
 
@@ -1903,7 +1906,7 @@ mod tests {
 
     #[test]
     fn explicit_unknown_pass_remains_extensible() {
-        let circuit = QuantumCircuit::new(1, 0).expect("circuit must be valid");
+        let circuit = GateCircuit::new(1, 0).expect("circuit must be valid");
 
         let mut config = OptimizationConfig::balanced();
 

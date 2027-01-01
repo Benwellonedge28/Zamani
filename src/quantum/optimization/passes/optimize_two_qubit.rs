@@ -259,7 +259,7 @@ impl TwoQubitOptimizationStats {
 }
 
 /// Result of a two-qubit optimization invocation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TwoQubitOptimizationResult {
     /// Optimized canonical operations.
     pub operations: Vec<Gate>,
@@ -346,11 +346,15 @@ impl Default for TwoQubitOptimizer {
 impl TwoQubitOptimizer {
     /// Creates the default optimizer.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates an optimizer after validating its configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when `validate_config` fails.
     pub fn try_new(config: TwoQubitOptimizationConfig) -> TwoQubitResult<Self> {
         validate_config(&config)?;
         Ok(Self { config })
@@ -369,6 +373,10 @@ impl TwoQubitOptimizer {
     /// The stack algorithm naturally reaches a local fixed point in one pass:
     /// when a pair cancels, the preceding operation becomes the new stack
     /// boundary and can immediately participate in the next rewrite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] in these cases: an explicit local operation budget was exceeded; or when `validate_config`, `validate_two_qubit_gate` or `try_combine` fails.
     pub fn optimize(&self, operations: &[Gate]) -> TwoQubitResult<TwoQubitOptimizationResult> {
         validate_config(&self.config)?;
 
@@ -445,11 +453,19 @@ impl TwoQubitOptimizer {
     }
 
     /// Optimizes and returns only the resulting operation sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when `optimize` fails.
     pub fn optimize_operations(&self, operations: &[Gate]) -> TwoQubitResult<Vec<Gate>> {
         Ok(self.optimize(operations)?.operations)
     }
 
     /// Determines whether the two operations have a local exact rewrite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when `validate_two_qubit_gate` or `try_combine` fails.
     pub fn can_combine(&self, first: &Gate, second: &Gate) -> TwoQubitResult<bool> {
         if !is_two_qubit_gate(first.kind()) || !is_two_qubit_gate(second.kind()) {
             return Ok(false);
@@ -469,6 +485,10 @@ impl TwoQubitOptimizer {
 /// implementation.
 pub trait TwoQubitOptimizationPass {
     /// Runs the pass over canonical operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when a pass fails.
     fn run(&self, operations: &[Gate]) -> TwoQubitResult<TwoQubitOptimizationResult>;
 }
 
@@ -712,6 +732,10 @@ fn validate_config(config: &TwoQubitOptimizationConfig) -> TwoQubitResult<()> {
 
 /// Normalizes a finite angle into approximately `[-π, π]`.
 #[must_use]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn normalize_angle(angle: f64) -> f64 {
     let mut value = angle % (2.0 * PI);
 

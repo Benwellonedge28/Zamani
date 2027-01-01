@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         QuantumCircuit
+//!                         GateCircuit
 //!                              │
 //!                              ▼
 //!                    optimization::local
@@ -19,7 +19,7 @@
 //!        cancellation      peephole       gate synthesis
 //!                              │
 //!                              ▼
-//!                         QuantumCircuit
+//!                         GateCircuit
 //! ```
 //!
 //! This module owns **local algebraic templates**.
@@ -110,7 +110,7 @@
 //! crate::quantum::ir::GateKind
 //! crate::quantum::ir::Parameter
 //! crate::quantum::ir::QubitId
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
 //! It never defines another gate representation.
@@ -204,13 +204,13 @@
 //!
 //! This module does not require the context to exist.
 //!
-//! # Integration with `QuantumCircuit`
+//! # Integration with `GateCircuit`
 //!
 //! The optimizer offers both:
 //!
 //! ```text
 //! optimize_operations(&[Gate])
-//! optimize_circuit(&mut QuantumCircuit)
+//! optimize_circuit(&mut GateCircuit)
 //! ```
 //!
 //! The operation-slice API is useful for the future generic rewrite pipeline.
@@ -377,7 +377,15 @@
 use std::f64::consts::PI;
 use std::fmt;
 
-use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit, QubitId};
+use crate::quantum::ir::{Gate, GateKind, Parameter};
+
+use crate::quantum::optimization::context::OptimizationContext;
+use crate::quantum::optimization::errors::{OptimizationError, PassIdentifier};
+use crate::quantum::optimization::gate_circuit::GateCircuit;
+use crate::quantum::optimization::pass::{
+    OptimizationPass, PassCapability, PassComplexity, PassExecutionResult, PassKind, PassMetadata,
+    PassOutcome, PassScope,
+};
 
 // ============================================================================
 // Public identifiers
@@ -393,11 +401,13 @@ pub struct TemplateId(&'static str);
 
 impl TemplateId {
     /// Creates a stable template identifier.
+    #[must_use]
     pub const fn new(value: &'static str) -> Self {
         Self(value)
     }
 
     /// Returns the stable string representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         self.0
     }
@@ -437,6 +447,7 @@ pub enum TemplateSemantics {
 
 impl TemplateSemantics {
     /// Returns whether the semantic contract is safe for strict exact mode.
+    #[must_use]
     pub const fn is_exact(self) -> bool {
         matches!(self, Self::VerifiedExact)
     }
@@ -447,7 +458,7 @@ impl TemplateSemantics {
 // ============================================================================
 
 /// Errors produced by template optimization.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TemplateError {
     /// The circuit could not be validated.
     InvalidCircuit {
@@ -576,7 +587,7 @@ impl std::error::Error for TemplateError {}
 // ============================================================================
 
 /// Resource and semantic policy for template optimization.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TemplateOptimizerConfig {
     /// Maximum fixed-point iterations.
     pub max_iterations: usize,
@@ -618,6 +629,7 @@ impl Default for TemplateOptimizerConfig {
 
 impl TemplateOptimizerConfig {
     /// Returns a conservative configuration suitable for normal compilation.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_iterations: 64,
@@ -632,6 +644,7 @@ impl TemplateOptimizerConfig {
 
     /// Returns a configuration intended for large circuits where a single
     /// local scan is preferred.
+    #[must_use]
     pub const fn fast() -> Self {
         Self {
             max_iterations: 8,
@@ -645,6 +658,10 @@ impl TemplateOptimizerConfig {
     }
 
     /// Validates configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] in these cases: A template has an invalid definition.
     pub fn validate(&self) -> Result<(), TemplateError> {
         if self.max_iterations == 0 {
             return Err(TemplateError::InvalidTemplate {
@@ -715,12 +732,13 @@ pub struct TemplateStats {
 
 impl TemplateStats {
     /// Returns whether optimization changed the circuit.
+    #[must_use]
     pub const fn changed(self) -> bool {
         self.applications != 0
     }
 
     /// Merges statistics from another optimization stage.
-    pub fn accumulate(&mut self, other: Self) {
+    pub const fn accumulate(&mut self, other: Self) {
         self.iterations = self.iterations.saturating_add(other.iterations);
 
         self.operations_inspected = self
@@ -770,6 +788,7 @@ pub struct Template {
 
 impl Template {
     /// Creates a template descriptor.
+    #[must_use]
     pub const fn new(
         id: TemplateId,
         width: usize,
@@ -785,21 +804,25 @@ impl Template {
     }
 
     /// Returns the stable identifier.
+    #[must_use]
     pub const fn id(self) -> TemplateId {
         self.id
     }
 
     /// Returns the number of input operations consumed by the template.
+    #[must_use]
     pub const fn width(self) -> usize {
         self.width
     }
 
     /// Returns template priority.
+    #[must_use]
     pub const fn priority(self) -> u16 {
         self.priority
     }
 
     /// Returns the semantic contract.
+    #[must_use]
     pub const fn semantics(self) -> TemplateSemantics {
         self.semantics
     }
@@ -824,11 +847,13 @@ pub struct TemplateMatch {
 
 impl TemplateMatch {
     /// Returns the first consumed operation index.
+    #[must_use]
     pub const fn start(self) -> usize {
         self.start
     }
 
     /// Returns the exclusive end index.
+    #[must_use]
     pub const fn end(self) -> usize {
         self.start + self.width
     }
@@ -839,7 +864,7 @@ impl TemplateMatch {
 // ============================================================================
 
 /// Result of applying one local template.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateApplication {
     /// Template that was applied.
     pub template: TemplateId,
@@ -858,7 +883,12 @@ impl TemplateApplication {
     /// Returns the net operation-count change.
     ///
     /// Negative means operations were removed.
-    pub fn net_operation_delta(&self) -> isize {
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
+    pub const fn net_operation_delta(&self) -> isize {
         self.replacement.len() as isize - self.consumed as isize
     }
 }
@@ -881,6 +911,7 @@ impl Default for TemplateRegistry {
 
 impl TemplateRegistry {
     /// Creates an empty registry.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             templates: Vec::new(),
@@ -888,6 +919,7 @@ impl TemplateRegistry {
     }
 
     /// Creates the standard exact-template registry.
+    #[must_use]
     pub fn builtin() -> Self {
         let mut registry = Self::new();
 
@@ -926,6 +958,10 @@ impl TemplateRegistry {
     ///
     /// The semantic implementation remains owned by this module. This method
     /// is primarily intended for future rule-registration infrastructure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] in these cases: A template has an invalid definition.
     pub fn register(&mut self, template: Template) -> Result<(), TemplateError> {
         if self
             .templates
@@ -946,17 +982,20 @@ impl TemplateRegistry {
     }
 
     /// Returns all registered template descriptors.
+    #[must_use]
     pub fn templates(&self) -> &[Template] {
         &self.templates
     }
 
     /// Returns the number of registered templates.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.templates.len()
     }
 
     /// Returns whether the registry contains no templates.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.templates.is_empty()
     }
 
@@ -970,6 +1009,10 @@ impl TemplateRegistry {
         });
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn find_matches_at(
         &self,
         operations: &[Gate],
@@ -987,9 +1030,8 @@ impl TemplateRegistry {
                 continue;
             }
 
-            let end = match index.checked_add(template.width) {
-                Some(value) => value,
-                None => continue,
+            let Some(end) = index.checked_add(template.width) else {
+                continue;
             };
 
             if end > operations.len() {
@@ -1003,10 +1045,7 @@ impl TemplateRegistry {
                     width: template.width,
                 };
 
-                if best
-                    .map(|current| is_better_match(candidate, current))
-                    .unwrap_or(true)
-                {
+                if best.is_none_or(|current| is_better_match(candidate, current)) {
                     best = Some(candidate);
                 }
             }
@@ -1038,12 +1077,14 @@ impl Default for TemplateOptimizer {
 
 impl TemplateOptimizer {
     /// Creates a production optimizer using the built-in exact templates.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates an optimizer from a registry.
-    pub fn with_registry(registry: TemplateRegistry) -> Self {
+    #[must_use]
+    pub const fn with_registry(registry: TemplateRegistry) -> Self {
         Self {
             registry,
             config: TemplateOptimizerConfig::production(),
@@ -1051,6 +1092,10 @@ impl TemplateOptimizer {
     }
 
     /// Replaces the optimizer configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] when `validate` fails.
     pub fn with_config(mut self, config: TemplateOptimizerConfig) -> Result<Self, TemplateError> {
         config.validate()?;
         self.config = config;
@@ -1058,22 +1103,28 @@ impl TemplateOptimizer {
     }
 
     /// Returns the configured registry.
-    pub fn registry(&self) -> &TemplateRegistry {
+    #[must_use]
+    pub const fn registry(&self) -> &TemplateRegistry {
         &self.registry
     }
 
     /// Returns the optimizer configuration.
+    #[must_use]
     pub const fn config(&self) -> TemplateOptimizerConfig {
         self.config
     }
 
-    /// Optimizes a canonical `QuantumCircuit`.
+    /// Optimizes a canonical `GateCircuit`.
     ///
     /// The original circuit is only mutated after the entire replacement
     /// operation sequence has successfully been constructed and validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] in these cases: the circuit could not be validated; template application could not be constructed as a valid canonical Quantum IR gate; or when `validate`, `optimize_operations`, `from_operations_with_limits` or `push` fails.
     pub fn optimize_circuit(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
     ) -> Result<TemplateStats, TemplateError> {
         self.config.validate()?;
 
@@ -1096,7 +1147,7 @@ impl TemplateOptimizer {
 
         let limits = *circuit.limits();
 
-        let replacement = QuantumCircuit::from_operations_with_limits(
+        let replacement = GateCircuit::from_operations_with_limits(
             num_qubits,
             num_classical_bits,
             optimized,
@@ -1129,6 +1180,10 @@ impl TemplateOptimizer {
     ///
     /// This is the primary low-level API for integration with future generic
     /// rewrite infrastructure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] in these cases: A resource limit was reached; or when `validate`, `validate_operations` or `optimize_once` fails.
     pub fn optimize_operations(
         &self,
         operations: &[Gate],
@@ -1197,6 +1252,10 @@ impl TemplateOptimizer {
     ///
     /// This method never recursively invokes itself. Therefore one invocation
     /// has a bounded scan cost and cannot recurse indefinitely.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] when `validate_operations`, `find_matches_at` or `apply_match` fails.
     pub fn optimize_once(
         &self,
         operations: &[Gate],
@@ -1272,6 +1331,10 @@ impl TemplateOptimizer {
     }
 
     /// Finds the highest-priority template at a specific operation index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] when `validate_operations` fails.
     pub fn find_match(
         &self,
         operations: &[Gate],
@@ -1288,6 +1351,10 @@ impl TemplateOptimizer {
     }
 
     /// Applies a previously obtained match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] in these cases: A template has an invalid definition.
     pub fn apply(
         &self,
         template_match: TemplateMatch,
@@ -1741,6 +1808,10 @@ fn normalize_angle(angle: f64) -> f64 {
 // Semantic classification
 // ============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn conjugated_result_kind(id: TemplateId, middle: GateKind) -> GateKind {
     match id.as_str() {
         "h_rz_h_to_rx" => GateKind::RX,
@@ -1890,9 +1961,116 @@ fn validate_replacement(
 // Tests
 // ============================================================================
 
+// =============================================================================
+// Pipeline pass
+// =============================================================================
+
+/// Stable identifier of the template-rewrite pipeline pass.
+pub const PASS_ID: &str = "local.templates";
+
+/// Human-readable name of the template-rewrite pipeline pass.
+pub const PASS_NAME: &str = "Template Rewriting";
+
+/// Pipeline pass that applies the [`TemplateOptimizer`]'s exact rewrite
+/// templates to a circuit.
+#[derive(Debug, Clone)]
+pub struct TemplatePass {
+    metadata: PassMetadata,
+    optimizer: TemplateOptimizer,
+}
+
+impl TemplatePass {
+    /// Creates the pass with the built-in template registry.
+    ///
+    /// # Panics
+    ///
+    /// Never panics in practice: the identifier and name are static and
+    /// valid.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::with_optimizer(TemplateOptimizer::new())
+    }
+
+    /// Creates the pass around an explicitly configured optimizer.
+    ///
+    /// # Panics
+    ///
+    /// Never panics in practice: the identifier and name are static and
+    /// valid.
+    #[must_use]
+    pub fn with_optimizer(optimizer: TemplateOptimizer) -> Self {
+        let identifier =
+            PassIdentifier::new(PASS_ID).expect("the template pass has a valid static identifier");
+
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::LocalRewrite)
+            .expect("the template pass has valid static metadata")
+            .with_scope(PassScope::LocalWindow)
+            .with_complexity(PassComplexity::Linear)
+            .with_fixed_point_safe(true)
+            .with_capability(PassCapability::ReplacesOperations)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ChangesParameters);
+
+        Self {
+            metadata,
+            optimizer,
+        }
+    }
+
+    /// Returns the wrapped optimizer.
+    #[must_use]
+    pub const fn optimizer(&self) -> &TemplateOptimizer {
+        &self.optimizer
+    }
+}
+
+impl Default for TemplatePass {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl OptimizationPass for TemplatePass {
+    fn metadata(&self) -> &PassMetadata {
+        &self.metadata
+    }
+
+    fn run(
+        &self,
+        circuit: &mut GateCircuit,
+        context: &mut OptimizationContext,
+    ) -> PassExecutionResult {
+        context.check_limits()?;
+
+        let before = u64::try_from(circuit.len()).unwrap_or(u64::MAX);
+
+        let stats = self
+            .optimizer
+            .optimize_circuit(circuit)
+            .map_err(|error| OptimizationError::pass_failure(PASS_ID, error.to_string()))?;
+
+        let after = u64::try_from(circuit.len()).unwrap_or(u64::MAX);
+        let to_u64 = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
+
+        let outcome = if stats.applications == 0 {
+            PassOutcome::unchanged(before, after)
+        } else {
+            PassOutcome::modified(before, after)
+        };
+
+        Ok(outcome
+            .with_operations_removed(to_u64(stats.operations_removed))
+            .with_operations_added(to_u64(stats.operations_introduced))
+            .with_operations_replaced(to_u64(stats.operations_replaced))
+            .with_rewrites(to_u64(stats.applications))
+            .with_iterations(to_u64(stats.iterations)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::ir::QubitId;
 
     fn q0() -> QubitId {
         QubitId::new(0)

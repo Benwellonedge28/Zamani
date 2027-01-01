@@ -246,6 +246,7 @@ impl std::error::Error for OptimizationConfigError {}
 /// to different passes for different target architectures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum OptimizationLevel {
     /// Validate and normalize without performing substantive rewrites.
     O0,
@@ -254,6 +255,7 @@ pub enum OptimizationLevel {
     O1,
 
     /// Standard production optimization.
+    #[default]
     O2,
 
     /// Aggressive logical optimization.
@@ -277,6 +279,7 @@ impl OptimizationLevel {
     ///
     /// Fault-tolerant and objective-specific levels return `None` because they
     /// are semantic policies rather than numeric intensity levels.
+    #[must_use]
     pub const fn numeric(self) -> Option<u8> {
         match self {
             Self::O0 => Some(0),
@@ -288,16 +291,19 @@ impl OptimizationLevel {
     }
 
     /// Returns whether this level may enable aggressive/global optimization.
+    #[must_use]
     pub const fn is_aggressive(self) -> bool {
         matches!(self, Self::O3 | Self::Of | Self::Os | Self::Od | Self::Ot)
     }
 
     /// Returns whether this level is intended for fault-tolerant optimization.
+    #[must_use]
     pub const fn is_fault_tolerant(self) -> bool {
         matches!(self, Self::Of)
     }
 
     /// Returns the canonical textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::O0 => "o0",
@@ -312,12 +318,6 @@ impl OptimizationLevel {
     }
 }
 
-impl Default for OptimizationLevel {
-    fn default() -> Self {
-        Self::O2
-    }
-}
-
 // =============================================================================
 // Optimization profile
 // =============================================================================
@@ -328,6 +328,7 @@ impl Default for OptimizationLevel {
 /// `planner.rs`; they do not directly contain implementation-specific passes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum OptimizationProfile {
     /// General-purpose production optimization.
     Generic,
@@ -336,6 +337,7 @@ pub enum OptimizationProfile {
     FastCompile,
 
     /// General production balance between compile time and circuit quality.
+    #[default]
     Balanced,
 
     /// Spend substantially more compiler effort searching for improvements.
@@ -363,14 +365,9 @@ pub enum OptimizationProfile {
     Verified,
 }
 
-impl Default for OptimizationProfile {
-    fn default() -> Self {
-        Self::Balanced
-    }
-}
-
 impl OptimizationProfile {
     /// Returns the canonical profile identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Generic => "generic",
@@ -388,11 +385,13 @@ impl OptimizationProfile {
     }
 
     /// Returns whether the profile requests fault-tolerant optimization.
+    #[must_use]
     pub const fn is_fault_tolerant(self) -> bool {
         matches!(self, Self::FaultTolerant)
     }
 
     /// Returns whether the profile is verification-oriented.
+    #[must_use]
     pub const fn is_verification_oriented(self) -> bool {
         matches!(self, Self::Verified)
     }
@@ -408,6 +407,7 @@ impl OptimizationProfile {
 /// later `cost.rs` module maps these objectives onto target-specific costs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum OptimizationObjective {
     /// Minimize total operations/gates.
     MinimizeGateCount,
@@ -440,6 +440,7 @@ pub enum OptimizationObjective {
     MinimizeWidth,
 
     /// Use a target-defined balanced objective.
+    #[default]
     Balanced,
 
     /// Use a lexicographic objective selected by the planner/profile.
@@ -449,12 +450,9 @@ pub enum OptimizationObjective {
     PreserveCost,
 }
 
-impl Default for OptimizationObjective {
-    fn default() -> Self {
-        Self::Balanced
-    }
-
+impl OptimizationObjective {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MinimizeGateCount => "minimize_gate_count",
@@ -486,8 +484,10 @@ impl Default for OptimizationObjective {
 /// constructed before a concrete target implementation exists.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum TargetSelection {
     /// Let the planner choose a generic target based on the circuit.
+    #[default]
     Auto,
 
     /// Hardware-independent logical optimization.
@@ -497,12 +497,6 @@ pub enum TargetSelection {
     Named(String),
 }
 
-impl Default for TargetSelection {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 impl TargetSelection {
     /// Creates a named target selection.
     pub fn named(value: impl Into<String>) -> Self {
@@ -510,7 +504,8 @@ impl TargetSelection {
     }
 
     /// Returns the target identifier if this is a named target.
-    pub fn name(&self) -> Option<&str> {
+    #[must_use]
+    pub const fn name(&self) -> Option<&str> {
         match self {
             Self::Named(value) => Some(value.as_str()),
             Self::Auto | Self::Generic => None,
@@ -518,6 +513,10 @@ impl TargetSelection {
     }
 
     /// Validates the target selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationConfigError`] when `validate_identifier` fails.
     pub fn validate(&self) -> OptimizationConfigResult<()> {
         if let Self::Named(value) = self {
             validate_identifier("target", value)?;
@@ -538,8 +537,10 @@ impl TargetSelection {
 /// random seed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum Determinism {
     /// No randomized optimization is permitted.
+    #[default]
     Deterministic,
 
     /// Randomized optimization is permitted but uses the supplied seed.
@@ -552,19 +553,15 @@ pub enum Determinism {
     Nondeterministic,
 }
 
-impl Default for Determinism {
-    fn default() -> Self {
-        Self::Deterministic
-    }
-}
-
 impl Determinism {
     /// Returns true if reproducible output is guaranteed by policy.
+    #[must_use]
     pub const fn is_reproducible(self) -> bool {
         matches!(self, Self::Deterministic | Self::Seeded(_))
     }
 
     /// Returns the configured seed, when one exists.
+    #[must_use]
     pub const fn seed(self) -> Option<u64> {
         match self {
             Self::Seeded(seed) => Some(seed),
@@ -583,26 +580,26 @@ impl Determinism {
 /// work is actually parallelizable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum Parallelism {
     /// Never parallelize optimizer work.
     SingleThreaded,
 
     /// Allow the optimizer to choose a safe level of parallelism.
+    #[default]
     Auto,
 
     /// Request a fixed number of worker threads.
     Fixed(usize),
 }
 
-impl Default for Parallelism {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 impl Parallelism {
     /// Validates the parallelism policy.
-    pub fn validate(self) -> OptimizationConfigResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationConfigError`] in these cases: A numeric field must be greater than zero.
+    pub const fn validate(self) -> OptimizationConfigResult<()> {
         if let Self::Fixed(threads) = self {
             if threads == 0 {
                 return Err(OptimizationConfigError::ZeroValue {
@@ -615,6 +612,7 @@ impl Parallelism {
     }
 
     /// Returns the requested worker count.
+    #[must_use]
     pub const fn worker_count(self) -> Option<usize> {
         match self {
             Self::SingleThreaded => Some(1),
@@ -631,11 +629,13 @@ impl Parallelism {
 /// Policy for rewrite application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum RewritePolicy {
     /// Only apply rewrites whose cost is provably non-increasing.
     Conservative,
 
     /// Permit normal cost-improving and neutral rewrites.
+    #[default]
     Balanced,
 
     /// Permit bounded exploratory rewrites.
@@ -645,12 +645,6 @@ pub enum RewritePolicy {
     Verified,
 }
 
-impl Default for RewritePolicy {
-    fn default() -> Self {
-        Self::Balanced
-    }
-}
-
 // =============================================================================
 // Fixed-point policy
 // =============================================================================
@@ -658,22 +652,18 @@ impl Default for RewritePolicy {
 /// Policy controlling repeated optimization passes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum FixedPointPolicy {
     /// Run each selected pass once.
     Once,
 
     /// Repeat until no change occurs or the iteration budget is reached.
+    #[default]
     UntilStable,
 
     /// Repeat only when the planner determines that another iteration is
     /// potentially beneficial.
     Adaptive,
-}
-
-impl Default for FixedPointPolicy {
-    fn default() -> Self {
-        Self::UntilStable
-    }
 }
 
 // =============================================================================
@@ -683,6 +673,7 @@ impl Default for FixedPointPolicy {
 /// Semantic verification mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum VerificationMode {
     /// Perform no semantic equivalence checking.
     ///
@@ -693,6 +684,7 @@ pub enum VerificationMode {
     Structural,
 
     /// Use exact equivalence where feasible.
+    #[default]
     ExactWhenFeasible,
 
     /// Use probabilistic/differential verification.
@@ -704,12 +696,6 @@ pub enum VerificationMode {
 
     /// Require verification of every accepted transformation.
     EveryRewrite,
-}
-
-impl Default for VerificationMode {
-    fn default() -> Self {
-        Self::ExactWhenFeasible
-    }
 }
 
 // =============================================================================
@@ -758,6 +744,10 @@ impl Default for VerificationConfig {
 
 impl VerificationConfig {
     /// Validates verification settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationConfigError`] in these cases: A numeric field must be greater than zero; A floating-point value is not finite; A floating-point value is negative where that is prohibited.
     pub fn validate(&self) -> OptimizationConfigResult<()> {
         if self.max_qubits == 0 {
             return Err(OptimizationConfigError::ZeroValue {
@@ -864,6 +854,10 @@ impl Default for OptimizationLimits {
 
 impl OptimizationLimits {
     /// Validates all optimizer resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationConfigError`] in these cases: A numeric field must be greater than zero.
     pub const fn validate(&self) -> OptimizationConfigResult<()> {
         if self.max_passes == 0 {
             return Err(OptimizationConfigError::ZeroValue {
@@ -935,6 +929,7 @@ impl OptimizationLimits {
     }
 
     /// Creates a conservative limit policy suitable for untrusted input.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             max_passes: 64,
@@ -952,6 +947,7 @@ impl OptimizationLimits {
     }
 
     /// Creates a development policy that permits larger optimization jobs.
+    #[must_use]
     pub const fn development() -> Self {
         Self {
             max_passes: 512,
@@ -983,6 +979,10 @@ impl OptimizationLimits {
 /// engines remain separate.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OptimizationConfig {
     /// Optimization intensity.
     pub level: OptimizationLevel,
@@ -1073,6 +1073,7 @@ impl OptimizationConfig {
     // -------------------------------------------------------------------------
 
     /// Creates the conservative O0 configuration.
+    #[must_use]
     pub fn o0() -> Self {
         Self {
             level: OptimizationLevel::O0,
@@ -1087,6 +1088,7 @@ impl OptimizationConfig {
     }
 
     /// Creates the O1 configuration.
+    #[must_use]
     pub fn o1() -> Self {
         Self {
             level: OptimizationLevel::O1,
@@ -1096,11 +1098,13 @@ impl OptimizationConfig {
     }
 
     /// Creates the standard production O2 configuration.
+    #[must_use]
     pub fn o2() -> Self {
         Self::balanced()
     }
 
     /// Creates the aggressive O3 configuration.
+    #[must_use]
     pub fn o3() -> Self {
         Self {
             level: OptimizationLevel::O3,
@@ -1113,6 +1117,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a fault-tolerant optimization configuration.
+    #[must_use]
     pub fn fault_tolerant() -> Self {
         Self {
             level: OptimizationLevel::Of,
@@ -1129,6 +1134,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a minimum-depth configuration.
+    #[must_use]
     pub fn minimum_depth() -> Self {
         Self {
             level: OptimizationLevel::Od,
@@ -1139,6 +1145,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a minimum-gate-count configuration.
+    #[must_use]
     pub fn minimum_gate_count() -> Self {
         Self {
             level: OptimizationLevel::Os,
@@ -1149,6 +1156,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a minimum-two-qubit configuration.
+    #[must_use]
     pub fn minimum_two_qubit() -> Self {
         Self {
             level: OptimizationLevel::Ot,
@@ -1159,6 +1167,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a deterministic balanced production configuration.
+    #[must_use]
     pub fn balanced() -> Self {
         Self {
             level: OptimizationLevel::O2,
@@ -1176,7 +1185,7 @@ impl OptimizationConfig {
             ir_limits: QuantumIrLimits::production(),
             allow_ancillas: false,
             allow_approximation: false,
-            approximation_tolerance: 1.0e-10,
+            approximation_tolerance: 0.0,
             respect_barriers: true,
             respect_measurements: true,
             respect_resets: true,
@@ -1186,6 +1195,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a configuration intended for simulation.
+    #[must_use]
     pub fn simulation() -> Self {
         Self {
             profile: OptimizationProfile::Simulation,
@@ -1196,6 +1206,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a verification-oriented configuration.
+    #[must_use]
     pub fn verified() -> Self {
         Self {
             profile: OptimizationProfile::Verified,
@@ -1209,6 +1220,7 @@ impl OptimizationConfig {
     }
 
     /// Creates a conservative configuration for untrusted input.
+    #[must_use]
     pub fn untrusted_input() -> Self {
         Self {
             level: OptimizationLevel::O1,
@@ -1233,6 +1245,10 @@ impl OptimizationConfig {
     /// Validation is intentionally explicit and side-effect free. It does not
     /// resolve target names or pass names because those belong to later
     /// registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationConfigError`] in these cases: an IR resource policy is invalid; A configuration combination is semantically invalid; A floating-point value is not finite; A floating-point value is negative where that is prohibited; or when `validate` or `validate_pass_list` fails.
     pub fn validate(&self) -> OptimizationConfigResult<()> {
         self.target.validate()?;
         self.limits.validate()?;
@@ -1333,36 +1349,42 @@ impl OptimizationConfig {
     // -------------------------------------------------------------------------
 
     /// Sets the optimization level.
-    pub fn with_level(mut self, level: OptimizationLevel) -> Self {
+    #[must_use]
+    pub const fn with_level(mut self, level: OptimizationLevel) -> Self {
         self.level = level;
         self
     }
 
     /// Sets the optimization profile.
-    pub fn with_profile(mut self, profile: OptimizationProfile) -> Self {
+    #[must_use]
+    pub const fn with_profile(mut self, profile: OptimizationProfile) -> Self {
         self.profile = profile;
         self
     }
 
     /// Sets the primary optimization objective.
-    pub fn with_objective(mut self, objective: OptimizationObjective) -> Self {
+    #[must_use]
+    pub const fn with_objective(mut self, objective: OptimizationObjective) -> Self {
         self.objective = objective;
         self
     }
 
     /// Sets the target selector.
+    #[must_use]
     pub fn with_target(mut self, target: TargetSelection) -> Self {
         self.target = target;
         self
     }
 
     /// Sets a named target.
+    #[must_use]
     pub fn with_target_name(mut self, target: impl Into<String>) -> Self {
         self.target = TargetSelection::Named(target.into());
         self
     }
 
     /// Replaces the enabled-pass list.
+    #[must_use]
     pub fn with_enabled_passes<I, S>(mut self, passes: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -1373,6 +1395,7 @@ impl OptimizationConfig {
     }
 
     /// Replaces the disabled-pass list.
+    #[must_use]
     pub fn with_disabled_passes<I, S>(mut self, passes: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -1383,105 +1406,122 @@ impl OptimizationConfig {
     }
 
     /// Sets deterministic operation.
-    pub fn deterministic(mut self) -> Self {
+    #[must_use]
+    pub const fn deterministic(mut self) -> Self {
         self.determinism = Determinism::Deterministic;
         self
     }
 
     /// Sets seeded deterministic randomized operation.
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    #[must_use]
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.determinism = Determinism::Seeded(seed);
         self
     }
 
     /// Explicitly permits nondeterministic optimization.
-    pub fn nondeterministic(mut self) -> Self {
+    #[must_use]
+    pub const fn nondeterministic(mut self) -> Self {
         self.determinism = Determinism::Nondeterministic;
         self
     }
 
     /// Sets the parallelism policy.
-    pub fn with_parallelism(mut self, parallelism: Parallelism) -> Self {
+    #[must_use]
+    pub const fn with_parallelism(mut self, parallelism: Parallelism) -> Self {
         self.parallelism = parallelism;
         self
     }
 
     /// Sets the rewrite policy.
-    pub fn with_rewrite_policy(mut self, policy: RewritePolicy) -> Self {
+    #[must_use]
+    pub const fn with_rewrite_policy(mut self, policy: RewritePolicy) -> Self {
         self.rewrite_policy = policy;
         self
     }
 
     /// Sets the fixed-point policy.
-    pub fn with_fixed_point_policy(mut self, policy: FixedPointPolicy) -> Self {
+    #[must_use]
+    pub const fn with_fixed_point_policy(mut self, policy: FixedPointPolicy) -> Self {
         self.fixed_point = policy;
         self
     }
 
     /// Sets verification configuration.
-    pub fn with_verification(mut self, verification: VerificationConfig) -> Self {
+    #[must_use]
+    pub const fn with_verification(mut self, verification: VerificationConfig) -> Self {
         self.verification = verification;
         self
     }
 
     /// Sets optimizer resource limits.
-    pub fn with_limits(mut self, limits: OptimizationLimits) -> Self {
+    #[must_use]
+    pub const fn with_limits(mut self, limits: OptimizationLimits) -> Self {
         self.limits = limits;
         self
     }
 
     /// Sets canonical Quantum IR limits.
-    pub fn with_ir_limits(mut self, limits: QuantumIrLimits) -> Self {
+    #[must_use]
+    pub const fn with_ir_limits(mut self, limits: QuantumIrLimits) -> Self {
         self.ir_limits = limits;
         self
     }
 
     /// Allows or prohibits ancilla introduction.
-    pub fn allow_ancillas(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn allow_ancillas(mut self, value: bool) -> Self {
         self.allow_ancillas = value;
         self
     }
 
     /// Enables approximate transformations with the supplied tolerance.
-    pub fn allow_approximation(mut self, tolerance: f64) -> Self {
+    #[must_use]
+    pub const fn allow_approximation(mut self, tolerance: f64) -> Self {
         self.allow_approximation = true;
         self.approximation_tolerance = tolerance;
         self
     }
 
     /// Disables approximate transformations.
-    pub fn exact_only(mut self) -> Self {
+    #[must_use]
+    pub const fn exact_only(mut self) -> Self {
         self.allow_approximation = false;
         self.approximation_tolerance = 0.0;
         self
     }
 
     /// Controls barrier preservation.
-    pub fn respect_barriers(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn respect_barriers(mut self, value: bool) -> Self {
         self.respect_barriers = value;
         self
     }
 
     /// Controls measurement-boundary preservation.
-    pub fn respect_measurements(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn respect_measurements(mut self, value: bool) -> Self {
         self.respect_measurements = value;
         self
     }
 
     /// Controls reset-boundary preservation.
-    pub fn respect_resets(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn respect_resets(mut self, value: bool) -> Self {
         self.respect_resets = value;
         self
     }
 
     /// Controls preservation of classical dependencies.
-    pub fn preserve_classical_dependencies(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn preserve_classical_dependencies(mut self, value: bool) -> Self {
         self.preserve_classical_dependencies = value;
         self
     }
 
     /// Controls whether equivalence checking may ignore global phase.
-    pub fn allow_global_phase_equivalence(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn allow_global_phase_equivalence(mut self, value: bool) -> Self {
         self.allow_global_phase_equivalence = value;
         self
     }
@@ -1491,41 +1531,49 @@ impl OptimizationConfig {
     // -------------------------------------------------------------------------
 
     /// Returns true when a pass is explicitly enabled.
+    #[must_use]
     pub fn is_pass_enabled(&self, pass_id: &str) -> bool {
         self.enabled_passes.iter().any(|value| value == pass_id)
     }
 
     /// Returns true when a pass is explicitly disabled.
+    #[must_use]
     pub fn is_pass_disabled(&self, pass_id: &str) -> bool {
         self.disabled_passes.iter().any(|value| value == pass_id)
     }
 
     /// Returns whether the configuration explicitly mentions a pass.
+    #[must_use]
     pub fn has_explicit_pass_policy(&self, pass_id: &str) -> bool {
         self.is_pass_enabled(pass_id) || self.is_pass_disabled(pass_id)
     }
 
     /// Returns whether optimization is deterministic/reproducible.
+    #[must_use]
     pub const fn is_reproducible(&self) -> bool {
         self.determinism.is_reproducible()
     }
 
     /// Returns the random seed when configured.
+    #[must_use]
     pub const fn seed(&self) -> Option<u64> {
         self.determinism.seed()
     }
 
     /// Returns whether approximate transformations are permitted.
+    #[must_use]
     pub const fn permits_approximation(&self) -> bool {
         self.allow_approximation
     }
 
     /// Returns the configured approximation tolerance.
+    #[must_use]
     pub const fn approximation_tolerance(&self) -> f64 {
         self.approximation_tolerance
     }
 
     /// Returns whether semantic verification should be performed.
+    #[must_use]
     pub const fn requires_semantic_verification(&self) -> bool {
         !matches!(
             self.verification.mode,
@@ -1534,32 +1582,38 @@ impl OptimizationConfig {
     }
 
     /// Returns whether every rewrite requires verification.
+    #[must_use]
     pub const fn verifies_every_rewrite(&self) -> bool {
         matches!(self.verification.mode, VerificationMode::EveryRewrite)
     }
 
     /// Returns whether global phase equivalence is permitted.
+    #[must_use]
     pub const fn permits_global_phase_equivalence(&self) -> bool {
         self.allow_global_phase_equivalence
     }
 
     /// Returns the stable optimization-level identifier.
+    #[must_use]
     pub const fn level_id(&self) -> &'static str {
         self.level.as_str()
     }
 
     /// Returns the stable profile identifier.
+    #[must_use]
     pub const fn profile_id(&self) -> &'static str {
         self.profile.as_str()
     }
 
     /// Returns the stable objective identifier.
+    #[must_use]
     pub const fn objective_id(&self) -> &'static str {
         self.objective.as_str()
     }
 
     /// Produces a configuration suitable for an untrusted compilation
     /// boundary.
+    #[must_use]
     pub fn hardened(self) -> Self {
         Self {
             rewrite_policy: RewritePolicy::Conservative,
@@ -1621,6 +1675,10 @@ fn validate_pass_list(field: &'static str, values: &[String]) -> OptimizationCon
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1628,10 +1686,9 @@ mod tests {
     fn balanced_configuration_is_valid() {
         let config = OptimizationConfig::balanced();
 
-        assert!(
-            config.validate().is_ok(),
-            "balanced configuration must be valid"
-        );
+        config
+            .validate()
+            .expect("balanced configuration must be valid");
     }
 
     #[test]
@@ -1639,7 +1696,7 @@ mod tests {
         let config = OptimizationConfig::o0();
 
         assert_eq!(config.level, OptimizationLevel::O0);
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
     }
 
     #[test]
@@ -1648,7 +1705,7 @@ mod tests {
 
         assert_eq!(config.level, OptimizationLevel::O3);
         assert_eq!(config.profile, OptimizationProfile::Aggressive);
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
     }
 
     #[test]
@@ -1657,7 +1714,7 @@ mod tests {
 
         assert!(config.level.is_fault_tolerant());
         assert!(config.profile.is_fault_tolerant());
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
     }
 
     #[test]
@@ -1665,7 +1722,7 @@ mod tests {
         let config = OptimizationConfig::minimum_depth();
 
         assert_eq!(config.objective, OptimizationObjective::MinimizeDepth);
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
     }
 
     #[test]
@@ -1676,7 +1733,7 @@ mod tests {
             config.objective,
             OptimizationObjective::MinimizeTwoQubitGates
         );
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
     }
 
     #[test]
@@ -1844,7 +1901,7 @@ mod tests {
         assert_eq!(config.determinism, Determinism::Deterministic);
         assert_eq!(config.parallelism, Parallelism::SingleThreaded);
         assert!(!config.allow_approximation);
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
     }
 
     #[test]
@@ -1926,14 +1983,16 @@ mod tests {
             serde_json::from_str(&encoded).expect("configuration should deserialize");
 
         assert_eq!(decoded, original);
-        assert!(decoded.validate().is_ok());
+        decoded
+            .validate()
+            .expect("decoded configuration must be valid");
     }
 
     #[test]
     fn default_configuration_is_valid() {
         let config = OptimizationConfig::default();
 
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
         assert_eq!(config.level, OptimizationLevel::O2);
         assert_eq!(config.profile, OptimizationProfile::Balanced);
         assert_eq!(config.determinism, Determinism::Deterministic);
@@ -1947,6 +2006,6 @@ mod tests {
 
         assert!(!config.allow_approximation);
         assert_eq!(config.approximation_tolerance, 0.0);
-        assert!(config.validate().is_ok());
+        config.validate().expect("configuration must be valid");
     }
 }

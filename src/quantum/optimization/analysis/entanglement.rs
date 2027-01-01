@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!          │
 //!          ▼
 //! optimization::analysis::entanglement
@@ -85,7 +85,7 @@
 //! The canonical representation remains:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! crate::quantum::ir::QubitId
 //! ```
@@ -247,7 +247,9 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{QuantumCircuit, QubitId};
+use crate::quantum::ir::QubitId;
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public semantic classification
@@ -793,7 +795,7 @@ impl EntanglementAnalysis {
     /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate` or `qubit_index` fails.
     pub fn summarize(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<EntanglementSummary, EntanglementAnalysisError> {
         circuit
             .validate()
@@ -894,7 +896,7 @@ impl EntanglementAnalysis {
     /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; the requested materialized result exceeds the configured result limit; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn analyze(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<Vec<EntanglementComponent>, EntanglementAnalysisError> {
         circuit
             .validate()
@@ -1038,7 +1040,7 @@ impl EntanglementAnalysis {
     /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn analyze_into<F>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         mut sink: F,
     ) -> Result<(), EntanglementAnalysisError>
     where
@@ -1147,7 +1149,7 @@ impl EntanglementAnalysis {
     /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; or when `validate` or `qubit_index` fails.
     pub fn relationship(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         first: QubitId,
         second: QubitId,
     ) -> Result<PotentialEntanglement, EntanglementAnalysisError> {
@@ -1204,7 +1206,7 @@ impl EntanglementAnalysis {
     /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn qubit_info(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         qubit: QubitId,
     ) -> Result<QubitEntanglementInfo, EntanglementAnalysisError> {
         circuit
@@ -1287,7 +1289,7 @@ impl EntanglementAnalysis {
 ///
 /// Returns an [`EntanglementAnalysisError`] when the analysis input is invalid.
 pub fn analyze(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
 ) -> Result<Vec<EntanglementComponent>, EntanglementAnalysisError> {
     EntanglementAnalysis::new().analyze(circuit)
 }
@@ -1297,9 +1299,7 @@ pub fn analyze(
 /// # Errors
 ///
 /// Returns an [`EntanglementAnalysisError`] when the input violates this function's preconditions.
-pub fn summarize(
-    circuit: &QuantumCircuit,
-) -> Result<EntanglementSummary, EntanglementAnalysisError> {
+pub fn summarize(circuit: &GateCircuit) -> Result<EntanglementSummary, EntanglementAnalysisError> {
     EntanglementAnalysis::new().summarize(circuit)
 }
 
@@ -1310,7 +1310,7 @@ pub fn summarize(
 ///
 /// Returns an [`EntanglementAnalysisError`] when the input violates this function's preconditions.
 pub fn relationship(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     first: QubitId,
     second: QubitId,
 ) -> Result<PotentialEntanglement, EntanglementAnalysisError> {

@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Commutation Analysis
 //!
 //! Production-grade, conservative commutation analysis over the canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!          │
 //!          ▼
 //! analysis::commutation
@@ -31,7 +31,7 @@
 //! # Canonical representation
 //!
 //! The canonical quantum representation remains `quantum::ir::Gate` and
-//! `quantum::ir::QuantumCircuit`. This file defines no replacement gate or
+//! `quantum::ir::GateCircuit`. This file defines no replacement gate or
 //! circuit representation.
 //!
 //! # Conservative design
@@ -126,7 +126,9 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit, QubitId};
+use crate::quantum::ir::{Gate, GateKind};
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public result types
@@ -473,10 +475,11 @@ impl CommutationAnalysis {
     /// configuration requests negative results.
     ///
     /// Results are emitted in lexicographic `(first, second)` operation order.
-    pub fn analyze(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<Vec<OperationPair>, CommutationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommutationError`] when `analyze_into` fails.
+    pub fn analyze(&self, circuit: &GateCircuit) -> Result<Vec<OperationPair>, CommutationError> {
         let mut result = Vec::new();
 
         self.analyze_into(circuit, |pair| {
@@ -493,9 +496,13 @@ impl CommutationAnalysis {
     ///
     /// This is the preferred API for very large circuits because the caller
     /// controls result retention and memory usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommutationError`] in these cases: the canonical input circuit is invalid; A checked counter overflowed; or when `validate` fails.
     pub fn analyze_into<F>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         mut sink: F,
     ) -> Result<(), CommutationError>
     where
@@ -524,10 +531,10 @@ impl CommutationAnalysis {
 
                 let relation = relation(&operations[first], &operations[second]);
 
-                if relation.allows_exact_swap() || self.config.emit_negative_results {
-                    if !sink(OperationPair::new(first, second, relation)) {
-                        return Ok(());
-                    }
+                if (relation.allows_exact_swap() || self.config.emit_negative_results)
+                    && !sink(OperationPair::new(first, second, relation))
+                {
+                    return Ok(());
                 }
             }
         }
@@ -536,9 +543,13 @@ impl CommutationAnalysis {
     }
 
     /// Returns the relation for two operation indices.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommutationError`] in these cases: an operation index is outside the circuit.
     pub fn relation_at(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         first: usize,
         second: usize,
     ) -> Result<CommutationRelation, CommutationError> {
@@ -639,15 +650,15 @@ fn supports_are_disjoint(first: &Gate, second: &Gate) -> bool {
         .all(|first_qubit| !second.qubits().contains(first_qubit))
 }
 
-fn is_single_qubit(kind: GateKind) -> bool {
+const fn is_single_qubit(kind: GateKind) -> bool {
     kind.operand_count().accepts(1)
 }
 
-fn is_pauli(kind: GateKind) -> bool {
+const fn is_pauli(kind: GateKind) -> bool {
     matches!(kind, GateKind::X | GateKind::Y | GateKind::Z)
 }
 
-fn is_diagonal_single(kind: GateKind) -> bool {
+const fn is_diagonal_single(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::I
@@ -662,18 +673,18 @@ fn is_diagonal_single(kind: GateKind) -> bool {
     )
 }
 
-fn is_x_axis_rotation(kind: GateKind) -> bool {
+const fn is_x_axis_rotation(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::X | GateKind::RX | GateKind::V | GateKind::Vdg
     )
 }
 
-fn is_y_axis_rotation(kind: GateKind) -> bool {
+const fn is_y_axis_rotation(kind: GateKind) -> bool {
     matches!(kind, GateKind::Y | GateKind::RY)
 }
 
-fn is_z_axis_rotation(kind: GateKind) -> bool {
+const fn is_z_axis_rotation(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::Z
@@ -687,7 +698,7 @@ fn is_z_axis_rotation(kind: GateKind) -> bool {
     )
 }
 
-fn is_parameterized_rotation(kind: GateKind) -> bool {
+const fn is_parameterized_rotation(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::RX | GateKind::RY | GateKind::RZ | GateKind::Phase | GateKind::U1
@@ -712,11 +723,12 @@ fn same_unordered_support(first: &Gate, second: &Gate) -> bool {
 
 fn single_qubit_relation(first: GateKind, second: GateKind) -> CommutationRelation {
     // Two operations generated by the same one-parameter generator commute.
-    if first == second {
-        if first.is_self_inverse() || is_parameterized_rotation(first) || is_diagonal_single(first)
-        {
-            return CommutationRelation::new(CommutationKind::Commutes);
-        }
+    if first == second
+        && (first.is_self_inverse()
+            || is_parameterized_rotation(first)
+            || is_diagonal_single(first))
+    {
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
     // Computational-basis diagonal operators commute pairwise.
@@ -741,7 +753,7 @@ fn single_qubit_relation(first: GateKind, second: GateKind) -> CommutationRelati
     CommutationRelation::new(CommutationKind::DoesNotCommute)
 }
 
-fn same_axis(first: GateKind, second: GateKind) -> bool {
+const fn same_axis(first: GateKind, second: GateKind) -> bool {
     (is_x_axis_rotation(first) && is_x_axis_rotation(second))
         || (is_y_axis_rotation(first) && is_y_axis_rotation(second))
         || (is_z_axis_rotation(first) && is_z_axis_rotation(second))
@@ -751,6 +763,10 @@ fn same_axis(first: GateKind, second: GateKind) -> bool {
 // Controlled/single-qubit rules
 // ============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn controlled_single_relation(controlled: &Gate, single: &Gate) -> Option<CommutationRelation> {
     if controlled.qubits().len() != 2 || single.qubits().len() != 1 {
         return None;
@@ -790,10 +806,8 @@ fn controlled_single_relation(controlled: &Gate, single: &Gate) -> Option<Commut
         }
 
         // CRZ is also computational-basis diagonal.
-        GateKind::CRZ => {
-            if is_z_axis_rotation(single.kind()) {
-                return Some(CommutationRelation::new(CommutationKind::Commutes));
-            }
+        GateKind::CRZ if is_z_axis_rotation(single.kind()) => {
+            return Some(CommutationRelation::new(CommutationKind::Commutes));
         }
 
         _ => {}
@@ -847,7 +861,7 @@ fn multi_qubit_relation(first: &Gate, second: &Gate) -> CommutationRelation {
     CommutationRelation::new(CommutationKind::Unknown)
 }
 
-fn is_diagonal_multi(kind: GateKind) -> bool {
+const fn is_diagonal_multi(kind: GateKind) -> bool {
     matches!(kind, GateKind::CZ | GateKind::CRZ)
 }
 
@@ -856,15 +870,12 @@ fn is_diagonal_multi(kind: GateKind) -> bool {
 // ============================================================================
 
 trait GateKindCommutationExt {
-    fn is_non_unitary_boundary(self) -> bool;
+    fn is_non_unitary_boundary(&self) -> bool;
 }
 
 impl GateKindCommutationExt for GateKind {
-    fn is_non_unitary_boundary(self) -> bool {
-        matches!(
-            self,
-            GateKind::Measure | GateKind::Barrier | GateKind::Reset
-        )
+    fn is_non_unitary_boundary(&self) -> bool {
+        matches!(*self, Self::Measure | Self::Barrier | Self::Reset)
     }
 }
 
@@ -875,16 +886,11 @@ impl GateKindCommutationExt for GateKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::ir::parameter::Parameter;
+    use crate::quantum::ir::QubitId;
 
     fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
-        Gate::new(
-            kind,
-            qubits.iter().copied().map(QubitId::new).collect(),
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+        crate::quantum::optimization::test_gate(kind, qubits)
     }
 
     fn rotation(kind: GateKind, qubit: usize, angle: f64) -> Gate {

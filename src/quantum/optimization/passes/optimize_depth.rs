@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Logical Depth Optimization Pass.
 //!
 //! Production-grade depth-objective optimization over the canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                    │
 //!                                    ▼
 //!                    optimization::passes::optimize_depth
@@ -391,7 +391,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::analysis::depth::DepthAnalysis;
 use super::super::context::OptimizationContext;
@@ -543,11 +543,19 @@ pub struct OptimizeDepth {
 
 impl OptimizeDepth {
     /// Constructs the production depth optimizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the arguments are invalid.
     pub fn new() -> Result<Self, PassMetadataError> {
         Self::with_config(DepthOptimizationConfig::default())
     }
 
     /// Constructs the depth optimizer with an explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when `from_static`, `with_description` or `validate` fails.
     pub fn with_config(config: DepthOptimizationConfig) -> Result<Self, PassMetadataError> {
         let identifier = PassIdentifier::from_static(PASS_ID)?;
 
@@ -569,12 +577,12 @@ impl OptimizeDepth {
                 PassCapability::UsesCommutation,
             ])
             .with_semantic_preservation(true)
-            .supports_empty_circuit(true)
-            .supports_single_operation(true)
-            .supports_large_circuits(true)
-            .requires_target(false)
-            .requires_verification(false)
-            .fixed_point_safe(true);
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_requires_target(false)
+            .with_requires_verification(false)
+            .with_fixed_point_safe(true);
 
         metadata.validate()?;
 
@@ -609,14 +617,28 @@ impl OptimizeDepth {
     ///
     /// Production compiler pipelines should normally invoke `run()` so that
     /// the caller's shared context and resource budgets are respected.
-    pub fn optimize(&self, circuit: &mut QuantumCircuit) -> Result<PassOutcome, OptimizationError> {
-        let mut context = OptimizationContext::standalone();
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn optimize(&self, circuit: &mut GateCircuit) -> Result<PassOutcome, OptimizationError> {
+        let mut context = OptimizationContext::standalone().map_err(|error| {
+            OptimizationError::internal(OptimizationStage::Pipeline, error.to_string())
+        })?;
 
         self.run(circuit, &mut context)
     }
 
     /// Analyzes logical depth using the canonical analysis implementation.
-    fn analyze_depth(circuit: &QuantumCircuit) -> Result<DepthAnalysis, OptimizationError> {
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn analyze_depth(circuit: &GateCircuit) -> Result<DepthAnalysis, OptimizationError> {
         DepthAnalysis::analyze_validated(circuit).map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::Analysis,
@@ -626,6 +648,10 @@ impl OptimizeDepth {
     }
 
     /// Converts a platform counter into the optimizer's `u64` accounting type.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn checked_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
         u64::try_from(value).map_err(|_| {
             OptimizationError::internal(
@@ -643,15 +669,19 @@ impl OptimizeDepth {
     ///
     /// The supplied circuit is cloned before transformation. The caller's
     /// circuit is therefore untouched by candidate construction.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn build_candidate(
         &self,
-        source: &QuantumCircuit,
+        source: &GateCircuit,
         context: &mut OptimizationContext,
-    ) -> Result<QuantumCircuit, OptimizationError> {
+    ) -> Result<GateCircuit, OptimizationError> {
         let mut candidate = source.clone();
 
         context.check_cancelled().map_err(|error| {
-            OptimizationError::resource_limit(
+            OptimizationError::resource_exhausted(
                 OptimizationStage::Rewrite,
                 format!("{PASS_ID}: candidate construction cancelled: {error}"),
             )
@@ -672,7 +702,7 @@ impl OptimizeDepth {
         }
 
         context.check_cancelled().map_err(|error| {
-            OptimizationError::resource_limit(
+            OptimizationError::resource_exhausted(
                 OptimizationStage::Rewrite,
                 format!(
                     "{PASS_ID}: candidate construction cancelled after \
@@ -701,9 +731,17 @@ impl OptimizeDepth {
     }
 
     /// Executes the depth optimization.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<(PassOutcome, DepthOptimizationStatistics), OptimizationError> {
         circuit.validate().map_err(|error| {
@@ -714,7 +752,7 @@ impl OptimizeDepth {
         })?;
 
         context.check_cancelled().map_err(|error| {
-            OptimizationError::resource_limit(
+            OptimizationError::resource_exhausted(
                 OptimizationStage::Analysis,
                 format!(
                     "{PASS_ID}: depth optimization cancelled before \
@@ -757,7 +795,7 @@ impl OptimizeDepth {
             < Self::checked_u64(max_iterations, "maximum depth optimization iterations")?
         {
             context.check_cancelled().map_err(|error| {
-                OptimizationError::resource_limit(
+                OptimizationError::resource_exhausted(
                     OptimizationStage::Rewrite,
                     format!(
                         "{PASS_ID}: depth optimization cancelled during \
@@ -769,7 +807,7 @@ impl OptimizeDepth {
             context
                 .charge_one(super::super::limits::OptimizationResource::Iterations)
                 .map_err(|error| {
-                    OptimizationError::resource_limit(
+                    OptimizationError::resource_exhausted(
                         OptimizationStage::Rewrite,
                         format!("{PASS_ID}: iteration budget exhausted: {error}"),
                     )
@@ -808,7 +846,7 @@ impl OptimizeDepth {
             }
 
             context.check_cancelled().map_err(|error| {
-                OptimizationError::resource_limit(
+                OptimizationError::resource_exhausted(
                     OptimizationStage::Rewrite,
                     format!(
                         "{PASS_ID}: depth optimization cancelled before \
@@ -870,7 +908,7 @@ impl OptimizeDepth {
             ));
         }
 
-        let outcome = PassOutcome::changed(operations_before, operations_after)
+        let outcome = PassOutcome::modified(operations_before, operations_after)
             .with_change(PassChange::Changed)
             .with_iterations(iterations);
 
@@ -885,7 +923,7 @@ impl OptimizationPass for OptimizeDepth {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         let (outcome, _) = self.run_impl(circuit, context)?;

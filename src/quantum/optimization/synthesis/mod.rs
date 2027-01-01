@@ -90,7 +90,7 @@
 //!
 //! No synthesis child module is permitted to define another:
 //!
-//! - QuantumCircuit;
+//! - GateCircuit;
 //! - QuantumOperation;
 //! - QuantumGate;
 //! - Qubit;
@@ -583,39 +583,33 @@ pub mod single_qubit;
 ///
 /// This module owns two-qubit-specific mathematical decomposition algorithms
 /// and their resource controls.
-#[cfg(feature = "full")]
 pub mod two_qubit;
 
 /// Exact Clifford transformation synthesis.
 ///
 /// The implementation uses the Zamani Clifford/tableau representation rather
 /// than exponentially sized dense matrices.
-#[cfg(feature = "full")]
 pub mod clifford;
 
 /// Phase-polynomial and parity-network synthesis.
 ///
 /// This module owns phase-gadget, parity-network and affine-parity synthesis
 /// plans.
-#[cfg(feature = "full")]
 pub mod phase;
 
 /// General unitary synthesis.
 ///
 /// Potentially exponential algorithms in this module must remain explicitly
 /// budgeted and must never silently bypass resource limits.
-#[cfg(feature = "full")]
 pub mod unitary;
 
 /// Isometry and state-preparation synthesis.
 ///
 /// Potentially exponential algorithms in this module must expose explicit
 /// resource controls and failure modes.
-#[cfg(feature = "full")]
 pub mod isometry;
 
 /// Backend-independent decomposition infrastructure for Zamani's canonical Quantum IR.
-#[cfg(feature = "full")]
 pub mod decomposition;
 
 /// Stable synthesis-domain classification.
@@ -828,16 +822,11 @@ pub mod prelude {
         SYNTHESIS_API_VERSION,
     };
 
-    #[cfg(feature = "full")]
     pub use super::clifford;
-    #[cfg(feature = "full")]
     pub use super::isometry;
-    #[cfg(feature = "full")]
     pub use super::phase;
     pub use super::single_qubit;
-    #[cfg(feature = "full")]
     pub use super::two_qubit;
-    #[cfg(feature = "full")]
     pub use super::unitary;
 }
 

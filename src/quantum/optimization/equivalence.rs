@@ -204,7 +204,7 @@ use sha2::{Digest, Sha256};
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public configuration
@@ -222,6 +222,10 @@ pub struct EquivalenceTolerance {
 
 impl EquivalenceTolerance {
     /// Creates a validated tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EquivalenceError`] in these cases: A supplied tolerance is invalid.
     pub fn new(absolute: f64, relative: f64) -> Result<Self, EquivalenceError> {
         if !absolute.is_finite() || absolute < 0.0 {
             return Err(EquivalenceError::InvalidTolerance {
@@ -258,6 +262,14 @@ impl EquivalenceTolerance {
         }
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn accepts(self, lhs: f64, rhs: f64) -> bool {
         if lhs == rhs {
             return true;
@@ -291,7 +303,7 @@ pub struct EquivalenceLimits {
     /// Maximum number of basis-state columns evaluated by exact unitary
     /// comparison.
     ///
-    /// A value of `0` means "derive from max_qubits".
+    /// A value of `0` means "derive from `max_qubits`".
     pub max_basis_states: usize,
 
     /// Maximum number of quantum operations inspected during semantic
@@ -335,7 +347,11 @@ impl EquivalenceLimits {
     }
 
     /// Creates a custom policy.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EquivalenceError`] in these cases: A supplied verifier limit is invalid.
+    pub const fn new(
         max_qubits: usize,
         max_amplitudes: usize,
         max_basis_states: usize,
@@ -389,19 +405,14 @@ impl Default for EquivalenceLimits {
 }
 
 /// Relation used when comparing unitary circuits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum UnitaryRelation {
     /// Require U == V.
     Exact,
 
     /// Permit U == exp(i*phi) V for one circuit-wide global phase.
+    #[default]
     UpToGlobalPhase,
-}
-
-impl Default for UnitaryRelation {
-    fn default() -> Self {
-        Self::UpToGlobalPhase
-    }
 }
 
 /// Verification method requested by the caller.
@@ -432,7 +443,7 @@ impl Default for EquivalenceMethod {
 }
 
 /// Complete verification configuration.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct EquivalenceConfig {
     /// Verification method.
     pub method: EquivalenceMethod,
@@ -442,16 +453,6 @@ pub struct EquivalenceConfig {
 
     /// Resource limits.
     pub limits: EquivalenceLimits,
-}
-
-impl Default for EquivalenceConfig {
-    fn default() -> Self {
-        Self {
-            method: EquivalenceMethod::default(),
-            tolerance: EquivalenceTolerance::default(),
-            limits: EquivalenceLimits::default(),
-        }
-    }
 }
 
 // ============================================================================
@@ -809,9 +810,13 @@ impl std::error::Error for EquivalenceError {}
 /// Structural equality is checked first because it is exact and inexpensive.
 /// `Auto` then attempts exact dense unitary verification when the circuits are
 /// suitable.
+///
+/// # Errors
+///
+/// Returns an [`EquivalenceError`] when `validate_input` fails.
 pub fn verify(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
+    left: &GateCircuit,
+    right: &GateCircuit,
     config: EquivalenceConfig,
 ) -> Result<EquivalenceReport, EquivalenceError> {
     let started = Instant::now();
@@ -912,9 +917,13 @@ pub fn verify(
 ///
 /// This is always O(n) in the number of operations and never performs dense
 /// simulation.
+///
+/// # Errors
+///
+/// Returns an [`EquivalenceError`] when verification fails.
 pub fn verify_structural(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
+    left: &GateCircuit,
+    right: &GateCircuit,
 ) -> Result<EquivalenceReport, EquivalenceError> {
     verify(
         left,
@@ -928,9 +937,13 @@ pub fn verify_structural(
 
 /// Verifies exact unitary equivalence up to global phase using default
 /// numerical tolerances and conservative resource limits.
+///
+/// # Errors
+///
+/// Returns an [`EquivalenceError`] when verification fails.
 pub fn verify_unitary(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
+    left: &GateCircuit,
+    right: &GateCircuit,
 ) -> Result<EquivalenceReport, EquivalenceError> {
     verify(
         left,
@@ -950,7 +963,8 @@ pub fn verify_unitary(
 /// This is a fingerprint, not a semantic-equivalence proof.
 ///
 /// Two equivalent circuits can intentionally have different fingerprints.
-pub fn structural_fingerprint(circuit: &QuantumCircuit) -> [u8; 32] {
+#[must_use]
+pub fn structural_fingerprint(circuit: &GateCircuit) -> [u8; 32] {
     let mut hasher = Sha256::new();
 
     hash_usize(&mut hasher, circuit.num_qubits());
@@ -975,9 +989,13 @@ pub fn structural_fingerprint(circuit: &QuantumCircuit) -> [u8; 32] {
 // Automatic verification
 // ============================================================================
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 fn verify_auto(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
+    left: &GateCircuit,
+    right: &GateCircuit,
     relation: UnitaryRelation,
     tolerance: EquivalenceTolerance,
     limits: EquivalenceLimits,
@@ -1051,9 +1069,102 @@ fn verify_auto(
 // Exact dense unitary verification
 // ============================================================================
 
+/// Renumbers the qubits used by either circuit onto `0..used`, when some
+/// declared qubits are used by neither. Returns `None` when there is nothing
+/// to drop, the circuits differ in width, or a gate is not unitary (its
+/// classical effects are left exactly as they are).
+fn compact_to_used_qubits(
+    left: &GateCircuit,
+    right: &GateCircuit,
+) -> Result<Option<(GateCircuit, GateCircuit)>, EquivalenceError> {
+    let declared = left.num_qubits();
+
+    if declared != right.num_qubits() {
+        return Ok(None);
+    }
+
+    let gates = || left.operations().iter().chain(right.operations());
+
+    if gates().any(|gate| !gate.is_unitary()) {
+        return Ok(None);
+    }
+
+    let mut used = vec![false; declared];
+
+    for gate in gates() {
+        for qubit in gate.qubits() {
+            if let Some(slot) = used.get_mut(qubit.index()) {
+                *slot = true;
+            }
+        }
+    }
+
+    let used_count = used.iter().filter(|&&is_used| is_used).count();
+
+    // Keep at least one qubit so the compact circuits stay well formed.
+    let compact_width = used_count.max(1);
+
+    if compact_width >= declared {
+        return Ok(None);
+    }
+
+    let mut mapping = vec![0usize; declared];
+    let mut next = 0usize;
+
+    for (index, is_used) in used.iter().enumerate() {
+        if *is_used {
+            mapping[index] = next;
+            next += 1;
+        }
+    }
+
+    let remap = |circuit: &GateCircuit, side: &'static str| {
+        let invalid = |message: String| EquivalenceError::InvalidCircuit { side, message };
+
+        let mut gates = Vec::with_capacity(circuit.len());
+
+        for gate in circuit.operations() {
+            let qubits = gate
+                .qubits()
+                .iter()
+                .map(|qubit| QubitId::new(mapping[qubit.index()]))
+                .collect();
+
+            let remapped = Gate::new(
+                gate.kind(),
+                qubits,
+                gate.parameters().to_vec(),
+                gate.classical_target(),
+                None,
+            )
+            .map_err(|error| invalid(error.to_string()))?;
+
+            gates.push(remapped);
+        }
+
+        GateCircuit::from_operations_with_limits(
+            compact_width,
+            circuit.num_classical_bits(),
+            gates,
+            *circuit.limits(),
+        )
+        .map_err(|error| invalid(error.to_string()))
+    };
+
+    Ok(Some((remap(left, "left")?, remap(right, "right")?)))
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 fn verify_exact_unitary(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
+    left: &GateCircuit,
+    right: &GateCircuit,
     relation: UnitaryRelation,
     tolerance: EquivalenceTolerance,
     limits: EquivalenceLimits,
@@ -1061,6 +1172,22 @@ fn verify_exact_unitary(
     left_fingerprint: [u8; 32],
     right_fingerprint: [u8; 32],
 ) -> Result<EquivalenceReport, EquivalenceError> {
+    // Qubits that neither circuit touches are the identity on both sides, so
+    // dropping them leaves the answer unchanged and can shrink the unitary
+    // from 2^declared to 2^used.
+    if let Some((compact_left, compact_right)) = compact_to_used_qubits(left, right)? {
+        return verify_exact_unitary(
+            &compact_left,
+            &compact_right,
+            relation,
+            tolerance,
+            limits,
+            started,
+            left_fingerprint,
+            right_fingerprint,
+        );
+    }
+
     if left.num_qubits() > limits.max_qubits {
         return Ok(report_inconclusive(
             started,
@@ -1233,32 +1360,26 @@ fn verify_exact_unitary(
             }
 
             UnitaryRelation::UpToGlobalPhase => {
-                let phase = match reference_phase {
-                    Some(value) => value,
+                let phase = if let Some(value) = reference_phase {
+                    value
+                } else if let Some(value) = find_relative_phase(&lhs, &rhs, tolerance) {
+                    reference_phase = Some(value);
+                    value
+                } else {
+                    let error = lhs.max_difference(&rhs);
 
-                    None => match find_relative_phase(&lhs, &rhs, tolerance) {
-                        Some(value) => {
-                            reference_phase = Some(value);
-                            value
-                        }
-
-                        None => {
-                            let error = lhs.max_difference(&rhs);
-
-                            return Ok(report_not_equivalent(
-                                started,
-                                EquivalenceMethod::ExactUnitary { relation },
-                                left,
-                                right,
-                                left_fingerprint,
-                                right_fingerprint,
-                                Difference::UnitaryAction {
-                                    basis_state: basis,
-                                    max_error: error,
-                                },
-                            ));
-                        }
-                    },
+                    return Ok(report_not_equivalent(
+                        started,
+                        EquivalenceMethod::ExactUnitary { relation },
+                        left,
+                        right,
+                        left_fingerprint,
+                        right_fingerprint,
+                        Difference::UnitaryAction {
+                            basis_state: basis,
+                            max_error: error,
+                        },
+                    ));
                 };
 
                 let phased_rhs = rhs.scaled(phase);
@@ -1309,7 +1430,7 @@ fn verify_exact_unitary(
 // Circuit validation and result construction
 // ============================================================================
 
-fn validate_input(side: &'static str, circuit: &QuantumCircuit) -> Result<(), EquivalenceError> {
+fn validate_input(side: &'static str, circuit: &GateCircuit) -> Result<(), EquivalenceError> {
     circuit
         .validate()
         .map_err(|error| EquivalenceError::InvalidCircuit {
@@ -1321,8 +1442,8 @@ fn validate_input(side: &'static str, circuit: &QuantumCircuit) -> Result<(), Eq
 fn report_not_equivalent(
     started: Instant,
     method: EquivalenceMethod,
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
+    left: &GateCircuit,
+    right: &GateCircuit,
     left_fingerprint: [u8; 32],
     right_fingerprint: [u8; 32],
     difference: Difference,
@@ -1347,8 +1468,8 @@ fn report_not_equivalent(
 fn report_inconclusive(
     started: Instant,
     method: EquivalenceMethod,
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
+    left: &GateCircuit,
+    right: &GateCircuit,
     left_fingerprint: [u8; 32],
     right_fingerprint: [u8; 32],
     reason: InconclusiveReason,
@@ -1370,10 +1491,7 @@ fn report_inconclusive(
     }
 }
 
-fn first_structural_difference(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
-) -> Option<Difference> {
+fn first_structural_difference(left: &GateCircuit, right: &GateCircuit) -> Option<Difference> {
     let left_ops = left.operations();
     let right_ops = right.operations();
 
@@ -1407,7 +1525,7 @@ impl Complex {
     const ONE: Self = Self { re: 1.0, im: 0.0 };
     const I: Self = Self { re: 0.0, im: 1.0 };
 
-    fn new(re: f64, im: f64) -> Self {
+    const fn new(re: f64, im: f64) -> Self {
         Self { re, im }
     }
 
@@ -1425,6 +1543,10 @@ impl Complex {
         }
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, other: Self) -> Self {
         Self {
             re: self.re * other.re - self.im * other.im,
@@ -1439,13 +1561,10 @@ impl Complex {
         }
     }
 
-    fn conjugate(self) -> Self {
-        Self {
-            re: self.re,
-            im: -self.im,
-        }
-    }
-
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn norm_squared(self) -> f64 {
         self.re * self.re + self.im * self.im
     }
@@ -1454,6 +1573,10 @@ impl Complex {
         self.norm_squared().sqrt()
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn div(self, other: Self) -> Option<Self> {
         let denominator = other.norm_squared();
 
@@ -1560,10 +1683,7 @@ fn find_relative_phase(
 // Circuit execution
 // ============================================================================
 
-fn apply_circuit(
-    circuit: &QuantumCircuit,
-    state: &mut StateVector,
-) -> Result<(), EquivalenceError> {
+fn apply_circuit(circuit: &GateCircuit, state: &mut StateVector) -> Result<(), EquivalenceError> {
     for gate in circuit.operations() {
         apply_gate(gate, circuit.num_qubits(), state)?;
     }
@@ -1571,6 +1691,10 @@ fn apply_circuit(
     Ok(())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn apply_gate(
     gate: &Gate,
     num_qubits: usize,
@@ -1902,19 +2026,16 @@ fn apply_gate(
             num_qubits,
         ),
 
-        GateKind::ECR => {
-            return Err(EquivalenceError::InvalidCircuit {
-                side: "semantic verifier",
-                message: "ECR has no canonical dense semantic definition in this verifier"
-                    .to_string(),
-            });
-        }
+        GateKind::ECR => Err(EquivalenceError::InvalidCircuit {
+            side: "semantic verifier",
+            message: "ECR has no canonical dense semantic definition in this verifier".to_string(),
+        }),
 
         GateKind::Measure | GateKind::Barrier | GateKind::Reset => {
-            return Err(EquivalenceError::InvalidCircuit {
+            Err(EquivalenceError::InvalidCircuit {
                 side: "semantic verifier",
                 message: "non-unitary operation reached unitary executor".to_string(),
-            });
+            })
         }
     }
 }
@@ -2222,7 +2343,7 @@ fn qubit(gate: &Gate, index: usize) -> Result<QubitId, EquivalenceError> {
     gate.qubits()
         .get(index)
         .copied()
-        .ok_or(EquivalenceError::InvalidCircuit {
+        .ok_or_else(|| EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
             message: "gate is missing a required qubit operand".to_string(),
         })
@@ -2232,7 +2353,7 @@ fn parameter(gate: &Gate, index: usize) -> Result<f64, EquivalenceError> {
     let value = gate
         .parameters()
         .get(index)
-        .ok_or(EquivalenceError::InvalidCircuit {
+        .ok_or_else(|| EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
             message: "gate is missing a required parameter".to_string(),
         })?;
@@ -2256,7 +2377,7 @@ fn parameter(gate: &Gate, index: usize) -> Result<f64, EquivalenceError> {
     }
 }
 
-fn unsupported_gate_reason(gate: &Gate) -> Option<InconclusiveReason> {
+const fn unsupported_gate_reason(gate: &Gate) -> Option<InconclusiveReason> {
     match gate.kind() {
         GateKind::ECR => Some(InconclusiveReason::UnsupportedGate(GateKind::ECR)),
 
@@ -2339,6 +2460,10 @@ fn hash_bytes(hasher: &mut Sha256, value: &[u8]) {
 // Resource arithmetic
 // ============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_dimension(qubits: usize) -> Result<usize, EquivalenceError> {
     if qubits >= usize::BITS as usize {
         return Err(EquivalenceError::ArithmeticOverflow {
@@ -2353,6 +2478,10 @@ fn checked_dimension(qubits: usize) -> Result<usize, EquivalenceError> {
         })
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_power_of_two(bit: usize) -> Result<usize, EquivalenceError> {
     if bit >= usize::BITS as usize {
         return Err(EquivalenceError::ArithmeticOverflow {
@@ -2378,6 +2507,10 @@ fn validate_qubit_index(index: usize, num_qubits: usize) -> Result<(), Equivalen
     Ok(())
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn deadline_exceeded(started: Instant, limit: Option<Duration>) -> bool {
     match limit {
         Some(limit) => started.elapsed() >= limit,
@@ -2406,7 +2539,7 @@ mod tests {
 
         assert!(tolerance.accepts(1.0, 1.0));
 
-        assert!(!tolerance.accepts(1.0, 1.0000000001));
+        assert!(!tolerance.accepts(1.0, 1.000_000_000_1));
     }
 
     #[test]
@@ -2427,7 +2560,7 @@ mod tests {
     fn structural_fingerprint_is_deterministic() {
         // This test deliberately verifies only determinism of the hashing
         // mechanism. Circuit-construction-specific tests belong in the
-        // integration test suite because QuantumCircuit constructors are
+        // integration test suite because GateCircuit constructors are
         // owned by quantum::ir.
         let mut hasher_a = Sha256::new();
         let mut hasher_b = Sha256::new();

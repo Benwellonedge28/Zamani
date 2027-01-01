@@ -325,7 +325,7 @@ const QUARTER_PI: f64 = std::f64::consts::FRAC_PI_4;
 // =============================================================================
 
 /// Errors produced by phase-polynomial construction or extraction.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhasePolynomialError {
     /// The requested qubit count cannot be represented safely.
     QubitCountOverflow { qubits: usize },
@@ -486,7 +486,7 @@ impl fmt::Debug for ParityMask {
         f.debug_struct("ParityMask")
             .field("qubits", &self.qubits)
             .field("weight", &self.weight())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -500,6 +500,10 @@ impl ParityMask {
     }
 
     /// Creates the zero parity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `word_count` fails.
     pub fn zero(qubits: usize) -> PhasePolynomialResult<Self> {
         let words = Self::word_count(qubits)?;
 
@@ -510,6 +514,10 @@ impl ParityMask {
     }
 
     /// Creates a parity containing exactly one qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `zero` or `set` fails.
     pub fn single(qubits: usize, qubit: usize) -> PhasePolynomialResult<Self> {
         let mut result = Self::zero(qubits)?;
         result.set(qubit, true)?;
@@ -519,6 +527,10 @@ impl ParityMask {
     /// Creates a parity from qubit indices.
     ///
     /// Duplicate indices cancel because parity is over GF(2).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `zero` or `set` fails.
     pub fn from_qubits<I>(qubits: usize, indices: I) -> PhasePolynomialResult<Self>
     where
         I: IntoIterator<Item = usize>,
@@ -559,6 +571,10 @@ impl ParityMask {
     }
 
     /// Sets or clears one qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: A qubit index is outside the polynomial's logical namespace.
     pub fn set(&mut self, qubit: usize, value: bool) -> PhasePolynomialResult<()> {
         if qubit >= self.qubits {
             return Err(PhasePolynomialError::QubitOutOfRange {
@@ -617,6 +633,10 @@ impl ParityMask {
     }
 
     /// XORs this parity with another.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: two phase-polynomial objects have different dimensions.
     pub fn xor(&self, rhs: &Self) -> PhasePolynomialResult<Self> {
         if self.qubits != rhs.qubits {
             return Err(PhasePolynomialError::DimensionMismatch {
@@ -643,6 +663,7 @@ impl ParityMask {
     /// Returns the parity as sorted qubit indices.
     ///
     /// This allocates O(weight).
+    #[must_use]
     pub fn to_qubits(&self) -> Vec<usize> {
         let mut result = Vec::with_capacity(self.weight());
 
@@ -668,6 +689,7 @@ impl ParityMask {
     }
 
     /// Returns a compact deterministic textual representation.
+    #[must_use]
     pub fn to_string_repr(&self) -> String {
         let indices = self.to_qubits();
 
@@ -730,6 +752,10 @@ pub struct AffineParity {
 
 impl AffineParity {
     /// Creates a zero affine parity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `zero` fails.
     pub fn zero(qubits: usize) -> PhasePolynomialResult<Self> {
         Ok(Self {
             mask: ParityMask::zero(qubits)?,
@@ -738,6 +764,10 @@ impl AffineParity {
     }
 
     /// Creates a single input variable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `single` fails.
     pub fn variable(qubits: usize, qubit: usize) -> PhasePolynomialResult<Self> {
         Ok(Self {
             mask: ParityMask::single(qubits, qubit)?,
@@ -746,13 +776,14 @@ impl AffineParity {
     }
 
     /// Creates an affine parity from a mask and constant.
-    pub fn new(mask: ParityMask, constant: bool) -> Self {
+    #[must_use]
+    pub const fn new(mask: ParityMask, constant: bool) -> Self {
         Self { mask, constant }
     }
 
     /// Returns the underlying linear parity mask.
     #[must_use]
-    pub fn mask(&self) -> &ParityMask {
+    pub const fn mask(&self) -> &ParityMask {
         &self.mask
     }
 
@@ -769,6 +800,10 @@ impl AffineParity {
     }
 
     /// Returns the affine XOR of two parities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `xor` fails.
     pub fn xor(&self, rhs: &Self) -> PhasePolynomialResult<Self> {
         Ok(Self {
             mask: self.mask.xor(&rhs.mask)?,
@@ -789,11 +824,13 @@ impl AffineParity {
     }
 
     /// Returns the variable indices.
+    #[must_use]
     pub fn to_qubits(&self) -> Vec<usize> {
         self.mask.to_qubits()
     }
 
     /// Returns a deterministic textual representation.
+    #[must_use]
     pub fn to_string_repr(&self) -> String {
         let mut result = String::new();
 
@@ -828,7 +865,7 @@ impl fmt::Display for AffineParity {
 /// ```text
 /// coefficient * affine_parity(x)
 /// ```
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PhaseTerm {
     parity: AffineParity,
     coefficient: Parameter,
@@ -836,6 +873,10 @@ pub struct PhaseTerm {
 
 impl PhaseTerm {
     /// Creates a phase term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: A coefficient cannot be represented by the IR parameter model; or when `validate` fails.
     pub fn new(parity: AffineParity, coefficient: Parameter) -> PhasePolynomialResult<Self> {
         coefficient
             .validate()
@@ -849,13 +890,13 @@ impl PhaseTerm {
 
     /// Returns the affine parity.
     #[must_use]
-    pub fn parity(&self) -> &AffineParity {
+    pub const fn parity(&self) -> &AffineParity {
         &self.parity
     }
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &Parameter {
+    pub const fn coefficient(&self) -> &Parameter {
         &self.coefficient
     }
 
@@ -914,7 +955,7 @@ pub struct PhasePolynomialStatistics {
 /// ```
 ///
 /// Terms with equal affine parities are always folded together.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PhasePolynomial {
     qubits: usize,
     global_phase: Parameter,
@@ -947,6 +988,10 @@ impl AffineParityKey {
 
 impl PhasePolynomial {
     /// Creates an empty phase polynomial over `qubits` inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `zero_parameter` fails.
     pub fn new(qubits: usize) -> PhasePolynomialResult<Self> {
         Ok(Self {
             qubits,
@@ -956,6 +1001,10 @@ impl PhasePolynomial {
     }
 
     /// Creates a phase polynomial with the supplied global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: A coefficient cannot be represented by the IR parameter model; or when `validate` fails.
     pub fn with_global_phase(
         qubits: usize,
         global_phase: Parameter,
@@ -980,6 +1029,10 @@ impl PhasePolynomial {
     ///
     /// The method is intentionally strict: encountering an unsupported gate
     /// returns an error rather than silently dropping it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: internal checked arithmetic failed; or when `variable` or `apply_gate` fails.
     pub fn from_gates(
         gates: &[Gate],
         qubits: usize,
@@ -1011,6 +1064,10 @@ impl PhasePolynomial {
     }
 
     /// Applies one gate to the phase-polynomial state.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn apply_gate(
         &mut self,
         gate: &Gate,
@@ -1279,7 +1336,7 @@ impl PhasePolynomial {
 
     /// Returns the global phase.
     #[must_use]
-    pub fn global_phase(&self) -> &Parameter {
+    pub const fn global_phase(&self) -> &Parameter {
         &self.global_phase
     }
 
@@ -1298,7 +1355,7 @@ impl PhasePolynomial {
     /// Returns all terms in deterministic canonical order.
     ///
     /// The iterator performs no sorting because terms are already stored in a
-    /// BTreeMap.
+    /// `BTreeMap`.
     pub fn terms(&self) -> impl Iterator<Item = PhaseTerm> + '_ {
         self.terms.iter().map(|(key, coefficient)| PhaseTerm {
             parity: key.clone().into_parity(),
@@ -1309,14 +1366,18 @@ impl PhasePolynomial {
     /// Adds a global phase.
     ///
     /// Equal global phases are folded immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: A coefficient cannot be represented by the IR parameter model; or when `validate`, `add_parameters` or `normalize_parameter` fails.
     pub fn add_global(&mut self, phase: Parameter) -> PhasePolynomialResult<()> {
         phase
             .validate()
             .map_err(|_| PhasePolynomialError::ParameterConstructionFailure)?;
 
-        self.global_phase = add_parameters(self.global_phase.clone(), phase)?;
+        let sum = add_parameters(self.global_phase.clone(), phase)?;
 
-        self.global_phase = normalize_parameter(self.global_phase)?;
+        self.global_phase = normalize_parameter(sum)?;
 
         Ok(())
     }
@@ -1326,6 +1387,14 @@ impl PhasePolynomial {
     /// Terms with equal affine parities are folded immediately.
     ///
     /// Zero coefficients are eliminated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: two phase-polynomial objects have different dimensions; A coefficient cannot be represented by the IR parameter model; or when `validate`, `normalize_parameter`, `add_global` or `add_parameters` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn add_phase(
         &mut self,
         parity: AffineParity,
@@ -1379,6 +1448,10 @@ impl PhasePolynomial {
     }
 
     /// Adds a linear input-variable phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `variable` fails.
     pub fn add_variable_phase(
         &mut self,
         qubit: usize,
@@ -1390,6 +1463,10 @@ impl PhasePolynomial {
     }
 
     /// Adds an affine phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when the item cannot be added, for example because it is already present.
     pub fn add_affine_phase(
         &mut self,
         parity: AffineParity,
@@ -1442,6 +1519,7 @@ impl PhasePolynomial {
     /// Returns all constant coefficients as f64 values.
     ///
     /// Returns `None` when at least one coefficient is symbolic.
+    #[must_use]
     pub fn constant_coefficients(&self) -> Option<(f64, Vec<(AffineParity, f64)>)> {
         let global = self.global_phase.as_constant()?;
 
@@ -1459,6 +1537,10 @@ impl PhasePolynomial {
     /// Normalizes all constant coefficients modulo 2π.
     ///
     /// Symbolic coefficients remain untouched.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `normalize_parameter` fails.
     pub fn normalize(&mut self) -> PhasePolynomialResult<()> {
         self.global_phase = normalize_parameter(self.global_phase.clone())?;
 
@@ -1488,12 +1570,7 @@ impl PhasePolynomial {
     pub fn t_like_term_count(&self) -> usize {
         self.terms
             .values()
-            .filter(|parameter| {
-                parameter
-                    .as_constant()
-                    .map(is_odd_quarter_pi)
-                    .unwrap_or(false)
-            })
+            .filter(|parameter| parameter.as_constant().is_some_and(is_odd_quarter_pi))
             .count()
     }
 
@@ -1505,12 +1582,7 @@ impl PhasePolynomial {
     pub fn clifford_phase_term_count(&self) -> usize {
         self.terms
             .values()
-            .filter(|parameter| {
-                parameter
-                    .as_constant()
-                    .map(is_multiple_of_half_pi)
-                    .unwrap_or(false)
-            })
+            .filter(|parameter| parameter.as_constant().is_some_and(is_multiple_of_half_pi))
             .count()
     }
 
@@ -1521,8 +1593,7 @@ impl PhasePolynomial {
             .keys()
             .filter_map(|key| key.mask.highest_qubit())
             .max()
-            .map(|index| index + 1)
-            .unwrap_or(0)
+            .map_or(0, |index| index + 1)
     }
 
     /// Returns the parity masks only.
@@ -1539,6 +1610,7 @@ impl PhasePolynomial {
     ///
     /// This allocates O(n*m) bytes and is therefore intended for synthesis
     /// boundaries, not for inner-loop analysis.
+    #[must_use]
     pub fn parity_matrix(&self) -> Vec<Vec<bool>> {
         let masks: Vec<&ParityMask> = self.parity_masks().collect();
 
@@ -1556,6 +1628,7 @@ impl PhasePolynomial {
     /// Returns a sparse parity matrix.
     ///
     /// Each element is `(qubit, term_index)`.
+    #[must_use]
     pub fn sparse_parity_matrix(&self) -> Vec<(usize, usize)> {
         let mut result = Vec::new();
 
@@ -1569,6 +1642,7 @@ impl PhasePolynomial {
     }
 
     /// Returns the phase polynomial in deterministic human-readable form.
+    #[must_use]
     pub fn to_string_repr(&self) -> String {
         let mut result = String::new();
 
@@ -1614,6 +1688,10 @@ impl PhasePolynomial {
     ///
     /// This operation represents multiplication of diagonal phase operators,
     /// so phase functions add.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] in these cases: two phase-polynomial objects have different dimensions; or when `add_global` or `add_phase` fails.
     pub fn merge(&mut self, rhs: &Self) -> PhasePolynomialResult<()> {
         if self.qubits != rhs.qubits {
             return Err(PhasePolynomialError::DimensionMismatch {
@@ -1632,6 +1710,10 @@ impl PhasePolynomial {
     }
 
     /// Returns the polynomial with all coefficients normalized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhasePolynomialError`] when `normalize` fails.
     pub fn normalized(mut self) -> PhasePolynomialResult<Self> {
         self.normalize()?;
         Ok(self)
@@ -1657,10 +1739,7 @@ fn constant_parameter(value: f64) -> PhasePolynomialResult<Parameter> {
 }
 
 fn parameter_is_zero(parameter: &Parameter) -> bool {
-    parameter
-        .as_constant()
-        .map(|value| value == 0.0)
-        .unwrap_or(false)
+    parameter.as_constant().is_some_and(|value| value == 0.0)
 }
 
 fn normalize_angle(value: f64) -> f64 {
@@ -1693,25 +1772,13 @@ fn normalize_parameter(parameter: Parameter) -> PhasePolynomialResult<Parameter>
     }
 }
 
-fn negate_parameter(parameter: Parameter) -> PhasePolynomialResult<Parameter> {
-    match parameter {
-        Parameter::Constant(value) => constant_parameter(-value),
-
-        other => Parameter::expression(ParameterExpression::Multiply(
-            Box::new(other),
-            Box::new(constant_parameter(-1.0)?),
-        ))
-        .map_err(|_| PhasePolynomialError::ParameterConstructionFailure),
-    }
-}
-
 fn negate_half(parameter: Parameter) -> PhasePolynomialResult<Parameter> {
     match parameter {
         Parameter::Constant(value) => constant_parameter(-value * 0.5),
 
         other => Parameter::expression(ParameterExpression::Multiply(
-            Box::new(other),
-            Box::new(constant_parameter(-0.5)?),
+            Box::new(ParameterExpression::from(other)),
+            Box::new(ParameterExpression::from(constant_parameter(-0.5)?)),
         ))
         .map_err(|_| PhasePolynomialError::ParameterConstructionFailure),
     }
@@ -1721,10 +1788,11 @@ fn add_parameters(left: Parameter, right: Parameter) -> PhasePolynomialResult<Pa
     match (left, right) {
         (Parameter::Constant(left), Parameter::Constant(right)) => constant_parameter(left + right),
 
-        (left, right) => {
-            Parameter::expression(ParameterExpression::Add(Box::new(left), Box::new(right)))
-                .map_err(|_| PhasePolynomialError::ParameterConstructionFailure)
-        }
+        (left, right) => Parameter::expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
+        .map_err(|_| PhasePolynomialError::ParameterConstructionFailure),
     }
 }
 
@@ -1732,7 +1800,7 @@ fn add_parameters(left: Parameter, right: Parameter) -> PhasePolynomialResult<Pa
 // Gate validation helpers
 // =============================================================================
 
-fn ensure_qubit(qubit: usize, qubits: usize) -> PhasePolynomialResult<()> {
+const fn ensure_qubit(qubit: usize, qubits: usize) -> PhasePolynomialResult<()> {
     if qubit >= qubits {
         return Err(PhasePolynomialError::QubitOutOfRange { qubit, qubits });
     }
@@ -1772,7 +1840,7 @@ fn parameter_from_gate(gate: &Gate, index: usize) -> PhasePolynomialResult<Param
     gate.parameters()
         .get(index)
         .cloned()
-        .ok_or(PhasePolynomialError::InvalidParameter {
+        .ok_or_else(|| PhasePolynomialError::InvalidParameter {
             gate: gate.kind(),
             index,
         })
@@ -1782,6 +1850,10 @@ fn parameter_from_gate(gate: &Gate, index: usize) -> PhasePolynomialResult<Param
 // Coefficient classification
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn is_odd_quarter_pi(value: f64) -> bool {
     let units = value / QUARTER_PI;
     let rounded = units.round();
@@ -1868,7 +1940,7 @@ mod tests {
 
     #[test]
     fn rz_contains_global_and_local_phase() {
-        let gates = vec![Gate::rz(q(0), PI).expect("valid")];
+        let gates = vec![Gate::rz(q(0), Parameter::from(PI)).expect("valid")];
 
         let (polynomial, _) = PhasePolynomial::from_gates(&gates, 1).expect("valid");
 
@@ -1900,14 +1972,17 @@ mod tests {
 
     #[test]
     fn repeated_same_parity_is_folded() {
-        let gates = vec![
-            Gate::t(q(0)).expect("valid"),
-            Gate::t(q(0)).expect("valid"),
-            Gate::t(q(0)).expect("valid"),
-            Gate::t(q(0)).expect("valid"),
-        ];
+        // Four T gates fold into one term: T^4 = Z, a phase of pi on x0.
+        let four: Vec<Gate> = (0..4).map(|_| Gate::t(q(0)).expect("valid")).collect();
 
-        let (polynomial, _) = PhasePolynomial::from_gates(&gates, 1).expect("valid");
+        let (polynomial, _) = PhasePolynomial::from_gates(&four, 1).expect("valid");
+
+        assert_eq!(polynomial.term_count(), 1);
+
+        // Eight T gates are the identity: the folded phase is 2 pi.
+        let eight: Vec<Gate> = (0..8).map(|_| Gate::t(q(0)).expect("valid")).collect();
+
+        let (polynomial, _) = PhasePolynomial::from_gates(&eight, 1).expect("valid");
 
         assert_eq!(polynomial.term_count(), 0);
     }
@@ -1916,7 +1991,7 @@ mod tests {
     fn cnot_changes_tracked_parity() {
         let gates = vec![
             Gate::cx(q(0), q(1)).expect("valid"),
-            Gate::rz(q(1), PI).expect("valid"),
+            Gate::rz(q(1), Parameter::from(PI)).expect("valid"),
         ];
 
         let (polynomial, _) = PhasePolynomial::from_gates(&gates, 2).expect("valid");

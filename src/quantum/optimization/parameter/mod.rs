@@ -133,7 +133,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::quantum::ir::{GateParameter, Parameter, ParameterExpression};
+use crate::quantum::ir::{GateParameter, Parameter, ParameterExpression, ParameterFunction};
 
 /// Maximum number of nodes processed by the default parameter optimizer.
 ///
@@ -269,6 +269,10 @@ impl std::error::Error for ParameterOptimizationError {}
 /// `optimization::config` can later translate its public compiler policy into
 /// this structure without creating a dependency in this direction.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ParameterOptimizationConfig {
     /// Maximum expression depth this optimizer may traverse.
     pub max_depth: usize,
@@ -388,6 +392,10 @@ impl ParameterOptimizationConfig {
     }
 
     /// Validates this configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterOptimizationError`] in these cases: the caller supplied an invalid optimization configuration.
     pub fn validate(&self) -> ParameterOptimizationResult<()> {
         if self.max_depth == 0 {
             return Err(ParameterOptimizationError::InvalidConfiguration { field: "max_depth" });
@@ -475,7 +483,7 @@ impl ParameterOptimizationStatistics {
 // =============================================================================
 
 /// Result of optimizing one canonical IR parameter.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParameterOptimizationResultValue {
     /// Optimized canonical IR parameter.
     pub parameter: Parameter,
@@ -487,7 +495,7 @@ pub struct ParameterOptimizationResultValue {
 impl ParameterOptimizationResultValue {
     /// Returns the optimized parameter.
     #[must_use]
-    pub fn parameter(&self) -> &Parameter {
+    pub const fn parameter(&self) -> &Parameter {
         &self.parameter
     }
 
@@ -506,6 +514,7 @@ impl ParameterOptimizationResultValue {
 ///
 /// This is the main entry point future optimization passes should normally
 /// use.
+#[must_use]
 pub fn optimize_parameter(parameter: &Parameter) -> ParameterOptimizationResultValue {
     optimize_parameter_with_config(parameter, &ParameterOptimizationConfig::production())
         .unwrap_or_else(|error| {
@@ -534,6 +543,10 @@ pub fn optimize_parameter(parameter: &Parameter) -> ParameterOptimizationResultV
 }
 
 /// Fallible production entry point.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when the input violates this function's preconditions.
 pub fn optimize_parameter_checked(
     parameter: &Parameter,
 ) -> ParameterOptimizationResult<ParameterOptimizationResultValue> {
@@ -541,6 +554,10 @@ pub fn optimize_parameter_checked(
 }
 
 /// Optimizes a parameter with explicit configuration.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] in these cases: the canonical IR rejected a generated parameter; or when `validate`, `parameter_node_count_bounded` or `simplify_parameter_internal` fails.
 pub fn optimize_parameter_with_config(
     parameter: &Parameter,
     config: &ParameterOptimizationConfig,
@@ -587,6 +604,10 @@ pub fn optimize_parameter_with_config(
 ///
 /// This function is convenient for local optimization passes that only need
 /// the transformed parameter.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when `optimize_parameter_checked` fails.
 pub fn simplify_parameter(parameter: &Parameter) -> ParameterOptimizationResult<Parameter> {
     Ok(optimize_parameter_checked(parameter)?.into_parameter())
 }
@@ -595,6 +616,10 @@ pub fn simplify_parameter(parameter: &Parameter) -> ParameterOptimizationResult<
 ///
 /// This is useful for compiler canonicalization passes where deterministic
 /// structure matters but transformation strength should remain conservative.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when `optimize_parameter_with_config` fails.
 pub fn normalize_parameter(parameter: &Parameter) -> ParameterOptimizationResult<Parameter> {
     let mut config = ParameterOptimizationConfig::fast();
 
@@ -606,6 +631,10 @@ pub fn normalize_parameter(parameter: &Parameter) -> ParameterOptimizationResult
 }
 
 /// Optimizes all parameters in a canonical [`GateParameter`].
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when the input violates this function's preconditions.
 pub fn simplify_gate_parameter(
     parameters: &GateParameter,
 ) -> ParameterOptimizationResult<GateParameter> {
@@ -616,6 +645,10 @@ pub fn simplify_gate_parameter(
 
 /// Optimizes all parameters in a canonical [`GateParameter`] using explicit
 /// configuration.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] in these cases: the canonical IR rejected a generated parameter; or when `validate` or `optimize_parameter_with_config` fails.
 pub fn simplify_gate_parameter_with_config(
     parameters: &GateParameter,
     config: &ParameterOptimizationConfig,
@@ -631,33 +664,37 @@ pub fn simplify_gate_parameter_with_config(
         GateParameter::Angle(value) => {
             let optimized = optimize_parameter_with_config(value, config)?;
 
-            GateParameter::angle(optimized.parameter).map_err(|error| {
-                ParameterOptimizationError::InvalidIrParameter {
-                    message: error.to_string(),
-                }
-            })
+            Ok(GateParameter::angle(optimized.parameter))
         }
 
-        GateParameter::TwoAngles { theta, phi } => {
+        GateParameter::TwoAngles(theta, phi) => {
             let theta = optimize_parameter_with_config(theta, config)?.into_parameter();
 
             let phi = optimize_parameter_with_config(phi, config)?.into_parameter();
 
-            GateParameter::two_angles(theta, phi).map_err(|error| {
-                ParameterOptimizationError::InvalidIrParameter {
-                    message: error.to_string(),
-                }
-            })
+            Ok(GateParameter::two_angles(theta, phi))
         }
 
-        GateParameter::ThreeAngles { theta, phi, lambda } => {
+        GateParameter::ThreeAngles(theta, phi, lambda) => {
             let theta = optimize_parameter_with_config(theta, config)?.into_parameter();
 
             let phi = optimize_parameter_with_config(phi, config)?.into_parameter();
 
             let lambda = optimize_parameter_with_config(lambda, config)?.into_parameter();
 
-            GateParameter::three_angles(theta, phi, lambda).map_err(|error| {
+            Ok(GateParameter::three_angles(theta, phi, lambda))
+        }
+
+        GateParameter::Many(values) => {
+            let optimized = values
+                .iter()
+                .map(|value| {
+                    optimize_parameter_with_config(value, config)
+                        .map(ParameterOptimizationResultValue::into_parameter)
+                })
+                .collect::<ParameterOptimizationResult<Vec<_>>>()?;
+
+            GateParameter::many(optimized).map_err(|error| {
                 ParameterOptimizationError::InvalidIrParameter {
                     message: error.to_string(),
                 }
@@ -724,6 +761,38 @@ fn simplify_parameter_internal(
     }
 }
 
+/// Simplifies a scalar function call. A constant argument folds to a
+/// constant when the function is defined there; otherwise the call stays
+/// symbolic so evaluation reports the domain error.
+fn simplify_function(
+    function: ParameterFunction,
+    argument: Parameter,
+    state: &mut OptimizerState<'_>,
+) -> ParameterOptimizationResult<Parameter> {
+    if state.config.constant_folding {
+        if let Parameter::Constant(value) = argument {
+            if let Ok(result) = function.evaluate(value) {
+                if result.is_finite() {
+                    state.statistics.constants_folded += 1;
+
+                    return Parameter::constant(result).map_err(|error| {
+                        ParameterOptimizationError::InvalidIrParameter {
+                            message: error.to_string(),
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    Ok(Parameter::Expression(Box::new(
+        ParameterExpression::Function {
+            function,
+            argument: Box::new(ParameterExpression::from(argument)),
+        },
+    )))
+}
+
 fn simplify_expression(
     expression: &ParameterExpression,
     depth: usize,
@@ -737,41 +806,52 @@ fn simplify_expression(
 
     let simplified = match expression {
         ParameterExpression::Add(left, right) => {
-            let left = simplify_parameter_internal(left, depth + 1, state)?;
+            let left = simplify_parameter_internal(&Parameter::from(left), depth + 1, state)?;
 
-            let right = simplify_parameter_internal(right, depth + 1, state)?;
+            let right = simplify_parameter_internal(&Parameter::from(right), depth + 1, state)?;
 
             simplify_add(left, right, state)?
         }
 
         ParameterExpression::Subtract(left, right) => {
-            let left = simplify_parameter_internal(left, depth + 1, state)?;
+            let left = simplify_parameter_internal(&Parameter::from(left), depth + 1, state)?;
 
-            let right = simplify_parameter_internal(right, depth + 1, state)?;
+            let right = simplify_parameter_internal(&Parameter::from(right), depth + 1, state)?;
 
             simplify_subtract(left, right, state)?
         }
 
         ParameterExpression::Multiply(left, right) => {
-            let left = simplify_parameter_internal(left, depth + 1, state)?;
+            let left = simplify_parameter_internal(&Parameter::from(left), depth + 1, state)?;
 
-            let right = simplify_parameter_internal(right, depth + 1, state)?;
+            let right = simplify_parameter_internal(&Parameter::from(right), depth + 1, state)?;
 
             simplify_multiply(left, right, state)?
         }
 
         ParameterExpression::Divide(left, right) => {
-            let left = simplify_parameter_internal(left, depth + 1, state)?;
+            let left = simplify_parameter_internal(&Parameter::from(left), depth + 1, state)?;
 
-            let right = simplify_parameter_internal(right, depth + 1, state)?;
+            let right = simplify_parameter_internal(&Parameter::from(right), depth + 1, state)?;
 
             simplify_divide(left, right, state)?
         }
 
         ParameterExpression::Negate(value) => {
-            let value = simplify_parameter_internal(value, depth + 1, state)?;
+            let value = simplify_parameter_internal(&Parameter::from(value), depth + 1, state)?;
 
             simplify_negate(value, state)?
+        }
+
+        ParameterExpression::Function { function, argument } => {
+            let argument =
+                simplify_parameter_internal(&Parameter::from(argument), depth + 1, state)?;
+
+            simplify_function(*function, argument, state)?
+        }
+
+        leaf @ (ParameterExpression::Constant(_) | ParameterExpression::Symbol(_)) => {
+            simplify_parameter_internal(&Parameter::from(leaf), depth + 1, state)?
         }
     };
 
@@ -828,8 +908,8 @@ fn simplify_add(
             state.statistics.like_terms_combined += 1;
 
             return make_expression(ParameterExpression::Multiply(
-                Box::new(coefficient),
-                Box::new(left),
+                Box::new(ParameterExpression::from(coefficient)),
+                Box::new(ParameterExpression::from(left)),
             ));
         }
     }
@@ -1052,7 +1132,10 @@ fn simplify_divide(
         }
     }
 
-    make_expression(ParameterExpression::Divide(Box::new(left), Box::new(right)))
+    make_expression(ParameterExpression::Divide(
+        Box::new(ParameterExpression::from(left)),
+        Box::new(ParameterExpression::from(right)),
+    ))
 }
 
 // =============================================================================
@@ -1077,23 +1160,23 @@ fn simplify_negate(
         }
     }
 
-    if state.config.algebraic_simplification {
-        if is_zero(&value) {
-            state.statistics.identities_removed += 1;
-            return Ok(value);
-        }
+    if state.config.algebraic_simplification && is_zero(&value) {
+        state.statistics.identities_removed += 1;
+        return Ok(value);
     }
 
     if state.config.normalize_negation {
         if let Parameter::Expression(expression) = &value {
             if let ParameterExpression::Negate(inner) = expression.as_ref() {
                 state.statistics.negations_normalized += 1;
-                return Ok((**inner).clone());
+                return Ok(Parameter::from((**inner).clone()));
             }
         }
     }
 
-    make_expression(ParameterExpression::Negate(Box::new(value)))
+    make_expression(ParameterExpression::Negate(Box::new(
+        ParameterExpression::from(value),
+    )))
 }
 
 // =============================================================================
@@ -1104,8 +1187,8 @@ fn flatten_add(parameter: Parameter, terms: &mut Vec<Parameter>) {
     match parameter {
         Parameter::Expression(expression) => match *expression {
             ParameterExpression::Add(left, right) => {
-                flatten_add(*left, terms);
-                flatten_add(*right, terms);
+                flatten_add(Parameter::from(*left), terms);
+                flatten_add(Parameter::from(*right), terms);
             }
 
             other => {
@@ -1121,8 +1204,8 @@ fn flatten_multiply(parameter: Parameter, factors: &mut Vec<Parameter>) {
     match parameter {
         Parameter::Expression(expression) => match *expression {
             ParameterExpression::Multiply(left, right) => {
-                flatten_multiply(*left, factors);
-                flatten_multiply(*right, factors);
+                flatten_multiply(Parameter::from(*left), factors);
+                flatten_multiply(Parameter::from(*right), factors);
             }
 
             other => {
@@ -1150,8 +1233,8 @@ fn combine_add_terms(terms: &mut Vec<Parameter>, state: &mut OptimizerState<'_>)
 
                 if let Ok(coefficient) = coefficient {
                     if let Ok(combined_term) = make_expression(ParameterExpression::Multiply(
-                        Box::new(coefficient),
-                        Box::new(term.clone()),
+                        Box::new(ParameterExpression::from(coefficient)),
+                        Box::new(ParameterExpression::from(term.clone())),
                     )) {
                         *existing = combined_term;
                         state.statistics.like_terms_combined += 1;
@@ -1193,8 +1276,8 @@ fn build_add_expression(mut terms: Vec<Parameter>) -> ParameterOptimizationResul
 
     while let Some(term) = terms.pop() {
         expression = make_expression(ParameterExpression::Add(
-            Box::new(term),
-            Box::new(expression),
+            Box::new(ParameterExpression::from(term)),
+            Box::new(ParameterExpression::from(expression)),
         ))?;
     }
 
@@ -1230,8 +1313,8 @@ fn build_multiply_expression(
 
     while let Some(factor) = factors.pop() {
         expression = make_expression(ParameterExpression::Multiply(
-            Box::new(factor),
-            Box::new(expression),
+            Box::new(ParameterExpression::from(factor)),
+            Box::new(ParameterExpression::from(expression)),
         ))?;
     }
 
@@ -1258,6 +1341,10 @@ fn is_zero(parameter: &Parameter) -> bool {
     )
 }
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn is_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
@@ -1266,6 +1353,10 @@ fn is_one(parameter: &Parameter) -> bool {
     )
 }
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn is_negative_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
@@ -1288,7 +1379,7 @@ fn parameter_order(left: &Parameter, right: &Parameter) -> std::cmp::Ordering {
         .then_with(|| parameter_string_key(left).cmp(&parameter_string_key(right)))
 }
 
-fn parameter_rank(parameter: &Parameter) -> u8 {
+const fn parameter_rank(parameter: &Parameter) -> u8 {
     match parameter {
         Parameter::Constant(_) => 0,
         Parameter::Symbol(_) => 1,
@@ -1322,6 +1413,10 @@ pub fn structurally_equal(left: &Parameter, right: &Parameter) -> bool {
 /// This function does not rewrite parameters and therefore cannot accidentally
 /// convert approximate numerical equality into exact symbolic equality.
 #[must_use]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 pub fn numerically_equal(
     left: f64,
     right: f64,
@@ -1375,7 +1470,13 @@ pub fn equivalent_with_tolerance(
             equivalent_expression_with_tolerance(a, b, absolute_tolerance, relative_tolerance)
         }
 
-        _ => false,
+        // A leaf can also appear wrapped as an expression node.
+        (left, right) => equivalent_expression_with_tolerance(
+            &ParameterExpression::from(left),
+            &ParameterExpression::from(right),
+            absolute_tolerance,
+            relative_tolerance,
+        ),
     }
 }
 
@@ -1385,7 +1486,17 @@ fn equivalent_expression_with_tolerance(
     absolute_tolerance: f64,
     relative_tolerance: f64,
 ) -> bool {
+    let same = |a: &ParameterExpression, b: &ParameterExpression| {
+        equivalent_expression_with_tolerance(a, b, absolute_tolerance, relative_tolerance)
+    };
+
     match (left, right) {
+        (ParameterExpression::Constant(a), ParameterExpression::Constant(b)) => {
+            numerically_equal(*a, *b, absolute_tolerance, relative_tolerance)
+        }
+
+        (ParameterExpression::Symbol(a), ParameterExpression::Symbol(b)) => a == b,
+
         (ParameterExpression::Add(a_left, a_right), ParameterExpression::Add(b_left, b_right))
         | (
             ParameterExpression::Multiply(a_left, a_right),
@@ -1398,19 +1509,20 @@ fn equivalent_expression_with_tolerance(
         | (
             ParameterExpression::Divide(a_left, a_right),
             ParameterExpression::Divide(b_left, b_right),
-        ) => {
-            equivalent_with_tolerance(a_left, b_left, absolute_tolerance, relative_tolerance)
-                && equivalent_with_tolerance(
-                    a_right,
-                    b_right,
-                    absolute_tolerance,
-                    relative_tolerance,
-                )
-        }
+        ) => same(a_left, b_left) && same(a_right, b_right),
 
-        (ParameterExpression::Negate(a), ParameterExpression::Negate(b)) => {
-            equivalent_with_tolerance(a, b, absolute_tolerance, relative_tolerance)
-        }
+        (ParameterExpression::Negate(a), ParameterExpression::Negate(b)) => same(a, b),
+
+        (
+            ParameterExpression::Function {
+                function: a_function,
+                argument: a,
+            },
+            ParameterExpression::Function {
+                function: b_function,
+                argument: b,
+            },
+        ) => a_function == b_function && same(a, b),
 
         _ => false,
     }
@@ -1430,6 +1542,10 @@ pub fn collect_symbols(parameter: &Parameter) -> BTreeSet<String> {
     symbols
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn collect_symbols_into(parameter: &Parameter, symbols: &mut BTreeSet<String>) {
     match parameter {
         Parameter::Constant(_) => {}
@@ -1443,12 +1559,23 @@ fn collect_symbols_into(parameter: &Parameter, symbols: &mut BTreeSet<String>) {
             | ParameterExpression::Subtract(left, right)
             | ParameterExpression::Multiply(left, right)
             | ParameterExpression::Divide(left, right) => {
-                collect_symbols_into(left, symbols);
-                collect_symbols_into(right, symbols);
+                collect_symbols_into(&Parameter::from(left), symbols);
+                collect_symbols_into(&Parameter::from(right), symbols);
             }
 
             ParameterExpression::Negate(value) => {
-                collect_symbols_into(value, symbols);
+                collect_symbols_into(&Parameter::from(value), symbols);
+            }
+
+            ParameterExpression::Function {
+                argument: value, ..
+            } => {
+                collect_symbols_into(&Parameter::from(value), symbols);
+            }
+
+            leaf @ (ParameterExpression::Constant(_) | ParameterExpression::Symbol(_)) => {
+                let value = leaf;
+                collect_symbols_into(&Parameter::from(value), symbols);
             }
         },
     }
@@ -1502,9 +1629,16 @@ pub struct ParameterComplexity {
 
     /// Number of negations.
     pub negations: usize,
+
+    /// Number of scalar function calls such as `sin` or `exp`.
+    pub functions: usize,
 }
 
 /// Calculates parameter complexity under an explicit resource limit.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] in these cases: the caller supplied an invalid optimization configuration; or when `analyze_complexity` fails.
 pub fn parameter_complexity(
     parameter: &Parameter,
     max_nodes: usize,
@@ -1525,6 +1659,10 @@ pub fn parameter_complexity(
     Ok(complexity)
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn analyze_complexity(
     parameter: &Parameter,
     depth: usize,
@@ -1565,39 +1703,115 @@ fn analyze_complexity(
                 ParameterExpression::Add(left, right) => {
                     complexity.additions += 1;
 
-                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(left),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
 
-                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(right),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
                 }
 
                 ParameterExpression::Subtract(left, right) => {
                     complexity.subtractions += 1;
 
-                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(left),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
 
-                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(right),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
                 }
 
                 ParameterExpression::Multiply(left, right) => {
                     complexity.multiplications += 1;
 
-                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(left),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
 
-                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(right),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
                 }
 
                 ParameterExpression::Divide(left, right) => {
                     complexity.divisions += 1;
 
-                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(left),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
 
-                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(right),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
                 }
 
                 ParameterExpression::Negate(value) => {
                     complexity.negations += 1;
 
-                    analyze_complexity(value, depth + 1, max_nodes, max_depth, complexity)?;
+                    analyze_complexity(
+                        &Parameter::from(value),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
+                }
+
+                ParameterExpression::Function { argument, .. } => {
+                    complexity.functions += 1;
+
+                    analyze_complexity(
+                        &Parameter::from(argument),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
+                }
+
+                leaf @ (ParameterExpression::Constant(_) | ParameterExpression::Symbol(_)) => {
+                    analyze_complexity(
+                        &Parameter::from(leaf),
+                        depth + 1,
+                        max_nodes,
+                        max_depth,
+                        complexity,
+                    )?;
                 }
             }
         }
@@ -1611,6 +1825,10 @@ fn analyze_complexity(
 // =============================================================================
 
 /// Counts parameter nodes with explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when `parameter_complexity` fails.
 pub fn parameter_node_count_bounded(
     parameter: &Parameter,
     max_nodes: usize,
@@ -1622,6 +1840,10 @@ pub fn parameter_node_count_bounded(
 }
 
 /// Counts parameter nodes using the production default limits.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when the input violates this function's preconditions.
 pub fn parameter_node_count(parameter: &Parameter) -> ParameterOptimizationResult<usize> {
     parameter_node_count_bounded(parameter, DEFAULT_MAX_NODES, DEFAULT_MAX_DEPTH)
 }
@@ -1635,6 +1857,10 @@ pub fn parameter_node_count(parameter: &Parameter) -> ParameterOptimizationResul
 ///
 /// The resolver is supplied by the caller. There is intentionally no global
 /// parameter table.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when `bind_parameter` fails.
 pub fn bind_and_simplify<F>(
     parameter: &Parameter,
     resolver: &F,
@@ -1648,6 +1874,10 @@ where
 }
 
 /// Binds a parameter without applying optimization afterwards.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] in these cases: the canonical IR rejected a generated parameter.
 pub fn bind_parameter<F>(
     parameter: &Parameter,
     resolver: &F,
@@ -1656,7 +1886,7 @@ where
     F: Fn(&str) -> Option<f64>,
 {
     parameter
-        .bind(resolver)
+        .evaluate_with_resolver(resolver)
         .map_err(|error| ParameterOptimizationError::InvalidIrParameter {
             message: error.to_string(),
         })
@@ -1677,6 +1907,10 @@ where
 /// `[-π, π)`.
 ///
 /// This is a numerical helper only. It does not modify a symbolic parameter.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] when `ensure_finite` fails.
 pub fn normalize_angle(angle: f64) -> ParameterOptimizationResult<f64> {
     ensure_finite(angle, "angle normalization")?;
 
@@ -1699,6 +1933,10 @@ pub fn normalize_angle(angle: f64) -> ParameterOptimizationResult<f64> {
 ///
 /// Symbolic values are returned unchanged because their periodicity cannot be
 /// assumed by the generic parameter layer.
+///
+/// # Errors
+///
+/// Returns a [`ParameterOptimizationError`] in these cases: the canonical IR rejected a generated parameter; or when `normalize_angle` or `simplify_parameter` fails.
 pub fn normalize_parameter_angle(parameter: &Parameter) -> ParameterOptimizationResult<Parameter> {
     match parameter {
         Parameter::Constant(value) => {
@@ -1733,7 +1971,7 @@ pub fn normalize_parameter_angle(parameter: &Parameter) -> ParameterOptimization
 // Safe arithmetic
 // =============================================================================
 
-fn ensure_finite(value: f64, context: &'static str) -> ParameterOptimizationResult<()> {
+const fn ensure_finite(value: f64, context: &'static str) -> ParameterOptimizationResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1828,19 +2066,15 @@ fn checked_neg(value: f64) -> ParameterOptimizationResult<f64> {
 // =============================================================================
 
 /// Production-grade symbolic parameter binding for the canonical Zamani.
-#[cfg(feature = "full")]
 pub mod binding;
 
 /// Production-grade compile-time simplification of [`crate::quantum::ir::parameter::Parameter`].
-#[cfg(feature = "full")]
 pub mod constant_fold;
 
 /// Production-grade symbolic/structural simplification for the canonical.
-#[cfg(feature = "full")]
 pub mod simplification;
 
 /// Production-grade symbolic parameter normalization for the canonical.
-#[cfg(feature = "full")]
 pub mod symbolic;
 
 #[cfg(test)]
@@ -1862,8 +2096,8 @@ mod tests {
     #[test]
     fn folds_constant_addition() {
         let parameter = expression(ParameterExpression::Add(
-            Box::new(constant(2.0)),
-            Box::new(constant(3.0)),
+            Box::new(ParameterExpression::from(constant(2.0))),
+            Box::new(ParameterExpression::from(constant(3.0))),
         ));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
@@ -1874,8 +2108,8 @@ mod tests {
     #[test]
     fn folds_constant_multiplication() {
         let parameter = expression(ParameterExpression::Multiply(
-            Box::new(constant(4.0)),
-            Box::new(constant(5.0)),
+            Box::new(ParameterExpression::from(constant(4.0))),
+            Box::new(ParameterExpression::from(constant(5.0))),
         ));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
@@ -1886,8 +2120,8 @@ mod tests {
     #[test]
     fn removes_additive_zero() {
         let parameter = expression(ParameterExpression::Add(
-            Box::new(symbol("theta")),
-            Box::new(constant(0.0)),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(0.0))),
         ));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
@@ -1898,8 +2132,8 @@ mod tests {
     #[test]
     fn removes_multiplicative_one() {
         let parameter = expression(ParameterExpression::Multiply(
-            Box::new(symbol("theta")),
-            Box::new(constant(1.0)),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(1.0))),
         ));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
@@ -1910,8 +2144,8 @@ mod tests {
     #[test]
     fn removes_multiplicative_zero() {
         let parameter = expression(ParameterExpression::Multiply(
-            Box::new(symbol("theta")),
-            Box::new(constant(0.0)),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(0.0))),
         ));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
@@ -1924,8 +2158,8 @@ mod tests {
         let theta = symbol("theta");
 
         let parameter = expression(ParameterExpression::Subtract(
-            Box::new(theta.clone()),
-            Box::new(theta),
+            Box::new(ParameterExpression::from(theta.clone())),
+            Box::new(ParameterExpression::from(theta)),
         ));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
@@ -1936,8 +2170,8 @@ mod tests {
     #[test]
     fn removes_division_by_one() {
         let parameter = expression(ParameterExpression::Divide(
-            Box::new(symbol("theta")),
-            Box::new(constant(1.0)),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(1.0))),
         ));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
@@ -1948,8 +2182,8 @@ mod tests {
     #[test]
     fn detects_division_by_zero() {
         let parameter = expression(ParameterExpression::Divide(
-            Box::new(symbol("theta")),
-            Box::new(constant(0.0)),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(0.0))),
         ));
 
         let result = simplify_parameter(&parameter);
@@ -1964,9 +2198,11 @@ mod tests {
     fn normalizes_double_negation() {
         let theta = symbol("theta");
 
-        let parameter = expression(ParameterExpression::Negate(Box::new(expression(
-            ParameterExpression::Negate(Box::new(theta.clone())),
-        ))));
+        let parameter = expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(expression(ParameterExpression::Negate(Box::new(
+                ParameterExpression::from(theta.clone()),
+            )))),
+        )));
 
         let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
@@ -1992,10 +2228,12 @@ mod tests {
     #[test]
     fn collects_symbols_deterministically() {
         let parameter = expression(ParameterExpression::Add(
-            Box::new(symbol("beta")),
-            Box::new(expression(ParameterExpression::Multiply(
-                Box::new(symbol("alpha")),
-                Box::new(symbol("gamma")),
+            Box::new(ParameterExpression::from(symbol("beta"))),
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Multiply(
+                    Box::new(ParameterExpression::from(symbol("alpha"))),
+                    Box::new(ParameterExpression::from(symbol("gamma"))),
+                ),
             ))),
         ));
 
@@ -2012,8 +2250,8 @@ mod tests {
     #[test]
     fn complexity_counts_nodes() {
         let parameter = expression(ParameterExpression::Add(
-            Box::new(symbol("theta")),
-            Box::new(constant(1.0)),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(1.0))),
         ));
 
         let complexity =
@@ -2055,17 +2293,16 @@ mod tests {
     fn gate_parameter_optimization_preserves_arity() {
         let parameters = GateParameter::three_angles(
             expression(ParameterExpression::Add(
-                Box::new(constant(1.0)),
-                Box::new(constant(2.0)),
+                Box::new(ParameterExpression::from(constant(1.0))),
+                Box::new(ParameterExpression::from(constant(2.0))),
             )),
             symbol("phi"),
             constant(0.5),
-        )
-        .expect("gate parameters should be valid");
+        );
 
         let optimized = simplify_gate_parameter(&parameters).expect("optimization should succeed");
 
-        assert_eq!(optimized.arity(), 3);
+        assert_eq!(optimized.len(), 3);
     }
 
     #[test]

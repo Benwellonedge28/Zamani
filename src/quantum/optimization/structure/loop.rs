@@ -239,7 +239,7 @@ impl fmt::Display for LoopId {
 // ============================================================================
 
 /// Structural kind of a loop.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum LoopKind {
     /// A conventional `while`-style loop whose condition is evaluated before
     /// each possible body execution.
@@ -253,16 +253,11 @@ pub enum LoopKind {
     For,
 
     /// A loop whose exact source-level kind is intentionally abstracted away.
+    #[default]
     Generic,
 
     /// A loop generated or introduced by a compiler transformation.
     Generated,
-}
-
-impl Default for LoopKind {
-    fn default() -> Self {
-        Self::Generic
-    }
 }
 
 impl LoopKind {
@@ -302,7 +297,7 @@ impl LoopKind {
 /// - symbolic.
 ///
 /// Those distinctions matter for safe quantum optimization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum IterationBound {
     /// The loop executes exactly `count` times.
     Exact(usize),
@@ -326,13 +321,8 @@ pub enum IterationBound {
     Unbounded,
 
     /// The compiler cannot determine the iteration cardinality.
+    #[default]
     Unknown,
-}
-
-impl Default for IterationBound {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl IterationBound {
@@ -432,7 +422,7 @@ impl IterationBound {
 // ============================================================================
 
 /// Classification of the value that controls loop continuation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum LoopConditionKind {
     /// Condition is known statically to be true.
     AlwaysTrue,
@@ -457,13 +447,8 @@ pub enum LoopConditionKind {
     Opaque,
 
     /// Condition could not be classified.
+    #[default]
     Unknown,
-}
-
-impl Default for LoopConditionKind {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl LoopConditionKind {
@@ -509,7 +494,7 @@ impl LoopConditionKind {
 ///
 /// A loop optimizer must not assume that a loop body is independent across
 /// iterations merely because the body contains unitary operations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum LoopCarriedState {
     /// No loop-carried state has been identified.
     None,
@@ -527,13 +512,8 @@ pub enum LoopCarriedState {
     ClassicalAndQuantum,
 
     /// The optimizer cannot determine the carried state.
+    #[default]
     Unknown,
-}
-
-impl Default for LoopCarriedState {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl LoopCarriedState {
@@ -567,6 +547,10 @@ impl LoopCarriedState {
 /// These flags are intentionally separate from the loop kind and iteration
 /// count. A loop may have a static count but still be unsafe to unroll.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct LoopCapabilities {
     /// The loop body can be analyzed as a closed structural unit.
     body_analyzable: bool,
@@ -684,6 +668,10 @@ impl LoopCapabilities {
 /// This is useful for large programs because downstream analyses do not need
 /// to materialize every possible runtime iteration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct LoopSummary {
     /// Minimum possible number of iterations.
     min_iterations: Option<usize>,
@@ -873,6 +861,14 @@ impl LoopStructure {
     ///
     /// This makes the constructor safe for use by future control-flow
     /// discovery code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `validate_body_block` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn new(id: LoopId, body: BlockDescriptor) -> Result<Self, LoopError> {
         validate_body_block(&body)?;
 
@@ -1345,6 +1341,10 @@ impl LoopBuilder {
     }
 
     /// Finalizes the loop after structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: the loop requires a body region; the body was not validated before finalization; or when `validate_loop_edges` or `validate_iteration_bound` fails.
     pub fn build(self) -> Result<LoopStructure, LoopError> {
         let body = self
             .body
@@ -1433,19 +1433,23 @@ impl LoopForest {
 
     /// Returns the number of loops.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.loops.len()
     }
 
     /// Returns true if there are no loops.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.loops.is_empty()
     }
 
     /// Adds a loop.
     ///
     /// Loop IDs must be unique within this invocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: A loop identifier has already been inserted; A loop cannot be its own parent; A referenced parent loop does not exist.
     pub fn insert(&mut self, loop_structure: LoopStructure) -> Result<(), LoopError> {
         if self
             .loops
@@ -1539,7 +1543,7 @@ impl<'a> IntoIterator for &'a LoopForest {
 ///
 /// It does not inspect individual gates.
 #[must_use]
-pub fn permits_body_only_optimization(loop_structure: &LoopStructure) -> bool {
+pub const fn permits_body_only_optimization(loop_structure: &LoopStructure) -> bool {
     loop_structure.body_validated()
         && loop_structure.structure_validated()
         && loop_structure.capabilities().body_local_optimization()
@@ -1550,7 +1554,7 @@ pub fn permits_body_only_optimization(loop_structure: &LoopStructure) -> bool {
 ///
 /// This is the preferred strategy for very large or unbounded loops.
 #[must_use]
-pub fn should_prefer_summary(loop_structure: &LoopStructure) -> bool {
+pub const fn should_prefer_summary(loop_structure: &LoopStructure) -> bool {
     loop_structure
         .optimization_class()
         .requires_summary_strategy()
@@ -1562,7 +1566,7 @@ pub fn should_prefer_summary(loop_structure: &LoopStructure) -> bool {
 /// This helper does not perform the multiplication because the caller may have
 /// a different integer representation for metrics.
 #[must_use]
-pub fn can_multiply_iterations(loop_structure: &LoopStructure, per_iteration: usize) -> bool {
+pub const fn can_multiply_iterations(loop_structure: &LoopStructure, per_iteration: usize) -> bool {
     match loop_structure.bound().maximum() {
         Some(maximum) => maximum.checked_mul(per_iteration).is_some(),
 
@@ -1579,6 +1583,10 @@ pub fn can_multiply_iterations(loop_structure: &LoopStructure, per_iteration: us
 ///
 /// This helper exists so downstream passes do not accidentally use wrapping
 /// arithmetic when estimating expansion costs.
+///
+/// # Errors
+///
+/// Returns a [`LoopError`] in these cases: A checked arithmetic operation overflowed.
 pub fn checked_iteration_product(
     iterations: usize,
     per_iteration: usize,
@@ -1594,6 +1602,10 @@ pub fn checked_iteration_product(
 ///
 /// This is useful for summary analyses that aggregate preheader/body/latch/exit
 /// operation counts without risking integer wraparound.
+///
+/// # Errors
+///
+/// Returns a [`LoopError`] in these cases: A checked arithmetic operation overflowed.
 pub fn checked_add_cost(left: usize, right: usize) -> Result<usize, LoopError> {
     left.checked_add(right)
         .ok_or(LoopError::ArithmeticOverflow {
@@ -1610,7 +1622,7 @@ fn validate_body_block(body: &BlockDescriptor) -> Result<(), LoopError> {
         return Err(LoopError::InvalidBodyKind { body: body.id() });
     }
 
-    if body.len() == 0
+    if body.is_empty()
         && body.kind() != BlockKind::ControlFlowBody
         && body.kind() != BlockKind::LoopBody
     {
@@ -1622,6 +1634,10 @@ fn validate_body_block(body: &BlockDescriptor) -> Result<(), LoopError> {
     Ok(())
 }
 
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 fn validate_loop_edges(
     loop_id: LoopId,
     preheader: Option<BlockId>,
@@ -1660,7 +1676,11 @@ fn validate_loop_edges(
     Ok(())
 }
 
-fn validate_iteration_bound(bound: IterationBound) -> Result<(), LoopError> {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn validate_iteration_bound(bound: IterationBound) -> Result<(), LoopError> {
     match bound {
         IterationBound::Bounded { min, max } if min > max => {
             Err(LoopError::InvalidIterationRange { min, max })
@@ -1675,7 +1695,7 @@ fn validate_iteration_bound(bound: IterationBound) -> Result<(), LoopError> {
     }
 }
 
-fn derive_capabilities(
+const fn derive_capabilities(
     kind: LoopKind,
     bound: IterationBound,
     condition: LoopConditionKind,

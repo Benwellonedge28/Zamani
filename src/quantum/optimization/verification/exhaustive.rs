@@ -52,7 +52,7 @@
 //!
 //! The only quantum representation consumed here is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and its canonical:
 //!
@@ -241,7 +241,7 @@ use std::time::{Duration, Instant};
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public identifiers
@@ -277,7 +277,7 @@ impl Complex {
         Self { re, im }
     }
 
-    fn is_finite(self) -> bool {
+    const fn is_finite(self) -> bool {
         self.re.is_finite() && self.im.is_finite()
     }
 
@@ -287,10 +287,6 @@ impl Complex {
 
     fn norm(self) -> f64 {
         self.norm_squared().sqrt()
-    }
-
-    fn conjugate(self) -> Self {
-        Self::new(self.re, -self.im)
     }
 
     fn scale(self, value: f64) -> Self {
@@ -304,6 +300,10 @@ impl Complex {
         )
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn divide(self, rhs: Self) -> Option<Self> {
         let denominator = rhs.norm_squared();
 
@@ -319,10 +319,6 @@ impl Complex {
 
     fn add(self, rhs: Self) -> Self {
         Self::new(self.re + rhs.re, self.im + rhs.im)
-    }
-
-    fn sub(self, rhs: Self) -> Self {
-        Self::new(self.re - rhs.re, self.im - rhs.im)
     }
 
     fn exp_i(theta: f64) -> Option<Self> {
@@ -346,7 +342,7 @@ impl Complex {
 // ============================================================================
 
 /// Semantic relation used by exhaustive verification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ExhaustiveRelation {
     /// Require U == V.
     Exact,
@@ -354,13 +350,8 @@ pub enum ExhaustiveRelation {
     /// Permit one circuit-wide global phase:
     ///
     /// U = exp(i * phi) V
+    #[default]
     UpToGlobalPhase,
-}
-
-impl Default for ExhaustiveRelation {
-    fn default() -> Self {
-        Self::UpToGlobalPhase
-    }
 }
 
 // ============================================================================
@@ -421,7 +412,11 @@ impl ExhaustiveLimits {
     }
 
     /// Creates a custom resource policy.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExhaustiveError`] in these cases: invalid resource limit.
+    pub const fn new(
         max_qubits: usize,
         max_amplitudes: usize,
         max_basis_states: usize,
@@ -527,6 +522,10 @@ impl ExhaustiveConfig {
     }
 
     /// Creates a validated numerical configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExhaustiveError`] in these cases: invalid numerical tolerance.
     pub fn new(
         relation: ExhaustiveRelation,
         absolute_tolerance: f64,
@@ -830,7 +829,12 @@ pub struct ExhaustiveReport {
 }
 
 impl ExhaustiveReport {
-    fn base(config: ExhaustiveConfig, qubits: usize, amplitudes: usize, operations: usize) -> Self {
+    const fn base(
+        config: ExhaustiveConfig,
+        qubits: usize,
+        amplitudes: usize,
+        operations: usize,
+    ) -> Self {
         Self {
             verifier_id: EXHAUSTIVE_VERIFICATION_ID,
             verifier_version: EXHAUSTIVE_VERIFICATION_VERSION,
@@ -922,9 +926,13 @@ impl std::error::Error for ExhaustiveError {}
 
 /// Exhaustively verifies two canonical Quantum IR circuits using the default
 /// production configuration.
+///
+/// # Errors
+///
+/// Returns an [`ExhaustiveError`] when verification fails.
 pub fn verify(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<ExhaustiveReport, ExhaustiveError> {
     verify_with_config(original, optimized, ExhaustiveConfig::production())
 }
@@ -933,9 +941,17 @@ pub fn verify(
 /// configuration.
 ///
 /// This function never treats resource exhaustion as equivalence.
+///
+/// # Errors
+///
+/// Returns an [`ExhaustiveError`] when `validate_config` or `validate_input` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn verify_with_config(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     config: ExhaustiveConfig,
 ) -> Result<ExhaustiveReport, ExhaustiveError> {
     validate_config(&config)?;
@@ -1193,17 +1209,33 @@ pub fn verify_with_config(
 /// `NotEquivalent` and `Inconclusive` are both returned as
 /// `ExhaustiveError::InvalidCircuit`-style operational failures would be
 /// inappropriate, so this helper uses the dedicated proof error below.
+///
+/// # Errors
+///
+/// Returns an [`ExhaustiveProofError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<ExhaustiveReport, ExhaustiveProofError> {
     prove_with_config(original, optimized, ExhaustiveConfig::production())
 }
 
 /// Strict exhaustive verification with an explicit configuration.
+///
+/// # Errors
+///
+/// Returns an [`ExhaustiveProofError`] in these cases: verifier configuration or canonical-input failure; verification completed without proving equivalence; or when `verify_with_config` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_with_config(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     config: ExhaustiveConfig,
 ) -> Result<ExhaustiveReport, ExhaustiveProofError> {
     let report =
@@ -1304,7 +1336,7 @@ fn validate_config(config: &ExhaustiveConfig) -> Result<(), ExhaustiveError> {
     Ok(())
 }
 
-fn validate_input(circuit: &QuantumCircuit, name: &'static str) -> Result<(), ExhaustiveError> {
+fn validate_input(circuit: &GateCircuit, name: &'static str) -> Result<(), ExhaustiveError> {
     circuit
         .validate()
         .map_err(|error| ExhaustiveError::InvalidCircuit {
@@ -1313,6 +1345,10 @@ fn validate_input(circuit: &QuantumCircuit, name: &'static str) -> Result<(), Ex
         })
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn basis_size(qubits: usize) -> Result<usize, ExhaustiveReason> {
     if qubits >= usize::BITS as usize {
         return Err(ExhaustiveReason::ArithmeticOverflow {
@@ -1331,7 +1367,7 @@ fn basis_size(qubits: usize) -> Result<usize, ExhaustiveReason> {
 // Semantic preflight
 // ============================================================================
 
-fn unsupported_semantics(circuit: &QuantumCircuit) -> Option<ExhaustiveReason> {
+fn unsupported_semantics(circuit: &GateCircuit) -> Option<ExhaustiveReason> {
     for gate in circuit.operations() {
         match gate.kind() {
             GateKind::Measure => {
@@ -1353,7 +1389,7 @@ fn unsupported_semantics(circuit: &QuantumCircuit) -> Option<ExhaustiveReason> {
     None
 }
 
-fn contains_symbolic_parameters(circuit: &QuantumCircuit) -> bool {
+fn contains_symbolic_parameters(circuit: &GateCircuit) -> bool {
     circuit
         .operations()
         .iter()
@@ -1391,7 +1427,7 @@ fn reset_basis_state(state: &mut [Complex], basis_state: usize) {
 // ============================================================================
 
 fn simulate(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     state: &mut [Complex],
     max_duration: Option<Duration>,
     started: Instant,
@@ -1407,6 +1443,10 @@ fn simulate(
     Ok(())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn apply_gate(gate: &Gate, state: &mut [Complex]) -> Result<(), ExhaustiveReason> {
     match gate.kind() {
         GateKind::I => {
@@ -1742,8 +1782,6 @@ fn apply_gate(gate: &Gate, state: &mut [Complex]) -> Result<(), ExhaustiveReason
             )?;
         }
 
-        GateKind::CZ => unreachable!(),
-
         GateKind::ECR => {
             let scale = std::f64::consts::FRAC_1_SQRT_2;
 
@@ -1829,10 +1867,18 @@ fn phase_from_parameter(
 // Matrix application
 // ============================================================================
 
-fn qubit_index(qubit: QubitId) -> Result<usize, ExhaustiveReason> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn qubit_index(qubit: QubitId) -> Result<usize, ExhaustiveReason> {
     Ok(qubit.index())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn apply_single_matrix(
     state: &mut [Complex],
     qubits: &[QubitId],
@@ -1874,6 +1920,10 @@ fn apply_single_matrix(
     Ok(())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn apply_controlled_matrix(
     state: &mut [Complex],
     qubits: &[QubitId],
@@ -1938,6 +1988,10 @@ fn apply_controlled_matrix(
     Ok(())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn apply_two_qubit_matrix(
     state: &mut [Complex],
     qubits: &[QubitId],
@@ -2092,6 +2146,10 @@ fn apply_cswap(state: &mut [Complex], qubits: &[QubitId]) -> Result<(), Exhausti
     Ok(())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn bit_mask(bit: usize) -> Result<usize, ExhaustiveReason> {
     if bit >= usize::BITS as usize {
         return Err(ExhaustiveReason::ArithmeticOverflow {
@@ -2187,11 +2245,8 @@ fn compare_up_to_global_phase(
                 ));
             }
 
-            let phase = match lhs.divide(rhs) {
-                Some(value) => value,
-                None => {
-                    return PhaseComparison::UndefinedPhase;
-                }
+            let Some(phase) = lhs.divide(rhs) else {
+                return PhaseComparison::UndefinedPhase;
             };
 
             let magnitude = phase.norm();
@@ -2224,9 +2279,8 @@ fn compare_up_to_global_phase(
         }
     }
 
-    let phase = match *global_phase {
-        Some(value) => value,
-        None => return PhaseComparison::UndefinedPhase,
+    let Some(phase) = *global_phase else {
+        return PhaseComparison::UndefinedPhase;
     };
 
     for index in 0..original.len() {
@@ -2261,6 +2315,14 @@ fn approximately_equal(
         && approximately_scalar(lhs.im, rhs.im, absolute_tolerance, relative_tolerance)
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn approximately_scalar(
     lhs: f64,
     rhs: f64,
@@ -2281,6 +2343,10 @@ fn approximately_scalar(
 // Deadline
 // ============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn deadline_reached(started: Instant, maximum: Option<Duration>) -> bool {
     match maximum {
         Some(limit) => started.elapsed() >= limit,
@@ -2312,12 +2378,12 @@ mod tests {
         Gate::new(kind, operands, params, None, None).expect("test gate must be valid")
     }
 
-    fn circuit(qubits: usize, gates: Vec<Gate>) -> QuantumCircuit {
-        let mut circuit = QuantumCircuit::new(qubits, 0).expect("test circuit must be valid");
+    fn circuit(qubits: usize, gates: Vec<Gate>) -> GateCircuit {
+        let mut circuit = GateCircuit::new(qubits, 1).expect("test circuit must be valid");
 
         for operation in gates {
             circuit
-                .add_operation(operation)
+                .push(operation)
                 .expect("test operation must be valid");
         }
 

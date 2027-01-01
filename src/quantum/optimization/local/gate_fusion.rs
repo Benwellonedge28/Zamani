@@ -7,7 +7,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                      │
 //!                                      ▼
 //!                         optimization::local::gate_fusion
@@ -249,7 +249,7 @@
 //!
 //! ## `quantum::ir::circuit`
 //!
-//! Uses the canonical `QuantumCircuit` access and validated mutation APIs.
+//! Uses the canonical `GateCircuit` access and validated mutation APIs.
 //!
 //! ## `optimization::pass`
 //!
@@ -320,13 +320,13 @@ use std::f64::consts::PI;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{OptimizationError, OptimizationResult};
+use super::super::errors::{OptimizationError, OptimizationResult, PassIdentifier};
 use super::super::pass::{
-    OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
-    PassExecutionPolicy, PassKind, PassMetadata, PassOutcome, PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassKind, PassMetadata,
+    PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -401,6 +401,15 @@ impl Complex {
     }
 
     #[must_use]
+    #[cfg(test)]
+    fn conjugate(self) -> Self {
+        Self::new(self.re, -self.im)
+    }
+
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn norm_squared(self) -> f64 {
         self.re * self.re + self.im * self.im
     }
@@ -416,15 +425,7 @@ impl Complex {
     }
 
     #[must_use]
-    fn conjugate(self) -> Self {
-        Self {
-            re: self.re,
-            im: -self.im,
-        }
-    }
-
-    #[must_use]
-    fn is_finite(self) -> bool {
+    const fn is_finite(self) -> bool {
         self.re.is_finite() && self.im.is_finite()
     }
 
@@ -466,6 +467,10 @@ impl std::ops::Sub for Complex {
 impl std::ops::Mul for Complex {
     type Output = Self;
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, rhs: Self) -> Self::Output {
         Self {
             re: self.re * rhs.re - self.im * rhs.im,
@@ -525,6 +530,10 @@ impl Matrix2 {
     }
 
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     fn multiply(self, rhs: Self) -> Self {
         Self {
             m00: self.m00 * rhs.m00 + self.m01 * rhs.m10,
@@ -543,23 +552,13 @@ impl Matrix2 {
     }
 
     #[must_use]
-    fn is_finite(self) -> bool {
+    const fn is_finite(self) -> bool {
         self.m00.is_finite() && self.m01.is_finite() && self.m10.is_finite() && self.m11.is_finite()
     }
 
     #[must_use]
     fn determinant(self) -> Complex {
         self.m00 * self.m11 - self.m01 * self.m10
-    }
-
-    #[must_use]
-    fn scaled(self, scalar: Complex) -> Self {
-        Self {
-            m00: self.m00 * scalar,
-            m01: self.m01 * scalar,
-            m10: self.m10 * scalar,
-            m11: self.m11 * scalar,
-        }
     }
 }
 
@@ -1062,6 +1061,14 @@ pub struct GateFusion {
 
 impl GateFusion {
     /// Constructs the production gate-fusion pass.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `build_metadata` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new() -> Result<Self, OptimizationError> {
         let metadata = build_metadata()?;
 
@@ -1089,18 +1096,34 @@ impl GateFusion {
     /// Direct invocation helper.
     ///
     /// This uses the same implementation as the `OptimizationPass` contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn optimize(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         self.run_impl(circuit, context)
     }
 
     /// Executes one deterministic fusion phase.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         circuit.validate().map_err(|error| {
@@ -1131,7 +1154,7 @@ impl GateFusion {
         let mut index = 0usize;
 
         while index + 1 < circuit.len() {
-            if index % RESOURCE_CHECK_INTERVAL == 0 {
+            if index.is_multiple_of(RESOURCE_CHECK_INTERVAL) {
                 context.check_limits().map_err(|error| {
                     transformation_error("optimizer resource check failed", error.to_string())
                 })?;
@@ -1227,12 +1250,10 @@ impl GateFusion {
                 ));
         }
 
-        Ok(PassOutcome::changed(operations_before, operations_after)
+        Ok(PassOutcome::modified(operations_before, operations_after)
             .with_iterations(1)
-            .with_change(PassChange::OperationsReplaced(
-                statistics.operations_replaced,
-            ))
-            .with_change(PassChange::OperationsRemoved(statistics.operations_removed))
+            .with_operations_replaced(statistics.operations_replaced)
+            .with_operations_removed(statistics.operations_removed)
             .with_message(
                 "fused exactly representable constant single-qubit \
                  unitary sequences",
@@ -1251,7 +1272,7 @@ impl OptimizationPass for GateFusion {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> OptimizationResult<PassOutcome> {
         self.run_impl(circuit, context)
@@ -1262,37 +1283,56 @@ impl OptimizationPass for GateFusion {
 // Metadata
 // =============================================================================
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn build_metadata() -> Result<PassMetadata, OptimizationError> {
-    PassMetadata::builder()
-        .id(PASS_ID)
-        .name(PASS_NAME)
-        .version(ALGORITHM_VERSION)
-        .kind(PassKind::LocalRewrite)
-        .scope(PassScope::LocalWindow)
-        .complexity(PassComplexity::Linear)
-        .determinism(PassDeterminism::Deterministic)
-        .execution_policy(PassExecutionPolicy::Serial)
-        .capability(PassCapability::SemanticPreservation)
-        .capability(PassCapability::OperationFusion)
-        .capability(PassCapability::OperationReplacement)
-        .capability(PassCapability::ParameterTransformation)
-        .build()
-        .map_err(|error| transformation_error("invalid gate-fusion metadata", error.to_string()))
+    let identifier = PassIdentifier::from_static(PASS_ID).map_err(|error| {
+        transformation_error("invalid gate-fusion identifier", error.to_string())
+    })?;
+
+    let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::LocalRewrite)
+        .map_err(|error| transformation_error("invalid gate-fusion metadata", error.to_string()))?
+        .with_description(format!(
+            "fuses exactly representable constant single-qubit unitary sequences \
+             (algorithm version {ALGORITHM_VERSION})"
+        ))
+        .map_err(|error| transformation_error("invalid gate-fusion metadata", error.to_string()))?
+        .with_scope(PassScope::LocalWindow)
+        .with_complexity(PassComplexity::Linear)
+        .with_determinism(PassDeterminism::Deterministic)
+        .with_semantic_preservation(true)
+        .with_fixed_point_safe(true)
+        .with_capability(PassCapability::FusesOperations)
+        .with_capability(PassCapability::ReplacesOperations)
+        .with_capability(PassCapability::RemovesOperations)
+        .with_capability(PassCapability::ChangesParameters);
+
+    Ok(metadata)
 }
 
 // =============================================================================
 // Error helpers
 // =============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn transformation_error(message: &'static str, detail: String) -> OptimizationError {
     OptimizationError::pass_failure(PASS_ID, format!("{message}: {detail}"))
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         transformation_error(
             "integer conversion overflow",
-            format!("cannot represent operation count {value} as u64",),
+            format!("cannot represent operation count {value} as u64"),
         )
     })
 }
@@ -1339,9 +1379,7 @@ mod tests {
     fn gate(kind: GateKind, qubit: usize, parameters: Vec<Parameter>) -> Gate {
         Gate::new(
             kind,
-            vec![
-                crate::quantum::ir::qubit::QubitId::new(qubit).expect("test qubit should be valid")
-            ],
+            vec![crate::quantum::ir::qubit::QubitId::new(qubit)],
             parameters,
             None,
             None,
@@ -1450,8 +1488,8 @@ mod tests {
         let first = Gate::new(
             GateKind::CX,
             vec![
-                crate::quantum::ir::qubit::QubitId::new(0).expect("test qubit"),
-                crate::quantum::ir::qubit::QubitId::new(1).expect("test qubit"),
+                crate::quantum::ir::qubit::QubitId::new(0),
+                crate::quantum::ir::qubit::QubitId::new(1),
             ],
             vec![],
             None,

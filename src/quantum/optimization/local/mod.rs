@@ -129,7 +129,6 @@ pub mod gate_fusion;
 pub mod identity;
 pub mod inverse;
 pub mod peephole;
-#[cfg(feature = "full")]
 pub mod rotation;
 pub mod templates;
 
@@ -158,15 +157,11 @@ pub mod templates;
 
 pub use cancellation::CancellationPass;
 pub use commutation::CommutationPass;
-#[cfg(feature = "full")]
-pub use gate_fusion::GateFusionPass;
+pub use gate_fusion::GateFusion as GateFusionPass;
 pub use identity::IdentityPass;
-#[cfg(feature = "full")]
 pub use inverse::InversePass;
 pub use peephole::PeepholePass;
-#[cfg(feature = "full")]
-pub use rotation::RotationPass;
-#[cfg(feature = "full")]
+pub use rotation::RotationFusion as RotationPass;
 pub use templates::TemplatePass;
 
 // -----------------------------------------------------------------------------
@@ -210,6 +205,7 @@ pub enum LocalPassId {
 
 impl LocalPassId {
     /// Returns the stable serialized identifier for this local pass.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Identity => "local.identity",
@@ -227,6 +223,7 @@ impl LocalPassId {
     ///
     /// The ordering is a safe default, not a requirement that every optimizer
     /// must use exactly this sequence.
+    #[must_use]
     pub const fn all() -> &'static [Self] {
         &[
             Self::Identity,
@@ -272,6 +269,11 @@ impl LocalOptimizationStrategy {
     ///
     /// The returned sequence contains stable pass identifiers rather than
     /// concrete pass objects. Pass construction belongs to the pass registry.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn pass_order(self) -> &'static [LocalPassId] {
         match self {
             Self::Conservative => &[
@@ -323,6 +325,7 @@ impl LocalOptimizationStrategy {
 /// - embedded environments;
 /// - sandboxed compilation;
 /// - future dynamically selected optimization configurations.
+#[must_use]
 pub const fn builtin_pass_ids() -> &'static [LocalPassId] {
     LocalPassId::all()
 }

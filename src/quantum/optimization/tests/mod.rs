@@ -56,11 +56,11 @@
 //! 11. Tests must be deterministic unless a test explicitly exercises a
 //!     deterministic seeded randomized facility.
 //! 12. Large-workload tests must scale according to explicitly supplied test
-//!    parameters rather than imposing a hidden architectural maximum.
+//!     parameters rather than imposing a hidden architectural maximum.
 //! 13. Production optimization limits remain production concerns; test-scale
-//!    controls must not be confused with compiler/IR resource limits.
+//!     controls must not be confused with compiler/IR resource limits.
 //! 14. A failed or inconclusive semantic verification must never be silently
-//!    treated as proof of equivalence.
+//!     treated as proof of equivalence.
 //! 15. Tests must verify both semantic correctness and structural correctness.
 //!
 //! # Test-family responsibilities
@@ -181,7 +181,7 @@
 //! The canonical IR currently declares:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! crate::quantum::ir::GateKind
 //! crate::quantum::ir::Parameter
@@ -362,7 +362,6 @@ mod corpus;
 ///
 /// The physical repository filename currently uses an uppercase `I`. Keep the
 /// Rust module identifier lowercase and explicitly bind it to that file.
-#[cfg(feature = "full")]
 #[path = "Integration.rs"]
 mod integration;
 

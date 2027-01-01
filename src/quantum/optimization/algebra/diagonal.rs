@@ -29,7 +29,7 @@
 //! It does NOT:
 //!
 //! - define another quantum IR;
-//! - own `QuantumCircuit`;
+//! - own `GateCircuit`;
 //! - mutate circuits;
 //! - perform routing;
 //! - perform scheduling;
@@ -208,7 +208,7 @@ pub const QUARTER_PI: f64 = std::f64::consts::FRAC_PI_4;
 // =============================================================================
 
 /// Errors specific to diagonal algebra.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DiagonalError {
     /// The supplied gate is not computational-basis diagonal.
     NotDiagonal { gate: GateKind },
@@ -455,7 +455,7 @@ pub const fn diagonal_kind(kind: GateKind) -> Option<DiagonalKind> {
 
 /// Returns whether a gate is diagonal in the computational basis.
 #[must_use]
-pub fn is_diagonal(gate: &Gate) -> bool {
+pub const fn is_diagonal(gate: &Gate) -> bool {
     diagonal_kind(gate.kind()).is_some()
 }
 
@@ -531,7 +531,7 @@ impl<'a> PhaseParameter<'a> {
 
     /// Returns a concrete angle if the parameter is a constant.
     #[must_use]
-    pub fn as_constant(self) -> Option<f64> {
+    pub const fn as_constant(self) -> Option<f64> {
         match self {
             Self::Constant(value) => Some(value),
             Self::Parameter(parameter) => parameter.as_constant(),
@@ -605,7 +605,7 @@ impl<'a> DiagonalInfo<'a> {
     pub fn from_gate(gate: &'a Gate) -> Option<Self> {
         let kind = diagonal_kind(gate.kind())?;
         let phase = phase_parameter(gate);
-        let symbolic = phase.map_or(false, PhaseParameter::is_symbolic);
+        let symbolic = phase.is_some_and(PhaseParameter::is_symbolic);
 
         Some(Self {
             kind,
@@ -657,7 +657,7 @@ pub fn classify(gate: &Gate) -> Option<DiagonalInfo<'_>> {
 /// movement across circuit-level semantic boundaries such as measurement or
 /// barriers.
 #[must_use]
-pub fn commute(left: &Gate, right: &Gate) -> bool {
+pub const fn commute(left: &Gate, right: &Gate) -> bool {
     is_diagonal(left) && is_diagonal(right)
 }
 
@@ -665,6 +665,10 @@ pub fn commute(left: &Gate, right: &Gate) -> bool {
 ///
 /// This is an explicit semantic alias useful to commutation analysis.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn diagonal_commute(left: &Gate, right: &Gate) -> bool {
     commute(left, right)
 }
@@ -736,6 +740,10 @@ pub fn same_operands(left: &Gate, right: &Gate) -> bool {
 /// Constant + constant remains a constant.
 ///
 /// Symbolic combinations become a canonical `ParameterExpression`.
+///
+/// # Errors
+///
+/// Returns a [`DiagonalError`] in these cases: A numerical angle was not finite; A parameter could not be combined while preserving the canonical IR parameter representation.
 pub fn add_parameters(left: &Parameter, right: &Parameter) -> DiagonalResult<Parameter> {
     if let (Some(left_value), Some(right_value)) = (left.as_constant(), right.as_constant()) {
         let value = left_value + right_value;
@@ -748,13 +756,17 @@ pub fn add_parameters(left: &Parameter, right: &Parameter) -> DiagonalResult<Par
     }
 
     Parameter::expression(ParameterExpression::Add(
-        Box::new(left.clone()),
-        Box::new(right.clone()),
+        Box::new(ParameterExpression::from(left.clone())),
+        Box::new(ParameterExpression::from(right.clone())),
     ))
     .map_err(|_| DiagonalError::ParameterConstruction)
 }
 
 /// Constructs a canonical parameter representing `-value`.
+///
+/// # Errors
+///
+/// Returns a [`DiagonalError`] in these cases: A numerical angle was not finite; A parameter could not be combined while preserving the canonical IR parameter representation.
 pub fn negate_parameter(value: &Parameter) -> DiagonalResult<Parameter> {
     if let Some(constant) = value.as_constant() {
         let result = -constant;
@@ -766,8 +778,10 @@ pub fn negate_parameter(value: &Parameter) -> DiagonalResult<Parameter> {
         return Parameter::constant(result).map_err(|_| DiagonalError::ParameterConstruction);
     }
 
-    Parameter::expression(ParameterExpression::Negate(Box::new(value.clone())))
-        .map_err(|_| DiagonalError::ParameterConstruction)
+    Parameter::expression(ParameterExpression::Negate(Box::new(
+        ParameterExpression::from(value.clone()),
+    )))
+    .map_err(|_| DiagonalError::ParameterConstruction)
 }
 
 /// Constructs a canonical parameter representing `value - 2πk` only when
@@ -776,6 +790,10 @@ pub fn negate_parameter(value: &Parameter) -> DiagonalResult<Parameter> {
 /// Symbolic parameters are returned unchanged because modulo reduction of an
 /// arbitrary symbolic expression is not represented by the current canonical
 /// parameter expression vocabulary.
+///
+/// # Errors
+///
+/// Returns a [`DiagonalError`] in these cases: A numerical angle was not finite; A parameter could not be combined while preserving the canonical IR parameter representation.
 pub fn normalize_parameter(value: &Parameter) -> DiagonalResult<Parameter> {
     let Some(angle) = value.as_constant() else {
         return Ok(value.clone());
@@ -836,6 +854,10 @@ pub fn normalize_angle(angle: f64) -> f64 {
 /// and `T` into an arbitrary `RZ`, because selecting that representation is a
 /// target/cost-model decision. That decision belongs to the higher-level
 /// rewrite/synthesis subsystem.
+///
+/// # Errors
+///
+/// Returns a [`DiagonalError`] in these cases: the supplied gate is not computational-basis diagonal; the gates act on different logical operands; the supplied gates cannot be fused by this exact fusion operation; A parameter required by the operation is missing; construction of the canonical gate failed; or when `first` or `add_parameters` fails.
 pub fn fuse(left: &Gate, right: &Gate) -> DiagonalResult<Gate> {
     if !is_diagonal(left) {
         return Err(DiagonalError::NotDiagonal { gate: left.kind() });
@@ -918,6 +940,10 @@ pub fn normalized_fixed_phase(gate: &Gate) -> Option<f64> {
 ///
 /// Symbolic expressions are never guessed to be zero.
 #[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn is_identity(gate: &Gate) -> bool {
     match gate.kind() {
         GateKind::I => true,
@@ -986,6 +1012,10 @@ pub const fn inverse_kind(kind: GateKind) -> Option<GateKind> {
 
 /// Returns whether the diagonal gate is mathematically self-inverse.
 #[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn is_self_inverse(gate: &Gate) -> bool {
     match gate.kind() {
         GateKind::I | GateKind::Z | GateKind::CZ => true,
@@ -1014,6 +1044,10 @@ pub fn is_self_inverse(gate: &Gate) -> bool {
 ///
 /// Fixed gates return `None`; their inverse is represented by another
 /// `GateKind`.
+///
+/// # Errors
+///
+/// Returns a [`DiagonalError`] in these cases: A parameter required by the operation is missing; or when `first` or `negate_parameter` fails.
 pub fn inverse_parameter(gate: &Gate) -> DiagonalResult<Option<Parameter>> {
     match gate.kind() {
         GateKind::RZ | GateKind::Phase | GateKind::U1 | GateKind::CRZ => {
@@ -1075,7 +1109,7 @@ pub fn signature(gate: &Gate) -> Option<DiagonalSignature> {
 /// This is intentionally equivalent to diagonal classification rather than
 /// checking whether the operation merely commutes with diagonal operations.
 #[must_use]
-pub fn is_diagonal_region_member(gate: &Gate) -> bool {
+pub const fn is_diagonal_region_member(gate: &Gate) -> bool {
     is_diagonal(gate)
 }
 
@@ -1229,7 +1263,7 @@ pub fn basis_phase_angle(kind: GateKind, bit: bool) -> Option<f64> {
 ///
 /// The returned phase is non-zero only for `|11>`.
 #[must_use]
-pub fn controlled_z_phase_angle(kind: GateKind, control: bool, target: bool) -> Option<f64> {
+pub const fn controlled_z_phase_angle(kind: GateKind, control: bool, target: bool) -> Option<f64> {
     match kind {
         GateKind::CZ => {
             if control && target {
@@ -1258,6 +1292,10 @@ pub fn controlled_z_phase_angle(kind: GateKind, control: bool, target: bool) -> 
 /// This function exists because future diagonal generators may include gates
 /// whose canonical representation carries an explicit global phase.
 #[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub const fn has_explicit_global_phase(kind: GateKind) -> bool {
     match kind {
         GateKind::I
@@ -1285,6 +1323,10 @@ pub const fn has_explicit_global_phase(kind: GateKind) -> bool {
 ///
 /// Canonical gate validation is still delegated to `Gate::new`/IR validation;
 /// this function only validates diagonal-specific structural requirements.
+///
+/// # Errors
+///
+/// Returns a [`DiagonalError`] in these cases: the supplied gate is not computational-basis diagonal; A requested operation is mathematically valid but is not representable by the current canonical IR gate vocabulary; A parameter required by the operation is missing; A parameter could not be combined while preserving the canonical IR parameter representation; or when `validate` fails.
 pub fn validate(gate: &Gate) -> DiagonalResult<()> {
     let Some(kind) = diagonal_kind(gate.kind()) else {
         return Err(DiagonalError::NotDiagonal { gate: gate.kind() });
@@ -1314,12 +1356,16 @@ pub fn validate(gate: &Gate) -> DiagonalResult<()> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
     use crate::quantum::ir::QubitId;
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index).expect("test qubit id must be valid")
+        QubitId::new(index)
     }
 
     fn constant(value: f64) -> Parameter {

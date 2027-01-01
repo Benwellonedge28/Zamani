@@ -47,7 +47,7 @@
 //! `crate::quantum::optimization::algebra::clifford`
 //!
 //! This file therefore introduces no `QuantumGate`, `QuantumOperation`,
-//! `QuantumCircuit`, `Qubit`, tableau, or parameter representation of its own.
+//! `GateCircuit`, `Qubit`, tableau, or parameter representation of its own.
 //!
 //! # Synthesis algorithm
 //!
@@ -222,7 +222,9 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{CircuitError, Gate, GateKind, QuantumCircuit, QubitId};
+use crate::quantum::ir::{CircuitError, Gate, GateKind, QubitId};
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use crate::quantum::optimization::algebra::clifford::{CliffordError, CliffordTableau};
 
@@ -247,10 +249,6 @@ pub const DEFAULT_MAX_OPERATIONS: usize = 1_000_000;
 
 /// Minimum valid operation limit.
 pub const MIN_MAX_OPERATIONS: usize = 1;
-
-/// Number of primitive operations used to implement a logical SWAP during
-/// Gaussian elimination.
-const SWAP_CX_COST: usize = 3;
 
 // =============================================================================
 // Result and error types
@@ -500,7 +498,11 @@ impl CliffordSynthesisConfig {
     }
 
     /// Validates the configuration.
-    pub fn validate(self) -> CliffordSynthesisResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordSynthesisError`] in these cases: the synthesized operation sequence would exceed the configured limit.
+    pub const fn validate(self) -> CliffordSynthesisResult<()> {
         if self.max_operations < MIN_MAX_OPERATIONS {
             return Err(CliffordSynthesisError::OperationLimitExceeded {
                 maximum: self.max_operations,
@@ -524,8 +526,10 @@ impl Default for CliffordSynthesisConfig {
 
 /// Identifies a canonical Clifford generator family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum GeneratorKind {
+pub enum GeneratorKind {
+    /// An X-type stabilizer-tableau generator.
     X,
+    /// A Z-type stabilizer-tableau generator.
     Z,
 }
 
@@ -581,7 +585,7 @@ impl CliffordSynthesisStatistics {
         }
     }
 
-    fn record(&mut self, kind: GateKind) {
+    const fn record(&mut self, kind: GateKind) {
         self.operations += 1;
 
         match kind {
@@ -606,7 +610,7 @@ impl CliffordSynthesisStatistics {
 }
 
 /// Result of Clifford synthesis into canonical gate operations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CliffordSynthesisReport {
     /// Canonical synthesized operations.
     operations: Vec<Gate>,
@@ -643,13 +647,17 @@ impl CliffordSynthesisReport {
         self.operations
     }
 
-    /// Creates a canonical `QuantumCircuit` containing the synthesized
+    /// Creates a canonical `GateCircuit` containing the synthesized
     /// Clifford operations.
     ///
     /// The resulting circuit contains no classical operations because Clifford
     /// synthesis is a unitary transformation.
-    pub fn into_circuit(self) -> CliffordSynthesisResult<QuantumCircuit> {
-        QuantumCircuit::from_operations(self.qubits, 0, self.operations)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordSynthesisError`] when the input violates this function's preconditions.
+    pub fn into_circuit(self) -> CliffordSynthesisResult<GateCircuit> {
+        GateCircuit::from_operations(self.qubits, 0, self.operations)
             .map_err(CliffordSynthesisError::from)
     }
 }
@@ -668,6 +676,10 @@ impl CliffordSynthesisReport {
 ///
 /// When `config.verify` is enabled, the generated operations are converted
 /// back into a Clifford tableau and compared with the original tableau.
+///
+/// # Errors
+///
+/// Returns a [`CliffordSynthesisError`] when `validate` fails.
 pub fn synthesize(
     tableau: &CliffordTableau,
     config: CliffordSynthesisConfig,
@@ -690,6 +702,10 @@ pub fn synthesize(
 /// This function first constructs the exact tableau and then synthesizes that
 /// tableau. It is therefore useful when an optimizer wants to replace an
 /// existing Clifford block with a synthesized representation.
+///
+/// # Errors
+///
+/// Returns a [`CliffordSynthesisError`] in these cases: the supplied circuit cannot be treated as a Clifford circuit; or when `validate`, `identity` or `apply_gate` fails.
 pub fn synthesize_gates(
     qubit_count: usize,
     gates: &[Gate],
@@ -720,37 +736,24 @@ pub fn synthesize_gates(
 /// The circuit must contain only Clifford unitary operations. Measurements,
 /// barriers, reset operations, and non-Clifford gates are rejected rather than
 /// silently discarded.
+///
+/// # Errors
+///
+/// Returns a [`CliffordSynthesisError`] in these cases: canonical IR circuit construction failed; or when `validate`, `synthesize_gates`, `with_identity` or `push` fails.
 pub fn synthesize_circuit(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     config: CliffordSynthesisConfig,
-) -> CliffordSynthesisResult<QuantumCircuit> {
+) -> CliffordSynthesisResult<GateCircuit> {
     config.validate()?;
-    circuit.validate().map_err(|error| {
-        CliffordSynthesisError::CircuitConstruction {
-            error: match error {
-                crate::quantum::ir::IrError::Circuit(circuit_error) => {
-                    // The canonical circuit validator can report an IR
-                    // circuit error without exposing the original
-                    // CircuitError. Preserve the structured validation
-                    // failure as an InternalInvariant rather than
-                    // manufacturing a CircuitError.
-                    CircuitError::InvalidCircuit {
-                        message: "canonical circuit validation failed",
-                    }
-                }
-
-                _ => CircuitError::InvalidCircuit {
-                    message: "canonical circuit validation failed",
-                },
-            },
-        }
-    })?;
+    circuit
+        .validate()
+        .map_err(|error| CliffordSynthesisError::CircuitConstruction { error })?;
 
     let synthesized = synthesize_gates(circuit.num_qubits(), circuit.operations(), config)?;
 
     let operations = synthesized.operations;
 
-    let mut result = QuantumCircuit::with_identity(
+    let mut result = GateCircuit::with_identity(
         circuit.id(),
         circuit.num_qubits(),
         circuit.num_classical_bits(),
@@ -818,9 +821,7 @@ fn synthesize_aaronson_gottesman(
     // them.
 
     for k in 0..n {
-        reduce_generator(&mut working, &mut reduction, k, GeneratorKind::X)?;
-
-        reduce_generator(&mut working, &mut reduction, k, GeneratorKind::Z)?;
+        reduce_column(&mut working, &mut reduction, k)?;
 
         reduction.statistics.reduction_steps =
             reduction.statistics.reduction_steps.checked_add(1).ok_or(
@@ -830,8 +831,9 @@ fn synthesize_aaronson_gottesman(
             )?;
     }
 
-    // The elimination must produce the identity tableau.
-    if !working.is_identity() {
+    // The elimination must produce the identity tableau up to the signs of
+    // the generator images, which the next step clears.
+    if !is_identity_up_to_signs(&working)? {
         return Err(CliffordSynthesisError::ReductionFailed);
     }
 
@@ -855,7 +857,7 @@ fn synthesize_aaronson_gottesman(
     // Invert reduction operations
     // -------------------------------------------------------------------------
 
-    let mut operations = reduction.into_inverse_operations()?;
+    let operations = reduction.into_inverse_operations()?;
 
     // The reduction recorder owns the operation statistics. The inverse
     // circuit has the same operation cardinality and generator distribution
@@ -980,11 +982,17 @@ impl ReductionRecorder {
 // Generator reduction
 // =============================================================================
 
-fn reduce_generator(
+/// Reduces column `k` of the tableau to the identity: afterwards the images
+/// of `X_k` and `Z_k` are `±X_k` and `±Z_k`.
+///
+/// Columns before `k` are already the identity, so every recorded gate acts
+/// only on qubits `k..n` and earlier columns are never disturbed. The images
+/// of `X_k` and `Z_k` commute with every earlier generator, so they have no
+/// support on earlier qubits either.
+fn reduce_column(
     tableau: &mut CliffordTableau,
     recorder: &mut ReductionRecorder,
     k: usize,
-    generator: GeneratorKind,
 ) -> CliffordSynthesisResult<()> {
     let n = tableau.qubit_count();
 
@@ -994,82 +1002,90 @@ fn reduce_generator(
         });
     }
 
-    // -------------------------------------------------------------------------
-    // Step 1: Find a non-identity support term and move it to column k.
-    // -------------------------------------------------------------------------
-
-    let mut pivot = None;
-
+    // Step 1: turn every non-identity factor of the X image into X.
+    // Conjugation by H maps Z to X; conjugation by S-dagger maps Y to X.
     for j in k..n {
-        let character = generator_character(tableau, generator, k, j)?;
-
-        if character != 'I' {
-            pivot = Some(j);
-            break;
+        match generator_character(tableau, GeneratorKind::X, k, j)? {
+            'Z' => record_h(tableau, recorder, j)?,
+            'Y' => record_sdg(tableau, recorder, j)?,
+            _ => {}
         }
     }
 
-    let pivot = pivot.ok_or(CliffordSynthesisError::ReductionFailed)?;
+    // Step 2: gather the X support onto qubit k. CX(p, k) maps X_p to
+    // X_p X_k, and CX(k, j) maps X_k X_j to X_k.
+    let pivot = (k..n)
+        .find(|&j| {
+            matches!(
+                generator_character(tableau, GeneratorKind::X, k, j),
+                Ok('X')
+            )
+        })
+        .ok_or(CliffordSynthesisError::ReductionFailed)?;
 
     if pivot != k {
-        // SWAP(k, pivot) implemented using three CX gates.
-        //
-        // The operation sequence:
-        //
-        // CX(k,pivot)
-        // CX(pivot,k)
-        // CX(k,pivot)
-        //
-        // is its own inverse and therefore remains the same when the
-        // reduction sequence is inverted.
-        record_cx(tableau, recorder, k, pivot)?;
-
         record_cx(tableau, recorder, pivot, k)?;
-
-        record_cx(tableau, recorder, k, pivot)?;
     }
 
-    // -------------------------------------------------------------------------
-    // Step 2: Convert the pivot Pauli character into Z.
-    // -------------------------------------------------------------------------
-
-    for j in k..n {
-        let character = generator_character(tableau, generator, k, j)?;
-
-        match character {
-            'Z' => {
-                // S† maps Z -> Z and X -> -Y under conjugation. This is the
-                // exact operation used by the Gaussian-elimination strategy.
-                record_sdg(tableau, recorder, j)?;
-            }
-
-            'X' | 'Y' => {
-                record_h(tableau, recorder, j)?;
-            }
-
-            'I' => {}
-
-            _ => {
-                return Err(CliffordSynthesisError::InternalInvariant {
-                    message: "unexpected Pauli character",
-                });
-            }
+    for j in k + 1..n {
+        if generator_character(tableau, GeneratorKind::X, k, j)? == 'X' {
+            record_cx(tableau, recorder, k, j)?;
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Step 3: Eliminate all remaining Z support.
-    // -------------------------------------------------------------------------
-
+    // Step 3: turn every non-identity factor of the Z image on qubits after
+    // k into Z. These gates leave the X image, now X_k, untouched.
     for j in k + 1..n {
-        let character = generator_character(tableau, generator, k, j)?;
+        match generator_character(tableau, GeneratorKind::Z, k, j)? {
+            'X' => record_h(tableau, recorder, j)?,
+            'Y' => {
+                record_sdg(tableau, recorder, j)?;
+                record_h(tableau, recorder, j)?;
+            }
+            _ => {}
+        }
+    }
 
-        if character != 'I' {
+    // Step 4: clear that Z support. CX(j, k) maps Z_j Z_k to Z_k and
+    // Z_j Y_k to Y_k, and leaves X_k unchanged.
+    for j in k + 1..n {
+        if generator_character(tableau, GeneratorKind::Z, k, j)? == 'Z' {
             record_cx(tableau, recorder, j, k)?;
         }
     }
 
+    // Step 5: the Z image anticommutes with X_k, so on qubit k it is Z or Y.
+    // H S-dagger H fixes X and maps Y to Z (up to sign).
+    match generator_character(tableau, GeneratorKind::Z, k, k)? {
+        'Z' => {}
+        'Y' => {
+            record_h(tableau, recorder, k)?;
+            record_sdg(tableau, recorder, k)?;
+            record_h(tableau, recorder, k)?;
+        }
+        _ => return Err(CliffordSynthesisError::ReductionFailed),
+    }
+
     Ok(())
+}
+
+/// Returns whether every generator image is `±X_k` or `±Z_k`.
+fn is_identity_up_to_signs(tableau: &CliffordTableau) -> CliffordSynthesisResult<bool> {
+    let n = tableau.qubit_count();
+
+    for k in 0..n {
+        for j in 0..n {
+            let (expected_x, expected_z) = if j == k { ('X', 'Z') } else { ('I', 'I') };
+
+            if generator_character(tableau, GeneratorKind::X, k, j)? != expected_x
+                || generator_character(tableau, GeneratorKind::Z, k, j)? != expected_z
+            {
+                return Ok(false);
+            }
+        }
+    }
+
+    Ok(true)
 }
 
 // =============================================================================
@@ -1233,7 +1249,7 @@ fn make_unitary_gate(kind: GateKind, qubits: &[usize]) -> CliffordSynthesisResul
 /// construction failure.
 ///
 /// All generated H/S/CX operations are locally valid by construction.
-const fn gate_error_message(_error: crate::quantum::ir::GateError) -> &'static str {
+fn gate_error_message(_error: crate::quantum::ir::GateError) -> &'static str {
     "internally generated Clifford gate failed canonical gate validation"
 }
 
@@ -1454,7 +1470,7 @@ mod tests {
     fn synthesizes_circuit_without_losing_identity_or_metadata_contract() {
         let input = [gate(GateKind::H, &[0]), gate(GateKind::CX, &[0, 1])];
 
-        let circuit = QuantumCircuit::from_operations(2, 0, input.to_vec())
+        let circuit = GateCircuit::from_operations(2, 0, input.to_vec())
             .expect("input circuit must be valid");
 
         let output = synthesize_circuit(&circuit, CliffordSynthesisConfig::production())

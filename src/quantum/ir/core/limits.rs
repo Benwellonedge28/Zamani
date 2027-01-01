@@ -529,7 +529,7 @@ impl Error for LimitsError {}
 ///
 /// The policy should be supplied explicitly at security boundaries rather than
 /// being hidden inside individual IR objects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[allow(
     clippy::struct_field_names,
     reason = "field names follow the domain vocabulary"

@@ -564,7 +564,11 @@ impl UnitarySynthesisLimits {
     }
 
     /// Validates the limit configuration.
-    pub fn validate(self) -> UnitarySynthesisResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: A configured limit is invalid.
+    pub const fn validate(self) -> UnitarySynthesisResult<()> {
         if matches!(self.max_qubits, Some(0)) {
             return Err(UnitarySynthesisError::InvalidLimit {
                 resource: "max_qubits",
@@ -655,6 +659,10 @@ impl UnitarySynthesisConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when `validate_tolerance` fails.
     pub fn validate(self) -> UnitarySynthesisResult<()> {
         validate_tolerance(self.tolerance)?;
         self.limits.validate()
@@ -686,11 +694,19 @@ impl UnitaryMatrix {
     ///
     /// This constructor is intended for trusted internal callers. For
     /// externally supplied dimensions, use [`Self::try_identity`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when the input violates this function's preconditions.
     pub fn identity(dimension: usize) -> UnitarySynthesisResult<Self> {
         Self::try_identity(dimension, None)
     }
 
     /// Creates an identity matrix with an explicit element limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: matrix has no rows; A resource limit would be exceeded; A vector allocation could not be reserved; or when `checked_square` or `try_reserve_exact` fails.
     pub fn try_identity(
         dimension: usize,
         maximum_elements: Option<usize>,
@@ -728,6 +744,10 @@ impl UnitaryMatrix {
     }
 
     /// Creates a matrix from row-major data.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: matrix has no rows; matrix is not square; A vector allocation could not be reserved; or when `checked_square`, `try_reserve_exact` or `validate_finite` fails.
     pub fn from_rows(rows: Vec<Vec<Complex64>>) -> UnitarySynthesisResult<Self> {
         if rows.is_empty() {
             return Err(UnitarySynthesisError::EmptyMatrix);
@@ -765,6 +785,10 @@ impl UnitaryMatrix {
     }
 
     /// Creates a matrix from row-major flat data.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: matrix has no rows; matrix is not square; or when `checked_square` or `validate_finite` fails.
     pub fn from_flat(dimension: usize, data: Vec<Complex64>) -> UnitarySynthesisResult<Self> {
         if dimension == 0 {
             return Err(UnitarySynthesisError::EmptyMatrix);
@@ -793,13 +817,17 @@ impl UnitaryMatrix {
     }
 
     /// Returns the number of qubits represented by this matrix.
-    pub fn qubit_count(&self) -> UnitarySynthesisResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when the input violates this function's preconditions.
+    pub const fn qubit_count(&self) -> UnitarySynthesisResult<usize> {
         qubits_for_dimension(self.dimension)
     }
 
     /// Returns the number of scalar elements.
     #[must_use]
-    pub fn element_count(&self) -> usize {
+    pub const fn element_count(&self) -> usize {
         self.data.len()
     }
 
@@ -810,6 +838,7 @@ impl UnitaryMatrix {
     }
 
     /// Returns one matrix element.
+    #[must_use]
     pub fn get(&self, row: usize, column: usize) -> Option<Complex64> {
         if row >= self.dimension || column >= self.dimension {
             return None;
@@ -830,6 +859,10 @@ impl UnitaryMatrix {
     ///
     /// This method is intentionally internal in spirit. Synthesis algorithms
     /// use it while transforming a private working copy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed; A matrix contains a non-finite number.
     pub fn set(
         &mut self,
         row: usize,
@@ -854,6 +887,7 @@ impl UnitaryMatrix {
     }
 
     /// Returns the conjugate transpose.
+    #[must_use]
     pub fn adjoint(&self) -> Self {
         let mut data = vec![Complex64::zero(); self.data.len()];
 
@@ -871,6 +905,10 @@ impl UnitaryMatrix {
     }
 
     /// Matrix multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed; A vector allocation could not be reserved; or when `checked_square` or `try_reserve_exact` fails.
     pub fn multiply(&self, rhs: &Self) -> UnitarySynthesisResult<Self> {
         if self.dimension != rhs.dimension {
             return Err(UnitarySynthesisError::FactorizationFailure {
@@ -932,6 +970,10 @@ impl UnitaryMatrix {
     }
 
     /// Validates finite matrix entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: A matrix contains a non-finite number.
     pub fn validate_finite(&self) -> UnitarySynthesisResult<()> {
         for (index, value) in self.data.iter().enumerate() {
             if !value.is_finite() {
@@ -947,17 +989,25 @@ impl UnitaryMatrix {
     /// ```text
     /// U† U - I
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when `multiply` or `identity` fails.
     pub fn unitarity_residual(&self) -> UnitarySynthesisResult<f64> {
         let adjoint = self.adjoint();
 
         let product = adjoint.multiply(self)?;
 
-        let identity = UnitaryMatrix::identity(self.dimension)?;
+        let identity = Self::identity(self.dimension)?;
 
         Ok(product.max_difference(&identity))
     }
 
     /// Validates that the matrix is unitary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: the matrix is not unitary; or when `validate_tolerance`, `validate_finite` or `unitarity_residual` fails.
     pub fn validate_unitary(&self, tolerance: f64) -> UnitarySynthesisResult<()> {
         validate_tolerance(tolerance)?;
         self.validate_finite()?;
@@ -1014,7 +1064,11 @@ pub struct TwoLevelUnitary {
 
 impl TwoLevelUnitary {
     /// Creates a two-level unitary.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: A generated factor is malformed; numerical factorization failed.
+    pub const fn new(
         first: usize,
         second: usize,
         a: Complex64,
@@ -1063,19 +1117,20 @@ impl TwoLevelUnitary {
 
     /// Returns whether the selected basis states differ in exactly one bit.
     #[must_use]
-    pub fn differs_by_one_bit(self) -> bool {
+    pub const fn differs_by_one_bit(self) -> bool {
         let xor = self.first ^ self.second;
 
-        xor != 0 && xor.count_ones() == 1
+        xor != 0 && xor.is_power_of_two()
     }
 
     /// Returns the target qubit when the two states differ by one bit.
-    pub fn differing_qubit(self) -> Option<usize> {
+    #[must_use]
+    pub const fn differing_qubit(self) -> Option<usize> {
         if !self.differs_by_one_bit() {
             return None;
         }
 
-        Some(self.first.wrapping_xor(self.second).trailing_zeros() as usize)
+        Some((self.first ^ self.second).trailing_zeros() as usize)
     }
 
     /// Returns the control-bit positions on which the two basis states agree
@@ -1083,6 +1138,12 @@ impl TwoLevelUnitary {
     ///
     /// The returned vector contains all qubits except the differing target
     /// qubit. The order is ascending and deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnitarySynthesisError::InvalidTwoLevelFactor`] when the two
+    /// basis states lie outside the space or differ in more than one bit,
+    /// since such a factor has no single target qubit.
     pub fn control_qubits(self, num_qubits: usize) -> UnitarySynthesisResult<Vec<usize>> {
         if num_qubits >= usize::BITS as usize {
             return Err(UnitarySynthesisError::InvalidQubitCount { qubits: num_qubits });
@@ -1097,22 +1158,19 @@ impl TwoLevelUnitary {
             });
         }
 
-        let target = self.differing_qubit();
+        let target =
+            self.differing_qubit()
+                .ok_or(UnitarySynthesisError::InvalidTwoLevelFactor {
+                    first: self.first,
+                    second: self.second,
+                })?;
 
-        let mut controls = Vec::with_capacity(num_qubits);
-
-        for bit in 0..num_qubits {
-            if Some(bit) != target {
-                controls.push(bit);
-            }
-        }
-
-        Ok(controls)
+        Ok((0..num_qubits).filter(|&bit| bit != target).collect())
     }
 
     /// Returns the Hamming distance between the selected basis states.
     #[must_use]
-    pub fn hamming_distance(self) -> u32 {
+    pub const fn hamming_distance(self) -> u32 {
         (self.first ^ self.second).count_ones()
     }
 
@@ -1124,6 +1182,10 @@ impl TwoLevelUnitary {
     /// This path is metadata for later lowering. It does not mutate the
     /// canonical circuit and does not itself imply a particular hardware
     /// topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed.
     pub fn gray_path(self) -> UnitarySynthesisResult<Vec<usize>> {
         let xor = self.first ^ self.second;
 
@@ -1173,6 +1235,10 @@ pub struct BasisPhase {
 
 impl BasisPhase {
     /// Creates a validated basis phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed.
     pub fn new(basis_state: usize, phase: f64) -> UnitarySynthesisResult<Self> {
         if !phase.is_finite() {
             return Err(UnitarySynthesisError::FactorizationFailure {
@@ -1203,6 +1269,10 @@ pub struct GlobalPhase {
 
 impl GlobalPhase {
     /// Creates a global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed.
     pub fn new(radians: f64) -> UnitarySynthesisResult<Self> {
         if !radians.is_finite() {
             return Err(UnitarySynthesisError::FactorizationFailure {
@@ -1321,20 +1391,21 @@ impl UnitarySynthesisPlan {
 
     /// Returns the number of mathematical synthesis factors.
     #[must_use]
-    pub fn factor_count(&self) -> usize {
+    pub const fn factor_count(&self) -> usize {
         self.two_level_factors.len()
     }
 
     /// Returns the number of executable lowering primitives before a target
     /// decomposition is selected.
     #[must_use]
-    pub fn primitive_count(&self) -> usize {
+    pub const fn primitive_count(&self) -> usize {
         self.two_level_factors.len() + self.basis_phases.len()
     }
 
     /// Returns the two-level factors in execution order.
     ///
     /// The diagonal phase representation must be emitted before these factors.
+    #[must_use]
     pub fn execution_two_level_factors(&self) -> impl DoubleEndedIterator<Item = &TwoLevelUnitary> {
         self.two_level_factors.iter().rev()
     }
@@ -1344,6 +1415,14 @@ impl UnitarySynthesisPlan {
     /// This method includes the extracted global phase.
     ///
     /// It is intentionally available for independent verification and tests.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed; or when `identity`, `set` or `apply_two_level_left` fails.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn reconstruct(&self) -> UnitarySynthesisResult<UnitaryMatrix> {
         let dimension = self.dimension;
 
@@ -1394,11 +1473,31 @@ impl UnitarySynthesisPlan {
 // ============================================================================
 
 /// Synthesizes a general dense n-qubit unitary using the default configuration.
+///
+/// # Errors
+///
+/// Returns an [`UnitarySynthesisError`] when the input violates this function's preconditions.
 pub fn synthesize_unitary(matrix: &UnitaryMatrix) -> UnitarySynthesisResult<UnitarySynthesisPlan> {
     synthesize_unitary_with_config(matrix, UnitarySynthesisConfig::default())
 }
 
 /// Synthesizes a general dense n-qubit unitary with an explicit configuration.
+///
+/// # Errors
+///
+/// Returns an [`UnitarySynthesisError`] in these cases: A vector allocation could not be reserved; checked arithmetic overflow; numerical factorization failed; final reconstruction does not reproduce the input within tolerance; or when `validate`, `validate_dimension_against_limits`, `validate_unitary` or `validate_finite` fails.
+#[allow(
+    clippy::useless_let_if_seq,
+    reason = "the flag is set across several later statements"
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 pub fn synthesize_unitary_with_config(
     matrix: &UnitaryMatrix,
     config: UnitarySynthesisConfig,
@@ -1575,7 +1674,7 @@ pub fn synthesize_unitary_with_config(
 
     let mut basis_phases = Vec::new();
 
-    let phase_start = if config.allow_global_phase { 1 } else { 0 };
+    let phase_start = usize::from(config.allow_global_phase);
 
     let mut phase_reserve = dimension;
 
@@ -1669,6 +1768,10 @@ fn checked_square(value: usize) -> UnitarySynthesisResult<usize> {
         })
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_power_of_two(qubits: usize) -> UnitarySynthesisResult<usize> {
     if qubits >= usize::BITS as usize {
         return Err(UnitarySynthesisError::ArithmeticOverflow {
@@ -1683,7 +1786,7 @@ fn checked_power_of_two(qubits: usize) -> UnitarySynthesisResult<usize> {
         })
 }
 
-fn qubits_for_dimension(dimension: usize) -> UnitarySynthesisResult<usize> {
+const fn qubits_for_dimension(dimension: usize) -> UnitarySynthesisResult<usize> {
     if dimension == 0 {
         return Err(UnitarySynthesisError::EmptyMatrix);
     }
@@ -1710,7 +1813,7 @@ fn maximum_two_level_factor_count(dimension: usize) -> UnitarySynthesisResult<us
     Ok(first / 2)
 }
 
-fn check_optional_limit(
+const fn check_optional_limit(
     resource: &'static str,
     required: usize,
     maximum: Option<usize>,
@@ -1777,7 +1880,7 @@ pub fn normalize_angle(angle: f64) -> f64 {
 
 /// Returns the maximum magnitude of all off-diagonal elements.
 fn diagonal_residual(matrix: &UnitaryMatrix) -> f64 {
-    let mut residual = 0.0;
+    let mut residual = 0.0_f64;
 
     for row in 0..matrix.dimension {
         for column in 0..matrix.dimension {
@@ -1825,7 +1928,7 @@ fn compare_up_to_global_phase(
         }
     };
 
-    let mut residual = 0.0;
+    let mut residual = 0.0_f64;
 
     for index in 0..lhs.data.len() {
         let expected = rhs.data[index] * phase;
@@ -2117,14 +2220,20 @@ mod tests {
 
     #[test]
     fn control_metadata_is_deterministic() {
+        // States 1 (001) and 3 (011) differ only in qubit 1, which is the
+        // target; every other qubit is a control.
+        let factor = TwoLevelUnitary::new(1, 3, c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0))
+            .expect("factor must construct");
+
+        assert_eq!(factor.control_qubits(3).expect("controls"), vec![0, 2]);
+
+        // States 0 (000) and 3 (011) differ in two qubits, so there is no
+        // single target.
         let factor = TwoLevelUnitary::new(0, 3, c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0))
             .expect("factor must construct");
 
-        let controls = factor.control_qubits(3).expect("controls must construct");
-
-        assert_eq!(controls, vec![0]);
+        assert!(factor.control_qubits(3).is_err());
     }
-
     #[test]
     fn limits_are_enforced_before_factorization() {
         let matrix = UnitaryMatrix::try_identity(4, None).expect("identity must construct");

@@ -12,7 +12,7 @@
 //! frontend parsing.
 //!
 //! The canonical semantic representation remains
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! ```text
 //! Zamani source / external format
@@ -85,7 +85,7 @@
 //! ## `quantum::ir`
 //!
 //! `OptimizationResult::new` takes ownership of the canonical
-//! `quantum::ir::QuantumCircuit`. No second Quantum IR is introduced.
+//! `quantum::ir::GateCircuit`. No second Quantum IR is introduced.
 //!
 //! ## `optimization::pipeline`
 //!
@@ -142,7 +142,8 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
+use crate::quantum::optimization::pipeline::PipelineTrace;
 
 // =============================================================================
 // Public result type
@@ -153,7 +154,7 @@ use crate::quantum::ir::QuantumCircuit;
 /// The optimized circuit is always owned by the result. Status and metadata
 /// explain how that circuit was obtained.
 pub struct OptimizationResult {
-    circuit: QuantumCircuit,
+    circuit: GateCircuit,
     status: OptimizationStatus,
     summary: OptimizationSummary,
     metrics: OptimizationMetrics,
@@ -162,6 +163,7 @@ pub struct OptimizationResult {
     passes: Vec<PassResult>,
     diagnostics: Vec<OptimizationDiagnostic>,
     provenance: ProvenanceSnapshot,
+    pipeline_trace: Option<PipelineTrace>,
 }
 
 impl OptimizationResult {
@@ -171,7 +173,7 @@ impl OptimizationResult {
     /// verification. Those responsibilities remain with their owning
     /// subsystems.
     #[must_use]
-    pub fn new(circuit: QuantumCircuit) -> Self {
+    pub fn new(circuit: GateCircuit) -> Self {
         Self {
             circuit,
             status: OptimizationStatus::Unchanged,
@@ -182,18 +184,19 @@ impl OptimizationResult {
             passes: Vec::new(),
             diagnostics: Vec::new(),
             provenance: ProvenanceSnapshot::default(),
+            pipeline_trace: None,
         }
     }
 
     /// Returns the final optimized circuit by shared reference.
     #[must_use]
-    pub const fn circuit(&self) -> &QuantumCircuit {
+    pub const fn circuit(&self) -> &GateCircuit {
         &self.circuit
     }
 
     /// Consumes the result and returns the final optimized circuit.
     #[must_use]
-    pub fn into_circuit(self) -> QuantumCircuit {
+    pub fn into_circuit(self) -> GateCircuit {
         self.circuit
     }
 
@@ -303,6 +306,18 @@ impl OptimizationResult {
         self.provenance = provenance;
     }
 
+    /// Attaches the pipeline's per-pass execution trace.
+    pub fn set_pipeline_trace(&mut self, trace: PipelineTrace) {
+        self.pipeline_trace = Some(trace);
+    }
+
+    /// Returns the pipeline's per-pass execution trace, when one was
+    /// collected.
+    #[must_use]
+    pub const fn pipeline_trace(&self) -> Option<&PipelineTrace> {
+        self.pipeline_trace.as_ref()
+    }
+
     /// Returns mutable access to result-facing metrics.
     ///
     /// The circuit itself remains protected behind the canonical IR API.
@@ -323,6 +338,7 @@ impl fmt::Debug for OptimizationResult {
             .field("passes", &self.passes)
             .field("diagnostics", &self.diagnostics)
             .field("provenance", &self.provenance)
+            .field("pipeline_trace", &self.pipeline_trace)
             // The circuit can be large; its own Debug output is available
             // through `circuit()`.
             .finish_non_exhaustive()
@@ -905,7 +921,7 @@ pub struct ProvenanceSnapshot {
 
 /// Creates an optimization result from a canonical circuit and final status.
 #[must_use]
-pub fn from_circuit(circuit: QuantumCircuit, status: OptimizationStatus) -> OptimizationResult {
+pub fn from_circuit(circuit: GateCircuit, status: OptimizationStatus) -> OptimizationResult {
     let mut result = OptimizationResult::new(circuit);
     result.set_status(status);
     result

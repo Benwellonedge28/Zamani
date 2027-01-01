@@ -60,7 +60,7 @@
 //!
 //! - execute a QPU;
 //! - perform backend I/O;
-//! - mutate a QuantumCircuit;
+//! - mutate a GateCircuit;
 //! - contain a second Quantum IR;
 //! - become part of the optimizer transformation algorithm;
 //! - claim proof when only randomized evidence exists;

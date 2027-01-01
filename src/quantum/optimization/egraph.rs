@@ -256,7 +256,7 @@ impl<O> ENode<O> {
     /// Children are not automatically canonicalized here because canonical
     /// children depend on the owning e-graph.
     #[must_use]
-    pub fn new(operation: O, children: Vec<EClassId>) -> Self {
+    pub const fn new(operation: O, children: Vec<EClassId>) -> Self {
         Self {
             operation,
             children,
@@ -265,7 +265,7 @@ impl<O> ENode<O> {
 
     /// Returns the operation key.
     #[must_use]
-    pub fn operation(&self) -> &O {
+    pub const fn operation(&self) -> &O {
         &self.operation
     }
 
@@ -311,7 +311,7 @@ pub struct EClass<O, A> {
 }
 
 impl<O, A> EClass<O, A> {
-    fn new(id: EClassId, nodes: Vec<ENode<O>>, analysis: A) -> Self {
+    const fn new(id: EClassId, nodes: Vec<ENode<O>>, analysis: A) -> Self {
         Self {
             id,
             nodes,
@@ -334,7 +334,7 @@ impl<O, A> EClass<O, A> {
 
     /// Returns the analysis data.
     #[must_use]
-    pub fn analysis(&self) -> &A {
+    pub const fn analysis(&self) -> &A {
         &self.analysis
     }
 
@@ -370,7 +370,10 @@ impl<O, A> EClass<O, A> {
 /// The analysis must be safe to merge when e-classes become equivalent.
 pub trait EGraphAnalysis<O>: Clone {
     /// Data associated with every e-class.
-    type Data: Clone;
+    ///
+    /// Equality lets rebuilding detect when an analysis reached its fixed
+    /// point.
+    type Data: Clone + PartialEq;
 
     /// Creates analysis data for a newly inserted node.
     fn make(&self, node: &ENode<O>, children: &[&Self::Data]) -> Self::Data;
@@ -732,6 +735,9 @@ impl std::error::Error for EGraphError {}
 /// Result type for e-graph operations.
 pub type EGraphResult<T> = Result<T, EGraphError>;
 
+/// One extracted root: its canonical class, its cost and the chosen expression.
+pub type ExtractedRoot<Cost, O> = (EClassId, Cost, Extracted<O>);
+
 // =============================================================================
 // Stop reason
 // =============================================================================
@@ -853,6 +859,10 @@ pub trait EGraphCost<O> {
     type Cost: Clone + Ord;
 
     /// Returns the cost of an operation with already-computed child costs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when the input violates this function's preconditions.
     fn cost(&self, operation: &O, children: &[&Self::Cost]) -> Result<Self::Cost, EGraphError>;
 
     /// Returns a deterministic tie-break key.
@@ -900,13 +910,13 @@ pub struct Extracted<O> {
     pub operation: O,
 
     /// Selected child expressions.
-    pub children: Vec<Extracted<O>>,
+    pub children: Vec<Self>,
 }
 
 impl<O> Extracted<O> {
     /// Creates a leaf expression.
     #[must_use]
-    pub fn leaf(operation: O) -> Self {
+    pub const fn leaf(operation: O) -> Self {
         Self {
             operation,
             children: Vec::new(),
@@ -915,7 +925,7 @@ impl<O> Extracted<O> {
 
     /// Creates an expression with children.
     #[must_use]
-    pub fn node(operation: O, children: Vec<Self>) -> Self {
+    pub const fn node(operation: O, children: Vec<Self>) -> Self {
         Self {
             operation,
             children,
@@ -1037,13 +1047,13 @@ where
 
     /// Returns the configured limits.
     #[must_use]
-    pub fn limits(&self) -> &EGraphLimits {
+    pub const fn limits(&self) -> &EGraphLimits {
         &self.limits
     }
 
     /// Returns the current statistics.
     #[must_use]
-    pub fn statistics(&self) -> &EGraphStatistics {
+    pub const fn statistics(&self) -> &EGraphStatistics {
         &self.statistics
     }
 
@@ -1055,7 +1065,7 @@ where
 
     /// Returns the number of allocated e-classes.
     #[must_use]
-    pub fn class_count(&self) -> usize {
+    pub const fn class_count(&self) -> usize {
         self.classes.len()
     }
 
@@ -1067,7 +1077,7 @@ where
 
     /// Returns the number of registered roots.
     #[must_use]
-    pub fn root_count(&self) -> usize {
+    pub const fn root_count(&self) -> usize {
         self.roots.len()
     }
 
@@ -1079,12 +1089,16 @@ where
 
     /// Returns the analysis implementation.
     #[must_use]
-    pub fn analysis(&self) -> &A {
+    pub const fn analysis(&self) -> &A {
         &self.analysis
     }
 
     /// Returns whether the wall-clock limit has expired.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn time_limit_reached(&self) -> bool {
         match self.limits.max_time {
             Some(limit) => self.started_at.elapsed() >= limit,
@@ -1124,6 +1138,10 @@ where
     ///
     /// Path compression is iterative and therefore does not recurse even on
     /// very large union-find chains.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an e-class ID does not belong to this e-graph.
     pub fn find(&mut self, id: EClassId) -> EGraphResult<EClassId> {
         if id.index() >= self.parents.len() {
             return Err(EGraphError::InvalidClassId {
@@ -1153,6 +1171,10 @@ where
     ///
     /// This method is read-only and therefore useful to adapters that only
     /// have an immutable graph reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an e-class ID does not belong to this e-graph.
     pub fn find_readonly(&self, id: EClassId) -> EGraphResult<EClassId> {
         if id.index() >= self.parents.len() {
             return Err(EGraphError::InvalidClassId {
@@ -1171,12 +1193,20 @@ where
     }
 
     /// Returns an immutable e-class by canonicalizing its ID first.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when `find` fails.
     pub fn get_class(&mut self, id: EClassId) -> EGraphResult<&EClass<O, A::Data>> {
         let root = self.find(id)?;
         self.class(root)
     }
 
     /// Returns an immutable e-class without modifying the union-find forest.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when `find_readonly` fails.
     pub fn get_class_readonly(&self, id: EClassId) -> EGraphResult<&EClass<O, A::Data>> {
         let root = self.find_readonly(id)?;
         self.class(root)
@@ -1185,6 +1215,10 @@ where
     /// Adds an e-node and returns its e-class.
     ///
     /// Children are canonicalized before hash-consing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an arithmetic operation overflowed; an operation would exceed the configured node limit; an operation would exceed the configured class limit; or when `check_time`, `find` or `class` fails.
     pub fn add(&mut self, operation: O, children: &[EClassId]) -> EGraphResult<EClassId> {
         self.check_time()?;
 
@@ -1234,18 +1268,16 @@ where
 
         let class_id = EClassId::new(self.classes.len());
 
-        let child_data = {
-            let mut data = Vec::with_capacity(canonical_children.len());
+        // The node's children are already canonical representatives.
+        let analysis_data = {
+            let mut child_data = Vec::with_capacity(node.children().len());
 
-            for child in &canonical_children {
-                let root = self.find(*child)?;
-                data.push(self.class(root)?.analysis());
+            for child in node.children() {
+                child_data.push(self.class(*child)?.analysis());
             }
 
-            data
+            self.analysis.make(&node, &child_data)
         };
-
-        let analysis_data = self.analysis.make(&node, &child_data);
 
         self.classes
             .push(EClass::new(class_id, vec![node.clone()], analysis_data));
@@ -1267,6 +1299,10 @@ where
     ///
     /// Roots are retained even if later unions cause them to refer to another
     /// representative.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an arithmetic operation overflowed; too many roots were registered; or when `find` fails.
     pub fn add_root(&mut self, id: EClassId) -> EGraphResult<EClassId> {
         let root = self.find(id)?;
 
@@ -1293,6 +1329,10 @@ where
     }
 
     /// Returns the first registered root.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an operation requires at least one root.
     pub fn root(&self) -> EGraphResult<EClassId> {
         self.roots.first().copied().ok_or(EGraphError::MissingRoot)
     }
@@ -1302,6 +1342,10 @@ where
     /// The operation intentionally does not immediately rebuild congruence.
     /// Call `rebuild()` before performing queries that require complete
     /// congruence closure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an arithmetic operation overflowed; an e-class ID does not belong to this e-graph; or when `check_time`, `find`, `record_u64` or `class` fails.
     pub fn union(&mut self, left: EClassId, right: EClassId) -> EGraphResult<EClassId> {
         self.check_time()?;
 
@@ -1355,7 +1399,12 @@ where
 
         {
             let changed = {
-                let left_class = self.class_mut(left)?;
+                let classes = self.classes.len();
+                let left_class = self
+                    .classes
+                    .get_mut(left.index())
+                    .ok_or(EGraphError::InvalidClassId { id: left, classes })?;
+
                 self.analysis
                     .merge(&mut left_class.analysis, &right_analysis)
             };
@@ -1390,6 +1439,10 @@ where
     /// 4. repeats until no new congruence merge occurs;
     /// 5. refreshes analysis data;
     /// 6. rebuilds the canonical hash-cons table.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when `check_time`, `record_u64`, `find` or `class` fails.
     pub fn rebuild(&mut self) -> EGraphResult<()> {
         self.check_time()?;
 
@@ -1511,6 +1564,10 @@ where
     }
 
     /// Refreshes e-class analysis data after rebuilding.
+    #[allow(
+        clippy::manual_clamp,
+        reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+    )]
     fn refresh_analysis(&mut self) -> EGraphResult<()> {
         // Analysis can depend on children. We therefore perform bounded
         // fixed-point rounds. Analyses are expected to be monotone/stable.
@@ -1580,6 +1637,10 @@ where
     }
 
     /// Returns all current representative class IDs in stable order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: the e-graph was used after a required rebuild.
     pub fn class_ids(&self) -> EGraphResult<Vec<EClassId>> {
         if !self.clean {
             return Err(EGraphError::DirtyRead);
@@ -1599,6 +1660,10 @@ where
     }
 
     /// Returns all nodes in a representative class.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: the e-graph was used after a required rebuild; or when `find` or `class` fails.
     pub fn nodes(&mut self, id: EClassId) -> EGraphResult<Vec<ENode<O>>> {
         let root = self.find(id)?;
 
@@ -1610,6 +1675,10 @@ where
     }
 
     /// Returns whether two e-classes are equivalent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when `rebuild` or `find` fails.
     pub fn equivalent(&mut self, left: EClassId, right: EClassId) -> EGraphResult<bool> {
         if !self.clean {
             self.rebuild()?;
@@ -1620,13 +1689,21 @@ where
 
     /// Adds an equality between two existing classes and immediately restores
     /// congruence.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when `union` or `rebuild` fails.
     pub fn union_and_rebuild(&mut self, left: EClassId, right: EClassId) -> EGraphResult<EClassId> {
         let root = self.union(left, right)?;
         self.rebuild()?;
-        Ok(self.find(root)?)
+        self.find(root)
     }
 
     /// Removes duplicate/stale roots and canonicalizes root IDs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when `rebuild` or `find` fails.
     pub fn normalize_roots(&mut self) -> EGraphResult<()> {
         if !self.clean {
             self.rebuild()?;
@@ -1650,7 +1727,7 @@ where
 
     /// Returns a snapshot of the current stop-related statistics.
     #[must_use]
-    pub fn is_saturated_candidate(&self) -> bool {
+    pub const fn is_saturated_candidate(&self) -> bool {
         self.clean && self.dirty.is_empty()
     }
 
@@ -1684,6 +1761,10 @@ where
     ///
     /// If the e-graph contains cyclic representations, extraction continues
     /// until no cost improves or the extraction-round budget is exhausted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an arithmetic operation overflowed; extraction failed to converge within the configured number of rounds; extraction candidate budget was exhausted; extraction found no finite candidate; or when `rebuild`, `find`, `class_ids` or `check_time` fails.
     pub fn extract_best<C>(
         &mut self,
         root: EClassId,
@@ -1734,17 +1815,13 @@ where
                     for child in node.children() {
                         let child_root = self.find_readonly(*child)?;
 
-                        match &best[child_root.index()] {
-                            Some((cost, expression)) => {
-                                child_costs.push(cost);
-                                child_exprs.push(expression.clone());
-                            }
+                        let Some((cost, expression)) = &best[child_root.index()] else {
+                            available = false;
+                            break;
+                        };
 
-                            None => {
-                                available = false;
-                                break;
-                            }
-                        }
+                        child_costs.push(cost);
+                        child_exprs.push(expression.clone());
                     }
 
                     if !available {
@@ -1774,13 +1851,9 @@ where
                         None => true,
 
                         Some((existing_cost, existing_expression)) => {
-                            if candidate_cost < *existing_cost {
-                                true
-                            } else if candidate_cost == *existing_cost {
-                                candidate.node_count() < existing_expression.node_count()
-                            } else {
-                                false
-                            }
+                            candidate_cost < *existing_cost
+                                || (candidate_cost == *existing_cost
+                                    && candidate.node_count() < existing_expression.node_count())
                         }
                     };
 
@@ -1809,10 +1882,14 @@ where
     }
 
     /// Extracts the best representatives for all registered roots.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when `rebuild`, `find` or `extract_best` fails.
     pub fn extract_roots<C>(
         &mut self,
         cost_model: &C,
-    ) -> EGraphResult<Vec<(EClassId, C::Cost, Extracted<O>)>>
+    ) -> EGraphResult<Vec<ExtractedRoot<C::Cost, O>>>
     where
         C: EGraphCost<O>,
     {
@@ -1865,6 +1942,10 @@ where
     /// Searches for applicable rewrites and applies them.
     ///
     /// Returns `(matches_inspected, rewrites_applied)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] when the change cannot be applied.
     fn apply(&self, egraph: &mut EGraph<O, A>) -> EGraphResult<(u64, u64)>;
 }
 
@@ -1930,11 +2011,15 @@ where
     }
 
     /// Requests cancellation before the next rewrite iteration.
-    pub fn cancel(&mut self) {
+    pub const fn cancel(&mut self) {
         self.cancelled = true;
     }
 
     /// Runs equality saturation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EGraphError`] in these cases: an arithmetic operation overflowed; or when `rebuild`, `check_time` or `apply` fails.
     pub fn run(&mut self) -> EGraphResult<SaturationResult> {
         self.egraph.rebuild()?;
 
@@ -2020,9 +2105,11 @@ where
             let after_classes = self.egraph.class_count();
             let after_merges = self.egraph.statistics.merges;
 
-            let changed = iteration_rewrites != 0
-                || iteration_matches != 0
-                || before_nodes != after_nodes
+            // Rules report every match they act on, including unions of
+            // classes that are already equal, so only real growth or merging
+            // of the graph counts as progress. Otherwise saturation could
+            // never be detected.
+            let changed = before_nodes != after_nodes
                 || before_classes != after_classes
                 || before_merges != after_merges;
 
@@ -2045,13 +2132,13 @@ where
 
     /// Returns the underlying e-graph.
     #[must_use]
-    pub fn egraph(&self) -> &EGraph<O, A> {
+    pub const fn egraph(&self) -> &EGraph<O, A> {
         self.egraph
     }
 
     /// Returns the underlying mutable e-graph.
     #[must_use]
-    pub fn egraph_mut(&mut self) -> &mut EGraph<O, A> {
+    pub const fn egraph_mut(&mut self) -> &mut EGraph<O, A> {
         self.egraph
     }
 }
@@ -2142,17 +2229,15 @@ mod tests {
     impl EGraphAnalysis<Op> for TestAnalysis {
         type Data = usize;
 
-        fn make(&self, node: &ENode<Op>, children: &[&Self::Data]) -> Self::Data {
+        fn make(&self, _node: &ENode<Op>, children: &[&Self::Data]) -> Self::Data {
             let mut value = 1usize;
 
             for child in children {
                 value = value.saturating_add(**child);
             }
 
-            match node.operation() {
-                Op::Input(_) => value,
-                Op::H | Op::X | Op::Compose => value,
-            }
+            // Every operation costs one node plus its children.
+            value
         }
 
         fn merge(&self, to: &mut Self::Data, from: &Self::Data) -> bool {
@@ -2193,7 +2278,7 @@ mod tests {
     struct CollapseH;
 
     impl EGraphRewrite<Op, TestAnalysis> for CollapseH {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "test.collapse_h"
         }
 
@@ -2319,7 +2404,14 @@ mod tests {
         let mut ids = Vec::new();
 
         for index in 0..1_000usize {
-            ids.push(graph.add(Op::Input(index as u32), &[]).expect("add"));
+            ids.push(
+                graph
+                    .add(
+                        Op::Input(u32::try_from(index).expect("index fits in u32")),
+                        &[],
+                    )
+                    .expect("add"),
+            );
         }
 
         for pair in ids.windows(2) {
@@ -2370,8 +2462,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(EGraphError::NodeLimitExceeded { .. })
-                | Err(EGraphError::ClassLimitExceeded { .. })
+            Err(EGraphError::NodeLimitExceeded { .. } | EGraphError::ClassLimitExceeded { .. })
         ));
     }
 

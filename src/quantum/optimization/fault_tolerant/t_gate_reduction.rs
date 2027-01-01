@@ -59,7 +59,7 @@
 //! # What this pass DOES
 //!
 //! - uses the canonical `quantum::ir::Gate`;
-//! - uses the canonical `quantum::ir::QuantumCircuit`;
+//! - uses the canonical `quantum::ir::GateCircuit`;
 //! - recognizes `T` and `Tdg`;
 //! - accumulates contiguous T exponents modulo eight;
 //! - combines `T` and `Tdg` in either order;
@@ -220,7 +220,7 @@
 //!
 //! - `Gate`;
 //! - `GateKind`;
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `QubitId`.
 //!
 //! No second gate or circuit representation is introduced.
@@ -321,7 +321,7 @@
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
 use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
@@ -374,6 +374,10 @@ impl TGateReductionPass {
     /// identifier. Failure to construct the identifier is therefore a
     /// programmer error rather than a runtime/input error.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
         let identifier = PassIdentifier::new(PASS_ID)
             .expect("fault_tolerant.t_gate_reduction is a valid static identifier");
@@ -383,6 +387,7 @@ impl TGateReductionPass {
             .with_description(
                 "Exact local reduction of contiguous T/Tdg phase powers modulo eight.",
             )
+            .expect("static pass description is not empty")
             .with_scope(PassScope::LocalWindow)
             .with_complexity(PassComplexity::Linear)
             .with_capability(PassCapability::RemovesOperations)
@@ -411,6 +416,14 @@ impl TGateReductionPass {
     /// ```
     ///
     /// This helper does not inspect or mutate a circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `new_gate` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn reduce_exponent(qubit: QubitId, exponent: i8) -> Result<Vec<Gate>, OptimizationError> {
         let normalized = normalize_exponent(exponent);
 
@@ -449,7 +462,7 @@ impl TGateReductionPass {
     ///
     /// `T` contributes `+1`; `Tdg` contributes `-1`.
     #[must_use]
-    pub const fn gate_exponent(gate: &Gate) -> Option<i8> {
+    pub fn gate_exponent(gate: &Gate) -> Option<i8> {
         match gate.kind() {
             GateKind::T if gate.parameters().is_empty() && gate.qubits().len() == 1 => Some(1),
 
@@ -470,6 +483,14 @@ impl TGateReductionPass {
     /// The input must contain only T-family gates operating on the same
     /// logical qubit. The function validates that precondition and returns a
     /// structured optimizer error if it is violated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `gate_exponent` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn reduce_run(gates: &[Gate]) -> Result<Vec<Gate>, OptimizationError> {
         if gates.is_empty() {
             return Ok(Vec::new());
@@ -527,6 +548,14 @@ impl TGateReductionPass {
 
     /// Returns the normalized modulo-eight exponent represented by a slice of
     /// contiguous T/Tdg operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `gate_exponent` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn run_exponent(gates: &[Gate]) -> Result<i8, OptimizationError> {
         if gates.is_empty() {
             return Ok(0);
@@ -564,6 +593,14 @@ impl TGateReductionPass {
 
     /// Performs the complete linear transformation without mutating the
     /// canonical circuit.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn transform(
         &self,
         operations: &[Gate],
@@ -690,7 +727,7 @@ impl OptimizationPass for TGateReductionPass {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
         context.check_cancelled().map_err(|error| {
@@ -774,7 +811,7 @@ impl OptimizationPass for TGateReductionPass {
             )
         })?;
 
-        Ok(PassOutcome::changed(
+        Ok(PassOutcome::modified(
             usize_to_u64(operations_before, "operation count before T-gate reduction")?,
             usize_to_u64(operations_after, "operation count after T-gate reduction")?,
         ))
@@ -813,6 +850,10 @@ pub const fn add_mod_eight(left: i8, right: i8) -> i8 {
 /// Creates one parameter-free canonical gate on one logical qubit.
 ///
 /// All gates emitted by this pass are standard canonical IR gates.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn new_gate(kind: GateKind, qubit: QubitId) -> Result<Gate, OptimizationError> {
     Gate::new(kind, vec![qubit], Vec::new(), None, None).map_err(|error| {
         OptimizationError::internal(
@@ -832,6 +873,10 @@ fn same_gate_sequence(left: &[Gate], right: &[Gate]) -> bool {
 
 /// Converts a platform `usize` counter to the common optimizer `u64`
 /// representation without silent truncation.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn usize_to_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::internal(
@@ -850,12 +895,12 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::QuantumCircuit;
     use crate::quantum::optimization::config::OptimizationConfig;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
     use crate::quantum::optimization::limits::OptimizationLimits;
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index).expect("test qubit identifier should be valid")
+        QubitId::new(index)
     }
 
     fn context() -> OptimizationContext {
@@ -871,8 +916,8 @@ mod tests {
             .expect("test gate should be valid")
     }
 
-    fn circuit_with(gates: Vec<Gate>) -> QuantumCircuit {
-        let mut circuit = QuantumCircuit::new(8, 8).expect("test circuit should construct");
+    fn circuit_with(gates: Vec<Gate>) -> GateCircuit {
+        let mut circuit = GateCircuit::new(8, 8).expect("test circuit should construct");
 
         for operation in gates {
             circuit
@@ -1168,7 +1213,7 @@ mod tests {
         let measurement = Gate::new(GateKind::Measure, vec![q(0)], Vec::new(), Some(0), None)
             .expect("measurement should be valid");
 
-        let gates = vec![t0.clone(), measurement.clone(), t0];
+        let gates = vec![t0.clone(), measurement, t0];
 
         let mut circuit = circuit_with(gates.clone());
         let mut context = context();
@@ -1187,7 +1232,7 @@ mod tests {
         let reset = Gate::new(GateKind::Reset, vec![q(0)], Vec::new(), None, None)
             .expect("reset should be valid");
 
-        let gates = vec![t0.clone(), reset.clone(), t0];
+        let gates = vec![t0.clone(), reset, t0];
 
         let mut circuit = circuit_with(gates.clone());
         let mut context = context();
@@ -1206,7 +1251,7 @@ mod tests {
         let barrier = Gate::new(GateKind::Barrier, vec![q(0)], Vec::new(), None, None)
             .expect("barrier should be valid");
 
-        let gates = vec![t0.clone(), barrier.clone(), t0];
+        let gates = vec![t0.clone(), barrier, t0];
 
         let mut circuit = circuit_with(gates.clone());
         let mut context = context();
@@ -1268,7 +1313,7 @@ mod tests {
         let gates = vec![
             gate(GateKind::H, 0),
             gate(GateKind::X, 1),
-            gate(GateKind::CX, 0),
+            crate::quantum::optimization::test_gate(GateKind::CX, &[0, 1]),
         ];
 
         let mut circuit = circuit_with(gates.clone());
@@ -1304,6 +1349,9 @@ mod tests {
             exponent = add_mod_eight(exponent, 1);
         }
 
-        assert_eq!(exponent, 1_000_000usize.rem_euclid(8) as i8);
+        assert_eq!(
+            exponent,
+            i8::try_from(1_000_000usize.rem_euclid(8)).expect("a value below 8 fits in i8")
+        );
     }
 }

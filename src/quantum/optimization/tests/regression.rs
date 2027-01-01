@@ -176,7 +176,7 @@
 //!
 //! The tests consume:
 //!
-//! - `quantum::ir::QuantumCircuit`;
+//! - `quantum::ir::GateCircuit`;
 //! - `quantum::ir::Gate`;
 //! - `quantum::ir::GateKind`;
 //! - `quantum::ir::Parameter`;
@@ -195,7 +195,7 @@
 //!
 //! There is no local `QuantumGate`.
 //! There is no local `QuantumOperation`.
-//! There is no local `QuantumCircuit`.
+//! There is no local `GateCircuit`.
 //!
 //! # Regression numbering
 //!
@@ -266,7 +266,7 @@ use std::f64::consts::PI;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use crate::quantum::optimization::config::OptimizationConfig;
 use crate::quantum::optimization::context::OptimizationContext;
@@ -389,18 +389,18 @@ fn reset(qubit: usize) -> Gate {
 }
 
 /// Constructs a validated canonical circuit.
-fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
-    QuantumCircuit::from_operations(num_qubits, 0, operations)
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
         .expect("regression-test circuit must satisfy canonical IR invariants")
 }
 
 /// Returns the operation count.
-fn operation_count(circuit: &QuantumCircuit) -> usize {
+fn operation_count(circuit: &GateCircuit) -> usize {
     circuit.operations().len()
 }
 
 /// Runs local cancellation on a cloned circuit.
-fn optimize(original: &QuantumCircuit) -> QuantumCircuit {
+fn optimize(original: &GateCircuit) -> GateCircuit {
     let mut optimized = original.clone();
 
     let pass = CancellationPass::new();
@@ -418,7 +418,7 @@ fn optimize(original: &QuantumCircuit) -> QuantumCircuit {
 ///
 /// This helper deliberately uses the public operation representation rather
 /// than inspecting private circuit fields.
-fn gate_kinds(circuit: &QuantumCircuit) -> Vec<GateKind> {
+fn gate_kinds(circuit: &GateCircuit) -> Vec<GateKind> {
     circuit
         .operations()
         .iter()
@@ -427,7 +427,7 @@ fn gate_kinds(circuit: &QuantumCircuit) -> Vec<GateKind> {
 }
 
 /// Returns logical qubit operands for every operation.
-fn operands(circuit: &QuantumCircuit) -> Vec<Vec<QubitId>> {
+fn operands(circuit: &GateCircuit) -> Vec<Vec<QubitId>> {
     circuit
         .operations()
         .iter()
@@ -448,7 +448,7 @@ fn regression_scale() -> usize {
 ///
 /// The generator intentionally creates a heterogeneous workload while
 /// remaining entirely within exact canonical gate semantics.
-fn generated_circuit(seed: u64, operations: usize) -> QuantumCircuit {
+fn generated_circuit(seed: u64, operations: usize) -> GateCircuit {
     let mut generator = Generator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);

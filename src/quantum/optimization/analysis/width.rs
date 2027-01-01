@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Width Analysis
 //!
 //! Production-grade logical-width analysis over the canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                    │
 //!                                    ▼
 //!                         optimization::analysis
@@ -42,7 +42,7 @@
 //! 9. sparse namespace density.
 //!
 //! The primary `width()` metric is the declared logical-qubit width because
-//! that is the canonical circuit resource represented by `QuantumCircuit`.
+//! that is the canonical circuit resource represented by `GateCircuit`.
 //!
 //! The other metrics are intentionally exposed separately so optimization
 //! passes do not accidentally treat "used qubits", "declared qubits", and
@@ -137,7 +137,7 @@
 //!
 //! This module consumes:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - canonical `Gate`;
 //! - canonical `QubitId`.
 //!
@@ -283,9 +283,8 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::quantum::ir::gate::Gate;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Public scalar types
@@ -303,7 +302,7 @@ pub type OperationIndex = usize;
 pub enum WidthError {
     /// The supplied circuit contains invalid structure.
     ///
-    /// Canonical `QuantumCircuit` construction normally prevents this state,
+    /// Canonical `GateCircuit` construction normally prevents this state,
     /// but the analysis boundary remains defensive because IR can eventually
     /// be reconstructed from external sources.
     InvalidCircuit {
@@ -389,14 +388,14 @@ struct UseInterval {
 }
 
 impl UseInterval {
-    fn new(operation: OperationIndex) -> Self {
+    const fn new(operation: OperationIndex) -> Self {
         Self {
             first: operation,
             last: operation,
         }
     }
 
-    fn record(&mut self, operation: OperationIndex) {
+    const fn record(&mut self, operation: OperationIndex) {
         if operation < self.first {
             self.first = operation;
         }
@@ -563,6 +562,10 @@ impl WidthAnalysis {
     /// `None` is returned for a zero-width circuit because the density is
     /// mathematically undefined.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn usage_density(&self) -> Option<f64> {
         if self.declared_width == 0 {
             None
@@ -583,7 +586,7 @@ impl WidthAnalysis {
 
     /// Returns a compact summary suitable for diagnostics.
     #[must_use]
-    pub fn summary(&self) -> WidthSummary {
+    pub const fn summary(&self) -> WidthSummary {
         WidthSummary {
             declared_width: self.declared_width,
             used_width: self.used_width,
@@ -714,13 +717,25 @@ impl Default for WidthAnalysisConfig {
 // =============================================================================
 
 /// Analyze logical circuit width using the production configuration.
-pub fn analyze_width(circuit: &QuantumCircuit) -> Result<WidthAnalysis, WidthError> {
+///
+/// # Errors
+///
+/// Returns a [`WidthError`] when the analysis input is invalid.
+pub fn analyze_width(circuit: &GateCircuit) -> Result<WidthAnalysis, WidthError> {
     analyze_width_with_config(circuit, WidthAnalysisConfig::production())
 }
 
 /// Analyze logical circuit width with explicit configuration.
+///
+/// # Errors
+///
+/// Returns a [`WidthError`] in these cases: A checked arithmetic operation overflowed; A logical qubit operand is outside the declared logical namespace; an internal result invariant was violated; or when `calculate_peak_use_span_width` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn analyze_width_with_config(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     config: WidthAnalysisConfig,
 ) -> Result<WidthAnalysis, WidthError> {
     let declared_width = circuit.num_qubits();
@@ -913,7 +928,11 @@ pub fn analyze_width_with_config(
 
 /// Alias emphasizing that the result is a pure analysis rather than a
 /// transformation.
-pub fn analyze(circuit: &QuantumCircuit) -> Result<WidthAnalysis, WidthError> {
+///
+/// # Errors
+///
+/// Returns a [`WidthError`] when the analysis input is invalid.
+pub fn analyze(circuit: &GateCircuit) -> Result<WidthAnalysis, WidthError> {
     analyze_width(circuit)
 }
 
@@ -924,6 +943,14 @@ pub fn analyze(circuit: &QuantumCircuit) -> Result<WidthAnalysis, WidthError> {
 /// Computes the maximum number of overlapping inclusive intervals.
 ///
 /// The input must be sorted by `(start, end)`.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn calculate_peak_use_span_width(
     intervals: &[(OperationIndex, OperationIndex)],
 ) -> Result<usize, WidthError> {
@@ -981,19 +1008,19 @@ fn calculate_peak_use_span_width(
 ///
 /// This is intentionally trivial and allocation-free.
 #[must_use]
-pub const fn declared_width(circuit: &QuantumCircuit) -> usize {
+pub const fn declared_width(circuit: &GateCircuit) -> usize {
     circuit.num_qubits()
 }
 
 /// Returns the number of operations in the circuit.
 #[must_use]
-pub fn operation_count(circuit: &QuantumCircuit) -> usize {
+pub const fn operation_count(circuit: &GateCircuit) -> usize {
     circuit.len()
 }
 
 /// Returns whether the circuit declares no logical qubits.
 #[must_use]
-pub const fn has_zero_declared_width(circuit: &QuantumCircuit) -> bool {
+pub const fn has_zero_declared_width(circuit: &GateCircuit) -> bool {
     circuit.num_qubits() == 0
 }
 
@@ -1005,8 +1032,9 @@ pub const fn has_zero_declared_width(circuit: &QuantumCircuit) -> bool {
 mod tests {
     use super::*;
 
-    fn empty_circuit(qubits: usize) -> QuantumCircuit {
-        QuantumCircuit::new(qubits, 0).expect("test circuit must be valid")
+    fn empty_circuit(qubits: usize) -> GateCircuit {
+        GateCircuit::with_limits(qubits, 0, crate::quantum::ir::QuantumIrLimits::unbounded())
+            .expect("test circuit must be valid")
     }
 
     #[test]
@@ -1024,7 +1052,7 @@ mod tests {
         assert_eq!(analysis.maximum_operation_arity(), 0);
         assert_eq!(analysis.operation_count(), 0);
         assert!(analysis.is_empty());
-        assert!(analysis.all_declared_qubits_used() == false);
+        assert!(!analysis.all_declared_qubits_used());
         assert_eq!(
             analysis
                 .unused_qubits()

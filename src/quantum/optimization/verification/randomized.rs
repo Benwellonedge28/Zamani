@@ -6,10 +6,10 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         original QuantumCircuit
+//!                         original GateCircuit
 //!                                  │
 //!                                  │
-//!                         optimized QuantumCircuit
+//!                         optimized GateCircuit
 //!                                  │
 //!                                  ▼
 //!                 verification::randomized
@@ -69,7 +69,7 @@
 //!
 //! All circuits are:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! Logical qubits are:
 //!
@@ -194,7 +194,7 @@
 use std::fmt;
 
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Stable public identifiers
@@ -568,8 +568,8 @@ pub trait RandomizedVerificationOracle: Send + Sync {
     /// Returns a [`String`] when the input violates this function's preconditions.
     fn compare(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         probe: &VerificationProbe,
     ) -> Result<OracleComparison, String>;
 }
@@ -1002,8 +1002,8 @@ impl RandomizedVerifier {
     /// Returns a [`RandomizedVerificationError`] when verification fails.
     pub fn verify(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         oracle: &dyn RandomizedVerificationOracle,
     ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
         self.verify_with_config(
@@ -1025,8 +1025,8 @@ impl RandomizedVerifier {
     /// Returns a [`RandomizedVerificationError`] in these cases: the configured verification policy was invalid; probe generation failed; the oracle failed to execute a requested comparison; or when `validate`, `validate_circuits`, `generate_probe` or `checked_increment` fails.
     pub fn verify_with_config(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         config: &RandomizedVerificationConfig,
         oracle: &dyn RandomizedVerificationOracle,
     ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
@@ -1148,8 +1148,8 @@ impl RandomizedVerifier {
     /// Returns a [`RandomizedVerificationError`] when `verify_with_config` fails.
     pub fn verify_no_counterexample(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         config: &RandomizedVerificationConfig,
         oracle: &dyn RandomizedVerificationOracle,
     ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
@@ -1173,8 +1173,8 @@ impl RandomizedVerifier {
     )]
     fn validate_circuits(
         self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
     ) -> Result<(), RandomizedVerificationError> {
         original.validate().map_err(|error| {
             RandomizedVerificationError::InvalidOriginalCircuit(error.to_string())
@@ -1210,8 +1210,8 @@ impl RandomizedVerifier {
 ///
 /// Returns a [`RandomizedVerificationError`] when verification fails.
 pub fn verify(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     oracle: &dyn RandomizedVerificationOracle,
 ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
     RandomizedVerifier::new().verify(original, optimized, oracle)
@@ -1223,8 +1223,8 @@ pub fn verify(
 ///
 /// Returns a [`RandomizedVerificationError`] when verification fails.
 pub fn verify_with_config(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     config: &RandomizedVerificationConfig,
     oracle: &dyn RandomizedVerificationOracle,
 ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
@@ -1237,7 +1237,7 @@ pub fn verify_with_config(
 
 /// Generates one deterministic probe.
 fn generate_probe(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     config: RandomizedVerificationConfig,
     trial: u64,
     seed: u64,

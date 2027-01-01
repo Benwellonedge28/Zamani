@@ -325,12 +325,9 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::quantum::ir::gate::GateKind;
 use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 
-use crate::quantum::optimization::algebra::phase_polynomial::{
-    AffineParity, PhasePolynomial, PhaseTerm,
-};
+use crate::quantum::optimization::algebra::phase_polynomial::{PhasePolynomial, PhaseTerm};
 
 // =============================================================================
 // Public result types
@@ -340,7 +337,7 @@ use crate::quantum::optimization::algebra::phase_polynomial::{
 pub type PhaseSynthesisResult<T> = Result<T, PhaseSynthesisError>;
 
 /// Errors produced by phase-polynomial synthesis.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhaseSynthesisError {
     /// The polynomial contains no qubits required by the supplied operation.
     InvalidQubit {
@@ -530,6 +527,10 @@ pub trait PhaseSynthesisTarget {
 
 /// A simple capability target useful for unit tests and generic compilation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BasicPhaseTarget {
     /// Whether X is available.
     pub x: bool,
@@ -639,7 +640,7 @@ impl PhaseSynthesisBudget {
         }
     }
 
-    fn check(self, required: usize) -> PhaseSynthesisResult<()> {
+    const fn check(self, required: usize) -> PhaseSynthesisResult<()> {
         match self.max_operations {
             Some(maximum) if required > maximum => {
                 Err(PhaseSynthesisError::BudgetExceeded { maximum, required })
@@ -716,7 +717,7 @@ impl PhaseSynthesisOptions {
 ///
 /// The caller converts these operations to canonical IR using its own
 /// validated emitter.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhaseSynthesisOp {
     /// X on one logical qubit.
     X {
@@ -759,7 +760,7 @@ pub enum PhaseSynthesisOp {
 }
 
 /// Final phase-synthesis result.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PhaseSynthesisPlan {
     /// Logical qubit count.
     qubits: usize,
@@ -797,7 +798,7 @@ impl PhaseSynthesisPlan {
 
     /// Returns the residual global phase.
     #[must_use]
-    pub fn residual_global_phase(&self) -> &Parameter {
+    pub const fn residual_global_phase(&self) -> &Parameter {
         &self.residual_global_phase
     }
 
@@ -809,7 +810,7 @@ impl PhaseSynthesisPlan {
 
     /// Returns true when the plan contains no primitive operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -864,6 +865,10 @@ pub struct PhaseSynthesisReport {
 /// The target must provide X, CX and at least one of RZ/Phase.
 ///
 /// Global phase is preserved.
+///
+/// # Errors
+///
+/// Returns a [`PhaseSynthesisError`] when the input violates this function's preconditions.
 pub fn synthesize_phase_polynomial<T>(
     polynomial: &PhasePolynomial,
     target: &T,
@@ -879,6 +884,10 @@ where
 }
 
 /// Synthesizes a phase polynomial with explicit options.
+///
+/// # Errors
+///
+/// Returns a [`PhaseSynthesisError`] when `validate_polynomial` fails.
 pub fn synthesize_phase_polynomial_with_options<T>(
     polynomial: &PhasePolynomial,
     target: &T,
@@ -900,6 +909,10 @@ where
 // Core synthesis
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn synthesize_independent_gadgets<T>(
     polynomial: &PhasePolynomial,
     target: &T,
@@ -1106,6 +1119,10 @@ where
 // Single-term synthesis
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn synthesize_term(
     term: &PhaseTerm,
     phase_primitive: PhasePrimitive,
@@ -1374,8 +1391,8 @@ fn half_parameter(parameter: Parameter) -> PhaseSynthesisResult<Parameter> {
     })?;
 
     Parameter::expression(ParameterExpression::Multiply(
-        Box::new(parameter),
-        Box::new(half),
+        Box::new(ParameterExpression::from(parameter)),
+        Box::new(ParameterExpression::from(half)),
     ))
     .map_err(|_| PhaseSynthesisError::InvalidParameter {
         message: "failed to construct parameter multiplied by one-half",
@@ -1404,12 +1421,13 @@ fn add_parameters(left: Parameter, right: Parameter) -> PhaseSynthesisResult<Par
             })
         }
 
-        (left, right) => {
-            Parameter::expression(ParameterExpression::Add(Box::new(left), Box::new(right)))
-                .map_err(|_| PhaseSynthesisError::InvalidParameter {
-                    message: "failed to construct symbolic phase addition",
-                })
-        }
+        (left, right) => Parameter::expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
+        .map_err(|_| PhaseSynthesisError::InvalidParameter {
+            message: "failed to construct symbolic phase addition",
+        }),
     }
 }
 
@@ -1464,18 +1482,38 @@ pub trait PhaseSynthesisEmitter {
     type Error;
 
     /// Emits one X operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn emit_x(&mut self, qubit: usize) -> Result<Self::Output, Self::Error>;
 
     /// Emits one CNOT operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn emit_cx(&mut self, control: usize, target: usize) -> Result<Self::Output, Self::Error>;
 
     /// Emits one RZ operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn emit_rz(&mut self, qubit: usize, angle: Parameter) -> Result<Self::Output, Self::Error>;
 
     /// Emits one Phase/U1 operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn emit_phase(&mut self, qubit: usize, angle: Parameter) -> Result<Self::Output, Self::Error>;
 
     /// Emits a circuit-level global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn emit_global_phase(&mut self, angle: Parameter) -> Result<Self::Output, Self::Error>;
 }
 
@@ -1487,6 +1525,13 @@ pub trait PhaseSynthesisEmitter {
 /// This function intentionally does not depend on a particular `Gate`
 /// constructor, allowing the canonical IR to evolve without requiring phase
 /// synthesis to be rewritten.
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
+/// # Errors
+///
+/// Returns an [`Error`] when the input violates this function's preconditions.
 pub fn emit_plan<E>(plan: &PhaseSynthesisPlan, emitter: &mut E) -> Result<Vec<E::Output>, E::Error>
 where
     E: PhaseSynthesisEmitter,
@@ -1520,6 +1565,10 @@ where
 /// independent phase-gadget strategy without allocating the operation list.
 ///
 /// This is useful for planners and resource-limit checks.
+///
+/// # Errors
+///
+/// Returns a [`PhaseSynthesisError`] in these cases: the phase polynomial violates its own dimensional invariants; checked arithmetic overflow occurred; or when `validate_polynomial` fails.
 pub fn estimate_operation_count(
     polynomial: &PhasePolynomial,
     phase_primitive: PhasePrimitive,
@@ -1594,6 +1643,7 @@ pub fn estimate_operation_count(
 mod tests {
     use super::*;
     use crate::quantum::ir::parameter::Parameter;
+    use crate::quantum::optimization::algebra::phase_polynomial::AffineParity;
 
     fn constant(value: f64) -> Parameter {
         Parameter::constant(value).expect("finite test parameter")

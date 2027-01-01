@@ -456,6 +456,10 @@ pub struct TargetId(String);
 
 impl TargetId {
     /// Creates and validates a target identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `canonical_identifier` fails.
     pub fn new(value: impl Into<String>) -> TargetResult<Self> {
         let value = canonical_identifier(value.into(), "target")?;
         Ok(Self(value))
@@ -493,8 +497,10 @@ impl fmt::Display for TargetId {
 /// Semantic category of an optimization target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum TargetKind {
     /// Abstract hardware-independent logical target.
+    #[default]
     Generic,
 
     /// Classical quantum simulator target.
@@ -559,12 +565,6 @@ impl TargetKind {
     }
 }
 
-impl Default for TargetKind {
-    fn default() -> Self {
-        Self::Generic
-    }
-}
-
 impl fmt::Display for TargetKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -581,8 +581,10 @@ impl fmt::Display for TargetKind {
 /// or topology.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum TargetTechnology {
     /// No technology was specified.
+    #[default]
     Abstract,
 
     /// Superconducting-style gate-model technology.
@@ -619,16 +621,10 @@ pub enum TargetTechnology {
     Custom(String),
 }
 
-impl Default for TargetTechnology {
-    fn default() -> Self {
-        Self::Abstract
-    }
-}
-
 impl TargetTechnology {
     /// Returns a stable textual identifier.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Abstract => "abstract",
             Self::Superconducting => "superconducting",
@@ -696,6 +692,10 @@ impl OperationArity {
     }
 
     /// Validates the arity range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: an operation has invalid arity.
     pub fn validate(self, operation: &str) -> TargetResult<()> {
         if let Some(maximum) = self.maximum {
             if maximum < self.minimum {
@@ -716,9 +716,10 @@ impl OperationArity {
 // =============================================================================
 
 /// Domain accepted by a target operation's parameters.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub enum ParameterDomain {
     /// Operation has no parameters.
+    #[default]
     None,
 
     /// Every finite real parameter is accepted.
@@ -740,18 +741,20 @@ pub enum ParameterDomain {
     Custom(String),
 }
 
-impl Default for ParameterDomain {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 impl ParameterDomain {
     /// Returns whether a concrete value is accepted.
     ///
     /// `Custom` cannot be evaluated by this file and therefore returns
     /// `false`. A target-specific extension must perform that validation.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn accepts(&self, value: f64) -> bool {
         if !value.is_finite() {
             return false;
@@ -779,6 +782,10 @@ impl ParameterDomain {
     }
 
     /// Validates the domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: A target property contains an invalid numeric value.
     pub fn validate(&self) -> TargetResult<()> {
         match self {
             Self::None | Self::AnyFinite | Self::Custom(_) => Ok(()),
@@ -816,6 +823,10 @@ impl ParameterDomain {
 ///
 /// Hardware calibration remains owned by the hardware subsystem.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OperationProperties {
     /// Estimated execution duration in arbitrary target-defined time units.
     ///
@@ -885,6 +896,10 @@ impl OperationProperties {
     }
 
     /// Validates numeric fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: A target property contains an invalid numeric value; or when `validate_optional_non_negative` fails.
     pub fn validate(&self) -> TargetResult<()> {
         validate_optional_non_negative(self.duration, "operation_duration")?;
         validate_optional_non_negative(self.error, "operation_error")?;
@@ -933,6 +948,10 @@ pub struct TargetOperation {
 
 impl TargetOperation {
     /// Creates a validated target operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `canonical_identifier` or `validate` fails.
     pub fn new(
         id: impl Into<String>,
         arity: OperationArity,
@@ -959,6 +978,10 @@ impl TargetOperation {
     }
 
     /// Adds an alias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: an operation has incompatible properties; or when `canonical_identifier` fails.
     pub fn with_alias(mut self, alias: impl Into<String>) -> TargetResult<Self> {
         let alias = canonical_identifier(alias.into(), "operation_alias")?;
 
@@ -982,7 +1005,7 @@ impl TargetOperation {
 
     /// Sets operation properties.
     #[must_use]
-    pub fn with_properties(mut self, properties: OperationProperties) -> Self {
+    pub const fn with_properties(mut self, properties: OperationProperties) -> Self {
         self.properties = properties;
         self
     }
@@ -1004,6 +1027,10 @@ impl TargetOperation {
     }
 
     /// Validates the complete operation descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: an operation has incompatible properties; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> TargetResult<()> {
         self.arity.validate(&self.id)?;
 
@@ -1045,6 +1072,10 @@ impl TargetOperation {
 
 /// Capabilities that influence optimization legality.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TargetCapabilities {
     /// Mid-circuit measurement is supported.
     pub mid_circuit_measurement: bool,
@@ -1121,7 +1152,7 @@ impl Default for TargetCapabilities {
 impl TargetCapabilities {
     /// Creates conservative capabilities.
     #[must_use]
-    pub fn conservative() -> Self {
+    pub const fn conservative() -> Self {
         Self {
             mid_circuit_measurement: false,
             classical_control: false,
@@ -1143,6 +1174,10 @@ impl TargetCapabilities {
     }
 
     /// Registers a custom capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `canonical_identifier` fails.
     pub fn add_custom(&mut self, capability: impl Into<String>) -> TargetResult<()> {
         let capability = canonical_identifier(capability.into(), "capability")?;
         self.custom.insert(capability);
@@ -1181,7 +1216,7 @@ impl TargetCapabilities {
 ///
 /// These are target-level constraints only. Physical topology and detailed
 /// timing constraints remain outside this structure.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TargetConstraints {
     /// Maximum logical qubits accepted by the target.
     ///
@@ -1238,6 +1273,10 @@ impl Default for TargetConstraints {
 
 impl TargetConstraints {
     /// Validates the constraint set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: A target property contains an invalid numeric value; or when `validate_optional_positive` fails.
     pub fn validate(&self) -> TargetResult<()> {
         validate_optional_positive(self.max_logical_qubits, "max_logical_qubits")?;
         validate_optional_positive(self.max_ancillas, "max_ancillas")?;
@@ -1274,6 +1313,10 @@ impl TargetConstraints {
 /// This is intentionally a set of hints rather than a replacement for
 /// `optimization::cost::CostModel`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TargetOptimizationPolicy {
     /// Relative preference for reducing total operation count.
     pub gate_count_weight: f64,
@@ -1335,6 +1378,10 @@ impl Default for TargetOptimizationPolicy {
 
 impl TargetOptimizationPolicy {
     /// Validates optimization weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: the target is semantically inconsistent; or when `validate_non_negative` fails.
     pub fn validate(&self) -> TargetResult<()> {
         validate_non_negative(self.gate_count_weight, "gate_count_weight")?;
         validate_non_negative(self.two_qubit_weight, "two_qubit_weight")?;
@@ -1377,7 +1424,7 @@ impl TargetOptimizationPolicy {
 ///
 /// Metadata is descriptive and must never contain credentials, API tokens,
 /// passwords, private keys, cookies, or other secrets.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct TargetMetadata {
     /// Human-readable target description.
     pub description: Option<String>,
@@ -1386,17 +1433,12 @@ pub struct TargetMetadata {
     pub properties: BTreeMap<String, String>,
 }
 
-impl Default for TargetMetadata {
-    fn default() -> Self {
-        Self {
-            description: None,
-            properties: BTreeMap::new(),
-        }
-    }
-}
-
 impl TargetMetadata {
     /// Adds metadata after validating its representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: too much metadata was supplied; A metadata key or value is invalid; or when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn insert(&mut self, key: impl Into<String>, value: impl Into<String>) -> TargetResult<()> {
         if self.properties.len() >= MAX_METADATA_PROPERTIES {
             return Err(TargetError::TooMuchMetadata {
@@ -1423,6 +1465,10 @@ impl TargetMetadata {
     }
 
     /// Validates the complete metadata set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: A metadata key or value is invalid; too much metadata was supplied; or when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn validate(&self) -> TargetResult<()> {
         if let Some(description) = &self.description {
             if description.len() > MAX_METADATA_VALUE_LENGTH {
@@ -1498,8 +1544,11 @@ struct TargetDefinition {
 
 impl OptimizationTarget {
     /// Creates a new target builder.
-    #[must_use]
-    pub fn builder(id: impl Into<String>) -> TargetBuilder {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `id` is not a valid target identifier.
+    pub fn builder(id: impl Into<String>) -> TargetResult<TargetBuilder> {
         TargetBuilder::new(id)
     }
 
@@ -1508,8 +1557,12 @@ impl OptimizationTarget {
     /// The generic target intentionally does not claim that every possible
     /// quantum operation is natively supported. It supplies the canonical
     /// logical operations represented by the current Zamani IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `builder` or `add_current_zamani_ir_operations` fails.
     pub fn generic() -> TargetResult<Self> {
-        let mut builder = Self::builder("generic")
+        let mut builder = Self::builder("generic")?
             .name("Generic Zamani Quantum Target")
             .kind(TargetKind::Generic)
             .technology(TargetTechnology::Abstract)
@@ -1539,8 +1592,12 @@ impl OptimizationTarget {
     }
 
     /// Creates a conservative logical target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `builder` or `add_current_zamani_ir_operations` fails.
     pub fn logical() -> TargetResult<Self> {
-        let mut builder = Self::builder("logical")
+        let mut builder = Self::builder("logical")?
             .name("Zamani Logical Quantum Target")
             .kind(TargetKind::Logical)
             .technology(TargetTechnology::Abstract)
@@ -1567,6 +1624,10 @@ impl OptimizationTarget {
     /// Named targets are resolved only when this module has a built-in
     /// definition for them. Future `targets/profiles.rs` or a registry can
     /// extend this without changing the target representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: the selected target is not resolvable; or when `canonical_identifier` fails.
     pub fn resolve(selection: &TargetSelection) -> TargetResult<Self> {
         match selection {
             TargetSelection::Auto | TargetSelection::Generic => Self::generic(),
@@ -1611,7 +1672,7 @@ impl OptimizationTarget {
 
     /// Returns the target kind.
     #[must_use]
-    pub const fn kind(&self) -> TargetKind {
+    pub fn kind(&self) -> TargetKind {
         self.inner.kind
     }
 
@@ -1628,7 +1689,6 @@ impl OptimizationTarget {
     }
 
     /// Returns all supported canonical operation identifiers.
-    #[must_use]
     pub fn operation_ids(&self) -> impl Iterator<Item = &str> {
         self.inner.operations.keys().map(String::as_str)
     }
@@ -1662,40 +1722,35 @@ impl OptimizationTarget {
     #[must_use]
     pub fn supports_arity(&self, operation: &str, arity: usize) -> bool {
         self.operation(operation)
-            .map(|value| value.accepts_arity(arity))
-            .unwrap_or(false)
+            .is_some_and(|value| value.accepts_arity(arity))
     }
 
     /// Returns whether a target operation accepts a concrete parameter.
     #[must_use]
     pub fn supports_parameter(&self, operation: &str, value: f64) -> bool {
         self.operation(operation)
-            .map(|descriptor| descriptor.accepts_parameter(value))
-            .unwrap_or(false)
+            .is_some_and(|descriptor| descriptor.accepts_parameter(value))
     }
 
     /// Returns whether the operation is target-native.
     #[must_use]
     pub fn is_native(&self, operation: &str) -> bool {
         self.operation(operation)
-            .map(|descriptor| descriptor.properties.native)
-            .unwrap_or(false)
+            .is_some_and(|descriptor| descriptor.properties.native)
     }
 
     /// Returns whether the operation is invertible according to the target.
     #[must_use]
     pub fn is_invertible(&self, operation: &str) -> bool {
         self.operation(operation)
-            .map(|descriptor| descriptor.properties.invertible)
-            .unwrap_or(false)
+            .is_some_and(|descriptor| descriptor.properties.invertible)
     }
 
     /// Returns whether the operation is self-inverse according to the target.
     #[must_use]
     pub fn is_self_inverse(&self, operation: &str) -> bool {
         self.operation(operation)
-            .map(|descriptor| descriptor.properties.self_inverse)
-            .unwrap_or(false)
+            .is_some_and(|descriptor| descriptor.properties.self_inverse)
     }
 
     /// Returns whether the operation is Clifford for all target-supported
@@ -1703,8 +1758,7 @@ impl OptimizationTarget {
     #[must_use]
     pub fn is_clifford(&self, operation: &str) -> bool {
         self.operation(operation)
-            .map(|descriptor| descriptor.properties.clifford)
-            .unwrap_or(false)
+            .is_some_and(|descriptor| descriptor.properties.clifford)
     }
 
     /// Returns operation properties.
@@ -1749,8 +1803,7 @@ impl OptimizationTarget {
     pub fn supports_logical_qubits(&self, count: u128) -> bool {
         self.constraints()
             .max_logical_qubits
-            .map(|limit| count <= limit)
-            .unwrap_or(true)
+            .is_none_or(|limit| count <= limit)
     }
 
     /// Returns whether the target accepts the requested ancilla count.
@@ -1758,8 +1811,7 @@ impl OptimizationTarget {
     pub fn supports_ancillas(&self, count: u128) -> bool {
         self.constraints()
             .max_ancillas
-            .map(|limit| count <= limit)
-            .unwrap_or(true)
+            .is_none_or(|limit| count <= limit)
     }
 
     /// Returns whether the target accepts the requested operation count.
@@ -1767,8 +1819,7 @@ impl OptimizationTarget {
     pub fn supports_operation_count(&self, count: u128) -> bool {
         self.constraints()
             .max_operations
-            .map(|limit| count <= limit)
-            .unwrap_or(true)
+            .is_none_or(|limit| count <= limit)
     }
 
     /// Returns whether the target accepts the requested depth.
@@ -1776,8 +1827,7 @@ impl OptimizationTarget {
     pub fn supports_depth(&self, depth: u128) -> bool {
         self.constraints()
             .max_depth
-            .map(|limit| depth <= limit)
-            .unwrap_or(true)
+            .is_none_or(|limit| depth <= limit)
     }
 
     /// Returns whether approximate optimization is allowed.
@@ -1789,8 +1839,7 @@ impl OptimizationTarget {
                 .inner
                 .constraints
                 .approximation_tolerance
-                .map(|value| value > 0.0)
-                .unwrap_or(false)
+                .is_some_and(|value| value > 0.0)
     }
 
     /// Returns the configured approximation tolerance.
@@ -1804,11 +1853,15 @@ impl OptimizationTarget {
 
     /// Returns whether the target ignores global phase.
     #[must_use]
-    pub const fn ignores_global_phase(&self) -> bool {
+    pub fn ignores_global_phase(&self) -> bool {
         self.inner.constraints.ignores_global_phase
     }
 
     /// Validates the target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: the target is semantically inconsistent; the target identifier is empty; an identifier exceeds the allowed representation size; too many target operations were supplied; an operation has incompatible properties; or when `validate_identifier`, `validate` or `try_for_each` fails.
     pub fn validate(&self) -> TargetResult<()> {
         if self.inner.schema_id != TARGET_SCHEMA_ID {
             return Err(TargetError::InvalidTarget {
@@ -1917,13 +1970,8 @@ impl OptimizationTarget {
             });
         }
 
-        if !self.capabilities().fault_tolerance
-            && self.optimization_policy().t_count_weight > 0.0
-            && self.kind() != TargetKind::Logical
-        {
-            // T-count may still be useful for ordinary targets, so this is not
-            // rejected. It is deliberately only a compatibility observation.
-        }
+        // A positive T-count weight on a target without fault-tolerant
+        // capability is allowed: T-count can still guide ordinary targets.
 
         Ok(())
     }
@@ -2008,6 +2056,10 @@ pub struct TargetBuilder {
 
 impl TargetBuilder {
     /// Creates a builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when the arguments are invalid.
     pub fn new(id: impl Into<String>) -> TargetResult<Self> {
         let id = TargetId::new(id)?;
 
@@ -2035,7 +2087,7 @@ impl TargetBuilder {
 
     /// Sets the target kind.
     #[must_use]
-    pub fn kind(mut self, kind: TargetKind) -> Self {
+    pub const fn kind(mut self, kind: TargetKind) -> Self {
         self.kind = kind;
         self
     }
@@ -2063,14 +2115,14 @@ impl TargetBuilder {
 
     /// Sets target constraints.
     #[must_use]
-    pub fn constraints(mut self, constraints: TargetConstraints) -> Self {
+    pub const fn constraints(mut self, constraints: TargetConstraints) -> Self {
         self.constraints = constraints;
         self
     }
 
     /// Sets target optimization policy.
     #[must_use]
-    pub fn optimization_policy(mut self, optimization: TargetOptimizationPolicy) -> Self {
+    pub const fn optimization_policy(mut self, optimization: TargetOptimizationPolicy) -> Self {
         self.optimization = optimization;
         self
     }
@@ -2083,12 +2135,20 @@ impl TargetBuilder {
     }
 
     /// Adds a supported operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `insert_operation` fails.
     pub fn operation(mut self, operation: TargetOperation) -> TargetResult<Self> {
         self.insert_operation(operation)?;
         Ok(self)
     }
 
     /// Adds several supported operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `insert_operation` fails.
     pub fn operations<I>(mut self, operations: I) -> TargetResult<Self>
     where
         I: IntoIterator<Item = TargetOperation>,
@@ -2101,6 +2161,10 @@ impl TargetBuilder {
     }
 
     /// Inserts one operation into the builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] in these cases: too many target operations were supplied; an operation identifier is duplicated; or when `validate` fails.
     pub fn insert_operation(&mut self, operation: TargetOperation) -> TargetResult<()> {
         operation.validate()?;
 
@@ -2115,7 +2179,7 @@ impl TargetBuilder {
 
         if self.operations.contains_key(&operation.id) {
             return Err(TargetError::DuplicateOperation {
-                operation: operation.id.clone(),
+                operation: operation.id,
             });
         }
 
@@ -2135,6 +2199,10 @@ impl TargetBuilder {
     }
 
     /// Adds a metadata property.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `insert` fails.
     pub fn metadata_property(
         mut self,
         key: impl Into<String>,
@@ -2145,6 +2213,10 @@ impl TargetBuilder {
     }
 
     /// Builds the immutable target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetError`] when `validate` fails.
     pub fn build(self) -> TargetResult<OptimizationTarget> {
         let definition = TargetDefinition {
             schema_id: TARGET_SCHEMA_ID.to_owned(),
@@ -2227,6 +2299,10 @@ fn add_current_zamani_ir_operations(builder: &mut TargetBuilder) -> TargetResult
     Ok(())
 }
 
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "test helper whose switches map one-to-one to the cases it builds"
+)]
 fn add_simple(
     builder: &mut TargetBuilder,
     id: &str,
@@ -2236,11 +2312,8 @@ fn add_simple(
     self_inverse: bool,
     clifford: bool,
 ) -> TargetResult<()> {
-    let mut operation = TargetOperation::new(
-        id,
-        OperationArity::exact(arity),
-        if parameterized { 1 } else { 0 },
-    )?;
+    let mut operation =
+        TargetOperation::new(id, OperationArity::exact(arity), usize::from(parameterized))?;
 
     operation.properties = OperationProperties {
         parameterized,
@@ -2284,6 +2357,10 @@ fn add_parameterized(
     builder.insert_operation(operation)
 }
 
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "test helper whose switches map one-to-one to the cases it builds"
+)]
 fn add_variable(
     builder: &mut TargetBuilder,
     id: &str,
@@ -2296,7 +2373,7 @@ fn add_variable(
     let mut operation = TargetOperation::new(
         id,
         OperationArity::at_least(minimum_arity),
-        if parameterized { 1 } else { 0 },
+        usize::from(parameterized),
     )?;
 
     operation.properties = OperationProperties {
@@ -2321,16 +2398,28 @@ fn add_variable(
 // =============================================================================
 
 /// Returns the canonical target corresponding to the configuration selector.
+///
+/// # Errors
+///
+/// Returns a [`TargetError`] when the reference cannot be resolved.
 pub fn resolve_target(selection: &TargetSelection) -> TargetResult<OptimizationTarget> {
     OptimizationTarget::resolve(selection)
 }
 
 /// Returns the default production optimization target.
+///
+/// # Errors
+///
+/// Returns a [`TargetError`] when the input violates this function's preconditions.
 pub fn default_target() -> TargetResult<OptimizationTarget> {
     OptimizationTarget::generic()
 }
 
 /// Validates a target without consuming it.
+///
+/// # Errors
+///
+/// Returns a [`TargetError`] when validation finds a violated invariant.
 pub fn validate_target(target: &OptimizationTarget) -> TargetResult<()> {
     target.validate()
 }
@@ -2352,13 +2441,13 @@ pub fn target_selection_is_supported(selection: &TargetSelection) -> bool {
 struct Fnv1a64(u64);
 
 impl Fnv1a64 {
-    fn new() -> Self {
-        Self(0xcbf29ce484222325)
+    const fn new() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
     }
 
     fn write_byte(&mut self, byte: u8) {
         self.0 ^= u64::from(byte);
-        self.0 = self.0.wrapping_mul(0x100000001b3);
+        self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
     }
 
     fn write_u8(&mut self, value: u8) {
@@ -2387,7 +2476,7 @@ impl Fnv1a64 {
         self.write_byte(0xff);
     }
 
-    fn finish(self) -> u64 {
+    const fn finish(self) -> u64 {
         self.0
     }
 }
@@ -2396,6 +2485,10 @@ impl Fnv1a64 {
 // Validation helpers
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn canonical_identifier(value: String, field: &'static str) -> TargetResult<String> {
     if value.is_empty() {
         return Err(TargetError::EmptyIdentifier { field });
@@ -2448,9 +2541,8 @@ fn normalize_lookup_identifier(value: &str) -> Option<String> {
 fn is_valid_identifier(value: &str) -> bool {
     let mut characters = value.chars();
 
-    let first = match characters.next() {
-        Some(value) => value,
-        None => return false,
+    let Some(first) = characters.next() else {
+        return false;
     };
 
     if !(first.is_ascii_alphanumeric() || first == '_') {
@@ -2478,7 +2570,7 @@ fn validate_optional_non_negative(value: Option<f64>, field: &'static str) -> Ta
     Ok(())
 }
 
-fn validate_optional_positive(value: Option<u128>, field: &'static str) -> TargetResult<()> {
+const fn validate_optional_positive(value: Option<u128>, field: &'static str) -> TargetResult<()> {
     if let Some(value) = value {
         if value == 0 {
             return Err(TargetError::InvalidCapacity { field });
@@ -2488,7 +2580,7 @@ fn validate_optional_positive(value: Option<u128>, field: &'static str) -> Targe
     Ok(())
 }
 
-fn validate_metadata_key(value: &str) -> TargetResult<()> {
+const fn validate_metadata_key(value: &str) -> TargetResult<()> {
     if value.is_empty() || value.len() > MAX_METADATA_KEY_LENGTH {
         return Err(TargetError::InvalidMetadata {
             field: "metadata_key",
@@ -2498,7 +2590,7 @@ fn validate_metadata_key(value: &str) -> TargetResult<()> {
     Ok(())
 }
 
-fn validate_metadata_value(value: &str) -> TargetResult<()> {
+const fn validate_metadata_value(value: &str) -> TargetResult<()> {
     if value.len() > MAX_METADATA_VALUE_LENGTH {
         return Err(TargetError::InvalidMetadata {
             field: "metadata_value",
@@ -2508,6 +2600,10 @@ fn validate_metadata_value(value: &str) -> TargetResult<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
 
@@ -2568,17 +2664,25 @@ mod tests {
         target.validate().expect("target must validate");
         assert_eq!(target.kind(), TargetKind::Logical);
         assert!(target.capabilities().logical_operations);
-        assert!(target.capabilities().fault_tolerance);
+        assert!(target.capabilities().fault_tolerant);
     }
 
     #[test]
     fn aliases_resolve() {
         let operation = TargetOperation::new("rx", OperationArity::exact(1), 1)
             .expect("operation")
-            .with_alias("RX")
+            .with_alias("x_rotation")
             .expect("alias");
 
+        // Identifiers are case-insensitive, so "RX" names the operation itself
+        // and is not a separate alias.
+        assert!(TargetOperation::new("rx", OperationArity::exact(1), 1)
+            .expect("operation")
+            .with_alias("RX")
+            .is_err());
+
         let target = OptimizationTarget::builder("test")
+            .expect("valid target identifier")
             .name("Test")
             .operation(operation)
             .expect("insert operation")
@@ -2587,6 +2691,7 @@ mod tests {
 
         assert!(target.supports_operation("rx"));
         assert!(target.supports_operation("RX"));
+        assert!(target.supports_operation("x_rotation"));
     }
 
     #[test]
@@ -2641,6 +2746,7 @@ mod tests {
         };
 
         let target = OptimizationTarget::builder("limited")
+            .expect("valid target identifier")
             .name("Limited")
             .constraints(constraints)
             .build()
@@ -2663,6 +2769,7 @@ mod tests {
         };
 
         let result = OptimizationTarget::builder("approx")
+            .expect("valid target identifier")
             .name("Approx")
             .constraints(constraints)
             .optimization_policy(policy)
@@ -2700,6 +2807,7 @@ mod tests {
             .fingerprint();
 
         let second = OptimizationTarget::builder("different")
+            .expect("valid target identifier")
             .name("Different")
             .build()
             .expect("different target")
@@ -2742,6 +2850,7 @@ mod tests {
         .expect("custom operation");
 
         let target = OptimizationTarget::builder("custom")
+            .expect("valid target identifier")
             .name("Custom Target")
             .kind(TargetKind::Custom)
             .technology(TargetTechnology::Custom(
@@ -2761,6 +2870,7 @@ mod tests {
             .expect("operation");
 
         let target = OptimizationTarget::builder("variable")
+            .expect("valid target identifier")
             .name("Variable")
             .operation(operation)
             .expect("operation")

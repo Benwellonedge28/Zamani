@@ -59,7 +59,7 @@
 //!
 //! Every verification module operates on the canonical Quantum IR:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and, where a qubit identity is required:
 //!
@@ -246,7 +246,7 @@
 //! The expected production flow is:
 //!
 //! ```text
-//! original QuantumCircuit
+//! original GateCircuit
 //!          │
 //!          ├── structural verification
 //!          │
@@ -254,7 +254,7 @@
 //!     optimization pass
 //!          │
 //!          ▼
-//! optimized QuantumCircuit
+//! optimized GateCircuit
 //!          │
 //!          ├── structural verification
 //!          │
@@ -628,21 +628,18 @@
 ///
 /// This verifier is responsible for structural correctness and optimizer
 /// boundary invariants, not arbitrary semantic equivalence.
-#[cfg(feature = "full")]
 pub mod structural;
 
 /// Semantic-preservation verification.
 ///
 /// This module provides the compiler-facing semantic verification policy and
 /// delegates equivalence algorithms to `optimization::equivalence`.
-#[cfg(feature = "full")]
 pub mod semantic;
 
 /// Deterministic exhaustive semantic verification.
 ///
 /// This verifier is appropriate when complete computational-basis checking is
 /// feasible under the configured resource limits.
-#[cfg(feature = "full")]
 pub mod exhaustive;
 
 /// Randomized/differential verification.
@@ -898,8 +895,8 @@ impl VerificationPolicy {
 type _CanonicalQubitId = crate::quantum::ir::qubit::QubitId;
 
 /// Compile-time marker proving that verification consumes the canonical
-/// `QuantumCircuit` type.
-type _CanonicalQuantumCircuit = crate::quantum::ir::QuantumCircuit;
+/// `GateCircuit` type.
+type _CanonicalQuantumCircuit = crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Tests for module-level contracts

@@ -234,7 +234,7 @@ pub type DecompositionResult<T> = Result<T, DecompositionError>;
 // =============================================================================
 
 /// Structured failures produced by the generic decomposition engine.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecompositionError {
     /// The supplied operation failed canonical IR validation.
     InvalidInput {
@@ -499,7 +499,7 @@ impl StaticDecompositionTarget {
 
 impl DecompositionTarget for StaticDecompositionTarget {
     fn supports(&self, gate: GateKind) -> bool {
-        self.gates.iter().any(|candidate| *candidate == gate)
+        self.gates.contains(&gate)
     }
 
     fn max_generated_operations(&self) -> Option<usize> {
@@ -703,7 +703,7 @@ pub struct DecompositionReport {
 // =============================================================================
 
 /// Result of decomposing one canonical IR operation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecompositionOutcome {
     /// Final canonical IR operations.
     pub operations: Vec<Gate>,
@@ -725,7 +725,7 @@ struct DecompositionState {
 }
 
 impl DecompositionState {
-    fn new(budget: DecompositionBudget) -> Self {
+    const fn new(budget: DecompositionBudget) -> Self {
         Self {
             budget,
             operations: Vec::new(),
@@ -735,7 +735,7 @@ impl DecompositionState {
         }
     }
 
-    fn check_depth(&self, depth: usize) -> DecompositionResult<()> {
+    const fn check_depth(&self, depth: usize) -> DecompositionResult<()> {
         if let Some(maximum) = self.budget.max_depth {
             if depth > maximum {
                 return Err(DecompositionError::DepthExceeded {
@@ -817,7 +817,11 @@ impl DecompositionState {
 ///
 /// Unsupported operations fail explicitly rather than being silently
 /// approximated.
-pub fn decompose_gate<T>(gate: &Gate, target: &T) -> DecompositionOutcome
+///
+/// # Errors
+///
+/// Returns a [`DecompositionError`] when the input violates this function's preconditions.
+pub fn decompose_gate<T>(gate: &Gate, target: &T) -> DecompositionResult<DecompositionOutcome>
 where
     T: DecompositionTarget,
 {
@@ -830,11 +834,15 @@ where
 }
 
 /// Decomposes one gate with an explicit budget.
+///
+/// # Errors
+///
+/// Returns a [`DecompositionError`] when the input violates this function's preconditions.
 pub fn decompose_gate_with_budget<T>(
     gate: &Gate,
     target: &T,
     budget: DecompositionBudget,
-) -> DecompositionOutcome
+) -> DecompositionResult<DecompositionOutcome>
 where
     T: DecompositionTarget,
 {
@@ -847,12 +855,16 @@ where
 ///
 /// A new synthesis algorithm does not need to modify the recursive engine.
 /// It can provide its own rule slice.
+///
+/// # Errors
+///
+/// Returns a [`DecompositionError`] when `validate_gate`, `validate_rules`, `expand_gate` or `validate_output` fails.
 pub fn decompose_gate_with_rules<T>(
     gate: &Gate,
     target: &T,
     budget: DecompositionBudget,
     rules: &[DecompositionRule],
-) -> DecompositionOutcome
+) -> DecompositionResult<DecompositionOutcome>
 where
     T: DecompositionTarget,
 {
@@ -934,11 +946,8 @@ where
         .iter()
         .find(|candidate| candidate.source == gate.kind());
 
-    let rule = match rule {
-        Some(rule) => rule,
-        None => {
-            return Err(DecompositionError::Unsupported { gate: gate.kind() });
-        }
+    let Some(rule) = rule else {
+        return Err(DecompositionError::Unsupported { gate: gate.kind() });
     };
 
     state.check_rule_limit()?;
@@ -1466,10 +1475,10 @@ fn make_three(
 // Parameter helpers
 // =============================================================================
 
-fn parameter_at<'a>(gate: &'a Gate, index: usize) -> DecompositionResult<&'a Parameter> {
+fn parameter_at(gate: &Gate, index: usize) -> DecompositionResult<&Parameter> {
     gate.parameters()
         .get(index)
-        .ok_or(DecompositionError::MissingParameter {
+        .ok_or_else(|| DecompositionError::MissingParameter {
             gate: gate.kind(),
             index,
         })
@@ -1502,8 +1511,8 @@ fn scale_parameter(
                 .map_err(|_| DecompositionError::InvalidParameter { gate, index })?;
 
             Parameter::expression(ParameterExpression::Multiply(
-                Box::new(parameter.clone()),
-                Box::new(factor_parameter),
+                Box::new(ParameterExpression::from(parameter.clone())),
+                Box::new(ParameterExpression::from(factor_parameter)),
             ))
             .map_err(|_| DecompositionError::InvalidParameter { gate, index })
         }
@@ -1525,8 +1534,10 @@ fn negate_parameter(
                 .map_err(|_| DecompositionError::InvalidParameter { gate, index })
         }
 
-        other => Parameter::expression(ParameterExpression::Negate(Box::new(other)))
-            .map_err(|_| DecompositionError::InvalidParameter { gate, index }),
+        other => Parameter::expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(other),
+        )))
+        .map_err(|_| DecompositionError::InvalidParameter { gate, index }),
     }
 }
 
@@ -1794,13 +1805,17 @@ mod tests {
 
     #[test]
     fn duplicate_qubits_are_rejected() {
-        let input = gate(GateKind::CX, &[0, 0], &[]);
+        // The canonical gate refuses duplicate operands, so no such gate can
+        // reach decomposition.
+        let result = Gate::new(
+            GateKind::CX,
+            vec![QubitId::new(0), QubitId::new(0)],
+            Vec::new(),
+            None,
+            None,
+        );
 
-        let target = CanonicalIrTarget;
-
-        let error = decompose_gate(&input, &target).expect_err("duplicate operands must fail");
-
-        assert!(matches!(error, DecompositionError::InvalidInput { .. }));
+        assert!(result.is_err());
     }
 
     #[test]

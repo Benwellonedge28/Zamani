@@ -298,6 +298,7 @@ pub enum ConfigSerializationFormat {
 
 impl ConfigSerializationFormat {
     /// Returns the stable format identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Json => "json",
@@ -316,7 +317,7 @@ impl ConfigSerializationFormat {
 /// The optimizer configuration itself remains the canonical
 /// `OptimizationConfig`. `Value` is used here as a format-neutral Serde
 /// representation so that JSON and TOML can share the same schema boundary.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OptimizationConfigDocument {
     /// Stable schema identifier.
     pub schema: String,
@@ -334,6 +335,10 @@ impl OptimizationConfigDocument {
     /// Serialization to `serde_json::Value` is performed before the envelope
     /// is constructed so that the same logical representation is used by both
     /// JSON and TOML.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigSerializationError`] in these cases: JSON serialization or deserialization failed; or when `to_value` fails.
     pub fn from_config(config: &OptimizationConfig) -> Result<Self, ConfigSerializationError> {
         let value = serde_json::to_value(config).map_err(ConfigSerializationError::Json)?;
 
@@ -347,6 +352,10 @@ impl OptimizationConfigDocument {
     /// Converts the document back into the canonical optimizer configuration.
     ///
     /// The schema is checked before the configuration is deserialized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigSerializationError`] in these cases: the serialized configuration value has the wrong structural type; JSON serialization or deserialization failed; or when `validate_document_header` fails.
     pub fn into_config(self) -> Result<OptimizationConfig, ConfigSerializationError> {
         validate_document_header(&self)?;
 
@@ -360,17 +369,20 @@ impl OptimizationConfigDocument {
     }
 
     /// Returns the schema identifier.
+    #[must_use]
     pub fn schema(&self) -> &str {
         &self.schema
     }
 
     /// Returns the serialized schema version.
+    #[must_use]
     pub const fn schema_version(&self) -> u32 {
         self.schema_version
     }
 
     /// Returns a reference to the format-neutral configuration value.
-    pub fn config_value(&self) -> &Value {
+    #[must_use]
+    pub const fn config_value(&self) -> &Value {
         &self.config
     }
 
@@ -379,6 +391,10 @@ impl OptimizationConfigDocument {
     ///
     /// This is useful when callers want to reject incompatible documents
     /// before doing the potentially more expensive configuration conversion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigSerializationError`] in these cases: the serialized configuration value has the wrong structural type; or when `validate_document_header` fails.
     pub fn validate(&self) -> Result<(), ConfigSerializationError> {
         validate_document_header(self)?;
 
@@ -475,6 +491,10 @@ fn validate_document_header(
 /// document.
 ///
 /// This is the common construction path used by all supported formats.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] when the input violates this function's preconditions.
 pub fn document_from_config(
     config: &OptimizationConfig,
 ) -> Result<OptimizationConfigDocument, ConfigSerializationError> {
@@ -482,6 +502,10 @@ pub fn document_from_config(
 }
 
 /// Converts a validated document into the canonical optimizer configuration.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] when the input violates this function's preconditions.
 pub fn config_from_document(
     document: OptimizationConfigDocument,
 ) -> Result<OptimizationConfig, ConfigSerializationError> {
@@ -503,6 +527,10 @@ pub fn config_from_document(
 /// - reproducible build metadata.
 ///
 /// The output contains no non-deterministic metadata.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] in these cases: JSON serialization or deserialization failed; or when `document_from_config` fails.
 pub fn serialize_json(config: &OptimizationConfig) -> Result<String, ConfigSerializationError> {
     let document = document_from_config(config)?;
 
@@ -518,6 +546,10 @@ pub fn serialize_json(config: &OptimizationConfig) -> Result<String, ConfigSeria
 /// - configuration inspection;
 /// - documentation;
 /// - debugging.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] in these cases: JSON serialization or deserialization failed; or when `document_from_config` fails.
 pub fn serialize_json_pretty(
     config: &OptimizationConfig,
 ) -> Result<String, ConfigSerializationError> {
@@ -530,6 +562,10 @@ pub fn serialize_json_pretty(
 ///
 /// The schema envelope is validated before the resulting
 /// `OptimizationConfig` is returned.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] in these cases: JSON serialization or deserialization failed; or when `from_str` fails.
 pub fn deserialize_json(input: &str) -> Result<OptimizationConfig, ConfigSerializationError> {
     let document: OptimizationConfigDocument =
         serde_json::from_str(input).map_err(ConfigSerializationError::Json)?;
@@ -551,6 +587,10 @@ pub fn deserialize_json(input: &str) -> Result<OptimizationConfig, ConfigSeriali
 ///
 /// Converting through `serde_json::Value` avoids direct coupling between the
 /// TOML representation and Rust-specific Serde enum layout.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] in these cases: TOML serialization or deserialization failed; or when `document_from_config` fails.
 pub fn serialize_toml(config: &OptimizationConfig) -> Result<String, ConfigSerializationError> {
     let document = document_from_config(config)?;
 
@@ -560,6 +600,10 @@ pub fn serialize_toml(config: &OptimizationConfig) -> Result<String, ConfigSeria
 /// Deserializes an optimizer configuration from TOML.
 ///
 /// The schema envelope is validated before the configuration is returned.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] in these cases: TOML deserialization failed; or when `from_str` fails.
 pub fn deserialize_toml(input: &str) -> Result<OptimizationConfig, ConfigSerializationError> {
     let document: OptimizationConfigDocument =
         toml::from_str(input).map_err(ConfigSerializationError::TomlDeserialize)?;
@@ -580,6 +624,10 @@ pub fn deserialize_toml(input: &str) -> Result<OptimizationConfig, ConfigSeriali
 ///
 /// The function currently uses the same stable serialization path as
 /// `serialize_json`.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] when the input violates this function's preconditions.
 pub fn canonical_json(config: &OptimizationConfig) -> Result<String, ConfigSerializationError> {
     serialize_json(config)
 }
@@ -607,6 +655,10 @@ pub fn canonical_json(config: &OptimizationConfig) -> Result<String, ConfigSeria
 ///
 /// This makes the fingerprint appropriate for deterministic provenance and
 /// cache identity.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] when `canonical_json` fails.
 pub fn fingerprint(config: &OptimizationConfig) -> Result<[u8; 32], ConfigSerializationError> {
     let canonical = canonical_json(config)?;
 
@@ -627,6 +679,10 @@ pub fn fingerprint(config: &OptimizationConfig) -> Result<[u8; 32], ConfigSerial
 /// - diagnostics;
 /// - cache keys;
 /// - command-line output.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] when `fingerprint` fails.
 pub fn fingerprint_hex(config: &OptimizationConfig) -> Result<String, ConfigSerializationError> {
     let digest = fingerprint(config)?;
 
@@ -650,6 +706,10 @@ pub fn fingerprint_hex(config: &OptimizationConfig) -> Result<String, ConfigSeri
 ///
 /// This is the single high-level format-dispatch API intended for callers
 /// that determine the output format dynamically.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] when serialization fails.
 pub fn serialize(
     config: &OptimizationConfig,
     format: ConfigSerializationFormat,
@@ -665,6 +725,10 @@ pub fn serialize(
 ///
 /// The parser is selected explicitly by the caller; this function never
 /// guesses the format from the input.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] when deserialization fails.
 pub fn deserialize(
     input: &str,
     format: ConfigSerializationFormat,
@@ -686,6 +750,10 @@ pub fn deserialize(
 ///
 /// This is useful when a compiler needs a cheap compatibility check before
 /// passing the configuration to another subsystem.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] in these cases: JSON serialization or deserialization failed; or when `from_str` fails.
 pub fn validate_json(input: &str) -> Result<(), ConfigSerializationError> {
     let document: OptimizationConfigDocument =
         serde_json::from_str(input).map_err(ConfigSerializationError::Json)?;
@@ -695,6 +763,10 @@ pub fn validate_json(input: &str) -> Result<(), ConfigSerializationError> {
 
 /// Parses and validates a TOML configuration document without returning the
 /// configuration.
+///
+/// # Errors
+///
+/// Returns a [`ConfigSerializationError`] in these cases: TOML deserialization failed; or when `from_str` fails.
 pub fn validate_toml(input: &str) -> Result<(), ConfigSerializationError> {
     let document: OptimizationConfigDocument =
         toml::from_str(input).map_err(ConfigSerializationError::TomlDeserialize)?;

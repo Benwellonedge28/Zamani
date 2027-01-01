@@ -5,12 +5,12 @@
 //! # Architectural boundary
 //!
 //! This module determines the logical execution dependencies between
-//! operations in a [`crate::quantum::ir::QuantumCircuit`].
+//! operations in a [`GateCircuit`].
 //!
 //! The canonical representations remain:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! ```
 //!
@@ -241,7 +241,9 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{Gate, QuantumCircuit};
+use crate::quantum::ir::Gate;
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::circuit::{CircuitView, OperationId};
 use super::super::limits::{OptimizationLimits, OptimizationLimitsError};
@@ -414,7 +416,7 @@ pub struct DependencyLink {
 }
 
 impl DependencyLink {
-    fn new(operation: OperationId, reasons: DependencyReasons) -> Self {
+    const fn new(operation: OperationId, reasons: DependencyReasons) -> Self {
         Self { operation, reasons }
     }
 
@@ -672,7 +674,11 @@ impl DependencyGraph {
     ///
     /// This is the convenient high-level API for callers that do not already
     /// have a configured optimization policy.
-    pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, DependencyAnalysisError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when the analysis input is invalid.
+    pub fn analyze(circuit: &GateCircuit) -> Result<Self, DependencyAnalysisError> {
         Self::analyze_with_limits(circuit, &OptimizationLimits::production())
     }
 
@@ -680,8 +686,12 @@ impl DependencyGraph {
     ///
     /// The circuit is validated before any graph allocation proportional to the
     /// circuit's operation count occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: the supplied canonical circuit is invalid; or when `validate` fails.
     pub fn analyze_with_limits(
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         limits: &OptimizationLimits,
     ) -> Result<Self, DependencyAnalysisError> {
         circuit
@@ -700,6 +710,18 @@ impl DependencyGraph {
     /// This is the preferred pipeline API because `CircuitView` can avoid
     /// repeating canonical validation after an earlier pipeline stage has
     /// already established the invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: the circuit exceeds the optimizer's configured qubit limit; the circuit exceeds the optimizer's configured operation limit; the graph contains an invalid internal structure; checked integer arithmetic overflowed; the graph would contain too many dependency edges; or when `validate`, `usize_to_u64`, `reserve_exact` or `operation` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn analyze_view(
         view: &CircuitView<'_>,
         limits: &OptimizationLimits,
@@ -851,7 +873,7 @@ impl DependencyGraph {
 
             let current = operation_index;
 
-            for candidate in scratch.iter() {
+            for candidate in &scratch {
                 let predecessor = candidate.operation;
 
                 if predecessor >= operation_count {
@@ -1020,7 +1042,7 @@ impl DependencyGraph {
                 &mut scratch,
             )?;
 
-            for candidate in scratch.iter() {
+            for candidate in &scratch {
                 let predecessor = candidate.operation;
 
                 let reasons = candidate.reasons;
@@ -1128,6 +1150,10 @@ impl DependencyGraph {
     /// Returns all direct successors of an operation.
     ///
     /// The returned slice is deterministic and ordered by operation index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` fails.
     pub fn successors(
         &self,
         operation: OperationId,
@@ -1144,6 +1170,10 @@ impl DependencyGraph {
     /// Returns all direct predecessors of an operation.
     ///
     /// The returned slice is deterministic and ordered by operation index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` fails.
     pub fn predecessors(
         &self,
         operation: OperationId,
@@ -1158,11 +1188,19 @@ impl DependencyGraph {
     }
 
     /// Returns the direct dependency count entering an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `predecessors` fails.
     pub fn indegree(&self, operation: OperationId) -> Result<usize, DependencyAnalysisError> {
         Ok(self.predecessors(operation)?.len())
     }
 
     /// Returns the direct dependency count leaving an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `successors` fails.
     pub fn outdegree(&self, operation: OperationId) -> Result<usize, DependencyAnalysisError> {
         Ok(self.successors(operation)?.len())
     }
@@ -1171,6 +1209,10 @@ impl DependencyGraph {
     ///
     /// This performs binary search because adjacency lists are sorted by
     /// operation index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` or `successors` fails.
     pub fn has_dependency(
         &self,
         predecessor: OperationId,
@@ -1182,11 +1224,15 @@ impl DependencyGraph {
 
         Ok(self
             .successors(predecessor)?
-            .binary_search_by_key(&successor, DependencyLink::operation)
+            .binary_search_by_key(&successor, |item| item.operation())
             .is_ok())
     }
 
     /// Returns the reasons for a direct dependency, if present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` or `successors` fails.
     pub fn dependency_reasons(
         &self,
         predecessor: OperationId,
@@ -1198,7 +1244,7 @@ impl DependencyGraph {
 
         match self
             .successors(predecessor)?
-            .binary_search_by_key(&successor, DependencyLink::operation)
+            .binary_search_by_key(&successor, |item| item.operation())
         {
             Ok(index) => Ok(Some(self.successors(predecessor)?[index].reasons())),
 
@@ -1211,16 +1257,25 @@ impl DependencyGraph {
     // ========================================================================
 
     /// Returns whether an operation has no predecessors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `predecessors` fails.
     pub fn is_source(&self, operation: OperationId) -> Result<bool, DependencyAnalysisError> {
         Ok(self.predecessors(operation)?.is_empty())
     }
 
     /// Returns whether an operation has no successors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `successors` fails.
     pub fn is_sink(&self, operation: OperationId) -> Result<bool, DependencyAnalysisError> {
         Ok(self.successors(operation)?.is_empty())
     }
 
     /// Returns all source operations in deterministic operation order.
+    #[must_use]
     pub fn sources(&self) -> Vec<OperationId> {
         let mut result = Vec::<OperationId>::new();
 
@@ -1234,6 +1289,7 @@ impl DependencyGraph {
     }
 
     /// Returns all sink operations in deterministic operation order.
+    #[must_use]
     pub fn sinks(&self) -> Vec<OperationId> {
         let mut result = Vec::<OperationId>::new();
 
@@ -1253,11 +1309,18 @@ impl DependencyGraph {
     /// original operation order. The implementation nevertheless performs
     /// explicit Kahn-style validation so a corrupted graph cannot silently
     /// masquerade as a DAG.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: the graph contains an invalid internal structure; the graph contains a cycle even though dependencies should form a DAG; or when `reserve_exact` or `successors` fails.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn topological_order(&self) -> Result<Vec<OperationId>, DependencyAnalysisError> {
         let mut indegree = Vec::<usize>::new();
 
-        reserve_exact(&mut indegree, self.operation_count, "topological indegree")
-            .map_err(|error| error)?;
+        reserve_exact(&mut indegree, self.operation_count, "topological indegree")?;
 
         for index in 0..self.operation_count {
             indegree.push(self.predecessor_offsets[index + 1] - self.predecessor_offsets[index]);
@@ -1276,8 +1339,6 @@ impl DependencyGraph {
         reserve_exact(&mut order, self.operation_count, "topological ordering")?;
 
         while let Some(operation) = queue.pop_front() {
-            let index = operation.index();
-
             order.push(operation);
 
             for successor in self.successors(operation)? {
@@ -1310,6 +1371,10 @@ impl DependencyGraph {
     ///
     /// This is useful after deserialization, caching, or other future graph
     /// transport mechanisms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: checked integer arithmetic overflowed; the graph contains an invalid internal structure; or when `validate_offsets`, `successors`, `predecessors` or `validate_sorted_links` fails.
     pub fn validate(&self) -> Result<(), DependencyAnalysisError> {
         let expected_offset_len = self.operation_count.checked_add(1).ok_or(
             DependencyAnalysisError::ArithmeticOverflow {
@@ -1364,7 +1429,7 @@ impl DependencyGraph {
     // Internal helpers
     // ========================================================================
 
-    fn checked_operation_index(
+    const fn checked_operation_index(
         &self,
         operation: OperationId,
     ) -> Result<usize, DependencyAnalysisError> {

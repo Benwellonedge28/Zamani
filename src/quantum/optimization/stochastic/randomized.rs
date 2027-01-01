@@ -1,17 +1,17 @@
 //! Zamani Quantum Optimization — Randomized Search Pass
 //!
 //! This module provides a backend-independent stochastic optimization engine
-//! over the canonical `crate::quantum::ir::QuantumCircuit`. It deliberately
+//! over the canonical `GateCircuit`. It deliberately
 //! does not define another circuit representation, does not execute circuits,
 //! and does not communicate with hardware.
 //!
 //! # Architecture
 //!
 //! ```text
-//! canonical QuantumCircuit
+//! canonical GateCircuit
 //!          │
 //!          ▼
-//! randomized candidate generator ──► candidate QuantumCircuit
+//! randomized candidate generator ──► candidate GateCircuit
 //!          │                           │
 //!          │                           ▼
 //!          │                     structural validation
@@ -23,7 +23,7 @@
 //!                              stochastic acceptance
 //!                                      │
 //!                                      ▼
-//!                              best QuantumCircuit
+//!                              best GateCircuit
 //! ```
 //!
 //! The generator and evaluator are dependency-injected through stable traits
@@ -95,7 +95,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
 use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
@@ -144,7 +144,7 @@ pub const PASS_NAME: &str = "Randomized Quantum Circuit Optimization";
 /// - perform backend I/O;
 /// - mutate the supplied circuit;
 /// - change the circuit's identity or namespace;
-/// - return an invalid `QuantumCircuit`.
+/// - return an invalid `GateCircuit`.
 ///
 /// The pass still validates every returned candidate defensively.
 pub trait RandomizedCandidateGenerator: Send + Sync {
@@ -152,13 +152,17 @@ pub trait RandomizedCandidateGenerator: Send + Sync {
     ///
     /// Returning `Ok(None)` means that this particular stochastic attempt has
     /// no candidate and is not an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
     fn generate(
         &self,
-        current: &QuantumCircuit,
+        current: &GateCircuit,
         seed: u64,
         iteration: u64,
         candidate: u64,
-    ) -> Result<Option<QuantumCircuit>, String>;
+    ) -> Result<Option<GateCircuit>, String>;
 }
 
 // =============================================================================
@@ -190,7 +194,11 @@ pub trait RandomizedCandidateEvaluator: Send + Sync {
     ///
     /// `NaN`, positive infinity, and negative infinity are rejected by the
     /// randomized pass.
-    fn evaluate(&self, circuit: &QuantumCircuit) -> Result<f64, String>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
+    fn evaluate(&self, circuit: &GateCircuit) -> Result<f64, String>;
 }
 
 // =============================================================================
@@ -210,6 +218,10 @@ pub trait RandomizedCandidateEvaluator: Send + Sync {
 /// It is never consulted in deterministic or seeded modes.
 pub trait RandomEntropySource: Send + Sync {
     /// Returns one 64-bit entropy value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
     fn next_u64(&self) -> Result<u64, String>;
 }
 
@@ -218,11 +230,12 @@ pub trait RandomEntropySource: Send + Sync {
 // =============================================================================
 
 /// Strategy used by the randomized optimizer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SearchStrategy {
     /// Generate independent candidates from the current best circuit.
     ///
     /// Only strict objective improvements are accepted.
+    #[default]
     BestOfCandidates,
 
     /// Generate candidates from the current incumbent.
@@ -233,12 +246,6 @@ pub enum SearchStrategy {
     /// Generate candidates from the current incumbent and permit bounded
     /// uphill moves according to simulated-annealing acceptance probability.
     SimulatedAnnealing,
-}
-
-impl Default for SearchStrategy {
-    fn default() -> Self {
-        Self::BestOfCandidates
-    }
 }
 
 impl SearchStrategy {
@@ -292,6 +299,10 @@ pub struct RandomizedConfig {
 
 impl RandomizedConfig {
     /// Creates the production default configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] when the arguments are invalid.
     pub fn new() -> Result<Self, RandomizedConfigError> {
         Self::default().validate()
     }
@@ -388,6 +399,10 @@ impl RandomizedConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] in these cases: A required integer was zero; A floating-point value was non-finite or outside its valid range; two numeric fields had an invalid ordering.
     pub fn validate(self) -> Result<Self, RandomizedConfigError> {
         if self.max_iterations == 0 {
             return Err(RandomizedConfigError::Zero {
@@ -546,12 +561,16 @@ impl fmt::Debug for RandomizedPass {
             .field("has_generator", &true)
             .field("has_evaluator", &true)
             .field("has_entropy_source", &self.entropy.is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl RandomizedPass {
     /// Creates a randomized pass with production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] when the arguments are invalid.
     pub fn new(
         generator: Arc<dyn RandomizedCandidateGenerator>,
         evaluator: Arc<dyn RandomizedCandidateEvaluator>,
@@ -560,6 +579,14 @@ impl RandomizedPass {
     }
 
     /// Creates a randomized pass with explicit local configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] when `validate` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn with_config(
         config: RandomizedConfig,
         generator: Arc<dyn RandomizedCandidateGenerator>,
@@ -580,7 +607,7 @@ impl RandomizedPass {
             .with_capability(PassCapability::ChangesGateCount)
             .with_capability(PassCapability::ChangesDepth)
             .with_semantic_preservation(true)
-            .fixed_point_safe(false);
+            .with_fixed_point_safe(false);
 
         Ok(Self {
             metadata,
@@ -613,6 +640,10 @@ impl RandomizedPass {
     }
 
     /// Derives the root seed for one pass invocation.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn root_seed(&self, context: &mut OptimizationContext) -> Result<u64, OptimizationError> {
         if context.is_deterministic() {
             context
@@ -632,13 +663,17 @@ impl RandomizedPass {
 
     /// Derives a stable candidate seed from the invocation root.
     #[must_use]
-    fn derive_seed(root: u64, iteration: u64, candidate: u64) -> u64 {
+    const fn derive_seed(root: u64, iteration: u64, candidate: u64) -> u64 {
         splitmix64(root ^ splitmix64(iteration) ^ splitmix64(candidate.wrapping_add(1)))
     }
 
     /// Returns whether another candidate can be charged.
     #[must_use]
-    fn candidate_budget_available(&self, context: &OptimizationContext) -> bool {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn candidate_budget_available(&self, context: &OptimizationContext) -> bool {
         let used = context.count(OptimizationResource::RewriteCandidates);
 
         used < context.limits().max_rewrite_candidates()
@@ -646,7 +681,11 @@ impl RandomizedPass {
 
     /// Returns whether another stochastic iteration can be charged.
     #[must_use]
-    fn iteration_budget_available(&self, context: &OptimizationContext) -> bool {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn iteration_budget_available(&self, context: &OptimizationContext) -> bool {
         let used = context.count(OptimizationResource::Iterations);
 
         used < context.limits().max_iterations()
@@ -655,7 +694,11 @@ impl RandomizedPass {
     /// Returns whether another accepted stochastic transformation can be
     /// charged as a rewrite.
     #[must_use]
-    fn rewrite_budget_available(&self, context: &OptimizationContext) -> bool {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn rewrite_budget_available(&self, context: &OptimizationContext) -> bool {
         let used = context.count(OptimizationResource::Rewrites);
 
         used < context.limits().max_rewrites()
@@ -663,9 +706,13 @@ impl RandomizedPass {
 
     /// Validates the immutable circuit envelope a candidate is required to
     /// preserve.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn validate_candidate_envelope(
-        original: &QuantumCircuit,
-        candidate: &QuantumCircuit,
+        original: &GateCircuit,
+        candidate: &GateCircuit,
     ) -> Result<(), OptimizationError> {
         if candidate.id() != original.id() {
             return Err(OptimizationError::invalid_input(
@@ -718,9 +765,13 @@ impl OptimizationPass for RandomizedPass {
         &self.metadata
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
         // ---------------------------------------------------------------------
@@ -880,17 +931,13 @@ impl OptimizationPass for RandomizedPass {
                 // Candidate objective evaluation
                 // -------------------------------------------------------------
 
-                let score = match self.evaluator.evaluate(&candidate) {
-                    Ok(value) => value,
+                let Ok(score) = self.evaluator.evaluate(&candidate) else {
+                    statistics.evaluation_failures = statistics
+                        .evaluation_failures
+                        .checked_add(1)
+                        .ok_or_else(|| internal("evaluation-failure counter overflow"))?;
 
-                    Err(_) => {
-                        statistics.evaluation_failures = statistics
-                            .evaluation_failures
-                            .checked_add(1)
-                            .ok_or_else(|| internal("evaluation-failure counter overflow"))?;
-
-                        continue;
-                    }
+                    continue;
                 };
 
                 ensure_finite(score, "candidate objective score")?;
@@ -1031,7 +1078,7 @@ impl OptimizationPass for RandomizedPass {
 
         let operations_added = operations_after.saturating_sub(operations_before);
 
-        Ok(PassOutcome::changed(operations_before, operations_after)
+        Ok(PassOutcome::modified(operations_before, operations_after)
             .with_operations_removed(operations_removed)
             .with_operations_added(operations_added)
             .with_rewrites(statistics.candidates_accepted)
@@ -1062,6 +1109,10 @@ fn internal(message: impl Into<String>) -> OptimizationError {
 }
 
 /// Requires a finite objective value.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn ensure_finite(value: f64, name: &'static str) -> Result<(), OptimizationError> {
     if value.is_finite() {
         Ok(())
@@ -1075,15 +1126,19 @@ fn ensure_finite(value: f64, name: &'static str) -> Result<(), OptimizationError
 
 /// Converts a platform `usize` count to the optimizer's stable `u64`
 /// accounting representation.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn usize_to_u64(value: usize, name: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| internal(format!("{name} does not fit into u64")))
 }
 
-/// Stable SplitMix64 mixer.
+/// Stable `SplitMix64` mixer.
 ///
 /// This is deterministic search randomness only. It is not a cryptographic
 /// random-number generator.
-fn splitmix64(mut value: u64) -> u64 {
+const fn splitmix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
@@ -1099,6 +1154,10 @@ fn splitmix64(mut value: u64) -> u64 {
 ///
 /// The conversion is intentionally simple and deterministic. The result is
 /// suitable for acceptance probabilities, not cryptographic use.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn unit_interval(value: u64) -> f64 {
     const SCALE: f64 = 1.0 / 18_446_744_073_709_551_616.0;
 

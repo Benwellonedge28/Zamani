@@ -172,6 +172,7 @@ pub enum ProfileEffort {
 
 impl ProfileEffort {
     /// Stable textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Low => "low",
@@ -201,6 +202,7 @@ pub enum ProfileSafety {
 
 impl ProfileSafety {
     /// Stable textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Conservative => "conservative",
@@ -215,7 +217,11 @@ impl ProfileSafety {
 ///
 /// This type contains policy metadata only. The pass identifiers are resolved
 /// later by `registry.rs`; no implementation type is referenced here.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ProfileSpec {
     /// Stable profile identifier.
     pub id: &'static str,
@@ -265,13 +271,15 @@ pub struct ProfileSpec {
 
 impl ProfileSpec {
     /// Returns the number of recommended pass identifiers.
-    pub const fn pass_count(self) -> usize {
+    #[must_use]
+    pub const fn pass_count(&self) -> usize {
         self.recommended_passes.len()
     }
 
     /// Returns true when the profile requires semantic verification rather than
     /// structural validation alone.
-    pub const fn requires_semantic_verification(self) -> bool {
+    #[must_use]
+    pub const fn requires_semantic_verification(&self) -> bool {
         !matches!(
             self.verification_mode,
             VerificationMode::None | VerificationMode::Structural
@@ -279,7 +287,8 @@ impl ProfileSpec {
     }
 
     /// Returns true when the profile can perform exploratory global search.
-    pub const fn is_search_intensive(self) -> bool {
+    #[must_use]
+    pub const fn is_search_intensive(&self) -> bool {
         self.allow_egraph || matches!(self.effort, ProfileEffort::High | ProfileEffort::VeryHigh)
     }
 
@@ -288,7 +297,8 @@ impl ProfileSpec {
     /// Caller-specific resource limits, pass allow/deny lists, and IR limits
     /// are intentionally preserved. This allows a profile to be selected first
     /// and deployment-specific safety limits to be applied independently.
-    pub fn apply_to(self, mut config: OptimizationConfig) -> OptimizationConfig {
+    #[must_use]
+    pub fn apply_to(&self, mut config: OptimizationConfig) -> OptimizationConfig {
         config.level = self.level;
         config.profile = profile_from_id(self.id);
         config.objective = self.objective;
@@ -325,7 +335,8 @@ impl ProfileSpec {
     /// profile policy. The configuration's production IR/resource limits are
     /// therefore retained unless the profile-specific policy explicitly changes
     /// them.
-    pub fn to_config(self) -> OptimizationConfig {
+    #[must_use]
+    pub fn to_config(&self) -> OptimizationConfig {
         self.apply_to(OptimizationConfig::balanced())
     }
 }
@@ -689,6 +700,7 @@ const VERIFIED_SPEC: ProfileSpec = ProfileSpec {
 
 impl OptimizationProfile {
     /// Returns the immutable specification for this profile.
+    #[must_use]
     pub const fn spec(self) -> &'static ProfileSpec {
         match self {
             Self::Generic => &GENERIC_SPEC,
@@ -706,6 +718,7 @@ impl OptimizationProfile {
     }
 
     /// Builds a production configuration for this profile.
+    #[must_use]
     pub fn to_config(self) -> OptimizationConfig {
         self.spec().to_config()
     }
@@ -715,47 +728,56 @@ impl OptimizationProfile {
     /// Explicit pass allow/deny lists and resource limits are retained. This
     /// is the preferred method when an application has its own deployment
     /// constraints.
+    #[must_use]
     pub fn apply_to(self, config: OptimizationConfig) -> OptimizationConfig {
         self.spec().apply_to(config)
     }
 
     /// Returns the stable recommended pass identifiers.
+    #[must_use]
     pub const fn recommended_passes(self) -> &'static [&'static str] {
         self.spec().recommended_passes
     }
 
     /// Returns whether this profile expects semantic verification.
+    #[must_use]
     pub const fn requires_semantic_verification(self) -> bool {
         self.spec().requires_semantic_verification()
     }
 
     /// Returns the expected compiler effort.
+    #[must_use]
     pub const fn effort(self) -> ProfileEffort {
         self.spec().effort
     }
 
     /// Returns the safety posture.
+    #[must_use]
     pub const fn safety(self) -> ProfileSafety {
         self.spec().safety
     }
 
     /// Returns whether e-graph/equality-saturation search is appropriate.
+    #[must_use]
     pub const fn allows_egraph(self) -> bool {
         self.spec().allow_egraph
     }
 
     /// Returns the profile's default objective.
+    #[must_use]
     pub const fn objective(self) -> OptimizationObjective {
         self.spec().objective
     }
 
     /// Returns the profile's default optimization level.
+    #[must_use]
     pub const fn level(self) -> OptimizationLevel {
         self.spec().level
     }
 }
 
 /// Returns all currently supported production profiles in stable order.
+#[must_use]
 pub const fn all_profiles() -> &'static [OptimizationProfile] {
     &[
         OptimizationProfile::Generic,
@@ -774,6 +796,7 @@ pub const fn all_profiles() -> &'static [OptimizationProfile] {
 
 /// Resolves a stable profile identifier without accepting aliases that could
 /// make serialized configurations ambiguous.
+#[must_use]
 pub fn parse_profile(value: &str) -> Option<OptimizationProfile> {
     match value.trim() {
         "generic" => Some(OptimizationProfile::Generic),
@@ -801,6 +824,10 @@ pub fn spec_for_name(value: &str) -> Option<&'static ProfileSpec> {
 /// This deliberately performs only profile-level policy validation. Target
 /// names, pass availability, IR validity, and concrete hardware capabilities
 /// remain the responsibility of their owning modules.
+///
+/// # Errors
+///
+/// Returns a [`&'static str`] when validation finds a violated invariant.
 pub fn validate_profile_compatibility(config: &OptimizationConfig) -> Result<(), &'static str> {
     let spec = config.profile.spec();
 
@@ -837,6 +864,7 @@ pub fn validate_profile_compatibility(config: &OptimizationConfig) -> Result<(),
 
 /// Returns the verification configuration implied by a profile while
 /// preserving caller-selected verification resource limits.
+#[must_use]
 pub fn verification_for_profile(
     profile: OptimizationProfile,
     base: &VerificationConfig,
@@ -848,15 +876,14 @@ pub fn verification_for_profile(
 
 /// Returns true when a pass identifier is part of a profile's recommended
 /// policy.
+#[must_use]
 pub fn recommends_pass(profile: OptimizationProfile, pass_id: &str) -> bool {
-    profile
-        .recommended_passes()
-        .iter()
-        .any(|candidate| *candidate == pass_id)
+    profile.recommended_passes().contains(&pass_id)
 }
 
 /// Returns true for profiles whose primary objective is explicitly
 /// objective-specific rather than balanced.
+#[must_use]
 pub const fn is_objective_specific(profile: OptimizationProfile) -> bool {
     matches!(
         profile,
@@ -871,6 +898,10 @@ pub const fn is_objective_specific(profile: OptimizationProfile) -> bool {
 ///
 /// This helper is private to profile resolution so the public API never needs
 /// a second source of profile names.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn profile_from_id(id: &str) -> OptimizationProfile {
     match id {
         "generic" => OptimizationProfile::Generic,
@@ -1002,10 +1033,11 @@ mod tests {
 
     #[test]
     fn verification_helper_preserves_resource_limits() {
-        let mut base = VerificationConfig::default();
-
-        base.max_qubits = 9;
-        base.randomized_trials = 77;
+        let base = VerificationConfig {
+            max_qubits: 9,
+            randomized_trials: 77,
+            ..VerificationConfig::default()
+        };
 
         let result = verification_for_profile(OptimizationProfile::Verified, &base);
 

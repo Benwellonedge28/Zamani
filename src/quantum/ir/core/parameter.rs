@@ -491,6 +491,13 @@ impl ParameterBindings {
 // Parameter
 // =============================================================================
 
+/// Default bound on expression depth for tools that walk parameter
+/// expressions recursively, such as optimizers and evaluators.
+///
+/// Validation itself is unbounded unless a [`ParameterValidationPolicy`]
+/// sets a limit; this constant gives recursive tools a safe stack bound.
+pub const MAX_PARAMETER_EXPRESSION_DEPTH: usize = 256;
+
 /// Canonical Zamani scalar parameter.
 ///
 /// Parameters may be concrete, symbolic, or expressions.
@@ -2326,8 +2333,42 @@ impl From<String> for Parameter {
 }
 
 impl From<ParameterExpression> for Parameter {
+    /// Leaf expressions become the matching leaf parameter, so a constant or
+    /// a symbol has one canonical form whichever way it was built.
     fn from(expression: ParameterExpression) -> Self {
-        Self::Expression(Box::new(expression))
+        match expression {
+            ParameterExpression::Constant(value) => Self::Constant(value),
+            ParameterExpression::Symbol(name) => Self::Symbol(name),
+            other => Self::Expression(Box::new(other)),
+        }
+    }
+}
+
+impl From<&ParameterExpression> for Parameter {
+    fn from(expression: &ParameterExpression) -> Self {
+        Self::from(expression.clone())
+    }
+}
+
+impl From<&Box<ParameterExpression>> for Parameter {
+    fn from(expression: &Box<ParameterExpression>) -> Self {
+        Self::from(expression.as_ref().clone())
+    }
+}
+
+impl From<Parameter> for ParameterExpression {
+    fn from(parameter: Parameter) -> Self {
+        match parameter {
+            Parameter::Constant(value) => Self::Constant(value),
+            Parameter::Symbol(name) => Self::Symbol(name),
+            Parameter::Expression(expression) => *expression,
+        }
+    }
+}
+
+impl From<&Parameter> for ParameterExpression {
+    fn from(parameter: &Parameter) -> Self {
+        Self::from(parameter.clone())
     }
 }
 

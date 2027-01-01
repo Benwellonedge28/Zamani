@@ -119,7 +119,7 @@
 //!     └── OptimizationResult
 //!
 //! quantum::ir
-//!     └── QuantumCircuit
+//!     └── GateCircuit
 //! ```
 //!
 //! The exact contracts are documented below so the other files can implement
@@ -169,12 +169,13 @@ use std::time::{Duration, Instant};
 
 use super::context::OptimizationContext;
 use super::errors::OptimizationError;
-use super::limits::OptimizationLimits;
-use super::pass::{OptimizationPass, PassOutcome};
-use super::result::OptimizationResult;
-use super::statistics::OptimizationStatistics;
+use super::pass::{OptimizationPass, PassKind};
+use super::result::{
+    OptimizationMetrics, OptimizationResult, OptimizationStatus, OptimizationSummary,
+    PassOutcome as ResultPassOutcome, PassPhase, PassResult, ProvenanceSnapshot,
+};
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Pipeline identity
@@ -197,6 +198,7 @@ impl PipelineId {
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -213,12 +215,13 @@ impl fmt::Display for PipelineId {
 // =============================================================================
 
 /// Determines how the pipeline executes its passes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PipelineMode {
     /// Execute every configured pass exactly once.
     SinglePass,
 
     /// Execute the configured sequence until no pass changes the circuit.
+    #[default]
     FixedPoint,
 
     /// Execute the sequence for a bounded number of rounds.
@@ -226,12 +229,6 @@ pub enum PipelineMode {
 
     /// Execute until the configured optimization budget is exhausted.
     Budgeted,
-}
-
-impl Default for PipelineMode {
-    fn default() -> Self {
-        Self::FixedPoint
-    }
 }
 
 // =============================================================================
@@ -279,6 +276,7 @@ impl Default for PipelineLimits {
 
 impl PipelineLimits {
     /// Creates conservative production defaults.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_rounds: 1_024,
@@ -290,6 +288,7 @@ impl PipelineLimits {
     }
 
     /// Creates a limit profile appropriate for development/testing.
+    #[must_use]
     pub const fn testing() -> Self {
         Self {
             max_rounds: 64,
@@ -304,6 +303,7 @@ impl PipelineLimits {
     ///
     /// This does NOT remove the underlying IR/resource limits or individual
     /// pass limits. It merely delegates those limits to the lower layers.
+    #[must_use]
     pub const fn resource_driven() -> Self {
         Self {
             max_rounds: usize::MAX,
@@ -315,7 +315,15 @@ impl PipelineLimits {
     }
 
     /// Validates the limit configuration.
-    pub fn validate(&self) -> Result<(), PipelineError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: pipeline configuration is invalid; duration configuration is invalid.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub const fn validate(&self) -> Result<(), PipelineError> {
         if self.max_rounds == 0 {
             return Err(PipelineError::InvalidLimits {
                 field: "max_rounds",
@@ -359,19 +367,14 @@ impl PipelineLimits {
 // =============================================================================
 
 /// Defines what happens when the pipeline encounters a pass that cannot run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PassFailurePolicy {
     /// Abort immediately.
+    #[default]
     FailFast,
 
     /// Return the best valid circuit produced before the failure.
     ReturnBestEffort,
-}
-
-impl Default for PassFailurePolicy {
-    fn default() -> Self {
-        Self::FailFast
-    }
 }
 
 // =============================================================================
@@ -379,9 +382,10 @@ impl Default for PassFailurePolicy {
 // =============================================================================
 
 /// Controls validation boundaries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ValidationPolicy {
     /// Validate only before and after the entire pipeline.
+    #[default]
     PipelineBoundaries,
 
     /// Validate before and after every pass.
@@ -396,33 +400,22 @@ pub enum ValidationPolicy {
     Disabled,
 }
 
-impl Default for ValidationPolicy {
-    fn default() -> Self {
-        Self::PipelineBoundaries
-    }
-}
-
 // =============================================================================
 // Progress policy
 // =============================================================================
 
 /// Defines how pipeline progress is detected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ProgressPolicy {
     /// Trust the pass outcome.
     PassReported,
 
     /// Require both the pass outcome and a changed fingerprint.
+    #[default]
     Verified,
 
     /// Use the pass outcome only but record fingerprints for diagnostics.
     ReportedWithFingerprint,
-}
-
-impl Default for ProgressPolicy {
-    fn default() -> Self {
-        Self::Verified
-    }
 }
 
 // =============================================================================
@@ -431,6 +424,10 @@ impl Default for ProgressPolicy {
 
 /// Complete execution configuration for a pipeline.
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PipelineConfig {
     /// Pipeline execution mode.
     pub mode: PipelineMode,
@@ -478,11 +475,13 @@ impl Default for PipelineConfig {
 
 impl PipelineConfig {
     /// Creates the production configuration.
+    #[must_use]
     pub fn production() -> Self {
         Self::default()
     }
 
     /// Creates a minimal configuration suitable for one-shot optimization.
+    #[must_use]
     pub fn single_pass() -> Self {
         Self {
             mode: PipelineMode::SinglePass,
@@ -495,6 +494,7 @@ impl PipelineConfig {
     }
 
     /// Creates an aggressive but bounded configuration.
+    #[must_use]
     pub fn aggressive() -> Self {
         Self {
             mode: PipelineMode::FixedPoint,
@@ -515,6 +515,7 @@ impl PipelineConfig {
     ///
     /// The pipeline itself imposes no practical size bound other than
     /// `usize::MAX`; lower-level IR/pass/resource limits remain authoritative.
+    #[must_use]
     pub fn resource_driven() -> Self {
         Self {
             mode: PipelineMode::FixedPoint,
@@ -524,7 +525,15 @@ impl PipelineConfig {
     }
 
     /// Validates the configuration.
-    pub fn validate(&self) -> Result<(), PipelineError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub const fn validate(&self) -> Result<(), PipelineError> {
         self.limits.validate()
     }
 }
@@ -567,6 +576,7 @@ pub enum PipelineStatus {
 
 impl PipelineStatus {
     /// Returns whether execution completed normally.
+    #[must_use]
     pub const fn is_success(self) -> bool {
         matches!(
             self,
@@ -575,6 +585,7 @@ impl PipelineStatus {
     }
 
     /// Returns whether execution stopped because of a resource boundary.
+    #[must_use]
     pub const fn hit_limit(self) -> bool {
         matches!(
             self,
@@ -583,6 +594,7 @@ impl PipelineStatus {
     }
 
     /// Returns whether execution was externally cancelled.
+    #[must_use]
     pub const fn is_cancelled(self) -> bool {
         matches!(self, Self::Cancelled)
     }
@@ -621,7 +633,7 @@ pub struct PassExecutionRecord {
 }
 
 impl PassExecutionRecord {
-    fn new(pass_id: String, pass_index: usize, round: usize) -> Self {
+    const fn new(pass_id: String, pass_index: usize, round: usize) -> Self {
         Self {
             pass_id,
             pass_index,
@@ -651,25 +663,33 @@ pub struct PipelineTrace {
 
 impl PipelineTrace {
     /// Creates an empty trace.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Returns the number of pass executions recorded.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.records.len()
     }
 
     /// Returns true when no pass execution has been recorded.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
     /// Returns all records.
+    #[must_use]
     pub fn records(&self) -> &[PassExecutionRecord] {
         &self.records
     }
 
+    #[allow(
+        clippy::large_enum_variant,
+        reason = "built once per job and moved, never stored in bulk"
+    )]
     fn push(&mut self, record: PassExecutionRecord) {
         self.records.push(record);
     }
@@ -680,7 +700,10 @@ impl PipelineTrace {
 // =============================================================================
 
 /// Errors produced by the pipeline engine itself.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Not `Clone`: the wrapped optimization error keeps its original source
+/// error, which may not be cloneable.
+#[derive(Debug)]
 pub enum PipelineError {
     /// Pipeline ID is empty.
     EmptyPipelineId,
@@ -770,7 +793,7 @@ pub enum PipelineError {
     },
 
     /// Canonical optimization error.
-    Optimization(OptimizationError),
+    Optimization(Box<OptimizationError>),
 }
 
 impl fmt::Display for PipelineError {
@@ -868,7 +891,7 @@ impl std::error::Error for PipelineError {}
 
 impl From<OptimizationError> for PipelineError {
     fn from(error: OptimizationError) -> Self {
-        Self::Optimization(error)
+        Self::Optimization(Box::new(error))
     }
 }
 
@@ -887,6 +910,7 @@ pub struct CancellationToken {
 
 impl CancellationToken {
     /// Creates a new non-cancelled token.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             cancelled: AtomicBool::new(false),
@@ -920,7 +944,7 @@ impl CancellationToken {
 ///
 /// `Pipeline<C>` is intentionally generic over the circuit type at the
 /// implementation boundary of the pass framework, while the public Zamani
-/// compiler integration uses `QuantumCircuit`.
+/// compiler integration uses `GateCircuit`.
 ///
 /// This keeps the orchestration engine independent of circuit storage details
 /// and prevents the optimizer from creating a second IR.
@@ -939,6 +963,14 @@ impl Pipeline {
     pub const MAX_PASSES: usize = 1_048_576;
 
     /// Creates an empty pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: pipeline ID is empty; or when `validate` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new(id: impl Into<String>, config: PipelineConfig) -> Result<Self, PipelineError> {
         let id = PipelineId::new(id);
 
@@ -956,56 +988,101 @@ impl Pipeline {
     }
 
     /// Creates a production fixed-point pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn production(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::production())
     }
 
     /// Creates an aggressive fixed-point pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn aggressive(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::aggressive())
     }
 
     /// Creates a single-pass pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn single_pass(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::single_pass())
     }
 
     /// Creates a resource-driven pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn resource_driven(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::resource_driven())
     }
 
     /// Returns the pipeline identifier.
-    pub fn id(&self) -> &PipelineId {
+    #[must_use]
+    pub const fn id(&self) -> &PipelineId {
         &self.id
     }
 
     /// Returns the pipeline configuration.
-    pub fn config(&self) -> &PipelineConfig {
+    #[must_use]
+    pub const fn config(&self) -> &PipelineConfig {
         &self.config
     }
 
     /// Returns the number of registered passes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.passes.len()
     }
 
     /// Returns whether the pipeline has no passes.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.passes.is_empty()
     }
 
     /// Returns all pass identifiers in execution order.
+    #[must_use]
     pub fn pass_ids(&self) -> Vec<&str> {
-        self.passes.iter().map(|pass| pass.id()).collect()
+        self.passes.iter().map(|pass| pass.id().as_str()).collect()
     }
 
     /// Adds a pass to the end of the pipeline.
     ///
     /// Pass ordering is semantically significant. The pipeline therefore never
     /// silently sorts passes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: A pass has an invalid/empty identifier; too many passes were registered; two passes have the same identifier.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn push(&mut self, pass: Box<dyn OptimizationPass>) -> Result<(), PipelineError> {
-        let pass_id = pass.id();
+        let pass_id = pass.id().as_str();
 
         if pass_id.trim().is_empty() {
             return Err(PipelineError::InvalidPassId {
@@ -1021,7 +1098,10 @@ impl Pipeline {
         }
 
         if self.config.reject_duplicate_passes
-            && self.passes.iter().any(|existing| existing.id() == pass_id)
+            && self
+                .passes
+                .iter()
+                .any(|existing| existing.id().as_str() == pass_id)
         {
             return Err(PipelineError::DuplicatePass {
                 pass_id: pass_id.to_owned(),
@@ -1036,6 +1116,14 @@ impl Pipeline {
     /// Appends several passes atomically.
     ///
     /// If validation fails, no pass from `passes` is inserted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: too many passes were registered; A pass has an invalid/empty identifier; two passes have the same identifier.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn extend(
         &mut self,
         passes: impl IntoIterator<Item = Box<dyn OptimizationPass>>,
@@ -1063,7 +1151,7 @@ impl Pipeline {
         }
 
         for (offset, pass) in pending.iter().enumerate() {
-            let id = pass.id();
+            let id = pass.id().as_str();
 
             if id.trim().is_empty() {
                 return Err(PipelineError::InvalidPassId {
@@ -1072,12 +1160,15 @@ impl Pipeline {
             }
 
             if self.config.reject_duplicate_passes {
-                let duplicate_in_existing = self.passes.iter().any(|existing| existing.id() == id);
+                let duplicate_in_existing = self
+                    .passes
+                    .iter()
+                    .any(|existing| existing.id().as_str() == id);
 
                 let duplicate_in_pending = pending
                     .iter()
                     .take(offset)
-                    .any(|existing| existing.id() == id);
+                    .any(|existing| existing.id().as_str() == id);
 
                 if duplicate_in_existing || duplicate_in_pending {
                     return Err(PipelineError::DuplicatePass {
@@ -1101,9 +1192,17 @@ impl Pipeline {
     }
 
     /// Executes the pipeline using a fresh cancellation token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] when a pass fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn run(
         &self,
-        circuit: QuantumCircuit,
+        circuit: GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<OptimizationResult, PipelineError> {
         let token = CancellationToken::new();
@@ -1112,9 +1211,25 @@ impl Pipeline {
     }
 
     /// Executes the pipeline using a caller-owned cancellation token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: pipeline contains no passes although empty pipelines are forbidden; pipeline exceeded its fixed-point round budget; too many passes were registered; A pass failed; pipeline exceeded its pass execution budget; or when `validate_configuration`, `check_cancelled`, `check_deadline` or `validate_circuit` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn run_with_cancellation(
         &self,
-        mut circuit: QuantumCircuit,
+        mut circuit: GateCircuit,
         context: &mut OptimizationContext,
         cancellation: &CancellationToken,
     ) -> Result<OptimizationResult, PipelineError> {
@@ -1122,7 +1237,7 @@ impl Pipeline {
 
         if self.passes.is_empty() {
             if self.config.allow_empty {
-                return Ok(self.empty_result(circuit));
+                return Ok(self.empty_result(circuit, context));
             }
 
             return Err(PipelineError::EmptyPipeline);
@@ -1142,10 +1257,12 @@ impl Pipeline {
             self.validate_circuit(&circuit)?;
         }
 
-        let initial_fingerprint =
-            circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
+        let initial_fingerprint = circuit_fingerprint(&circuit);
 
-        let mut statistics = OptimizationStatistics::default();
+        let initial_operations = circuit_operation_count(&circuit);
+        let initial_qubits = circuit.num_qubits();
+
+        let mut pass_results: Vec<PassResult> = Vec::new();
 
         let mut trace = if self.config.collect_trace {
             Some(PipelineTrace::new())
@@ -1174,8 +1291,7 @@ impl Pipeline {
                     maximum: self.config.limits.max_rounds,
                 })?;
 
-            let round_start_fingerprint =
-                circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
+            let round_start_fingerprint = circuit_fingerprint(&circuit);
 
             let mut round_changed = false;
 
@@ -1197,10 +1313,9 @@ impl Pipeline {
                     break;
                 }
 
-                let pass_id = pass.id().to_owned();
+                let pass_id = pass.id().as_str().to_owned();
 
-                let before_fingerprint =
-                    circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
+                let before_fingerprint = circuit_fingerprint(&circuit);
 
                 let before_operations = circuit_operation_count(&circuit);
 
@@ -1232,25 +1347,25 @@ impl Pipeline {
                     },
                 )?;
 
-                let after_fingerprint =
-                    circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
+                let after_fingerprint = circuit_fingerprint(&circuit);
 
                 let fingerprint_changed = before_fingerprint != after_fingerprint;
 
                 let changed =
-                    resolve_change(self.config.progress, outcome.changed, fingerprint_changed);
+                    resolve_change(self.config.progress, outcome.changed(), fingerprint_changed);
 
                 let after_operations = circuit_operation_count(&circuit);
 
                 let duration = pass_started.elapsed();
 
-                statistics.record_pass(
-                    pass_id.as_str(),
+                pass_results.push(pass_result(
+                    &pass_id,
+                    pass.metadata().kind(),
                     changed,
                     before_operations,
                     after_operations,
                     duration,
-                );
+                ));
 
                 if let Some(ref mut trace) = trace {
                     let mut record = PassExecutionRecord::new(pass_id.clone(), pass_index, round);
@@ -1270,10 +1385,8 @@ impl Pipeline {
 
                 round_changed |= changed;
 
-                if self.config.mode == PipelineMode::SinglePass {
-                    // Continue executing the remaining passes exactly once.
-                    continue;
-                }
+                // In single-pass mode the remaining passes still run exactly
+                // once; the loop simply moves on to the next pass.
             }
 
             if matches!(
@@ -1283,8 +1396,7 @@ impl Pipeline {
                 break;
             }
 
-            let round_end_fingerprint =
-                circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
+            let round_end_fingerprint = circuit_fingerprint(&circuit);
 
             let fingerprint_changed = round_start_fingerprint != round_end_fingerprint;
 
@@ -1296,8 +1408,10 @@ impl Pipeline {
                 ProgressPolicy::ReportedWithFingerprint => round_changed,
             };
 
-            if !effective_round_change {
-                no_progress_rounds = no_progress_rounds.checked_add(1).unwrap_or(usize::MAX);
+            if effective_round_change {
+                no_progress_rounds = 0;
+            } else {
+                no_progress_rounds = no_progress_rounds.saturating_add(1);
 
                 if no_progress_rounds >= self.config.limits.max_no_progress_rounds {
                     status = if self.config.mode == PipelineMode::FixedPoint {
@@ -1308,8 +1422,6 @@ impl Pipeline {
 
                     break;
                 }
-            } else {
-                no_progress_rounds = 0;
             }
 
             match self.config.mode {
@@ -1354,27 +1466,26 @@ impl Pipeline {
             self.validate_circuit(&circuit)?;
         }
 
-        let final_fingerprint =
-            circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
+        let final_fingerprint = circuit_fingerprint(&circuit);
 
-        statistics.finalize(
-            initial_fingerprint != final_fingerprint,
-            round,
-            pass_executions,
-            started.elapsed(),
-        );
-
-        let mut result = OptimizationResult::from_pipeline(
+        let mut result = self.assemble_result(
             circuit,
-            statistics,
-            self.id.as_str(),
-            status,
-            initial_fingerprint,
-            final_fingerprint,
+            PipelineRun {
+                status,
+                rounds: round,
+                passes_requested: self.passes.len(),
+                pass_results,
+                initial_operations,
+                initial_qubits,
+                initial_fingerprint,
+                final_fingerprint,
+                elapsed: started.elapsed(),
+            },
+            context,
         );
 
         if let Some(trace) = trace {
-            result.attach_pipeline_trace(trace);
+            result.set_pipeline_trace(trace);
         }
 
         Ok(result)
@@ -1384,25 +1495,43 @@ impl Pipeline {
     ///
     /// The canonical result still owns the optimized circuit, so the caller
     /// receives the transformed circuit through `OptimizationResult`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn optimize(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<OptimizationResult, PipelineError> {
         self.run(circuit.clone(), context)
     }
 
     /// Returns the configured maximum number of rounds.
+    #[must_use]
     pub const fn max_rounds(&self) -> usize {
         self.config.limits.max_rounds
     }
 
     /// Returns the configured maximum number of pass executions.
+    #[must_use]
     pub const fn max_pass_executions(&self) -> usize {
         self.config.limits.max_pass_executions
     }
 
     /// Validates pipeline configuration and pass metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: pipeline contains no passes although empty pipelines are forbidden; too many passes were registered; A pass has an invalid/empty identifier; or when `validate` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn validate_configuration(&self) -> Result<(), PipelineError> {
         self.config.validate()?;
 
@@ -1418,7 +1547,7 @@ impl Pipeline {
         }
 
         for (index, pass) in self.passes.iter().enumerate() {
-            if pass.id().trim().is_empty() {
+            if pass.id().as_str().trim().is_empty() {
                 return Err(PipelineError::InvalidPassId { index });
             }
         }
@@ -1426,7 +1555,15 @@ impl Pipeline {
         Ok(())
     }
 
-    fn validate_circuit(&self, circuit: &QuantumCircuit) -> Result<(), PipelineError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn validate_circuit(&self, circuit: &GateCircuit) -> Result<(), PipelineError> {
         circuit
             .validate()
             .map_err(|error| PipelineError::ValidationFailed {
@@ -1434,6 +1571,14 @@ impl Pipeline {
             })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn check_cancelled(&self, token: &CancellationToken) -> Result<(), PipelineError> {
         if token.is_cancelled() {
             Err(PipelineError::Cancelled)
@@ -1442,6 +1587,10 @@ impl Pipeline {
         }
     }
 
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn check_deadline(&self, started: Instant) -> Result<(), PipelineError> {
         if let Some(max_duration) = self.config.limits.max_duration {
             if started.elapsed() >= max_duration {
@@ -1452,21 +1601,127 @@ impl Pipeline {
         Ok(())
     }
 
-    fn empty_result(&self, circuit: QuantumCircuit) -> OptimizationResult {
-        let fingerprint = circuit_fingerprint(&circuit).unwrap_or_else(|_| 0);
+    fn empty_result(
+        &self,
+        circuit: GateCircuit,
+        context: &OptimizationContext,
+    ) -> OptimizationResult {
+        let fingerprint = circuit_fingerprint(&circuit);
+        let operations = circuit_operation_count(&circuit);
+        let qubits = circuit.num_qubits();
 
-        let mut statistics = OptimizationStatistics::default();
-
-        statistics.finalize(false, 0, 0, Duration::ZERO);
-
-        OptimizationResult::from_pipeline(
+        self.assemble_result(
             circuit,
-            statistics,
-            self.id.as_str(),
-            PipelineStatus::Empty,
-            fingerprint,
-            fingerprint,
+            PipelineRun {
+                status: PipelineStatus::Empty,
+                rounds: 0,
+                passes_requested: 0,
+                pass_results: Vec::new(),
+                initial_operations: operations,
+                initial_qubits: qubits,
+                initial_fingerprint: fingerprint,
+                final_fingerprint: fingerprint,
+                elapsed: Duration::ZERO,
+            },
+            context,
         )
+    }
+
+    /// Builds the caller-facing result from one completed run.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    fn assemble_result(
+        &self,
+        circuit: GateCircuit,
+        run: PipelineRun,
+        context: &OptimizationContext,
+    ) -> OptimizationResult {
+        let final_operations = circuit_operation_count(&circuit);
+        let final_qubits = circuit.num_qubits();
+        let circuit_changed = run.initial_fingerprint != run.final_fingerprint;
+
+        let status = match run.status {
+            PipelineStatus::PartialFailure if circuit_changed => {
+                OptimizationStatus::PartiallyOptimized
+            }
+            PipelineStatus::PartialFailure => OptimizationStatus::Failed,
+            PipelineStatus::RoundLimitReached
+            | PipelineStatus::PassExecutionLimitReached
+            | PipelineStatus::TimeLimitReached
+            | PipelineStatus::Cancelled
+                if circuit_changed =>
+            {
+                OptimizationStatus::PartiallyOptimized
+            }
+            PipelineStatus::RoundLimitReached
+            | PipelineStatus::PassExecutionLimitReached
+            | PipelineStatus::TimeLimitReached
+            | PipelineStatus::Cancelled => OptimizationStatus::LimitReached,
+            PipelineStatus::FixedPoint
+            | PipelineStatus::Completed
+            | PipelineStatus::NoProgress
+            | PipelineStatus::Empty => {
+                if circuit_changed {
+                    OptimizationStatus::Optimized
+                } else {
+                    OptimizationStatus::Unchanged
+                }
+            }
+        };
+
+        let to_u128 = |value: usize| u128::try_from(value).unwrap_or(u128::MAX);
+
+        let passes_changed = run
+            .pass_results
+            .iter()
+            .filter(|pass| pass.outcome.changed())
+            .count();
+
+        let summary = OptimizationSummary {
+            passes_requested: to_u128(run.passes_requested),
+            passes_executed: to_u128(run.pass_results.len()),
+            passes_changed: to_u128(passes_changed),
+            passes_skipped: 0,
+            rewrites_applied: run.pass_results.iter().map(|pass| pass.rewrites).sum(),
+            operations_before: to_u128(run.initial_operations),
+            operations_after: to_u128(final_operations),
+            two_qubit_operations_before: 0,
+            two_qubit_operations_after: 0,
+            depth_before: 0,
+            depth_after: 0,
+        };
+
+        let metrics = OptimizationMetrics {
+            operations_removed: to_u128(run.initial_operations.saturating_sub(final_operations)),
+            operations_added: to_u128(final_operations.saturating_sub(run.initial_operations)),
+            qubits_before: to_u128(run.initial_qubits),
+            qubits_after: to_u128(final_qubits),
+            elapsed: run.elapsed,
+            ..OptimizationMetrics::default()
+        };
+
+        let provenance = ProvenanceSnapshot {
+            optimizer_version: Some(env!("CARGO_PKG_VERSION").to_owned()),
+            input_hash: Some(format!("{:016x}", run.initial_fingerprint)),
+            output_hash: Some(format!("{:016x}", run.final_fingerprint)),
+            pipeline: Some(format!("{} ({} rounds)", self.id.as_str(), run.rounds)),
+            deterministic: Some(context.is_deterministic()),
+            ..ProvenanceSnapshot::default()
+        };
+
+        let mut result = OptimizationResult::new(circuit);
+        result.set_status(status);
+        result.set_summary(summary);
+        result.set_metrics(metrics);
+        result.set_provenance(provenance);
+
+        for pass in run.pass_results {
+            result.record_pass(pass);
+        }
+
+        result
     }
 }
 
@@ -1474,7 +1729,11 @@ impl Pipeline {
 // Change detection
 // =============================================================================
 
-fn resolve_change(policy: ProgressPolicy, reported: bool, fingerprint_changed: bool) -> bool {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn resolve_change(policy: ProgressPolicy, reported: bool, fingerprint_changed: bool) -> bool {
     match policy {
         ProgressPolicy::PassReported => reported,
 
@@ -1488,7 +1747,7 @@ fn resolve_change(policy: ProgressPolicy, reported: bool, fingerprint_changed: b
 // Circuit fingerprinting
 // =============================================================================
 //
-// This intentionally does NOT serialize QuantumCircuit. Serialization is owned
+// This intentionally does NOT serialize GateCircuit. Serialization is owned
 // by optimization::serialization and must not become a pipeline dependency.
 //
 // A canonical deterministic circuit fingerprint API should eventually be
@@ -1502,22 +1761,102 @@ fn resolve_change(policy: ProgressPolicy, reported: bool, fingerprint_changed: b
 // A pipeline fingerprint is NOT a cryptographic identity and must never be
 // used for provenance, caching, signatures, or security decisions.
 
-fn circuit_fingerprint(circuit: &QuantumCircuit) -> Result<u64, String> {
+/// Streams formatted text straight into a hasher, so fingerprinting a large
+/// circuit never builds its whole textual form in memory.
+struct HashingWriter<'a, H: std::hash::Hasher>(&'a mut H);
+
+impl<H: std::hash::Hasher> fmt::Write for HashingWriter<'_, H> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0.write(text.as_bytes());
+        Ok(())
+    }
+}
+
+/// Deterministic structural fingerprint of the circuit's operations and
+/// shape. The standard library's `DefaultHasher::new()` uses fixed keys, so
+/// the value is stable within one build of the compiler.
+fn circuit_fingerprint(circuit: &GateCircuit) -> u64 {
     use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
+    use std::fmt::Write as _;
+    use std::hash::Hasher;
 
     let mut hasher = DefaultHasher::new();
+    hasher.write_usize(circuit.num_qubits());
+    hasher.write_usize(circuit.num_classical_bits());
+    hasher.write_usize(circuit.len());
 
-    format!("{circuit:?}").hash(&mut hasher);
+    let mut writer = HashingWriter(&mut hasher);
 
-    Ok(hasher.finish())
+    for gate in circuit.operations() {
+        // Writing into the hasher cannot fail.
+        let _ = write!(writer, "{gate:?};");
+    }
+
+    hasher.finish()
+}
+
+/// Facts gathered while a pipeline runs, used to build its result.
+struct PipelineRun {
+    status: PipelineStatus,
+    rounds: usize,
+    passes_requested: usize,
+    pass_results: Vec<PassResult>,
+    initial_operations: usize,
+    initial_qubits: usize,
+    initial_fingerprint: u64,
+    final_fingerprint: u64,
+    elapsed: Duration,
+}
+
+/// Maps a pass's kind onto the result's broad phase.
+const fn pass_phase(kind: PassKind) -> PassPhase {
+    match kind {
+        PassKind::Normalization => PassPhase::Normalization,
+        PassKind::LocalRewrite => PassPhase::Local,
+        PassKind::AlgebraicRewrite => PassPhase::Algebraic,
+        PassKind::Parameter => PassPhase::Parameter,
+        PassKind::FaultTolerant => PassPhase::FaultTolerant,
+        PassKind::Synthesis => PassPhase::Synthesis,
+        PassKind::StructuralRewrite | PassKind::StructuralControlFlow => PassPhase::Structural,
+        PassKind::TargetSynthesis => PassPhase::TargetAware,
+        PassKind::Stochastic => PassPhase::Search,
+        PassKind::Verification => PassPhase::Verification,
+        PassKind::Analysis | PassKind::Composite => PassPhase::Other,
+    }
+}
+
+/// Builds the result record for one pass execution.
+fn pass_result(
+    pass_id: &str,
+    kind: PassKind,
+    changed: bool,
+    operations_before: usize,
+    operations_after: usize,
+    elapsed: Duration,
+) -> PassResult {
+    let outcome = if changed {
+        ResultPassOutcome::Changed
+    } else {
+        ResultPassOutcome::Unchanged
+    };
+
+    let before = u128::try_from(operations_before).unwrap_or(u128::MAX);
+    let after = u128::try_from(operations_after).unwrap_or(u128::MAX);
+
+    let mut result = PassResult::new(pass_id, pass_phase(kind), outcome);
+    result.operations_before = Some(before);
+    result.operations_after = Some(after);
+    result.operations_removed = before.saturating_sub(after);
+    result.operations_added = after.saturating_sub(before);
+    result.elapsed = elapsed;
+    result
 }
 
 // =============================================================================
 // Circuit operation accounting
 // =============================================================================
 
-fn circuit_operation_count(circuit: &QuantumCircuit) -> usize {
+fn circuit_operation_count(circuit: &GateCircuit) -> usize {
     circuit.operations().len()
 }
 
@@ -1538,6 +1877,14 @@ pub struct PipelineBuilder {
 
 impl PipelineBuilder {
     /// Creates a new builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: pipeline ID is empty.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new(id: impl Into<String>) -> Result<Self, PipelineError> {
         let id = PipelineId::new(id);
 
@@ -1553,42 +1900,56 @@ impl PipelineBuilder {
     }
 
     /// Sets the complete pipeline configuration.
-    pub fn config(mut self, config: PipelineConfig) -> Self {
+    #[must_use]
+    pub const fn config(mut self, config: PipelineConfig) -> Self {
         self.config = config;
         self
     }
 
     /// Sets the pipeline mode.
-    pub fn mode(mut self, mode: PipelineMode) -> Self {
+    #[must_use]
+    pub const fn mode(mut self, mode: PipelineMode) -> Self {
         self.config.mode = mode;
         self
     }
 
     /// Sets pipeline limits.
-    pub fn limits(mut self, limits: PipelineLimits) -> Self {
+    #[must_use]
+    pub const fn limits(mut self, limits: PipelineLimits) -> Self {
         self.config.limits = limits;
         self
     }
 
     /// Sets failure policy.
-    pub fn failure_policy(mut self, policy: PassFailurePolicy) -> Self {
+    #[must_use]
+    pub const fn failure_policy(mut self, policy: PassFailurePolicy) -> Self {
         self.config.failure_policy = policy;
         self
     }
 
     /// Sets validation policy.
-    pub fn validation(mut self, policy: ValidationPolicy) -> Self {
+    #[must_use]
+    pub const fn validation(mut self, policy: ValidationPolicy) -> Self {
         self.config.validation = policy;
         self
     }
 
     /// Sets progress policy.
-    pub fn progress(mut self, policy: ProgressPolicy) -> Self {
+    #[must_use]
+    pub const fn progress(mut self, policy: ProgressPolicy) -> Self {
         self.config.progress = policy;
         self
     }
 
     /// Adds one optimization pass.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: two passes have the same identifier; or when `validate_pass` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn pass(mut self, pass: Box<dyn OptimizationPass>) -> Result<Self, PipelineError> {
         self.validate_pass(&*pass)?;
 
@@ -1599,7 +1960,7 @@ impl PipelineBuilder {
                 .any(|existing| existing.id() == pass.id())
         {
             return Err(PipelineError::DuplicatePass {
-                pass_id: pass.id().to_owned(),
+                pass_id: pass.id().to_string(),
             });
         }
 
@@ -1609,6 +1970,14 @@ impl PipelineBuilder {
     }
 
     /// Adds several passes atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: too many passes were registered; two passes have the same identifier; or when `validate_pass` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn passes(
         mut self,
         passes: impl IntoIterator<Item = Box<dyn OptimizationPass>>,
@@ -1650,7 +2019,7 @@ impl PipelineBuilder {
 
                 if duplicate_existing || duplicate_pending {
                     return Err(PipelineError::DuplicatePass {
-                        pass_id: pass.id().to_owned(),
+                        pass_id: pass.id().to_string(),
                     });
                 }
             }
@@ -1662,6 +2031,14 @@ impl PipelineBuilder {
     }
 
     /// Builds and validates the immutable pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PipelineError`] in these cases: pipeline contains no passes although empty pipelines are forbidden; too many passes were registered; or when `validate` or `extend` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn build(self) -> Result<Pipeline, PipelineError> {
         self.config.validate()?;
 
@@ -1683,8 +2060,12 @@ impl PipelineBuilder {
         Ok(pipeline)
     }
 
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn validate_pass(&self, pass: &dyn OptimizationPass) -> Result<(), PipelineError> {
-        if pass.id().trim().is_empty() {
+        if pass.id().as_str().trim().is_empty() {
             return Err(PipelineError::InvalidPassId {
                 index: self.passes.len(),
             });
@@ -1732,6 +2113,7 @@ pub struct PipelineSummary {
 
 impl PipelineSummary {
     /// Creates a summary.
+    #[must_use]
     pub const fn new(
         rounds: usize,
         pass_executions: usize,

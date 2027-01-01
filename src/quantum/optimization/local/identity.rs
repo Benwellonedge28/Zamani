@@ -9,13 +9,13 @@
 //! Zamani source
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! optimization::local::identity
 //!      │
 //!      ▼
-//! optimized quantum::ir::QuantumCircuit
+//! optimized quantum::ir::GateCircuit
 //! ```
 //!
 //! This pass removes only operations whose semantics are exactly the identity
@@ -159,7 +159,7 @@
 //! - the number of operations;
 //! - the allocator/platform.
 //!
-//! The pass never repeatedly calls `QuantumCircuit::remove()` while scanning.
+//! The pass never repeatedly calls `GateCircuit::remove()` while scanning.
 //! Repeated indexed removal can make a `Vec`-backed circuit quadratic.
 //!
 //! # Atomicity
@@ -234,7 +234,7 @@
 //! - `Gate`;
 //! - `GateKind`;
 //! - `Parameter`;
-//! - `QuantumCircuit`.
+//! - `GateCircuit`.
 //!
 //! No second gate or circuit representation is introduced.
 //!
@@ -436,7 +436,7 @@
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
 use super::super::errors::{OptimizationError, OptimizationStage};
@@ -482,6 +482,10 @@ impl IdentityPass {
     /// descriptive panic rather than contaminating the runtime API with an
     /// impossible construction failure.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
         let identifier =
             PassIdentifier::new(PASS_ID).expect("local.identity has a valid static identifier");
@@ -525,6 +529,14 @@ impl IdentityPass {
     ///
     /// The returned vector contains only clones of operations that were already
     /// present in the validated canonical circuit.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn transform(
         &self,
         operations: &[Gate],
@@ -594,7 +606,7 @@ impl OptimizationPass for IdentityPass {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
         context.check_cancelled().map_err(|error| {
@@ -657,7 +669,7 @@ impl OptimizationPass for IdentityPass {
             )
         })?;
 
-        // Build an independent candidate QuantumCircuit.
+        // Build an independent candidate GateCircuit.
         //
         // Cloning the circuit preserves:
         //
@@ -698,7 +710,7 @@ impl OptimizationPass for IdentityPass {
         // therefore provides the atomic commit boundary.
         *circuit = candidate;
 
-        Ok(PassOutcome::changed(
+        Ok(PassOutcome::modified(
             usize_to_u64(
                 operations_before,
                 "operation count before identity elimination",
@@ -797,6 +809,10 @@ fn is_exact_zero_parameter(parameter: &Parameter) -> bool {
 /// accounting representation.
 ///
 /// The conversion is checked so statistics never silently wrap or truncate.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn usize_to_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::internal(
@@ -817,13 +833,13 @@ mod tests {
     use crate::quantum::ir::gate::Gate;
     use crate::quantum::ir::parameter::Parameter;
     use crate::quantum::ir::qubit::QubitId;
-    use crate::quantum::ir::QuantumCircuit;
     use crate::quantum::optimization::config::OptimizationConfig;
     use crate::quantum::optimization::context::OptimizationContext;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
     use crate::quantum::optimization::limits::OptimizationLimits;
 
     fn qubit(index: usize) -> QubitId {
-        QubitId::new(index).expect("test qubit ID must be valid")
+        QubitId::new(index)
     }
 
     fn parameter(value: f64) -> Parameter {
@@ -834,8 +850,8 @@ mod tests {
         Gate::new(kind, qubits, parameters, None, None).expect("test gate must be valid")
     }
 
-    fn circuit_with(gates: Vec<Gate>) -> QuantumCircuit {
-        let mut circuit = QuantumCircuit::new(4, 4).expect("test circuit must construct");
+    fn circuit_with(gates: Vec<Gate>) -> GateCircuit {
+        let mut circuit = GateCircuit::new(4, 4).expect("test circuit must construct");
 
         for gate in gates {
             circuit.push(gate).expect("test gate must be accepted");
@@ -1096,7 +1112,7 @@ mod tests {
 
     #[test]
     fn does_not_remove_measurement() {
-        let measurement = Gate::measure(qubit(0), 0).expect("measurement must be valid");
+        let measurement = Gate::measure_to(qubit(0), 0).expect("measurement must be valid");
 
         let mut circuit = circuit_with(vec![measurement]);
 

@@ -1,7 +1,7 @@
 //! Zamani Quantum Optimization — Gate-Count Analysis
 //!
 //! Production-grade logical operation/gate-count analysis over the canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
@@ -33,7 +33,7 @@
 //!
 //! The authoritative representations are:
 //!
-//! - `crate::quantum::ir::QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `crate::quantum::ir::Gate`;
 //! - `crate::quantum::ir::gate::GateKind`;
 //! - `crate::quantum::ir::qubit::QubitId`.
@@ -416,7 +416,7 @@
 use std::fmt;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Errors
@@ -733,7 +733,7 @@ impl GateKindCounts {
     /// The returned slice is intentionally represented as a fixed array rather
     /// than a map. This makes reports reproducible across platforms and runs.
     #[must_use]
-    pub fn as_pairs(self) -> [(GateKind, usize); 33] {
+    pub const fn as_pairs(self) -> [(GateKind, usize); 33] {
         [
             (GateKind::I, self.i),
             (GateKind::X, self.x),
@@ -773,6 +773,10 @@ impl GateKindCounts {
 
     /// Returns the total number of operations represented by all per-kind
     /// counters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateCountError`] in these cases: A checked arithmetic operation overflowed.
     pub fn total(self) -> Result<usize, GateCountError> {
         let mut total = 0usize;
 
@@ -1066,6 +1070,10 @@ impl GateCountAnalysis {
     /// This method intentionally performs floating-point conversion only at
     /// the reporting boundary. Structural counts remain exact integers.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn gate_fraction(&self) -> Option<f64> {
         if self.operation_count == 0 {
             return None;
@@ -1078,6 +1086,10 @@ impl GateCountAnalysis {
     ///
     /// Returns `None` when there are no unitary gates.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn two_qubit_gate_fraction(&self) -> Option<f64> {
         if self.gate_count == 0 {
             return None;
@@ -1090,6 +1102,10 @@ impl GateCountAnalysis {
     ///
     /// Returns `None` when there are no unitary gates.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn non_clifford_fraction(&self) -> Option<f64> {
         if self.gate_count == 0 {
             return None;
@@ -1102,6 +1118,10 @@ impl GateCountAnalysis {
     ///
     /// Returns `None` for an empty circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_operation_arity(&self) -> Option<f64> {
         if self.operation_count == 0 {
             return None;
@@ -1114,6 +1134,10 @@ impl GateCountAnalysis {
     ///
     /// Returns `None` for an empty circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_parameters_per_operation(&self) -> Option<f64> {
         if self.operation_count == 0 {
             return None;
@@ -1124,6 +1148,10 @@ impl GateCountAnalysis {
 
     /// Returns the aggregate structural count represented by all canonical
     /// gate-kind counters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateCountError`] when the input violates this function's preconditions.
     pub fn counted_kind_total(&self) -> Result<usize, GateCountError> {
         self.by_kind.total()
     }
@@ -1136,6 +1164,10 @@ impl GateCountAnalysis {
     /// - deserialization/report validation;
     /// - regression tests;
     /// - compiler diagnostics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateCountError`] in these cases: an internal analysis invariant was violated; A checked arithmetic operation overflowed; or when `counted_kind_total` fails.
     pub fn validate_invariants(&self) -> Result<(), GateCountError> {
         let counted_total = self.counted_kind_total()?;
 
@@ -1269,6 +1301,10 @@ fn checked_add(
     Ok(())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn classify_gate(analysis: &mut GateCountAnalysis, gate: &Gate) -> Result<(), GateCountError> {
     let kind = gate.kind();
 
@@ -1295,7 +1331,7 @@ fn classify_gate(analysis: &mut GateCountAnalysis, gate: &Gate) -> Result<(), Ga
     if gate.is_unitary() {
         checked_add(&mut analysis.gate_count, 1, "unitary gate count")?;
 
-        if gate.is_clifford() {
+        if gate.kind().is_clifford() {
             checked_add(
                 &mut analysis.clifford_operation_count,
                 1,
@@ -1368,7 +1404,16 @@ fn classify_gate(analysis: &mut GateCountAnalysis, gate: &Gate) -> Result<(), Ga
         _ => {}
     }
 
-    match gate.qubits().len() {
+    // Arity buckets describe operations of fixed arity. A barrier may span
+    // any number of qubits, so counting it here would break the per-kind
+    // invariants (for example, a three-qubit barrier is not a CCX or CSWAP).
+    let arity = if gate.kind() == GateKind::Barrier {
+        0
+    } else {
+        gate.qubits().len()
+    };
+
+    match arity {
         0 => {}
 
         1 => {
@@ -1440,10 +1485,10 @@ fn classify_gate(analysis: &mut GateCountAnalysis, gate: &Gate) -> Result<(), Ga
 /// # Example
 ///
 /// ```
-/// use zamani::quantum::ir::QuantumCircuit;
-/// use zamani::quantum::optimization::analysis::gate_counts::analyze_gate_counts;
+/// use zamani_compiler::quantum::optimization::gate_circuit::GateCircuit;
+/// use zamani_compiler::quantum::optimization::analysis::gate_counts::analyze_gate_counts;
 ///
-/// let circuit = QuantumCircuit::new(2, 0).expect("valid circuit");
+/// let circuit = GateCircuit::new(2, 0).expect("valid circuit");
 /// let counts = analyze_gate_counts(&circuit).expect("valid analysis");
 ///
 /// assert_eq!(counts.operation_count(), 0);
@@ -1454,7 +1499,11 @@ fn classify_gate(analysis: &mut GateCountAnalysis, gate: &Gate) -> Result<(), Ga
 /// The exact crate-level import path may differ for downstream consumers
 /// depending on Zamani's public library boundary; the analysis itself only
 /// depends on the canonical internal IR.
-pub fn analyze_gate_counts(circuit: &QuantumCircuit) -> Result<GateCountAnalysis, GateCountError> {
+///
+/// # Errors
+///
+/// Returns a [`GateCountError`] in these cases: the supplied canonical circuit is invalid; or when `validate`, `classify_gate` or `validate_invariants` fails.
+pub fn analyze_gate_counts(circuit: &GateCircuit) -> Result<GateCountAnalysis, GateCountError> {
     circuit
         .validate()
         .map_err(|error| GateCountError::InvalidCircuit {
@@ -1476,7 +1525,11 @@ pub fn analyze_gate_counts(circuit: &QuantumCircuit) -> Result<GateCountAnalysis
 /// after returning from the function.
 ///
 /// This is a semantic alias intended for readability at analysis call sites.
-pub fn analyze(circuit: &QuantumCircuit) -> Result<GateCountAnalysis, GateCountError> {
+///
+/// # Errors
+///
+/// Returns a [`GateCountError`] when the analysis input is invalid.
+pub fn analyze(circuit: &GateCircuit) -> Result<GateCountAnalysis, GateCountError> {
     analyze_gate_counts(circuit)
 }
 
@@ -1497,7 +1550,9 @@ mod tests {
     }
 
     fn gate(kind: GateKind, qubits: Vec<QubitId>) -> Gate {
-        Gate::new(kind, qubits, Vec::new(), None, None).expect("test gate must be valid")
+        let indices: Vec<usize> = qubits.into_iter().map(QubitId::index).collect();
+
+        crate::quantum::optimization::test_gate(kind, &indices)
     }
 
     fn parameterized_gate(
@@ -1525,7 +1580,7 @@ mod tests {
 
     #[test]
     fn empty_circuit_has_zero_counts() {
-        let circuit = QuantumCircuit::new(4, 2).expect("valid circuit");
+        let circuit = GateCircuit::new(4, 2).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1607,15 +1662,16 @@ mod tests {
             gate(GateKind::Reset, vec![q(0)]),
         ];
 
-        let circuit =
-            QuantumCircuit::from_operations(3, 1, operations).expect("valid test circuit");
+        let circuit = GateCircuit::from_operations(3, 1, operations).expect("valid test circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
         assert_eq!(result.operation_count(), 33);
         assert_eq!(result.counted_kind_total().unwrap(), 33);
 
-        assert_eq!(result.single_qubit_operation_count(), 19);
+        // 18 single-qubit gate kinds plus the measurement and the reset;
+        // the barrier spans three qubits but belongs to no arity bucket.
+        assert_eq!(result.single_qubit_operation_count(), 20);
         assert_eq!(result.two_qubit_operation_count(), 10);
         assert_eq!(result.three_qubit_operation_count(), 2);
 
@@ -1626,8 +1682,10 @@ mod tests {
         assert_eq!(result.non_unitary_operation_count(), 3);
 
         assert_eq!(result.gate_count(), 30);
-        assert_eq!(result.parameterized_operation_count(), 7);
-        assert_eq!(result.total_parameter_count(), 10);
+        // Seven single-qubit rotations plus CRX, CRY and CRZ; U2 takes two
+        // parameters and U3 three, every other one takes one.
+        assert_eq!(result.parameterized_operation_count(), 10);
+        assert_eq!(result.total_parameter_count(), 13);
         assert_eq!(result.maximum_operation_arity(), 3);
     }
 
@@ -1650,8 +1708,7 @@ mod tests {
             gate(GateKind::V, vec![q(0)]),
         ];
 
-        let circuit =
-            QuantumCircuit::from_operations(2, 0, operations).expect("valid test circuit");
+        let circuit = GateCircuit::from_operations(2, 0, operations).expect("valid test circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1676,7 +1733,7 @@ mod tests {
             gate(GateKind::H, vec![q(0)]),
         ];
 
-        let circuit = QuantumCircuit::from_operations(1, 0, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(1, 0, operations).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1700,7 +1757,7 @@ mod tests {
             gate(GateKind::X, vec![q(1)]),
         ];
 
-        let circuit = QuantumCircuit::from_operations(2, 0, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(2, 0, operations).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1734,7 +1791,7 @@ mod tests {
             gate(GateKind::H, vec![q(1)]),
         ];
 
-        let circuit = QuantumCircuit::from_operations(2, 0, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(2, 0, operations).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1750,7 +1807,7 @@ mod tests {
     fn measurement_classical_targets_are_counted() {
         let operations = vec![measurement(q(0), 0), measurement(q(1), 1)];
 
-        let circuit = QuantumCircuit::from_operations(2, 2, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(2, 2, operations).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1773,7 +1830,7 @@ mod tests {
             gate(GateKind::Barrier, vec![q(0), q(1), q(2)]),
         ];
 
-        let circuit = QuantumCircuit::from_operations(3, 0, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(3, 0, operations).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1797,7 +1854,7 @@ mod tests {
             gate(GateKind::Barrier, vec![q(0), q(1)]),
         ];
 
-        let circuit = QuantumCircuit::from_operations(2, 1, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(2, 1, operations).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1820,7 +1877,7 @@ mod tests {
             measurement(q(1), 0),
         ];
 
-        let circuit = QuantumCircuit::from_operations(2, 1, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(2, 1, operations).expect("valid circuit");
 
         let first = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1835,7 +1892,7 @@ mod tests {
 
     #[test]
     fn fractions_are_defined_only_when_denominator_exists() {
-        let empty = QuantumCircuit::new(1, 0).expect("valid circuit");
+        let empty = GateCircuit::new(1, 0).expect("valid circuit");
 
         let empty_result = analyze_gate_counts(&empty).expect("analysis must succeed");
 
@@ -1845,7 +1902,7 @@ mod tests {
 
         assert_eq!(empty_result.non_clifford_fraction(), None);
 
-        let circuit = QuantumCircuit::from_operations(
+        let circuit = GateCircuit::from_operations(
             2,
             0,
             vec![
@@ -1871,7 +1928,7 @@ mod tests {
 
     #[test]
     fn zero_qubit_empty_circuit_is_supported() {
-        let circuit = QuantumCircuit::new(0, 0).expect("zero-qubit circuit is valid");
+        let circuit = GateCircuit::new(0, 0).expect("zero-qubit circuit is valid");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 
@@ -1885,7 +1942,7 @@ mod tests {
 
     #[test]
     fn analysis_does_not_mutate_circuit() {
-        let circuit = QuantumCircuit::from_operations(
+        let circuit = GateCircuit::from_operations(
             2,
             0,
             vec![
@@ -1915,7 +1972,7 @@ mod tests {
             gate(GateKind::T, vec![q(1)]),
         ];
 
-        let circuit = QuantumCircuit::from_operations(2, 0, operations).expect("valid circuit");
+        let circuit = GateCircuit::from_operations(2, 0, operations).expect("valid circuit");
 
         let result = analyze_gate_counts(&circuit).expect("analysis must succeed");
 

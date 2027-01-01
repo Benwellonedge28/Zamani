@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                      │
 //!                                      ▼
 //!                    optimization::passes::normalize
@@ -281,7 +281,7 @@
 
 use std::mem;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::canonical::{
     canonicalize_circuit_with_policy, CanonicalizationPolicy, CanonicalizationReport,
@@ -290,11 +290,11 @@ use super::super::canonical::{
 
 use super::super::context::OptimizationContext;
 
-use super::super::errors::OptimizationError;
+use super::super::errors::{OptimizationError, PassIdentifier};
 
 use super::super::pass::{
     OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
-    PassExecutionPolicy, PassKind, PassMetadata, PassOutcome, PassScope,
+    PassExecutionPolicy, PassKind, PassMetadata, PassMetadataError, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -336,6 +336,14 @@ impl Normalize {
     ///
     /// The production canonicalization policy is deliberately conservative and
     /// representation-focused.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the arguments are invalid.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new() -> Result<Self, OptimizationError> {
         Self::with_policy(CanonicalizationPolicy::production())
     }
@@ -347,6 +355,14 @@ impl Normalize {
     /// representation policy.
     ///
     /// The policy does not introduce a second normalization implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `build_metadata` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn with_policy(policy: CanonicalizationPolicy) -> Result<Self, OptimizationError> {
         let metadata = build_metadata()?;
 
@@ -391,9 +407,17 @@ impl Normalize {
     /// - diagnostics;
     /// - preview/dry-run optimization;
     /// - future incremental compilation infrastructure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn normalize_circuit(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<CanonicalizationResult, OptimizationError> {
         canonicalize_circuit_with_policy(circuit, self.policy)
             .map_err(|error| canonicalization_error("canonicalization failed", error.to_string()))
@@ -402,9 +426,17 @@ impl Normalize {
     /// Returns the canonicalization report without installing the result.
     ///
     /// This is a convenience API for diagnostics and benchmarking.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `normalize_circuit` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn inspect(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<CanonicalizationReport, OptimizationError> {
         Ok(self.normalize_circuit(circuit)?.report())
     }
@@ -413,9 +445,17 @@ impl Normalize {
     ///
     /// The caller's circuit is modified only after a complete canonicalized
     /// replacement has been successfully constructed and validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn normalize(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         self.run_impl(circuit, context)
@@ -425,9 +465,13 @@ impl Normalize {
     // Implementation
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         // ---------------------------------------------------------------------
@@ -554,7 +598,7 @@ impl OptimizationPass for Normalize {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         self.run_impl(circuit, context)
@@ -571,28 +615,46 @@ impl OptimizationPass for Normalize {
 // Metadata
 // =============================================================================
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn build_metadata() -> Result<PassMetadata, OptimizationError> {
-    let metadata = PassMetadata::new(
-        PASS_ID,
-        PASS_NAME,
-        "Canonicalizes the logical Quantum IR representation without \
-         performing target-dependent or cost-driven optimization.",
-        PassKind::Normalization,
-        PassScope::Circuit,
-        PassComplexity::Linear,
-        PassDeterminism::Deterministic,
-    )
-    .with_capabilities([
-        PassCapability::ReplacesOperations,
-        PassCapability::ChangesParameters,
-    ])
-    .with_semantic_preservation(true)
-    .supports_empty_circuit(true)
-    .supports_single_operation(true)
-    .supports_large_circuits(true)
-    .requires_target(false)
-    .requires_verification(false)
-    .fixed_point_safe(true);
+    let invalid = |error: PassMetadataError| {
+        OptimizationError::pass_failure(
+            PASS_ID,
+            format!("invalid normalization pass metadata: {error}"),
+        )
+    };
+
+    let identifier = PassIdentifier::new(PASS_ID).map_err(|error| {
+        OptimizationError::pass_failure(
+            PASS_ID,
+            format!("invalid normalization pass identifier: {error}"),
+        )
+    })?;
+
+    let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::Normalization)
+        .map_err(invalid)?
+        .with_description(
+            "Canonicalizes the logical Quantum IR representation without \
+             performing target-dependent or cost-driven optimization.",
+        )
+        .map_err(invalid)?
+        .with_scope(PassScope::Circuit)
+        .with_complexity(PassComplexity::Linear)
+        .with_determinism(PassDeterminism::Deterministic)
+        .with_capabilities([
+            PassCapability::ReplacesOperations,
+            PassCapability::ChangesParameters,
+        ])
+        .with_semantic_preservation(true)
+        .with_supports_empty_circuit(true)
+        .with_supports_single_operation(true)
+        .with_supports_large_circuits(true)
+        .with_requires_target(false)
+        .with_requires_verification(false)
+        .with_fixed_point_safe(true);
 
     metadata.validate().map_err(|error| {
         OptimizationError::pass_failure(
@@ -613,6 +675,10 @@ fn build_metadata() -> Result<PassMetadata, OptimizationError> {
 /// The canonicalizer intentionally owns its own local error vocabulary. This
 /// adapter prevents that implementation detail from leaking through the
 /// optimizer pass interface.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn canonicalization_error(operation: &str, detail: String) -> OptimizationError {
     OptimizationError::pass_failure(PASS_ID, format!("{operation}: {detail}"))
 }
@@ -621,6 +687,10 @@ fn canonicalization_error(operation: &str, detail: String) -> OptimizationError 
 /// u64 statistics representation.
 ///
 /// The conversion is checked rather than truncated.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::pass_failure(
@@ -638,13 +708,19 @@ fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit, QubitId};
+    use crate::quantum::ir::{Gate, GateKind, Parameter, QubitId};
 
-    fn single_qubit_circuit(gate: Gate) -> QuantumCircuit {
-        QuantumCircuit::from_operations(1, 0, vec![gate]).expect("test circuit must be valid")
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
+
+    fn single_qubit_circuit(gate: Gate) -> GateCircuit {
+        GateCircuit::from_operations(1, 0, vec![gate]).expect("test circuit must be valid")
     }
 
     #[test]
@@ -682,7 +758,7 @@ mod tests {
 
     #[test]
     fn empty_circuit_is_canonical() {
-        let circuit = QuantumCircuit::new(0, 0).expect("empty circuit must be valid");
+        let circuit = GateCircuit::new(0, 0).expect("empty circuit must be valid");
 
         let pass = Normalize::new().expect("normalization pass must construct");
 
@@ -785,7 +861,7 @@ mod tests {
         ];
 
         let circuit =
-            QuantumCircuit::from_operations(2, 0, gates).expect("test circuit must be valid");
+            GateCircuit::from_operations(2, 0, gates).expect("test circuit must be valid");
 
         let pass = Normalize::new().expect("normalization pass must construct");
 
@@ -808,7 +884,7 @@ mod tests {
         .expect("CZ gate must be valid");
 
         let circuit =
-            QuantumCircuit::from_operations(2, 0, vec![gate]).expect("test circuit must be valid");
+            GateCircuit::from_operations(2, 0, vec![gate]).expect("test circuit must be valid");
 
         let pass = Normalize::new().expect("normalization pass must construct");
 
@@ -836,7 +912,7 @@ mod tests {
         .expect("CZ gate must be valid");
 
         let circuit =
-            QuantumCircuit::from_operations(2, 0, vec![gate]).expect("test circuit must be valid");
+            GateCircuit::from_operations(2, 0, vec![gate]).expect("test circuit must be valid");
 
         let pass = Normalize::with_policy(CanonicalizationPolicy::validation_only())
             .expect("validation-only pass must construct");

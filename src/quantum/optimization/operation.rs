@@ -79,7 +79,7 @@
 //! crate::quantum::ir::Parameter
 //! ```
 //!
-//! It intentionally does not depend on `QuantumCircuit`, because operation
+//! It intentionally does not depend on `GateCircuit`, because operation
 //! semantics should remain usable for standalone gates, circuit analyses,
 //! rewrite matching, diagnostics, and future operation views.
 //!

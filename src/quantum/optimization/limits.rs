@@ -258,6 +258,7 @@ pub enum OptimizationResource {
 
 impl OptimizationResource {
     /// Returns a stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Passes => "passes",
@@ -299,7 +300,7 @@ impl fmt::Display for OptimizationResource {
 ///
 /// The policy belongs here because limit handling must be consistent across
 /// passes. Individual passes must not invent their own interpretation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum LimitPolicy {
     /// Abort optimization and return the limit error.
     ///
@@ -311,6 +312,7 @@ pub enum LimitPolicy {
     ///
     /// The caller must receive a status indicating that a resource limit was
     /// reached.
+    #[default]
     StopAndReturnBest,
 
     /// Skip the operation that would exceed the limit and continue where
@@ -318,12 +320,6 @@ pub enum LimitPolicy {
     ///
     /// This is appropriate only for optional/aggressive transformations.
     SkipPass,
-}
-
-impl Default for LimitPolicy {
-    fn default() -> Self {
-        Self::StopAndReturnBest
-    }
 }
 
 // ============================================================================
@@ -519,6 +515,7 @@ impl OptimizationLimits {
     pub const DEFAULT_MAX_WALL_CLOCK_MILLIS: u64 = 0;
 
     /// Creates the production optimization policy.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_passes: Self::DEFAULT_MAX_PASSES,
@@ -547,6 +544,7 @@ impl OptimizationLimits {
 
     /// Creates a conservative policy suitable for untrusted or resource-
     /// constrained compilation.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             max_passes: 64,
@@ -577,6 +575,7 @@ impl OptimizationLimits {
     ///
     /// Unlike the default production policy, reaching a limit is considered a
     /// compilation failure.
+    #[must_use]
     pub const fn strict() -> Self {
         let mut limits = Self::production();
         limits.limit_policy = LimitPolicy::Fail;
@@ -587,6 +586,7 @@ impl OptimizationLimits {
     ///
     /// This is useful for security tests, sandboxed compilation, and explicit
     /// allow-list configurations.
+    #[must_use]
     pub const fn deny_all() -> Self {
         Self {
             max_passes: 0,
@@ -618,114 +618,133 @@ impl OptimizationLimits {
     // ========================================================================
 
     /// Sets the maximum number of passes.
+    #[must_use]
     pub const fn with_max_passes(mut self, value: u64) -> Self {
         self.max_passes = value;
         self
     }
 
     /// Sets the maximum number of fixed-point iterations.
+    #[must_use]
     pub const fn with_max_iterations(mut self, value: u64) -> Self {
         self.max_iterations = value;
         self
     }
 
     /// Sets the maximum number of rewrites.
+    #[must_use]
     pub const fn with_max_rewrites(mut self, value: u64) -> Self {
         self.max_rewrites = value;
         self
     }
 
     /// Sets the maximum intermediate circuit operation count.
+    #[must_use]
     pub const fn with_max_circuit_operations(mut self, value: u64) -> Self {
         self.max_circuit_operations = value;
         self
     }
 
     /// Sets the maximum intermediate circuit qubit count.
+    #[must_use]
     pub const fn with_max_circuit_qubits(mut self, value: u64) -> Self {
         self.max_circuit_qubits = value;
         self
     }
 
     /// Sets the maximum analysis work.
+    #[must_use]
     pub const fn with_max_analysis_steps(mut self, value: u64) -> Self {
         self.max_analysis_steps = value;
         self
     }
 
     /// Sets the maximum dependency edges.
+    #[must_use]
     pub const fn with_max_dependency_edges(mut self, value: u64) -> Self {
         self.max_dependency_edges = value;
         self
     }
 
     /// Sets the maximum rewrite candidates.
+    #[must_use]
     pub const fn with_max_rewrite_candidates(mut self, value: u64) -> Self {
         self.max_rewrite_candidates = value;
         self
     }
 
     /// Sets the maximum pattern-match candidates.
+    #[must_use]
     pub const fn with_max_match_candidates(mut self, value: u64) -> Self {
         self.max_match_candidates = value;
         self
     }
 
     /// Sets the maximum e-graph nodes.
+    #[must_use]
     pub const fn with_max_egraph_nodes(mut self, value: u64) -> Self {
         self.max_egraph_nodes = value;
         self
     }
 
     /// Sets the maximum e-graph classes.
+    #[must_use]
     pub const fn with_max_egraph_classes(mut self, value: u64) -> Self {
         self.max_egraph_classes = value;
         self
     }
 
     /// Sets the maximum synthesis work.
+    #[must_use]
     pub const fn with_max_synthesis_steps(mut self, value: u64) -> Self {
         self.max_synthesis_steps = value;
         self
     }
 
     /// Sets the maximum synthesis search states.
+    #[must_use]
     pub const fn with_max_synthesis_states(mut self, value: u64) -> Self {
         self.max_synthesis_states = value;
         self
     }
 
     /// Sets the maximum synthesized output operations.
+    #[must_use]
     pub const fn with_max_synthesis_operations(mut self, value: u64) -> Self {
         self.max_synthesis_operations = value;
         self
     }
 
     /// Sets the maximum verification operations.
+    #[must_use]
     pub const fn with_max_verification_operations(mut self, value: u64) -> Self {
         self.max_verification_operations = value;
         self
     }
 
     /// Sets the maximum verification qubits.
+    #[must_use]
     pub const fn with_max_verification_qubits(mut self, value: u64) -> Self {
         self.max_verification_qubits = value;
         self
     }
 
     /// Sets the maximum exhaustive verification state count.
+    #[must_use]
     pub const fn with_max_verification_states(mut self, value: u64) -> Self {
         self.max_verification_states = value;
         self
     }
 
     /// Sets the maximum randomized verification samples.
+    #[must_use]
     pub const fn with_max_verification_samples(mut self, value: u64) -> Self {
         self.max_verification_samples = value;
         self
     }
 
     /// Sets the maximum provenance entries.
+    #[must_use]
     pub const fn with_max_provenance_entries(mut self, value: u64) -> Self {
         self.max_provenance_entries = value;
         self
@@ -734,12 +753,14 @@ impl OptimizationLimits {
     /// Sets an optional wall-clock budget in milliseconds.
     ///
     /// A value of zero disables the wall-clock budget.
+    #[must_use]
     pub const fn with_max_wall_clock_millis(mut self, value: u64) -> Self {
         self.max_wall_clock_millis = value;
         self
     }
 
     /// Sets the limit policy.
+    #[must_use]
     pub const fn with_limit_policy(mut self, policy: LimitPolicy) -> Self {
         self.limit_policy = policy;
         self
@@ -750,106 +771,127 @@ impl OptimizationLimits {
     // ========================================================================
 
     /// Maximum number of passes.
+    #[must_use]
     pub const fn max_passes(&self) -> u64 {
         self.max_passes
     }
 
     /// Maximum number of iterations.
+    #[must_use]
     pub const fn max_iterations(&self) -> u64 {
         self.max_iterations
     }
 
     /// Maximum number of rewrites.
+    #[must_use]
     pub const fn max_rewrites(&self) -> u64 {
         self.max_rewrites
     }
 
     /// Maximum intermediate circuit operations.
+    #[must_use]
     pub const fn max_circuit_operations(&self) -> u64 {
         self.max_circuit_operations
     }
 
     /// Maximum intermediate circuit qubits.
+    #[must_use]
     pub const fn max_circuit_qubits(&self) -> u64 {
         self.max_circuit_qubits
     }
 
     /// Maximum analysis steps.
+    #[must_use]
     pub const fn max_analysis_steps(&self) -> u64 {
         self.max_analysis_steps
     }
 
     /// Maximum dependency edges.
+    #[must_use]
     pub const fn max_dependency_edges(&self) -> u64 {
         self.max_dependency_edges
     }
 
     /// Maximum rewrite candidates.
+    #[must_use]
     pub const fn max_rewrite_candidates(&self) -> u64 {
         self.max_rewrite_candidates
     }
 
     /// Maximum pattern-match candidates.
+    #[must_use]
     pub const fn max_match_candidates(&self) -> u64 {
         self.max_match_candidates
     }
 
     /// Maximum e-graph nodes.
+    #[must_use]
     pub const fn max_egraph_nodes(&self) -> u64 {
         self.max_egraph_nodes
     }
 
     /// Maximum e-graph classes.
+    #[must_use]
     pub const fn max_egraph_classes(&self) -> u64 {
         self.max_egraph_classes
     }
 
     /// Maximum synthesis steps.
+    #[must_use]
     pub const fn max_synthesis_steps(&self) -> u64 {
         self.max_synthesis_steps
     }
 
     /// Maximum synthesis search states.
+    #[must_use]
     pub const fn max_synthesis_states(&self) -> u64 {
         self.max_synthesis_states
     }
 
     /// Maximum synthesis output operations.
+    #[must_use]
     pub const fn max_synthesis_operations(&self) -> u64 {
         self.max_synthesis_operations
     }
 
     /// Maximum verification operations.
+    #[must_use]
     pub const fn max_verification_operations(&self) -> u64 {
         self.max_verification_operations
     }
 
     /// Maximum verification qubits.
+    #[must_use]
     pub const fn max_verification_qubits(&self) -> u64 {
         self.max_verification_qubits
     }
 
     /// Maximum verification states.
+    #[must_use]
     pub const fn max_verification_states(&self) -> u64 {
         self.max_verification_states
     }
 
     /// Maximum verification samples.
+    #[must_use]
     pub const fn max_verification_samples(&self) -> u64 {
         self.max_verification_samples
     }
 
     /// Maximum provenance entries.
+    #[must_use]
     pub const fn max_provenance_entries(&self) -> u64 {
         self.max_provenance_entries
     }
 
     /// Maximum wall-clock duration in milliseconds.
+    #[must_use]
     pub const fn max_wall_clock_millis(&self) -> u64 {
         self.max_wall_clock_millis
     }
 
     /// Returns the configured limit policy.
+    #[must_use]
     pub const fn limit_policy(&self) -> LimitPolicy {
         self.limit_policy
     }
@@ -857,7 +899,8 @@ impl OptimizationLimits {
     /// Returns the configured wall-clock duration.
     ///
     /// `None` means no wall-clock budget is configured.
-    pub fn max_wall_clock_duration(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn max_wall_clock_duration(&self) -> Option<Duration> {
         if self.max_wall_clock_millis == 0 {
             None
         } else {
@@ -881,6 +924,10 @@ impl OptimizationLimits {
     /// `Duration::from_millis`, this method currently succeeds for every
     /// finite field configuration. It exists as a stable contract so future
     /// validation rules can be introduced without changing callers.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when validation finds a violated invariant.
     pub const fn validate(&self) -> Result<(), OptimizationLimitsError> {
         Ok(())
     }
@@ -890,11 +937,19 @@ impl OptimizationLimits {
     // ========================================================================
 
     /// Checks a pass count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_passes(&self, requested: u64) -> Result<(), OptimizationLimitsError> {
         Self::check(OptimizationResource::Passes, requested, self.max_passes)
     }
 
     /// Checks an iteration count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_iterations(&self, requested: u64) -> Result<(), OptimizationLimitsError> {
         Self::check(
             OptimizationResource::Iterations,
@@ -904,11 +959,19 @@ impl OptimizationLimits {
     }
 
     /// Checks a rewrite count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_rewrites(&self, requested: u64) -> Result<(), OptimizationLimitsError> {
         Self::check(OptimizationResource::Rewrites, requested, self.max_rewrites)
     }
 
     /// Checks an intermediate circuit operation count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_circuit_operations(
         &self,
         requested: u64,
@@ -921,6 +984,10 @@ impl OptimizationLimits {
     }
 
     /// Checks an intermediate circuit qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_circuit_qubits(
         &self,
         requested: u64,
@@ -933,6 +1000,10 @@ impl OptimizationLimits {
     }
 
     /// Checks analysis work.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_analysis_steps(
         &self,
         requested: u64,
@@ -945,6 +1016,10 @@ impl OptimizationLimits {
     }
 
     /// Checks dependency edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_dependency_edges(
         &self,
         requested: u64,
@@ -957,6 +1032,10 @@ impl OptimizationLimits {
     }
 
     /// Checks rewrite candidates.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_rewrite_candidates(
         &self,
         requested: u64,
@@ -969,6 +1048,10 @@ impl OptimizationLimits {
     }
 
     /// Checks pattern-match candidates.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_match_candidates(
         &self,
         requested: u64,
@@ -981,6 +1064,10 @@ impl OptimizationLimits {
     }
 
     /// Checks e-graph nodes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_egraph_nodes(&self, requested: u64) -> Result<(), OptimizationLimitsError> {
         Self::check(
             OptimizationResource::EGraphNodes,
@@ -990,6 +1077,10 @@ impl OptimizationLimits {
     }
 
     /// Checks e-graph classes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_egraph_classes(
         &self,
         requested: u64,
@@ -1002,6 +1093,10 @@ impl OptimizationLimits {
     }
 
     /// Checks synthesis steps.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_synthesis_steps(
         &self,
         requested: u64,
@@ -1014,6 +1109,10 @@ impl OptimizationLimits {
     }
 
     /// Checks synthesis search states.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_synthesis_states(
         &self,
         requested: u64,
@@ -1026,6 +1125,10 @@ impl OptimizationLimits {
     }
 
     /// Checks synthesis output operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_synthesis_operations(
         &self,
         requested: u64,
@@ -1038,6 +1141,10 @@ impl OptimizationLimits {
     }
 
     /// Checks verification operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_verification_operations(
         &self,
         requested: u64,
@@ -1050,6 +1157,10 @@ impl OptimizationLimits {
     }
 
     /// Checks verification qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_verification_qubits(
         &self,
         requested: u64,
@@ -1062,6 +1173,10 @@ impl OptimizationLimits {
     }
 
     /// Checks exhaustive verification states.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_verification_states(
         &self,
         requested: u64,
@@ -1074,6 +1189,10 @@ impl OptimizationLimits {
     }
 
     /// Checks randomized verification samples.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_verification_samples(
         &self,
         requested: u64,
@@ -1086,6 +1205,10 @@ impl OptimizationLimits {
     }
 
     /// Checks provenance entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_provenance_entries(
         &self,
         requested: u64,
@@ -1098,6 +1221,10 @@ impl OptimizationLimits {
     }
 
     /// Checks a wall-clock budget expressed in milliseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] when the check fails.
     pub const fn check_wall_clock_millis(
         &self,
         requested: u64,
@@ -1117,19 +1244,20 @@ impl OptimizationLimits {
     /// against a resource limit.
     ///
     /// The returned value is the new total on success.
-    pub const fn checked_add(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] in these cases: an addition used while calculating a budget overflowed; or when `check_resource` fails.
+    pub fn checked_add(
         &self,
         resource: OptimizationResource,
         current: u64,
         additional: u64,
     ) -> Result<u64, OptimizationLimitsError> {
-        let requested = match current.checked_add(additional) {
-            Some(value) => value,
-            None => {
-                return Err(OptimizationLimitsError::ArithmeticOverflow {
-                    resource: resource.as_str(),
-                });
-            }
+        let Some(requested) = current.checked_add(additional) else {
+            return Err(OptimizationLimitsError::ArithmeticOverflow {
+                resource: resource.as_str(),
+            });
         };
 
         self.check_resource(resource, requested)?;
@@ -1147,20 +1275,21 @@ impl OptimizationLimits {
     /// - state-space estimation;
     /// - verification work;
     /// - synthesis expansion.
-    pub const fn checked_add_product(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] in these cases: A multiplication used while calculating a budget overflowed.
+    pub fn checked_add_product(
         &self,
         resource: OptimizationResource,
         current: u64,
         additional: u64,
         multiplier: u64,
     ) -> Result<u64, OptimizationLimitsError> {
-        let product = match additional.checked_mul(multiplier) {
-            Some(value) => value,
-            None => {
-                return Err(OptimizationLimitsError::ArithmeticMultiplicationOverflow {
-                    resource: resource.as_str(),
-                });
-            }
+        let Some(product) = additional.checked_mul(multiplier) else {
+            return Err(OptimizationLimitsError::ArithmeticMultiplicationOverflow {
+                resource: resource.as_str(),
+            });
         };
 
         self.checked_add(resource, current, product)
@@ -1170,6 +1299,10 @@ impl OptimizationLimits {
     ///
     /// The result is not automatically checked against a limit because this
     /// helper is also useful for intermediate calculations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] in these cases: A multiplication used while calculating a budget overflowed.
     pub const fn checked_mul(
         resource: OptimizationResource,
         left: u64,
@@ -1187,7 +1320,11 @@ impl OptimizationLimits {
     /// enforcing the configured exhaustive-verification state limit.
     ///
     /// This computes `2^qubits` without using a potentially overflowing shift.
-    pub const fn checked_basis_states(&self, qubits: u64) -> Result<u64, OptimizationLimitsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationLimitsError`] in these cases: A multiplication used while calculating a budget overflowed; or when `check_verification_qubits` or `check_verification_states` fails.
+    pub fn checked_basis_states(&self, qubits: u64) -> Result<u64, OptimizationLimitsError> {
         self.check_verification_qubits(qubits)?;
 
         if qubits >= 64 {
@@ -1454,20 +1591,21 @@ mod tests {
 
     #[test]
     fn basis_state_overflow_is_rejected() {
+        // 2^63 basis states still fit in u64.
         let limits = OptimizationLimits::production()
-            .with_max_verification_qubits(63)
+            .with_max_verification_qubits(64)
             .with_max_verification_states(u64::MAX);
 
+        assert_eq!(limits.checked_basis_states(63), Ok(1u64 << 63));
+
+        // 2^64 does not.
         assert_eq!(
-            limits.checked_basis_states(63),
-            Err(OptimizationLimitsError::ResourceExceeded {
-                resource: "verification_qubits",
-                requested: 63,
-                maximum: 63,
+            limits.checked_basis_states(64),
+            Err(OptimizationLimitsError::ArithmeticMultiplicationOverflow {
+                resource: OptimizationResource::VerificationStates.as_str(),
             })
         );
     }
-
     #[test]
     fn wall_clock_zero_means_unconfigured() {
         let limits = OptimizationLimits::production();

@@ -1718,6 +1718,67 @@ impl OptimizationError {
         )
     }
 
+    /// Creates a structured resource-limit error raised at a given stage.
+    pub fn limit_exceeded(
+        stage: OptimizationStage,
+        resource: OptimizationResource,
+        limit_name: impl Into<String>,
+        actual: usize,
+        maximum: usize,
+    ) -> Self {
+        let to_u64 = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
+
+        Self::new(
+            OptimizationErrorCode::ResourceLimitExceeded,
+            stage,
+            OptimizationErrorDetail::Limit(OptimizationLimitError::integer(
+                resource,
+                limit_name,
+                to_u64(actual),
+                to_u64(maximum),
+            )),
+        )
+    }
+
+    /// Creates a resource-limit error described in words, for budgets that
+    /// have no structured counter, such as cancellation or a deadline that
+    /// stops a pass part way.
+    pub fn resource_exhausted(stage: OptimizationStage, reason: impl Into<String>) -> Self {
+        Self::new(
+            OptimizationErrorCode::ResourceLimitExceeded,
+            stage,
+            OptimizationErrorDetail::Internal {
+                reason: reason.into(),
+            },
+        )
+    }
+
+    /// Creates an error for a pass that could not complete. The pass
+    /// identifier is attached as context when it is a valid identifier.
+    pub fn pass_failure(pass: &str, reason: impl Into<String>) -> Self {
+        let error = Self::internal(
+            OptimizationStage::Pipeline,
+            format!("pass `{pass}` failed: {}", reason.into()),
+        );
+
+        match PassIdentifier::new(pass) {
+            Ok(identifier) => error.with_pass(identifier),
+            Err(_) => error,
+        }
+    }
+
+    /// Attaches a rule identifier given as text. An invalid identifier is
+    /// recorded as the operation detail rather than dropped.
+    #[must_use]
+    pub fn with_rule_identifier(self, rule: impl Into<String>) -> Self {
+        let rule = rule.into();
+
+        match RuleIdentifier::new(rule.clone()) {
+            Ok(identifier) => self.with_rule(identifier),
+            Err(_) => self.with_operation_name(rule),
+        }
+    }
+
     /// Creates a timeout error.
     pub fn timeout(timeout: impl Into<String>, elapsed: Option<String>) -> Self {
         Self::new(

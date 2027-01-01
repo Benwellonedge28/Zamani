@@ -44,7 +44,7 @@
 //!
 //! The authoritative circuit representation is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! This file owns only rewrite infrastructure:
 //!
@@ -202,7 +202,7 @@
 //! - pattern-based passes;
 //! - target-specific rewrite passes.
 //!
-//! The engine does not mutate `QuantumCircuit` directly. Ownership and
+//! The engine does not mutate `GateCircuit` directly. Ownership and
 //! transactional circuit mutation remain with `circuit.rs`.
 //!
 //! This prevents a rewrite engine from bypassing canonical circuit invariants.
@@ -396,6 +396,10 @@ pub enum RewriteError {
 }
 
 impl fmt::Display for RewriteError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRuleIdentifier { message } => {
@@ -693,7 +697,7 @@ impl GateCounts {
     }
 }
 
-fn difference(after: i64, before: i64) -> i64 {
+const fn difference(after: i64, before: i64) -> i64 {
     after.saturating_sub(before)
 }
 
@@ -702,7 +706,7 @@ fn difference(after: i64, before: i64) -> i64 {
 // =============================================================================
 
 /// Priority used when multiple rewrite rules can match the same location.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct RewritePriority(u32);
 
 impl RewritePriority {
@@ -718,12 +722,6 @@ impl RewritePriority {
     #[must_use]
     pub const fn value(self) -> u32 {
         self.0
-    }
-}
-
-impl Default for RewritePriority {
-    fn default() -> Self {
-        Self(0)
     }
 }
 
@@ -751,6 +749,10 @@ pub struct RewriteMatch {
 
 impl RewriteMatch {
     /// Creates a rewrite match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: A rewrite match contains an invalid range; checked arithmetic overflow occurred; A match's operation identifiers do not correspond to its range.
     pub fn new(
         rule: RuleIdentifier,
         start: usize,
@@ -806,7 +808,7 @@ impl RewriteMatch {
 
     /// Returns the rule identifier.
     #[must_use]
-    pub fn rule(&self) -> &RuleIdentifier {
+    pub const fn rule(&self) -> &RuleIdentifier {
         &self.rule
     }
 
@@ -824,13 +826,13 @@ impl RewriteMatch {
 
     /// Returns the number of matched operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Returns whether the match is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
@@ -842,7 +844,7 @@ impl RewriteMatch {
 
     /// Returns true when this match overlaps another match.
     #[must_use]
-    pub fn overlaps(&self, other: &Self) -> bool {
+    pub const fn overlaps(&self, other: &Self) -> bool {
         self.start < other.end && other.start < self.end
     }
 }
@@ -855,7 +857,7 @@ impl RewriteMatch {
 ///
 /// `Replace` is the normal form. The other variants are provided for rule
 /// authors because they make intent explicit and avoid repeated boilerplate.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RewriteReplacement {
     /// Replace the complete matched range with these operations.
     Replace(Vec<Gate>),
@@ -880,7 +882,7 @@ impl RewriteReplacement {
     ///
     /// `(remove_count, insert_before, replacement, insert_after)`
     #[must_use]
-    pub fn normalize(&self) -> (&'static str, usize, usize) {
+    pub const fn normalize(&self) -> (&'static str, usize, usize) {
         match self {
             Self::Replace(gates) => ("replace", 1, gates.len()),
             Self::Delete => ("delete", 1, 0),
@@ -928,6 +930,10 @@ pub struct RewriteContext<'a> {
 /// A precondition must be side-effect free.
 pub trait RewritePrecondition: Send + Sync {
     /// Validates whether the candidate may be applied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the check fails.
     fn check(&self, context: &RewriteContext<'_>) -> Result<(), String>;
 }
 
@@ -936,6 +942,10 @@ pub trait RewritePrecondition: Send + Sync {
 /// A postcondition must be side-effect free.
 pub trait RewritePostcondition: Send + Sync {
     /// Validates the proposed result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the check fails.
     fn check(&self, context: &RewriteContext<'_>) -> Result<(), String>;
 }
 
@@ -953,7 +963,7 @@ where
 {
     /// Creates a closure-backed precondition.
     #[must_use]
-    pub fn new(function: F) -> Self {
+    pub const fn new(function: F) -> Self {
         Self { function }
     }
 }
@@ -981,7 +991,7 @@ where
 {
     /// Creates a closure-backed postcondition.
     #[must_use]
-    pub fn new(function: F) -> Self {
+    pub const fn new(function: F) -> Self {
         Self { function }
     }
 }
@@ -1043,6 +1053,10 @@ pub trait RewriteRule: Send + Sync {
     }
 
     /// Produces a replacement for a concrete match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the replacement is rejected.
     fn replace(&self, context: &RewriteContext<'_>) -> RewriteResult<RewriteReplacement>;
 }
 
@@ -1056,6 +1070,10 @@ pub trait RewriteRule: Send + Sync {
 /// validation, deterministic ordering, conflict resolution, and application.
 pub trait RewriteMatcher: Send + Sync {
     /// Finds candidates for one rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the input violates this function's preconditions.
     fn find_matches(
         &self,
         rule: &dyn RewriteRule,
@@ -1085,7 +1103,7 @@ where
 {
     /// Creates a closure-backed matcher.
     #[must_use]
-    pub fn new(function: F) -> Self {
+    pub const fn new(function: F) -> Self {
         Self { function }
     }
 }
@@ -1114,16 +1132,28 @@ where
 /// Implementations must not mutate the circuit.
 pub trait RewriteObserver: Send + Sync {
     /// Called before a candidate is applied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the change cannot be applied.
     fn before_apply(&self, _candidate: &RewriteCandidate<'_>) -> RewriteResult<()> {
         Ok(())
     }
 
     /// Called after a candidate has been accepted into the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the change cannot be applied.
     fn after_apply(&self, _record: &RewriteRecord) -> RewriteResult<()> {
         Ok(())
     }
 
     /// Called once after a rewrite iteration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the input violates this function's preconditions.
     fn after_iteration(
         &self,
         _iteration: u64,
@@ -1143,7 +1173,7 @@ pub trait RewriteObserver: Send + Sync {
 // =============================================================================
 
 /// A validated rewrite candidate.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RewriteCandidate<'a> {
     /// Rule that generated the candidate.
     pub rule: &'a dyn RewriteRule,
@@ -1161,8 +1191,22 @@ pub struct RewriteCandidate<'a> {
     pub iteration: u64,
 }
 
-impl<'a> RewriteCandidate<'a> {
+impl fmt::Debug for RewriteCandidate<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RewriteCandidate")
+            .field("rule", self.rule.id())
+            .field("matched", &self.matched)
+            .field("replacement", &self.replacement)
+            .field("cost", &self.cost)
+            .field("iteration", &self.iteration)
+            .finish()
+    }
+}
+
+impl RewriteCandidate<'_> {
     /// Returns the normalized replacement sequence.
+    #[must_use]
     pub fn replacement_gates(&self, matched: &[Gate]) -> Vec<Gate> {
         match &self.replacement {
             RewriteReplacement::Replace(gates) => gates.clone(),
@@ -1321,7 +1365,7 @@ impl RewriteStatistics {
 // =============================================================================
 
 /// Selection strategy for conflicting rewrite candidates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RewriteSelection {
     /// Apply the first deterministic non-conflicting candidate at each region.
     First,
@@ -1333,17 +1377,12 @@ pub enum RewriteSelection {
     BestLocalCost,
 
     /// Prefer the highest priority, then best local cost.
+    #[default]
     PriorityThenCost,
 }
 
-impl Default for RewriteSelection {
-    fn default() -> Self {
-        Self::PriorityThenCost
-    }
-}
-
 /// Fixed-point behavior.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RewriteTermination {
     /// Execute exactly one candidate-selection/application iteration.
     Once,
@@ -1352,13 +1391,8 @@ pub enum RewriteTermination {
     FixedPoint,
 
     /// Continue until the configured iteration limit is reached.
+    #[default]
     BoundedFixedPoint,
-}
-
-impl Default for RewriteTermination {
-    fn default() -> Self {
-        Self::BoundedFixedPoint
-    }
 }
 
 /// Resource budgets for the rewrite engine.
@@ -1435,7 +1469,11 @@ impl RewriteBudget {
     }
 
     /// Validates the budget itself.
-    pub fn validate(self) -> RewriteResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: fixed-point iteration limit was reached.
+    pub const fn validate(self) -> RewriteResult<()> {
         if self.max_iterations == 0 {
             return Err(RewriteError::IterationLimitExceeded {
                 iterations: 0,
@@ -1505,6 +1543,10 @@ impl fmt::Debug for RewriteEngine {
 
 impl RewriteEngine {
     /// Creates a rewrite engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when `validate` fails.
     pub fn new(config: RewriteConfig, matcher: Box<dyn RewriteMatcher>) -> RewriteResult<Self> {
         config.budget.validate()?;
 
@@ -1526,6 +1568,10 @@ impl RewriteEngine {
     /// Rules are kept in deterministic insertion order. Candidate selection
     /// applies explicit priority/order rules rather than relying on hash-map
     /// iteration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: A rewrite rule has an invalid identifier.
     pub fn register_rule(&mut self, rule: Box<dyn RewriteRule>) -> RewriteResult<()> {
         let id = rule.id().as_str();
 
@@ -1568,11 +1614,19 @@ impl RewriteEngine {
     ///
     /// The input is never modified in place. A new sequence is returned only
     /// after each transaction has been validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when a pass fails.
     pub fn run(&self, input: &[Gate]) -> RewriteResult<RewriteOutput> {
         self.run_with_observer(input, None)
     }
 
     /// Executes the rewrite process with an optional integration observer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: the caller cancelled rewrite execution; checked arithmetic overflow occurred; fixed-point iteration limit was reached; or when `validate_input`, `collect_candidates`, `after_iteration` or `select_candidates` fails.
     pub fn run_with_observer(
         &self,
         input: &[Gate],
@@ -1582,7 +1636,7 @@ impl RewriteEngine {
 
         let mut current = input.to_vec();
         let mut statistics = RewriteStatistics::default();
-        let mut records = Vec::new();
+        let records = Vec::new();
 
         let mut iteration = 0u64;
         let mut ordinal = 0u64;
@@ -1725,9 +1779,11 @@ impl RewriteEngine {
                 .matcher
                 .find_matches(rule.as_ref(), circuit, iteration)?;
 
-            if matches.len() > self.config.budget.max_candidates_per_rule {
+            let candidate_count = u64::try_from(matches.len()).unwrap_or(u64::MAX);
+
+            if candidate_count > self.config.budget.max_candidates_per_rule {
                 return Err(RewriteError::CandidateLimitExceeded {
-                    requested: matches.len() as u64,
+                    requested: candidate_count,
                     maximum: self.config.budget.max_candidates_per_rule,
                 });
             }
@@ -1779,6 +1835,10 @@ impl RewriteEngine {
         Ok(candidates)
     }
 
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     fn build_candidate<'a>(
         &'a self,
         rule: &'a dyn RewriteRule,
@@ -1877,7 +1937,7 @@ impl RewriteEngine {
         candidates: &'a [RewriteCandidate<'a>],
         statistics: &mut RewriteStatistics,
     ) -> RewriteResult<Vec<&'a RewriteCandidate<'a>>> {
-        let mut selected = Vec::new();
+        let mut selected: Vec<&'a RewriteCandidate<'a>> = Vec::new();
 
         for candidate in candidates {
             if selected
@@ -1914,6 +1974,10 @@ impl RewriteEngine {
         Ok(selected)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn prepare_transaction(
         &self,
         circuit: &[Gate],
@@ -1967,7 +2031,7 @@ impl RewriteEngine {
                 candidate.matched.start(),
                 candidate.matched.end(),
                 replacement,
-                record,
+                record.clone(),
             )?;
 
             statistics.rewrites_applied = statistics.rewrites_applied.checked_add(1).ok_or(
@@ -2054,6 +2118,10 @@ fn candidate_order(left: &RewriteCandidate<'_>, right: &RewriteCandidate<'_>) ->
 // Replacement validation
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn validate_replacement(
     rule: &dyn RewriteRule,
     replacement: &RewriteReplacement,
@@ -2101,7 +2169,7 @@ fn validate_replacement(
 
     let maximum = rule
         .max_replacement_operations()
-        .unwrap_or(budget.max_inserted_operations.min(usize::MAX as u64) as usize);
+        .unwrap_or_else(|| budget.max_inserted_operations.min(usize::MAX as u64) as usize);
 
     if gates.len() > maximum {
         return Err(RewriteError::ReplacementLimitExceeded {
@@ -2128,7 +2196,7 @@ fn validate_replacement(
 
 /// Atomic rewrite transaction.
 ///
-/// Transactions are deliberately independent of `QuantumCircuit`. The
+/// Transactions are deliberately independent of `GateCircuit`. The
 /// optimizer circuit layer can translate the transaction into its canonical
 /// `CircuitEditPlan`.
 #[derive(Debug, Clone)]
@@ -2137,7 +2205,7 @@ struct RewriteTransaction {
 }
 
 impl RewriteTransaction {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self { edits: Vec::new() }
     }
 
@@ -2306,7 +2374,7 @@ struct RewriteEdit {
 // =============================================================================
 
 /// Result of one complete rewrite-engine invocation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RewriteOutput {
     /// Resulting canonical operation sequence.
     pub circuit: Vec<Gate>,
@@ -2632,7 +2700,7 @@ mod tests {
     fn overlapping_candidates_are_not_double_applied() {
         let id = rule_id("test.overlap");
 
-        let rule = ClosureRewriteRule::new(id.clone(), "test.overlap", |_context| {
+        let rule = ClosureRewriteRule::new(id, "test.overlap", |_context| {
             Ok(RewriteReplacement::Delete)
         });
 

@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                    quantum::ir::QuantumCircuit
+//!                    quantum::ir::GateCircuit
 //!                               │
 //!                               ▼
 //!                    optimization::analysis
@@ -70,7 +70,7 @@
 //!
 //! The authoritative circuit representation remains:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! # Integration contract
 //!
@@ -78,7 +78,7 @@
 //!
 //! This module consumes:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `Gate`;
 //! - `Parameter`;
 //! - `ParameterExpression`.
@@ -327,7 +327,7 @@ use std::fmt;
 
 use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use crate::quantum::optimization::circuit::CircuitView;
 
@@ -350,7 +350,7 @@ pub type ParameterIndex = usize;
 // =============================================================================
 
 /// Describes how a symbol is referenced by one gate parameter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ParameterOccurrenceKind {
     /// The parameter itself is exactly a symbolic parameter.
     ///
@@ -559,7 +559,7 @@ pub struct ParameterUsage {
 }
 
 impl ParameterUsage {
-    fn new(name: String) -> Self {
+    const fn new(name: String) -> Self {
         Self {
             name,
             occurrences: Vec::new(),
@@ -647,7 +647,7 @@ impl ParameterUsage {
 
     /// Returns the number of symbolic references.
     #[must_use]
-    pub fn occurrence_count(&self) -> usize {
+    pub const fn occurrence_count(&self) -> usize {
         self.occurrences.len()
     }
 
@@ -831,13 +831,11 @@ impl ParameterUsageAnalysis {
     }
 
     /// Returns all symbol names in deterministic lexicographic order.
-    #[must_use]
     pub fn symbol_names(&self) -> impl Iterator<Item = &str> {
         self.symbols.keys().map(String::as_str)
     }
 
     /// Returns all symbol usages in deterministic lexicographic order.
-    #[must_use]
     pub fn symbols(&self) -> impl Iterator<Item = &ParameterUsage> {
         self.symbols.values()
     }
@@ -860,7 +858,7 @@ impl ParameterUsageAnalysis {
     /// deterministic ordering without relying on implementation-specific hash
     /// ordering.
     #[must_use]
-    pub fn symbol_map(&self) -> &BTreeMap<String, ParameterUsage> {
+    pub const fn symbol_map(&self) -> &BTreeMap<String, ParameterUsage> {
         &self.symbols
     }
 
@@ -868,6 +866,10 @@ impl ParameterUsageAnalysis {
     ///
     /// Returns `None` when no symbols exist.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_symbol_references(&self) -> Option<f64> {
         if self.unique_symbol_count == 0 {
             return None;
@@ -947,6 +949,10 @@ impl AnalysisBuilder {
         Ok(())
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn record_parameter(
         &mut self,
         parameter: &Parameter,
@@ -1024,7 +1030,7 @@ impl AnalysisBuilder {
                     self.maximum_expression_depth = collector.maximum_depth;
                 }
 
-                let contains_symbol = collector.symbols.len() != 0;
+                let contains_symbol = !collector.symbols.is_empty();
 
                 if contains_symbol {
                     self.symbolic_operation_count = self
@@ -1142,12 +1148,6 @@ struct CollectedReference {
 /// Explicit stack frame for iterative parameter-expression traversal.
 #[derive(Debug, Clone, Copy)]
 enum ExpressionWork<'a> {
-    Parameter {
-        parameter: &'a Parameter,
-        depth: usize,
-        kind: ParameterOccurrenceKind,
-    },
-
     Expression {
         expression: &'a ParameterExpression,
         depth: usize,
@@ -1170,6 +1170,27 @@ impl ExpressionCollector {
         Self::default()
     }
 
+    fn record_symbol(
+        &mut self,
+        name: &str,
+        kind: ParameterOccurrenceKind,
+    ) -> Result<(), ParameterUsageError> {
+        let entry = self.symbols.entry(name.to_owned()).or_insert(0);
+
+        *entry = entry
+            .checked_add(1)
+            .ok_or(ParameterUsageError::ArithmeticOverflow {
+                calculation: "symbol expression occurrence count",
+            })?;
+
+        self.references.push(CollectedReference {
+            name: name.to_owned(),
+            kind,
+        });
+
+        Ok(())
+    }
+
     fn collect(&mut self, expression: &ParameterExpression) -> Result<(), ParameterUsageError> {
         let mut work = Vec::new();
 
@@ -1186,6 +1207,12 @@ impl ExpressionCollector {
                     }
 
                     match expression {
+                        ParameterExpression::Constant(_) => {}
+
+                        ParameterExpression::Symbol(name) => {
+                            self.record_symbol(name, ParameterOccurrenceKind::Expression)?;
+                        }
+
                         ParameterExpression::Add(left, right)
                         | ParameterExpression::Subtract(left, right)
                         | ParameterExpression::Multiply(left, right)
@@ -1196,66 +1223,30 @@ impl ExpressionCollector {
                                 },
                             )?;
 
-                            work.push(ExpressionWork::Parameter {
-                                parameter: right,
+                            work.push(ExpressionWork::Expression {
+                                expression: right,
                                 depth: child_depth,
-                                kind: ParameterOccurrenceKind::Expression,
                             });
 
-                            work.push(ExpressionWork::Parameter {
-                                parameter: left,
+                            work.push(ExpressionWork::Expression {
+                                expression: left,
                                 depth: child_depth,
-                                kind: ParameterOccurrenceKind::Expression,
                             });
                         }
 
-                        ParameterExpression::Negate(value) => {
+                        ParameterExpression::Negate(value)
+                        | ParameterExpression::Function {
+                            argument: value, ..
+                        } => {
                             let child_depth = depth.checked_add(1).ok_or(
                                 ParameterUsageError::ArithmeticOverflow {
                                     calculation: "parameter expression depth",
                                 },
                             )?;
 
-                            work.push(ExpressionWork::Parameter {
-                                parameter: value,
-                                depth: child_depth,
-                                kind: ParameterOccurrenceKind::Expression,
-                            });
-                        }
-                    }
-                }
-
-                ExpressionWork::Parameter {
-                    parameter,
-                    depth,
-                    kind,
-                } => {
-                    if depth > self.maximum_depth {
-                        self.maximum_depth = depth;
-                    }
-
-                    match parameter {
-                        Parameter::Constant(_) => {}
-
-                        Parameter::Symbol(name) => {
-                            let entry = self.symbols.entry(name.clone()).or_insert(0);
-
-                            *entry = entry.checked_add(1).ok_or(
-                                ParameterUsageError::ArithmeticOverflow {
-                                    calculation: "symbol expression occurrence count",
-                                },
-                            )?;
-
-                            self.references.push(CollectedReference {
-                                name: name.clone(),
-                                kind,
-                            });
-                        }
-
-                        Parameter::Expression(nested) => {
                             work.push(ExpressionWork::Expression {
-                                expression: nested,
-                                depth,
+                                expression: value,
+                                depth: child_depth,
                             });
                         }
                     }
@@ -1293,7 +1284,7 @@ impl ExpressionCollector {
 ///
 /// The result is deterministic for identical canonical IR.
 pub fn analyze_parameter_usage(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
 ) -> Result<ParameterUsageAnalysis, ParameterUsageError> {
     let view = CircuitView::new(circuit).map_err(|error| ParameterUsageError::InvalidCircuit {
         message: error.to_string(),
@@ -1312,13 +1303,21 @@ pub fn analyze_parameter_usage(
 /// # Ownership
 ///
 /// The analysis does not retain the `CircuitView` or the circuit.
+///
+/// # Errors
+///
+/// Returns a [`ParameterUsageError`] in these cases: an internal analysis invariant was violated; or when `record_operation`, `record_parameter` or `finalize` fails.
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
 pub fn analyze_parameter_usage_view(
     view: &CircuitView<'_>,
 ) -> Result<ParameterUsageAnalysis, ParameterUsageError> {
     let mut builder = AnalysisBuilder::default();
 
-    for operation in view.operations().iter() {
-        let parameters = operation.gate().parameters();
+    for (operation_index, operation) in view.operations().iter().enumerate() {
+        let parameters = operation.parameters();
 
         builder.record_operation(parameters.len())?;
 
@@ -1326,7 +1325,7 @@ pub fn analyze_parameter_usage_view(
 
         for (parameter_index, parameter) in parameters.iter().enumerate() {
             let contains_symbol =
-                builder.record_parameter(parameter, operation.index(), parameter_index)?;
+                builder.record_parameter(parameter, operation_index, parameter_index)?;
 
             if contains_symbol {
                 operation_is_symbolic = true;
@@ -1403,13 +1402,18 @@ mod tests {
     }
 
     fn add(left: Parameter, right: Parameter) -> Parameter {
-        Parameter::expression(ParameterExpression::Add(Box::new(left), Box::new(right)))
-            .expect("test expression must be valid")
+        Parameter::expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
+        .expect("test expression must be valid")
     }
 
     fn negate(value: Parameter) -> Parameter {
-        Parameter::expression(ParameterExpression::Negate(Box::new(value)))
-            .expect("test expression must be valid")
+        Parameter::expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(value),
+        )))
+        .expect("test expression must be valid")
     }
 
     // -------------------------------------------------------------------------
@@ -1418,8 +1422,10 @@ mod tests {
 
     #[test]
     fn direct_expression_symbol_is_collected() {
-        let expression =
-            ParameterExpression::Add(Box::new(symbol("theta")), Box::new(constant(1.0)));
+        let expression = ParameterExpression::Add(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(1.0))),
+        );
 
         let mut collector = ExpressionCollector::new();
 
@@ -1439,8 +1445,10 @@ mod tests {
 
     #[test]
     fn repeated_symbol_is_counted_repeatedly() {
-        let expression =
-            ParameterExpression::Add(Box::new(symbol("theta")), Box::new(symbol("theta")));
+        let expression = ParameterExpression::Add(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+        );
 
         let mut collector = ExpressionCollector::new();
 
@@ -1457,9 +1465,8 @@ mod tests {
     fn nested_expression_is_collected_iteratively() {
         let expression = add(add(symbol("a"), symbol("b")), negate(symbol("c")));
 
-        let expression = match expression {
-            Parameter::Expression(value) => value,
-            _ => panic!("expected expression"),
+        let Parameter::Expression(expression) = expression else {
+            panic!("expected expression")
         };
 
         let mut collector = ExpressionCollector::new();

@@ -523,6 +523,10 @@ impl Probability {
     };
 
     /// Constructs a probability after validating its bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A probability has an invalid denominator or numerator.
     pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 || numerator > denominator {
             return Err(MagicStateError::InvalidProbability {
@@ -562,11 +566,19 @@ impl Probability {
     }
 
     /// Returns the complement probability.
-    pub fn complement(self) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] when the input violates this function's preconditions.
+    pub const fn complement(self) -> MagicStateResult<Self> {
         Self::new(self.denominator - self.numerator, self.denominator)
     }
 
     /// Multiplies two probabilities exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`.
     pub fn multiply(self, other: Self) -> MagicStateResult<Self> {
         let numerator = self.numerator.checked_mul(other.numerator).ok_or(
             MagicStateError::ArithmeticOverflow {
@@ -584,6 +596,10 @@ impl Probability {
     }
 
     /// Raises a probability to an unsigned integer power.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] when `multiply` fails.
     pub fn pow(self, exponent: u32) -> MagicStateResult<Self> {
         let mut result = Self::ONE;
         let mut base = self;
@@ -605,7 +621,8 @@ impl Probability {
     }
 
     /// Returns a reduced rational representation.
-    pub fn normalized(self) -> Self {
+    #[must_use]
+    pub const fn normalized(self) -> Self {
         if self.numerator == 0 {
             return Self::ZERO;
         }
@@ -663,7 +680,7 @@ pub enum MagicStateKind {
 impl MagicStateKind {
     /// Returns the canonical stable identifier.
     #[must_use]
-    pub fn identifier(&self) -> &str {
+    pub const fn identifier(&self) -> &str {
         match self {
             Self::T => "T",
             Self::H => "H",
@@ -699,6 +716,7 @@ pub struct MagicStateDemand {
 
 impl MagicStateDemand {
     /// Creates a demand from explicit resource counts.
+    #[must_use]
     pub const fn new(t_states: u128, h_states: u128) -> Self {
         Self { t_states, h_states }
     }
@@ -719,13 +737,13 @@ impl MagicStateDemand {
     }
 
     /// Creates demand from separate T and Tdg counts.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
     pub const fn from_t_and_tdg(t_count: u128, tdg_count: u128) -> MagicStateResult<Self> {
-        let total = match t_count.checked_add(tdg_count) {
-            Some(value) => value,
-            None => {
-                return Err(MagicStateError::DemandOverflow);
-            }
+        let Some(total) = t_count.checked_add(tdg_count) else {
+            return Err(MagicStateError::DemandOverflow);
         };
 
         Ok(Self::from_t_count(total))
@@ -744,6 +762,10 @@ impl MagicStateDemand {
     }
 
     /// Returns total logical magic-state demand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
     pub fn total_states(self) -> MagicStateResult<u128> {
         self.t_states
             .checked_add(self.h_states)
@@ -757,6 +779,10 @@ impl MagicStateDemand {
     }
 
     /// Adds another demand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
     pub fn checked_add(self, other: Self) -> MagicStateResult<Self> {
         Ok(Self {
             t_states: self
@@ -817,6 +843,14 @@ pub struct MagicStateFactory {
 
 impl MagicStateFactory {
     /// Creates a validated factory description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory identifier is empty; A factory has an invalid number of input states; A factory has no useful output; A factory has a zero or invalid production interval; A factory has an invalid parallelism value.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         id: impl Into<String>,
         input_kind: MagicStateKind,
@@ -911,6 +945,10 @@ impl MagicStateFactory {
 
     /// Returns the expected successful output per factory attempt as a rational
     /// quantity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`.
     pub fn expected_output_per_attempt(&self) -> MagicStateResult<ProbabilityAmount> {
         ProbabilityAmount::new(
             self.output_states
@@ -926,6 +964,10 @@ impl MagicStateFactory {
     /// parallel instances, ignoring stochastic yield.
     ///
     /// This is a structural upper bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A throughput calculation cannot be represented.
     pub fn peak_output_rate(&self) -> MagicStateResult<Rate> {
         let numerator = self
             .output_states
@@ -936,6 +978,10 @@ impl MagicStateFactory {
     }
 
     /// Returns the expected output rate accounting for success probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A throughput calculation cannot be represented.
     pub fn expected_output_rate(&self) -> MagicStateResult<ProbabilityRate> {
         let numerator = self
             .output_states
@@ -969,6 +1015,10 @@ pub struct ProbabilityAmount {
 
 impl ProbabilityAmount {
     /// Creates a rational amount.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A probability has an invalid denominator or numerator.
     pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 {
             return Err(MagicStateError::InvalidProbability {
@@ -1017,6 +1067,10 @@ pub struct Rate {
 
 impl Rate {
     /// Creates a positive rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory has no useful output; A factory has a zero or invalid production interval.
     pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if numerator == 0 {
             return Err(MagicStateError::ZeroFactoryOutput);
@@ -1056,6 +1110,10 @@ pub struct ProbabilityRate {
 
 impl ProbabilityRate {
     /// Creates an expected rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory has a zero or invalid production interval.
     pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 {
             return Err(MagicStateError::InvalidProductionTime);
@@ -1105,6 +1163,10 @@ impl MagicStateFactorySet {
     }
 
     /// Adds a factory while enforcing unique identifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory identifier occurs more than once.
     pub fn push(&mut self, factory: MagicStateFactory) -> MagicStateResult<()> {
         if self
             .factories
@@ -1121,13 +1183,13 @@ impl MagicStateFactorySet {
 
     /// Returns the number of configured factories.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.factories.len()
     }
 
     /// Returns whether no factories are configured.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.factories.is_empty()
     }
 
@@ -1177,6 +1239,10 @@ pub struct DistillationStage {
 
 impl DistillationStage {
     /// Creates a validated distillation stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory has an invalid number of input states; A factory has an invalid number of output states.
     pub fn new(
         level: usize,
         input_kind: MagicStateKind,
@@ -1267,6 +1333,10 @@ pub struct MagicStateResourceModel {
 
 impl MagicStateResourceModel {
     /// Creates a model using one magic state per logical T-family operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A supplied factory set is empty.
     pub fn new(
         demand: MagicStateDemand,
         factories: MagicStateFactorySet,
@@ -1285,6 +1355,10 @@ impl MagicStateResourceModel {
     }
 
     /// Sets the logical states consumed by each output-level operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A required resource quantity is zero.
     pub fn with_states_per_output(mut self, states_per_output: u128) -> MagicStateResult<Self> {
         if states_per_output == 0 {
             return Err(MagicStateError::ZeroResource {
@@ -1298,6 +1372,10 @@ impl MagicStateResourceModel {
     }
 
     /// Adds a distillation stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A configuration is internally inconsistent.
     pub fn with_distillation_stage(mut self, stage: DistillationStage) -> MagicStateResult<Self> {
         if let Some(previous) = self.distillation.last() {
             if stage.level() <= previous.level() {
@@ -1320,7 +1398,7 @@ impl MagicStateResourceModel {
 
     /// Sets the desired logical buffer capacity.
     #[must_use]
-    pub fn with_buffer_capacity(mut self, buffer_capacity: u128) -> Self {
+    pub const fn with_buffer_capacity(mut self, buffer_capacity: u128) -> Self {
         self.buffer_capacity = buffer_capacity;
         self
     }
@@ -1333,7 +1411,7 @@ impl MagicStateResourceModel {
 
     /// Returns the configured factories.
     #[must_use]
-    pub fn factories(&self) -> &MagicStateFactorySet {
+    pub const fn factories(&self) -> &MagicStateFactorySet {
         &self.factories
     }
 
@@ -1353,6 +1431,10 @@ impl MagicStateResourceModel {
     ///
     /// This accounts only for logical demand and the configured
     /// `states_per_output`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
     pub fn required_t_state_inputs(&self) -> MagicStateResult<u128> {
         self.demand
             .t_states()
@@ -1365,6 +1447,10 @@ impl MagicStateResourceModel {
     ///
     /// The lower bound ignores stochastic failures and therefore cannot
     /// underestimate the number of *successful* output states required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] when the input violates this function's preconditions.
     pub fn required_successful_outputs(&self) -> MagicStateResult<u128> {
         self.required_t_state_inputs()
     }
@@ -1380,6 +1466,10 @@ impl MagicStateResourceModel {
     /// ```
     ///
     /// The calculation remains exact by using rational arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; arithmetic would overflow `u128`; A resource model cannot satisfy a requested condition; the requested number of factories cannot be represented; or when `required_successful_outputs` fails.
     pub fn expected_attempts(&self, factory_id: &str) -> MagicStateResult<u128> {
         let factory =
             self.factories
@@ -1420,6 +1510,10 @@ impl MagicStateResourceModel {
     ///
     /// This ignores failed attempts and therefore represents the absolute
     /// optimistic lower bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; or when `required_successful_outputs` fails.
     pub fn optimistic_attempts(&self, factory_id: &str) -> MagicStateResult<u128> {
         let factory =
             self.factories
@@ -1439,6 +1533,10 @@ impl MagicStateResourceModel {
 
     /// Returns the number of input states consumed by the selected factory
     /// under the expected-attempt model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; arithmetic would overflow `u128`; or when `expected_attempts` fails.
     pub fn expected_input_states(&self, factory_id: &str) -> MagicStateResult<u128> {
         let factory =
             self.factories
@@ -1469,6 +1567,10 @@ impl MagicStateResourceModel {
     /// -------------------------------------------------
     /// production_time
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A configuration is internally inconsistent; A requested factory does not exist; A resource model cannot satisfy a requested condition; A throughput calculation cannot be represented; the requested number of factories cannot be represented.
     pub fn required_parallel_factories_for_rate(
         &self,
         factory_id: &str,
@@ -1527,6 +1629,10 @@ impl MagicStateResourceModel {
 
     /// Produces a complete immutable resource estimate using one selected
     /// factory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; arithmetic would overflow `u128`; or when `required_successful_outputs`, `optimistic_attempts`, `expected_attempts` or `expected_input_states` fails.
     pub fn estimate(&self, factory_id: &str) -> MagicStateResult<MagicStateResourceEstimate> {
         let factory =
             self.factories
@@ -1705,7 +1811,7 @@ impl MagicStateResourceEstimate {
     /// Returns whether the configured factory parallelism is sufficient for
     /// the calculated minimum.
     #[must_use]
-    pub fn configured_parallelism_is_sufficient(&self) -> bool {
+    pub const fn configured_parallelism_is_sufficient(&self) -> bool {
         self.factory_parallelism >= self.minimum_parallel_factories
     }
 }
@@ -1727,6 +1833,10 @@ pub struct MagicStateDemandRate {
 
 impl MagicStateDemandRate {
     /// Creates a demand rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A configuration is internally inconsistent.
     pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 {
             return Err(MagicStateError::InvalidConfiguration {
@@ -1741,6 +1851,7 @@ impl MagicStateDemandRate {
     }
 
     /// Zero demand rate.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             numerator: 0,
@@ -1787,6 +1898,10 @@ pub struct MagicStateBurstAnalysis {
 
 impl MagicStateBurstAnalysis {
     /// Analyze a finite demand burst.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`.
     pub fn analyze(
         demand: u128,
         initial_buffer: u128,
@@ -1883,6 +1998,10 @@ impl MagicStateBurstAnalysis {
 /// This function is deliberately independent of `t_count.rs` concrete result
 /// types so this module does not need to be rewritten if T-count's result
 /// structure evolves.
+///
+/// # Errors
+///
+/// Returns a [`MagicStateError`] when the input violates this function's preconditions.
 pub const fn demand_from_t_family_counts(
     t_count: u128,
     tdg_count: u128,
@@ -1916,6 +2035,10 @@ pub const fn demand_from_t_family_count(t_family_count: u128) -> MagicStateDeman
 /// This is an analytical expectation/lower-bound model. It does not claim to
 /// model finite-shot tail probabilities, queueing, correlated failures, or
 /// adaptive factory scheduling.
+///
+/// # Errors
+///
+/// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`; A resource model cannot satisfy a requested condition.
 pub fn estimate_distillation_inputs(
     output_demand: u128,
     stages: &[DistillationStage],
@@ -1969,6 +2092,10 @@ pub fn estimate_distillation_inputs(
 ///
 /// This helper is useful when a compiler has already selected the number of
 /// parallel factory instances.
+///
+/// # Errors
+///
+/// Returns a [`MagicStateError`] in these cases: A required resource quantity is zero; the requested number of factories cannot be represented; arithmetic would overflow `u128`.
 pub fn aggregate_factory_attempts(
     required_outputs: u128,
     factory: &MagicStateFactory,

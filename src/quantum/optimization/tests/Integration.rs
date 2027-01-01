@@ -82,7 +82,7 @@
 //! There is exactly one quantum circuit representation in these tests:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
 //! There is exactly one logical-qubit representation:
@@ -127,7 +127,7 @@
 //!     └── QubitId
 //!
 //! quantum::ir
-//!     └── QuantumCircuit
+//!     └── GateCircuit
 //!
 //! quantum::optimization::config
 //!     └── OptimizationConfig
@@ -260,7 +260,7 @@ use std::f64::consts::PI;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use crate::quantum::optimization::config::OptimizationConfig;
 use crate::quantum::optimization::context::OptimizationContext;
@@ -338,7 +338,9 @@ impl DeterministicGenerator {
             return 0;
         }
 
-        (self.next_u64() % upper as u64) as usize
+        let upper = u64::try_from(upper).expect("usize fits in u64");
+
+        usize::try_from(self.next_u64() % upper).expect("a value below a usize bound fits in usize")
     }
 
     /// Returns a deterministic Boolean.
@@ -348,7 +350,7 @@ impl DeterministicGenerator {
 
     /// Returns a deterministic angle from a small exact-ish test domain.
     fn angle(&mut self) -> f64 {
-        let bucket = self.index(17) as f64;
+        let bucket = f64::from(u32::try_from(self.index(17)).expect("bucket is below 17"));
         (bucket - 8.0) * (PI / 8.0)
     }
 }
@@ -395,8 +397,8 @@ fn parameterized_gate(kind: GateKind, qubits: &[usize], value: f64) -> Gate {
 }
 
 /// Constructs a validated canonical circuit.
-fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
-    QuantumCircuit::from_operations(num_qubits, 0, operations)
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
         .expect("test circuit must satisfy canonical IR invariants")
 }
 
@@ -406,8 +408,8 @@ fn circuit_with_classical_bits(
     num_qubits: usize,
     num_classical_bits: usize,
     operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(num_qubits, num_classical_bits, operations)
+) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, num_classical_bits, operations)
         .expect("test circuit must satisfy canonical IR invariants")
 }
 
@@ -432,7 +434,7 @@ fn production_context() -> OptimizationContext {
 ///
 /// Production optimization code itself is responsible for its own mutation
 /// and transaction policy.
-fn run_cancellation(original: &QuantumCircuit) -> QuantumCircuit {
+fn run_cancellation(original: &GateCircuit) -> GateCircuit {
     let mut optimized = original.clone();
 
     let pass = CancellationPass::new();
@@ -450,7 +452,7 @@ fn run_cancellation(original: &QuantumCircuit) -> QuantumCircuit {
 // =============================================================================
 
 /// Verifies that two circuits are structurally equivalent.
-fn assert_structurally_equivalent(left: &QuantumCircuit, right: &QuantumCircuit) {
+fn assert_structurally_equivalent(left: &GateCircuit, right: &GateCircuit) {
     let report = verify_structural(left, right).expect("structural verification must execute");
 
     assert_eq!(
@@ -470,7 +472,7 @@ fn assert_structurally_equivalent(left: &QuantumCircuit, right: &QuantumCircuit)
 ///
 /// `Inconclusive` is intentionally accepted as a distinct outcome for
 /// resource-sensitive verification, but it is never treated as proof.
-fn assert_semantically_equivalent(left: &QuantumCircuit, right: &QuantumCircuit) {
+fn assert_semantically_equivalent(left: &GateCircuit, right: &GateCircuit) {
     let report = verify_unitary(left, right).expect("unitary verification must execute");
 
     match report.verdict {
@@ -498,7 +500,7 @@ fn assert_semantically_equivalent(left: &QuantumCircuit, right: &QuantumCircuit)
 ///
 /// This deliberately exercises the same public dispatch boundary used by
 /// higher-level optimization infrastructure.
-fn assert_semantically_equivalent_through_dispatch(left: &QuantumCircuit, right: &QuantumCircuit) {
+fn assert_semantically_equivalent_through_dispatch(left: &GateCircuit, right: &GateCircuit) {
     let report = verify(
         left,
         right,
@@ -575,18 +577,18 @@ fn canonical_qubit_module_is_used_for_optimizer_input() {
         "distinct canonical logical qubits must remain distinct",
     );
 
-    let circuit = circuit(
+    let input = circuit(
         2,
         vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 1])],
     );
 
-    let optimized = run_cancellation(&circuit);
+    let optimized = run_cancellation(&input);
 
     let expected = circuit(2, Vec::new());
 
     assert_structurally_equivalent(&optimized, &expected);
 
-    assert_semantically_equivalent(&circuit, &optimized);
+    assert_semantically_equivalent(&input, &optimized);
 }
 
 // =============================================================================
@@ -873,21 +875,17 @@ fn repeated_optimization_converges() {
         ],
     );
 
+    // Every round must keep the circuit's meaning; structure may change.
     for _ in 0..8 {
         let next = run_cancellation(&current);
 
-        let report = verify_structural(&current, &next)
-            .expect("structural verification must execute during convergence test");
+        assert_semantically_equivalent(&current, &next);
 
-        if report.verdict == EquivalenceVerdict::Equivalent {
-            current = next;
-        } else {
-            panic!(
-                "repeated optimization produced a non-equivalent circuit: \
-                 report={report:?}",
-            );
-        }
+        current = next;
     }
+
+    // All three pairs cancel, so the fixed point is the empty circuit.
+    assert!(current.is_empty());
 
     let expected = circuit(2, Vec::new());
 
@@ -926,7 +924,7 @@ fn identical_inputs_produce_identical_structural_outputs() {
 ///
 /// The construction is linear in the requested number of pairs and does not
 /// require quadratic test-side work.
-fn build_large_cancellation_circuit(pairs: usize) -> QuantumCircuit {
+fn build_large_cancellation_circuit(pairs: usize) -> GateCircuit {
     let mut generator = DeterministicGenerator::new(INTEGRATION_SEED);
 
     let mut operations = Vec::with_capacity(pairs.saturating_mul(2));
@@ -976,7 +974,7 @@ fn large_deterministic_workload_integrates_without_fixed_small_circuit_limits() 
 fn resource_driven_scale_is_deterministic() {
     let scale = integration_scale();
 
-    assert!(scale > 0, "integration workload must always be positive",);
+    assert!(scale > 0, "integration workload must always be positive");
 
     let first = build_large_cancellation_circuit(scale / 2);
 
@@ -1150,7 +1148,7 @@ fn optimization_output_can_be_verified_through_general_equivalence_api() {
 
 #[test]
 fn integration_suite_uses_only_canonical_quantum_types() {
-    let _ = std::any::TypeId::of::<QuantumCircuit>();
+    let _ = std::any::TypeId::of::<GateCircuit>();
     let _ = std::any::TypeId::of::<Gate>();
     let _ = std::any::TypeId::of::<GateKind>();
     let _ = std::any::TypeId::of::<Parameter>();
@@ -1167,5 +1165,4 @@ fn optimizer_integration_does_not_require_unsafe_or_backend_execution() {
     // The module-level `#![forbid(unsafe_code)]` is the actual enforcement
     // mechanism. The purpose of this test is to make the safety contract
     // explicit at the integration-test boundary.
-    assert!(true);
 }

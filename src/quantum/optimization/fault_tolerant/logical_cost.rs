@@ -24,7 +24,7 @@
 //! The intended architecture is:
 //!
 //! ```text
-//!                 quantum::ir::QuantumCircuit
+//!                 quantum::ir::GateCircuit
 //!                              │
 //!                              ▼
 //!                    logical_cost::evaluate
@@ -186,6 +186,7 @@
 use std::fmt;
 
 use crate::quantum::ir::{Gate, GateKind, QubitId};
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Public result type aliases
@@ -409,6 +410,10 @@ impl LogicalCostWeights {
     ///
     /// Zero is valid for any weight because some users intentionally want to
     /// ignore a resource category.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when validation finds a violated invariant.
     pub const fn validate(&self) -> LogicalCostResult<()> {
         // `u128` weights have no invalid numerical values by themselves.
         //
@@ -430,7 +435,7 @@ impl LogicalCostWeights {
 ///
 /// These limits protect an individual logical-cost calculation from consuming
 /// excessive evaluator memory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LogicalCostLimits {
     /// Maximum number of qubit-depth slots the evaluator may allocate.
     ///
@@ -441,15 +446,6 @@ pub struct LogicalCostLimits {
     ///
     /// `None` means no evaluator-specific limit.
     pub max_tracked_qubits: Option<u128>,
-}
-
-impl Default for LogicalCostLimits {
-    fn default() -> Self {
-        Self {
-            max_depth_slots: None,
-            max_tracked_qubits: None,
-        }
-    }
 }
 
 impl LogicalCostLimits {
@@ -667,6 +663,10 @@ pub struct LogicalCostDelta {
 
 impl LogicalCostDelta {
     /// Calculates the signed delta `after - before`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when `signed_delta` fails.
     pub fn between(
         before: &LogicalResourceVector,
         after: &LogicalResourceVector,
@@ -810,6 +810,10 @@ impl LogicalCostEvaluator {
     }
 
     /// Creates an evaluator with custom weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when `validate` fails.
     pub fn with_weights(weights: LogicalCostWeights) -> LogicalCostResult<Self> {
         weights.validate()?;
 
@@ -821,6 +825,10 @@ impl LogicalCostEvaluator {
     }
 
     /// Returns an evaluator configured with custom weights and limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when `validate` fails.
     pub fn with_configuration(
         weights: LogicalCostWeights,
         limits: LogicalCostLimits,
@@ -875,6 +883,10 @@ impl LogicalCostEvaluator {
     /// This is the primary low-level integration API for the optimizer.
     ///
     /// The input slice is never modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] in these cases: an arithmetic operation overflowed the supported `u128` accounting domain; or when `validate_gate_operands`, `increment_operation_count`, `gate_cost` or `check_qubit_limit` fails.
     pub fn evaluate_gates(&self, gates: &[Gate]) -> LogicalCostResult<LogicalCostReport> {
         let mut counts = LogicalGateCounts::default();
 
@@ -946,16 +958,21 @@ impl LogicalCostEvaluator {
     ///
     /// This method is intentionally implemented through the canonical circuit
     /// API rather than creating an optimization-specific circuit type.
-    pub fn evaluate_circuit(
-        &self,
-        circuit: &crate::quantum::ir::QuantumCircuit,
-    ) -> LogicalCostResult<LogicalCostReport> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
+    pub fn evaluate_circuit(&self, circuit: &GateCircuit) -> LogicalCostResult<LogicalCostReport> {
         let operations = circuit.operations();
 
         self.evaluate_gates(operations)
     }
 
     /// Calculates the delta between two circuit cost reports.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
     pub fn delta(
         &self,
         before: &LogicalCostReport,
@@ -968,6 +985,10 @@ impl LogicalCostEvaluator {
     // Gate classification
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn increment_operation_count(
         &self,
         counts: &mut LogicalGateCounts,
@@ -1054,7 +1075,11 @@ impl LogicalCostEvaluator {
         Ok(())
     }
 
-    fn gate_cost(&self, gate: &Gate) -> LogicalCostResult<u128> {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    const fn gate_cost(&self, gate: &Gate) -> LogicalCostResult<u128> {
         let kind = gate.kind();
 
         let cost = match kind {
@@ -1120,6 +1145,10 @@ impl LogicalCostEvaluator {
     // Validation
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_gate_operands(&self, operation_index: usize, gate: &Gate) -> LogicalCostResult<()> {
         let expected = gate.kind().operand_count();
 
@@ -1149,7 +1178,7 @@ impl LogicalCostEvaluator {
         Ok(())
     }
 
-    fn check_qubit_limit(&self, tracked_qubits: u128) -> LogicalCostResult<()> {
+    const fn check_qubit_limit(&self, tracked_qubits: u128) -> LogicalCostResult<()> {
         if let Some(maximum) = self.limits.max_tracked_qubits {
             if tracked_qubits > maximum {
                 return Err(LogicalCostError::ResourceLimitExceeded {
@@ -1276,18 +1305,30 @@ impl LogicalCostEvaluator {
 /// Evaluates logical cost using the standard model.
 ///
 /// This is the simplest public entry point.
+///
+/// # Errors
+///
+/// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
 pub fn evaluate_logical_cost(gates: &[Gate]) -> LogicalCostResult<LogicalCostReport> {
     LogicalCostEvaluator::new().evaluate_gates(gates)
 }
 
-/// Evaluates logical cost for a canonical QuantumCircuit.
+/// Evaluates logical cost for a canonical `GateCircuit`.
+///
+/// # Errors
+///
+/// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
 pub fn evaluate_circuit_logical_cost(
-    circuit: &crate::quantum::ir::QuantumCircuit,
+    circuit: &GateCircuit,
 ) -> LogicalCostResult<LogicalCostReport> {
     LogicalCostEvaluator::new().evaluate_circuit(circuit)
 }
 
 /// Evaluates logical cost with caller-supplied weights.
+///
+/// # Errors
+///
+/// Returns a [`LogicalCostError`] when `with_weights` fails.
 pub fn evaluate_with_weights(
     gates: &[Gate],
     weights: LogicalCostWeights,
@@ -1366,13 +1407,13 @@ fn signed_delta(before: u128, after: u128) -> LogicalCostResult<i128> {
 ///
 /// `QubitId` is intentionally opaque at the optimization boundary. Its
 /// canonical implementation exposes `index()`.
-fn qubit_index(qubit: QubitId) -> u128 {
+const fn qubit_index(qubit: QubitId) -> u128 {
     qubit.index() as u128
 }
 
 /// Returns whether a gate belongs to the Clifford+T non-Clifford family.
 #[must_use]
-fn is_t_family(kind: GateKind) -> bool {
+const fn is_t_family(kind: GateKind) -> bool {
     matches!(kind, GateKind::T | GateKind::Tdg)
 }
 
@@ -1387,7 +1428,7 @@ mod tests {
     use crate::quantum::ir::{Gate, GateKind, QubitId};
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index).expect("test qubit should be valid")
+        QubitId::new(index)
     }
 
     fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
@@ -1553,7 +1594,7 @@ mod tests {
             .expect("delta should succeed");
 
         assert!(delta.reduced_t_count());
-        assert!(delta.reduced_two_qubit_count() == false);
+        assert!(!delta.reduced_two_qubit_count());
     }
 
     #[test]

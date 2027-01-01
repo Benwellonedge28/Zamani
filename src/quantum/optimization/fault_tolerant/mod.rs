@@ -88,10 +88,10 @@
 //! canonical Zamani Quantum IR.
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
-//! No fault-tolerant module may introduce a second `QuantumCircuit`,
+//! No fault-tolerant module may introduce a second `GateCircuit`,
 //! `QuantumGate`, `QuantumOperation`, `QubitId`, or equivalent private circuit
 //! representation.
 //!
@@ -530,7 +530,6 @@
 /// Stable pass identifier:
 ///
 /// `fault_tolerant.t_gate_reduction`
-#[cfg(feature = "full")]
 pub mod t_gate_reduction;
 
 /// Exact structural T-resource accounting.
@@ -542,7 +541,6 @@ pub mod t_count;
 /// Exact/conservative logical T-depth analysis.
 ///
 /// T-depth is deliberately independent from T-count.
-#[cfg(feature = "full")]
 pub mod t_depth;
 
 /// Fault-tolerant magic-state resource modeling.
@@ -718,15 +716,15 @@ mod tests {
 
     #[test]
     fn architectural_invariants_are_enabled() {
-        assert!(invariants::CANONICAL_IR_ONLY);
-        assert!(invariants::UNSAFE_CODE_FORBIDDEN);
-        assert!(invariants::NO_HARDWARE_IO);
-        assert!(invariants::NO_ROUTING_OWNERSHIP);
-        assert!(invariants::NO_PHYSICAL_SCHEDULING);
-        assert!(invariants::NO_QEC_CODE_OWNERSHIP);
-        assert!(invariants::NO_BENCHMARKING_DEPENDENCY);
-        assert!(invariants::NO_ARTIFICIAL_CIRCUIT_SIZE_LIMIT);
-        assert!(invariants::CURRENT_COMPONENTS_DETERMINISTIC);
-        assert!(invariants::NO_GLOBAL_MUTABLE_STATE);
+        const { assert!(invariants::CANONICAL_IR_ONLY) };
+        const { assert!(invariants::UNSAFE_CODE_FORBIDDEN) };
+        const { assert!(invariants::NO_HARDWARE_IO) };
+        const { assert!(invariants::NO_ROUTING_OWNERSHIP) };
+        const { assert!(invariants::NO_PHYSICAL_SCHEDULING) };
+        const { assert!(invariants::NO_QEC_CODE_OWNERSHIP) };
+        const { assert!(invariants::NO_BENCHMARKING_DEPENDENCY) };
+        const { assert!(invariants::NO_ARTIFICIAL_CIRCUIT_SIZE_LIMIT) };
+        const { assert!(invariants::CURRENT_COMPONENTS_DETERMINISTIC) };
+        const { assert!(invariants::NO_GLOBAL_MUTABLE_STATE) };
     }
 }

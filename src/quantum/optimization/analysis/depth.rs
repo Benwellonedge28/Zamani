@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Circuit Depth Analysis
 //!
 //! Production-grade logical-circuit depth analysis over the canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                    │
 //!                                    ▼
 //!                         optimization::analysis
@@ -153,7 +153,7 @@
 //! The authoritative representations remain:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::gate::Gate
 //! crate::quantum::ir::qubit::QubitId
 //! ```
@@ -279,7 +279,7 @@
 //! ```text
 //! analysis::depth
 //!       │
-//!       ├── canonical QuantumCircuit
+//!       ├── canonical GateCircuit
 //!       ├── O(N + A) time
 //!       ├── O(K) core state
 //!       ├── deterministic results
@@ -294,7 +294,7 @@ use std::fmt;
 
 use crate::quantum::ir::gate::Gate;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public scalar types
@@ -402,7 +402,7 @@ pub struct QubitDepth {
 }
 
 impl QubitDepth {
-    fn new(qubit: QubitId) -> Self {
+    const fn new(qubit: QubitId) -> Self {
         Self {
             qubit,
             depth: 0,
@@ -493,7 +493,7 @@ pub struct LayerInfo {
 }
 
 impl LayerInfo {
-    fn new(layer: DepthLayer) -> Self {
+    const fn new(layer: DepthLayer) -> Self {
         Self {
             layer,
             operation_count: 0,
@@ -689,7 +689,11 @@ impl DepthAnalysis {
     /// conservative because optimizer analyses may eventually receive IR from
     /// deserialization, generated code, external tools, or other compiler
     /// stages.
-    pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, DepthAnalysisError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepthAnalysisError`] in these cases: the canonical quantum circuit failed validation; or when `validate` fails.
+    pub fn analyze(circuit: &GateCircuit) -> Result<Self, DepthAnalysisError> {
         circuit
             .validate()
             .map_err(|error| DepthAnalysisError::InvalidCircuit {
@@ -707,7 +711,19 @@ impl DepthAnalysis {
     ///
     /// The method is safe Rust. The caller is responsible for maintaining the
     /// documented validation precondition.
-    pub fn analyze_validated(circuit: &QuantumCircuit) -> Result<Self, DepthAnalysisError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepthAnalysisError`] in these cases: the canonical quantum circuit failed validation; A logical qubit does not belong to the declared circuit namespace; A checked arithmetic operation overflowed; or when `record` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
+    pub fn analyze_validated(circuit: &GateCircuit) -> Result<Self, DepthAnalysisError> {
         let operations = circuit.operations();
 
         let operation_count = operations.len();
@@ -971,7 +987,7 @@ impl DepthAnalysis {
 
     /// Returns the number of distinct logical qubits actually used.
     #[must_use]
-    pub fn used_qubit_count(&self) -> usize {
+    pub const fn used_qubit_count(&self) -> usize {
         self.used_qubits.len()
     }
 
@@ -994,6 +1010,10 @@ impl DepthAnalysis {
     /// Returns the logical layer assigned to an operation.
     ///
     /// Operation indices are zero-based.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepthAnalysisError`] in these cases: an operation index does not exist in the analyzed circuit.
     pub fn operation_layer(
         &self,
         operation: OperationIndex,
@@ -1016,7 +1036,7 @@ impl DepthAnalysis {
 
     /// Returns the number of logical layers.
     #[must_use]
-    pub fn layer_count(&self) -> usize {
+    pub const fn layer_count(&self) -> usize {
         self.layers.len()
     }
 
@@ -1046,6 +1066,10 @@ impl DepthAnalysis {
     ///
     /// Returns `0.0` for an empty circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_parallelism(&self) -> f64 {
         if self.depth == 0 {
             return 0.0;
@@ -1058,6 +1082,10 @@ impl DepthAnalysis {
     ///
     /// Returns `0.0` for an empty circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_qubit_arity(&self) -> f64 {
         if self.operation_count == 0 {
             return 0.0;
@@ -1071,6 +1099,10 @@ impl DepthAnalysis {
     ///
     /// Returns `0.0` for an empty circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn multi_qubit_layer_fraction(&self) -> f64 {
         if self.depth == 0 {
             return 0.0;
@@ -1088,16 +1120,13 @@ impl DepthAnalysis {
     /// Returns the number of operations in the deepest logical layer.
     #[must_use]
     pub fn deepest_layer_operation_count(&self) -> usize {
-        self.layers
-            .last()
-            .map(LayerInfo::operation_count)
-            .unwrap_or(0)
+        self.layers.last().map_or(0, |item| item.operation_count())
     }
 
     /// Returns whether at least one operation executes in parallel with another
     /// operation.
     #[must_use]
-    pub fn has_parallelism(&self) -> bool {
+    pub const fn has_parallelism(&self) -> bool {
         self.max_parallelism > 1
     }
 }
@@ -1110,7 +1139,11 @@ impl DepthAnalysis {
 ///
 /// This is the recommended one-shot API for callers that do not need the
 /// complete `DepthAnalysis` result.
-pub fn analyze_depth(circuit: &QuantumCircuit) -> Result<DepthAnalysis, DepthAnalysisError> {
+///
+/// # Errors
+///
+/// Returns a [`DepthAnalysisError`] when the analysis input is invalid.
+pub fn analyze_depth(circuit: &GateCircuit) -> Result<DepthAnalysis, DepthAnalysisError> {
     DepthAnalysis::analyze(circuit)
 }
 
@@ -1118,16 +1151,22 @@ pub fn analyze_depth(circuit: &QuantumCircuit) -> Result<DepthAnalysis, DepthAna
 ///
 /// This is intended for compiler pipelines where canonical validation has
 /// already been performed once and several analyses are being computed.
-pub fn analyze_depth_validated(
-    circuit: &QuantumCircuit,
-) -> Result<DepthAnalysis, DepthAnalysisError> {
+///
+/// # Errors
+///
+/// Returns a [`DepthAnalysisError`] when the analysis input is invalid.
+pub fn analyze_depth_validated(circuit: &GateCircuit) -> Result<DepthAnalysis, DepthAnalysisError> {
     DepthAnalysis::analyze_validated(circuit)
 }
 
 /// Computes only the total logical depth.
 ///
 /// This still validates the circuit because it is a public safety boundary.
-pub fn logical_depth(circuit: &QuantumCircuit) -> Result<DepthLayer, DepthAnalysisError> {
+///
+/// # Errors
+///
+/// Returns a [`DepthAnalysisError`] when `analyze` fails.
+pub fn logical_depth(circuit: &GateCircuit) -> Result<DepthLayer, DepthAnalysisError> {
     Ok(DepthAnalysis::analyze(circuit)?.depth())
 }
 
@@ -1136,13 +1175,17 @@ pub fn logical_depth(circuit: &QuantumCircuit) -> Result<DepthLayer, DepthAnalys
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
     use crate::quantum::ir::qubit::QubitId;
-    use crate::quantum::ir::QuantumCircuit;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)
@@ -1168,13 +1211,14 @@ mod tests {
         .expect("test rotation gate must be valid")
     }
 
-    fn circuit_with(qubits: usize, gates: Vec<Gate>) -> QuantumCircuit {
-        let mut circuit = QuantumCircuit::new(qubits, 0, Default::default())
-            .expect("test circuit must be constructible");
+    fn circuit_with(qubits: usize, gates: Vec<Gate>) -> GateCircuit {
+        let mut circuit =
+            GateCircuit::with_limits(qubits, 1, crate::quantum::ir::QuantumIrLimits::unbounded())
+                .expect("test circuit must be constructible");
 
         for gate in gates {
             circuit
-                .append_gate(gate)
+                .push(gate)
                 .expect("test gate insertion must succeed");
         }
 

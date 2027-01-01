@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Qubit-Use Analysis
 //!
 //! Production-grade logical-qubit usage analysis over the canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                    quantum::ir::QuantumCircuit
+//!                    quantum::ir::GateCircuit
 //!                              │
 //!                              ▼
 //!                    analysis::qubit_use
@@ -130,7 +130,7 @@
 //!
 //! This module consumes:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `Gate`;
 //! - `QubitId`.
 //!
@@ -241,7 +241,7 @@ use std::fmt;
 
 use crate::quantum::ir::gate::Gate;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public scalar types
@@ -543,6 +543,10 @@ impl QubitUsage {
     ///
     /// The result is always finite for a valid record.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn use_density(self) -> f64 {
         let interval = self.interval_length();
 
@@ -574,7 +578,7 @@ impl MutableQubitUsage {
         self.usage.record(operation, gate)
     }
 
-    fn finish(self) -> QubitUsage {
+    const fn finish(self) -> QubitUsage {
         self.usage
     }
 }
@@ -616,7 +620,11 @@ impl QubitUseAnalysis {
     /// - `N` = number of operations;
     /// - `A` = total qubit operands;
     /// - `K` = distinct qubits used.
-    pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, QubitUseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitUseError`] in these cases: the canonical circuit failed validation; or when `validate` fails.
+    pub fn analyze(circuit: &GateCircuit) -> Result<Self, QubitUseError> {
         circuit
             .validate()
             .map_err(|error| QubitUseError::InvalidCircuit {
@@ -635,8 +643,12 @@ impl QubitUseAnalysis {
     ///
     /// This method is safe Rust and does not bypass memory safety. It merely
     /// avoids duplicate semantic validation work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitUseError`] in these cases: A checked arithmetic operation overflowed; A requested logical qubit does not belong to the declared namespace; or when `record` fails.
     #[must_use = "analysis results should not be silently discarded"]
-    pub fn analyze_validated(circuit: &QuantumCircuit) -> Result<Self, QubitUseError> {
+    pub fn analyze_validated(circuit: &GateCircuit) -> Result<Self, QubitUseError> {
         let declared_qubits = circuit.num_qubits();
         let operations = circuit.operations();
         let operation_count = operations.len();
@@ -755,7 +767,7 @@ impl QubitUseAnalysis {
 
     /// Returns the number of distinct logical qubits actually used.
     #[must_use]
-    pub fn used_qubit_count(&self) -> usize {
+    pub const fn used_qubit_count(&self) -> usize {
         self.used_qubits.len()
     }
 
@@ -764,7 +776,7 @@ impl QubitUseAnalysis {
     /// This calculation does not construct a list of unused qubits and is
     /// therefore O(1) after analysis.
     #[must_use]
-    pub fn unused_qubit_count(&self) -> usize {
+    pub const fn unused_qubit_count(&self) -> usize {
         self.declared_qubits.saturating_sub(self.used_qubits.len())
     }
 
@@ -823,7 +835,7 @@ impl QubitUseAnalysis {
     #[must_use]
     pub fn usage(&self, qubit: QubitId) -> Option<QubitUsage> {
         self.used_qubits
-            .binary_search_by_key(&qubit, QubitUsage::qubit)
+            .binary_search_by_key(&qubit, |item| item.qubit())
             .ok()
             .map(|index| self.used_qubits[index])
     }
@@ -857,7 +869,7 @@ impl QubitUseAnalysis {
     /// Returns the number of uses of a logical qubit.
     #[must_use]
     pub fn use_count(&self, qubit: QubitId) -> usize {
-        self.usage(qubit).map(QubitUsage::use_count).unwrap_or(0)
+        self.usage(qubit).map_or(0, QubitUsage::use_count)
     }
 
     /// Returns the inclusive logical-use interval of a qubit.
@@ -900,6 +912,10 @@ impl QubitUseAnalysis {
     ///
     /// Returns `0.0` when no qubits are used.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_use_count(&self) -> f64 {
         if self.used_qubits.is_empty() {
             return 0.0;
@@ -937,31 +953,31 @@ impl QubitUseAnalysis {
     ///
     /// This is equivalent to `unused_qubit_count()`.
     #[must_use]
-    pub fn unused_qubits(&self) -> usize {
+    pub const fn unused_qubits(&self) -> usize {
         self.unused_qubit_count()
     }
 
     /// Returns the first used logical qubit.
     #[must_use]
     pub fn first_used_qubit(&self) -> Option<QubitId> {
-        self.used_qubits.first().map(QubitUsage::qubit)
+        self.used_qubits.first().map(|item| item.qubit())
     }
 
     /// Returns the last used logical qubit.
     #[must_use]
     pub fn last_used_qubit(&self) -> Option<QubitId> {
-        self.used_qubits.last().map(QubitUsage::qubit)
+        self.used_qubits.last().map(|item| item.qubit())
     }
 
     /// Returns whether the circuit contains no logical-qubit uses.
     #[must_use]
-    pub fn has_no_uses(&self) -> bool {
+    pub const fn has_no_uses(&self) -> bool {
         self.used_qubits.is_empty()
     }
 
     /// Returns whether every declared qubit is used.
     #[must_use]
-    pub fn all_declared_qubits_used(&self) -> bool {
+    pub const fn all_declared_qubits_used(&self) -> bool {
         self.used_qubits.len() == self.declared_qubits
     }
 
@@ -969,6 +985,10 @@ impl QubitUseAnalysis {
     ///
     /// Returns `0.0` for a zero-qubit circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn qubit_utilization(&self) -> f64 {
         if self.declared_qubits == 0 {
             return 0.0;
@@ -1068,8 +1088,12 @@ impl QubitUseSummary {
 ///
 /// This is the preferred simple API for callers that do not need to construct
 /// the analysis type explicitly.
+///
+/// # Errors
+///
+/// Returns a [`QubitUseError`] when the analysis input is invalid.
 #[must_use = "qubit-use analysis results should not be silently discarded"]
-pub fn analyze_qubit_use(circuit: &QuantumCircuit) -> Result<QubitUseAnalysis, QubitUseError> {
+pub fn analyze_qubit_use(circuit: &GateCircuit) -> Result<QubitUseAnalysis, QubitUseError> {
     QubitUseAnalysis::analyze(circuit)
 }
 
@@ -1084,11 +1108,12 @@ mod tests {
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
 
-    fn circuit_with_qubits(qubits: usize) -> QuantumCircuit {
-        QuantumCircuit::new(qubits, 0).expect("valid test circuit")
+    fn circuit_with_qubits(qubits: usize) -> GateCircuit {
+        GateCircuit::with_limits(qubits, 1, crate::quantum::ir::QuantumIrLimits::unbounded())
+            .expect("valid test circuit")
     }
 
-    fn append_gate(circuit: &mut QuantumCircuit, kind: GateKind, qubits: &[usize]) {
+    fn append_gate(circuit: &mut GateCircuit, kind: GateKind, qubits: &[usize]) {
         let operands = qubits.iter().copied().map(QubitId::new).collect::<Vec<_>>();
 
         let parameters = match kind.parameter_count() {
@@ -1118,7 +1143,7 @@ mod tests {
         let gate = Gate::new(kind, operands, parameters, classical_target, measurement)
             .expect("valid test gate");
 
-        circuit.push_gate(gate).expect("valid gate insertion");
+        circuit.push(gate).expect("valid gate insertion");
     }
 
     #[test]
@@ -1280,7 +1305,7 @@ mod tests {
         let ids = analysis
             .used_qubits()
             .iter()
-            .map(QubitUsage::qubit)
+            .map(|item| item.qubit())
             .collect::<Vec<_>>();
 
         assert_eq!(

@@ -12,7 +12,7 @@
 //! quantum::frontend
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! quantum::optimization::circuit
@@ -46,7 +46,7 @@
 //!
 //! The authoritative quantum representation remains:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and the optimizer's canonical access layer remains:
 //!
@@ -607,16 +607,16 @@ pub enum Predicate {
     },
 
     /// Logical negation.
-    Not(Box<Predicate>),
+    Not(Box<Self>),
 
     /// Logical conjunction.
-    All(Vec<Predicate>),
+    All(Vec<Self>),
 
     /// Logical disjunction.
-    Any(Vec<Predicate>),
+    Any(Vec<Self>),
 
     /// Exclusive-or of all operands.
-    Xor(Vec<Predicate>),
+    Xor(Vec<Self>),
 }
 
 impl Predicate {
@@ -836,6 +836,7 @@ impl Predicate {
     ///
     /// The result preserves first-occurrence order and does not use a hash
     /// set, ensuring deterministic output.
+    #[must_use]
     pub fn sources(&self) -> Vec<ClassicalSource> {
         let mut result = Vec::new();
         let mut stack = vec![self];
@@ -879,7 +880,7 @@ impl Predicate {
 
     /// Returns whether this predicate contains runtime classical dependencies.
     #[must_use]
-    pub fn is_runtime_dependent(&self) -> bool {
+    pub const fn is_runtime_dependent(&self) -> bool {
         !matches!(self, Self::True | Self::False)
     }
 
@@ -937,6 +938,10 @@ impl Predicate {
     }
 
     /// Validates structural limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A predicate exceeded a caller-provided node limit; A nested predicate exceeded a caller-provided structural limit.
     pub fn validate(&self, limits: &PredicateLimits) -> ConditionalResult<()> {
         let nodes = self.node_count();
 
@@ -1011,7 +1016,11 @@ pub struct BranchOperationRange {
 
 impl BranchOperationRange {
     /// Creates a validated half-open range.
-    pub fn new(start: usize, end: usize) -> ConditionalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A branch contains an invalid operation range.
+    pub const fn new(start: usize, end: usize) -> ConditionalResult<Self> {
         if start > end {
             return Err(ConditionalError::InvalidOperationRange { start, end });
         }
@@ -1077,7 +1086,8 @@ pub struct ConditionalBranch {
 
 impl ConditionalBranch {
     /// Creates a branch.
-    pub fn new(id: BranchId, kind: BranchKind, operations: BranchOperationRange) -> Self {
+    #[must_use]
+    pub const fn new(id: BranchId, kind: BranchKind, operations: BranchOperationRange) -> Self {
         Self {
             id,
             kind,
@@ -1114,6 +1124,10 @@ impl ConditionalBranch {
     /// Adds a nested conditional.
     ///
     /// Duplicate identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A conditional contains semantically contradictory metadata.
     pub fn add_nested_conditional(&mut self, conditional: ConditionalId) -> ConditionalResult<()> {
         if self.nested_conditionals.contains(&conditional) {
             return Err(ConditionalError::InvalidStructure {
@@ -1145,7 +1159,11 @@ impl ConditionalBranch {
 // ============================================================================
 
 /// Policy governing transformations at a conditional boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ConditionalBoundaryPolicy {
     /// Whether an operation may be moved into the conditional.
     allow_hoist_into_branch: bool,
@@ -1158,17 +1176,6 @@ pub struct ConditionalBoundaryPolicy {
 
     /// Whether an empty branch may be removed.
     allow_empty_branch_elimination: bool,
-}
-
-impl Default for ConditionalBoundaryPolicy {
-    fn default() -> Self {
-        Self {
-            allow_hoist_into_branch: false,
-            allow_sink_out_of_branch: false,
-            allow_branch_merge: false,
-            allow_empty_branch_elimination: false,
-        }
-    }
 }
 
 impl ConditionalBoundaryPolicy {
@@ -1252,6 +1259,10 @@ pub struct Conditional {
 
 impl Conditional {
     /// Creates a conditional containing a mandatory true branch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] when the arguments are invalid.
     pub fn new(
         id: ConditionalId,
         predicate: Predicate,
@@ -1261,6 +1272,10 @@ impl Conditional {
     }
 
     /// Creates a conditional with an optional else branch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A conditional contains semantically contradictory metadata; the same branch is used as both true and false branch.
     pub fn with_else(
         id: ConditionalId,
         predicate: Predicate,
@@ -1306,7 +1321,7 @@ impl Conditional {
 
     /// Returns the predicate.
     #[must_use]
-    pub fn predicate(&self) -> &Predicate {
+    pub const fn predicate(&self) -> &Predicate {
         &self.predicate
     }
 
@@ -1376,8 +1391,7 @@ impl Conditional {
         let else_count = self
             .else_branch
             .as_ref()
-            .map(|branch| branch.operations().len())
-            .unwrap_or(0);
+            .map_or(0, |branch| branch.operations().len());
 
         then_count.saturating_add(else_count)
     }
@@ -1389,19 +1403,18 @@ impl Conditional {
             && self
                 .else_branch
                 .as_ref()
-                .map(|branch| branch.operations().is_empty())
-                .unwrap_or(true)
+                .is_none_or(|branch| branch.operations().is_empty())
     }
 
     /// Returns true when the predicate is statically true.
     #[must_use]
-    pub fn is_unconditional(&self) -> bool {
+    pub const fn is_unconditional(&self) -> bool {
         self.predicate.is_true()
     }
 
     /// Returns true when the predicate is statically false.
     #[must_use]
-    pub fn is_dead(&self) -> bool {
+    pub const fn is_dead(&self) -> bool {
         self.predicate.is_false()
     }
 
@@ -1412,11 +1425,14 @@ impl Conditional {
             || self
                 .else_branch
                 .as_ref()
-                .map(|branch| !branch.nested_conditionals().is_empty())
-                .unwrap_or(false)
+                .is_some_and(|branch| !branch.nested_conditionals().is_empty())
     }
 
     /// Validates the conditional and its predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A branch nesting depth exceeded a caller-provided structural limit; the same branch is used as both true and false branch; or when `validate` or `validate_branch` fails.
     pub fn validate(
         &self,
         predicate_limits: &PredicateLimits,
@@ -1460,7 +1476,7 @@ impl Conditional {
     ///
     /// The default is false.
     #[must_use]
-    pub fn permits_hoisting(&self, operation_depends_on_predicate: bool) -> bool {
+    pub const fn permits_hoisting(&self, operation_depends_on_predicate: bool) -> bool {
         self.boundary_policy.allows_hoist()
             && !operation_depends_on_predicate
             && !self.predicate.is_runtime_dependent()
@@ -1470,7 +1486,7 @@ impl Conditional {
     ///
     /// The default is false.
     #[must_use]
-    pub fn permits_sinking(&self, operation_depends_on_predicate: bool) -> bool {
+    pub const fn permits_sinking(&self, operation_depends_on_predicate: bool) -> bool {
         self.boundary_policy.allows_sink() && !operation_depends_on_predicate
     }
 
@@ -1489,7 +1505,7 @@ impl Conditional {
     /// It is intended for compiler-local equality/caching decisions.
     #[must_use]
     pub fn structural_fingerprint(&self) -> u64 {
-        let mut hash = 0xcbf29ce484222325u64;
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
 
         hash = mix_u64(hash, self.id.index() as u64);
         hash = mix_predicate(hash, &self.predicate);
@@ -1602,7 +1618,7 @@ pub enum ConditionalAuthorization {
 /// This function intentionally does not prove quantum equivalence. It only
 /// enforces structural safety.
 #[must_use]
-pub fn authorize_transformation(
+pub const fn authorize_transformation(
     conditional: &Conditional,
     transformation: ConditionalTransformation,
 ) -> ConditionalAuthorization {
@@ -1658,19 +1674,23 @@ impl ConditionalSet {
 
     /// Returns the number of conditionals.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.conditionals.len()
     }
 
     /// Returns whether no conditionals are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.conditionals.is_empty()
     }
 
     /// Adds a conditional.
     ///
     /// IDs must be unique within this invocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A conditional contains semantically contradictory metadata.
     pub fn insert(&mut self, conditional: Conditional) -> ConditionalResult<()> {
         if self
             .conditionals
@@ -1702,6 +1722,10 @@ impl ConditionalSet {
     }
 
     /// Validates every conditional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] when `validate` fails.
     pub fn validate(
         &self,
         predicate_limits: &PredicateLimits,
@@ -1719,7 +1743,7 @@ impl ConditionalSet {
 // Internal validation
 // ============================================================================
 
-fn validate_branch(branch: &ConditionalBranch) -> ConditionalResult<()> {
+const fn validate_branch(branch: &ConditionalBranch) -> ConditionalResult<()> {
     let range = branch.operations();
 
     if range.start() > range.end() {
@@ -1736,9 +1760,9 @@ fn validate_branch(branch: &ConditionalBranch) -> ConditionalResult<()> {
 // Deterministic fingerprinting
 // ============================================================================
 
-fn mix_u64(current: u64, value: u64) -> u64 {
+const fn mix_u64(current: u64, value: u64) -> u64 {
     let mut result = current ^ value;
-    result = result.wrapping_mul(0x100000001b3);
+    result = result.wrapping_mul(0x0100_0000_01b3);
     result
 }
 

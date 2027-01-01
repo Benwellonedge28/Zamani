@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Logical Width Optimization Pass.
 //!
 //! Production-grade logical-width analysis and optimization policy over the
-//! canonical `crate::quantum::ir::QuantumCircuit`.
+//! canonical `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                    │
 //!                                    ▼
 //!                    optimization::passes::optimize_width
@@ -69,10 +69,10 @@
 //! - serialized IR;
 //! - API contracts that expose the declared width.
 //!
-//! Consequently, this pass NEVER changes `QuantumCircuit::num_qubits()` using
+//! Consequently, this pass NEVER changes `GateCircuit::num_qubits()` using
 //! assumptions that are not represented by the canonical IR contract.
 //!
-//! The current canonical `QuantumCircuit` API exposes safe operation editing,
+//! The current canonical `GateCircuit` API exposes safe operation editing,
 //! but does not expose a public, transactional logical-namespace-remapping
 //! primitive. Therefore this implementation performs production-grade width
 //! analysis and optimization decision-making without pretending that unused
@@ -157,7 +157,7 @@
 //!
 //! ```text
 //! declared width
-//!     = QuantumCircuit::num_qubits()
+//!     = GateCircuit::num_qubits()
 //!
 //! used width
 //!     = number of distinct logical qubits occurring in operations
@@ -266,7 +266,7 @@
 //! Input:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
 //! No optimizer-specific Quantum IR is introduced.
@@ -424,7 +424,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::analysis::width::{
     analyze_width_with_config, WidthAnalysis, WidthAnalysisConfig,
@@ -527,7 +527,7 @@ impl WidthOptimizationConfig {
         self
     }
 
-    fn analysis_config(self) -> WidthAnalysisConfig {
+    const fn analysis_config(self) -> WidthAnalysisConfig {
         WidthAnalysisConfig {
             max_materialized_unused_qubits: self.max_materialized_unused_qubits,
             collect_peak_operations: self.collect_peak_operations,
@@ -622,11 +622,19 @@ pub struct OptimizeWidth {
 
 impl OptimizeWidth {
     /// Constructs the production width optimizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the arguments are invalid.
     pub fn new() -> Result<Self, PassMetadataError> {
         Self::with_config(WidthOptimizationConfig::default())
     }
 
     /// Constructs the pass with explicit width-analysis configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when `from_static`, `with_description` or `validate` fails.
     pub fn with_config(config: WidthOptimizationConfig) -> Result<Self, PassMetadataError> {
         let identifier = PassIdentifier::from_static(PASS_ID)?;
 
@@ -641,12 +649,12 @@ impl OptimizeWidth {
             .with_determinism(PassDeterminism::Deterministic)
             .with_capabilities([PassCapability::AnalysisOnly])
             .with_semantic_preservation(true)
-            .supports_empty_circuit(true)
-            .supports_single_operation(true)
-            .supports_large_circuits(true)
-            .requires_target(false)
-            .requires_verification(false)
-            .fixed_point_safe(true);
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_requires_target(false)
+            .with_requires_verification(false)
+            .with_fixed_point_safe(true);
 
         metadata.validate()?;
 
@@ -688,7 +696,15 @@ impl OptimizeWidth {
     /// This method is useful to planners, diagnostics, cost models and tests
     /// that need the complete immutable analysis object rather than the coarse
     /// `PassOutcome`.
-    pub fn analyze(&self, circuit: &QuantumCircuit) -> Result<WidthAnalysis, OptimizationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the analysis input is invalid.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn analyze(&self, circuit: &GateCircuit) -> Result<WidthAnalysis, OptimizationError> {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
@@ -705,9 +721,17 @@ impl OptimizeWidth {
     }
 
     /// Calculates stable width optimization statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `analyze` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn statistics(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<WidthOptimizationStatistics, OptimizationError> {
         let analysis = self.analyze(circuit)?;
 
@@ -715,7 +739,7 @@ impl OptimizeWidth {
     }
 
     /// Converts an immutable width analysis into pass statistics.
-    fn statistics_from_analysis(analysis: &WidthAnalysis) -> WidthOptimizationStatistics {
+    const fn statistics_from_analysis(analysis: &WidthAnalysis) -> WidthOptimizationStatistics {
         WidthOptimizationStatistics {
             width_before: analysis.width(),
             width_after: analysis.width(),
@@ -734,8 +758,18 @@ impl OptimizeWidth {
     ///
     /// Production compiler pipelines should normally call `run()` so the
     /// caller's shared cancellation and resource policy is respected.
-    pub fn optimize(&self, circuit: &mut QuantumCircuit) -> Result<PassOutcome, OptimizationError> {
-        let mut context = OptimizationContext::standalone();
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn optimize(&self, circuit: &mut GateCircuit) -> Result<PassOutcome, OptimizationError> {
+        let mut context = OptimizationContext::standalone().map_err(|error| {
+            OptimizationError::internal(OptimizationStage::Pipeline, error.to_string())
+        })?;
 
         self.run(circuit, &mut context)
     }
@@ -743,9 +777,13 @@ impl OptimizeWidth {
     /// Executes the width analysis and returns its statistics.
     ///
     /// The circuit is deliberately not mutated.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<(PassOutcome, WidthOptimizationStatistics), OptimizationError> {
         circuit.validate().map_err(|error| {
@@ -756,7 +794,7 @@ impl OptimizeWidth {
         })?;
 
         context.check_cancelled().map_err(|error| {
-            OptimizationError::resource_limit(
+            OptimizationError::resource_exhausted(
                 OptimizationStage::Analysis,
                 format!(
                     "{PASS_ID}: width optimization cancelled before \
@@ -778,7 +816,7 @@ impl OptimizeWidth {
         let analysis = self.analyze(circuit)?;
 
         context.check_cancelled().map_err(|error| {
-            OptimizationError::resource_limit(
+            OptimizationError::resource_exhausted(
                 OptimizationStage::Analysis,
                 format!(
                     "{PASS_ID}: width optimization cancelled after \
@@ -794,10 +832,10 @@ impl OptimizeWidth {
         //
         // Do not mutate `circuit` here.
         //
-        // The current canonical QuantumCircuit API provides safe transactional
+        // The current canonical GateCircuit API provides safe transactional
         // operation editing but does not provide a semantic logical-namespace
         // remapping primitive. Rebuilding the circuit through
-        // `QuantumCircuit::from_operations` would lose canonical circuit
+        // `GateCircuit::from_operations` would lose canonical circuit
         // metadata/identity/resource-policy semantics and could change the
         // meaning of all-wire measurements.
         //
@@ -818,7 +856,7 @@ impl OptimizationPass for OptimizeWidth {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         let (outcome, _) = self.run_impl(circuit, context)?;
@@ -898,7 +936,7 @@ mod tests {
 
     #[test]
     fn statistics_report_unused_namespace_without_claiming_reduction() {
-        let circuit = QuantumCircuit::from_operations(8, 0, vec![x(0), cx(0, 1), x(1)])
+        let circuit = GateCircuit::from_operations(8, 0, vec![x(0), cx(0, 1), x(1)])
             .expect("circuit should be valid");
 
         let pass = OptimizeWidth::default();
@@ -926,8 +964,8 @@ mod tests {
 
     #[test]
     fn empty_circuit_is_supported() {
-        let circuit = QuantumCircuit::from_operations(0, 0, Vec::new())
-            .expect("empty circuit should be valid");
+        let circuit =
+            GateCircuit::from_operations(0, 0, Vec::new()).expect("empty circuit should be valid");
 
         let pass = OptimizeWidth::default();
 
@@ -948,16 +986,16 @@ mod tests {
 
     #[test]
     fn width_analysis_does_not_mutate_the_circuit() {
-        let circuit = QuantumCircuit::from_operations(4, 0, vec![x(0), cx(0, 2)])
+        let circuit = GateCircuit::from_operations(4, 0, vec![x(0), cx(0, 2)])
             .expect("circuit should be valid");
 
         let before = circuit.clone();
 
         let pass = OptimizeWidth::default();
 
-        let mut candidate = circuit.clone();
+        let mut candidate = circuit;
 
-        let mut context = OptimizationContext::standalone();
+        let mut context = OptimizationContext::standalone().expect("standalone context");
 
         let outcome = pass
             .run(&mut candidate, &mut context)
@@ -970,8 +1008,13 @@ mod tests {
 
     #[test]
     fn sparse_analysis_scales_with_used_qubits_not_declared_namespace() {
-        let circuit = QuantumCircuit::from_operations(1_000_000, 0, vec![x(0), x(999_999)])
-            .expect("sparse circuit should be valid");
+        let circuit = GateCircuit::from_operations_with_limits(
+            1_000_000,
+            0,
+            vec![x(0), x(999_999)],
+            crate::quantum::ir::QuantumIrLimits::unbounded(),
+        )
+        .expect("sparse circuit should be valid");
 
         let pass = OptimizeWidth::with_config(WidthOptimizationConfig::sparse())
             .expect("metadata should be valid");
@@ -989,7 +1032,7 @@ mod tests {
 
     #[test]
     fn production_analysis_is_deterministic() {
-        let circuit = QuantumCircuit::from_operations(16, 0, vec![x(3), cx(3, 7), x(7), cx(7, 11)])
+        let circuit = GateCircuit::from_operations(16, 0, vec![x(3), cx(3, 7), x(7), cx(7, 11)])
             .expect("circuit should be valid");
 
         let pass = OptimizeWidth::default();

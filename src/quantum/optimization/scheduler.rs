@@ -53,7 +53,7 @@
 //!
 //! It does NOT own:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - quantum execution timing;
 //! - hardware topology;
 //! - QPU execution;
@@ -71,7 +71,7 @@
 //!
 //! Optimization passes operate on:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! This scheduler never introduces another circuit representation.
 //!
@@ -91,7 +91,7 @@
 //! - requirements and invalidations create ordering edges;
 //! - original pipeline order remains a valid deterministic tie-breaker.
 //!
-//! This is safer than pretending that two arbitrary `&mut QuantumCircuit`
+//! This is safer than pretending that two arbitrary `&mut GateCircuit`
 //! operations can be parallelized merely because their high-level algorithms
 //! appear independent.
 //!
@@ -300,7 +300,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::BTreeSet;
 use std::fmt;
 
 use super::pass::{
@@ -319,11 +319,12 @@ pub type SchedulerResult<T> = Result<T, SchedulerError>;
 // =============================================================================
 
 /// Policy controlling how the optimization-pass scheduler constructs a plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SchedulingPolicy {
     /// Preserve planner order and serialize every transformation.
     ///
     /// This is the safest production default.
+    #[default]
     Conservative,
 
     /// Allow independent read-only analysis passes to share a wave.
@@ -337,12 +338,6 @@ pub enum SchedulingPolicy {
     /// It does NOT assume that two arbitrary transformation passes are
     /// thread-safe or region-disjoint.
     Aggressive,
-}
-
-impl Default for SchedulingPolicy {
-    fn default() -> Self {
-        Self::Conservative
-    }
 }
 
 impl SchedulingPolicy {
@@ -972,7 +967,7 @@ impl ScheduledPass {
 /// metadata model*.
 ///
 /// It does NOT by itself authorize concurrent execution on one mutable
-/// `QuantumCircuit`.
+/// `GateCircuit`.
 ///
 /// The pipeline/execution layer must still honor its execution policy.
 ///
@@ -1013,13 +1008,13 @@ impl ScheduleWave {
 
     /// Returns the number of passes in this wave.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.passes.len()
     }
 
     /// Returns whether the wave is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.passes.is_empty()
     }
 }
@@ -1046,7 +1041,7 @@ pub struct OptimizationSchedule {
 
 impl OptimizationSchedule {
     /// Creates a schedule from validated components.
-    fn new(waves: Vec<ScheduleWave>, edges: Vec<DependencyEdge>, pass_count: usize) -> Self {
+    const fn new(waves: Vec<ScheduleWave>, edges: Vec<DependencyEdge>, pass_count: usize) -> Self {
         Self {
             edge_count: edges.len(),
             waves,
@@ -1081,13 +1076,13 @@ impl OptimizationSchedule {
 
     /// Returns the number of waves.
     #[must_use]
-    pub fn wave_count(&self) -> usize {
+    pub const fn wave_count(&self) -> usize {
         self.waves.len()
     }
 
     /// Returns whether the schedule contains no passes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.pass_count == 0
     }
 
@@ -1106,6 +1101,10 @@ impl OptimizationSchedule {
     }
 
     /// Validates internal schedule invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] in these cases: A schedule failed internal consistency validation; A schedule contained an invalid dependency index.
     pub fn validate(&self) -> SchedulerResult<()> {
         if self.pass_count == 0 {
             if !self.waves.is_empty() {
@@ -1216,6 +1215,10 @@ impl OptimizationScheduler {
     /// Builds a deterministic schedule from planner-selected passes.
     ///
     /// The input order is preserved as the primary deterministic tie-breaker.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate_input`, `build_dependency_graph`, `build_waves` or `validate` fails.
     pub fn schedule<'a, I>(&self, passes: I) -> SchedulerResult<OptimizationSchedule>
     where
         I: IntoIterator<Item = &'a dyn OptimizationPass>,
@@ -1239,6 +1242,10 @@ impl OptimizationScheduler {
     }
 
     /// Validates planner-selected passes without constructing a schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when validation finds a violated invariant.
     pub fn validate_passes<'a, I>(&self, passes: I) -> SchedulerResult<()>
     where
         I: IntoIterator<Item = &'a dyn OptimizationPass>,
@@ -1298,6 +1305,10 @@ impl OptimizationScheduler {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_capability_contract(&self, pass: &dyn OptimizationPass) -> SchedulerResult<()> {
         let id = pass.id().as_str().to_string();
 
@@ -1453,7 +1464,7 @@ impl OptimizationScheduler {
             return Ok(());
         }
 
-        let next_count = edges.len().checked_add(1).ok_or_else(|| {
+        let next_count = edges.len().checked_add(1).ok_or({
             SchedulerError::DependencyEdgeLimitExceeded {
                 requested: u64::MAX,
                 maximum: self.config.max_dependency_edges,
@@ -1517,7 +1528,7 @@ impl OptimizationScheduler {
          *
          * This is the critical safety rule preventing the scheduler from
          * accidentally parallelizing two transformations that both receive
-         * `&mut QuantumCircuit`.
+         * `&mut GateCircuit`.
          */
         if self.mutates_circuit(before) {
             reasons.push(DependencyReason::CircuitMutation);
@@ -1583,6 +1594,10 @@ impl OptimizationScheduler {
         true
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn mutates_circuit(&self, pass: &dyn OptimizationPass) -> bool {
         if pass.has_capability(PassCapability::AnalysisOnly) {
             return false;
@@ -1612,6 +1627,14 @@ impl OptimizationScheduler {
     // Wave construction
     // =========================================================================
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn build_waves(
         &self,
         passes: &[&dyn OptimizationPass],
@@ -1885,6 +1908,10 @@ impl OptimizationScheduler {
         true
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn scheduled_pass(&self, pass: &dyn OptimizationPass, index: usize) -> ScheduledPass {
         ScheduledPass {
             index,
@@ -1908,6 +1935,10 @@ impl OptimizationScheduler {
 ///
 /// This is useful for diagnostics, planner introspection, visualization, and
 /// future incremental compilation.
+///
+/// # Errors
+///
+/// Returns a [`SchedulerError`] when the built value is invalid.
 pub fn build_dependency_graph<'a, I>(passes: I) -> SchedulerResult<Vec<DependencyEdge>>
 where
     I: IntoIterator<Item = &'a dyn OptimizationPass>,
@@ -1925,7 +1956,7 @@ pub fn schedule_is_deterministic(schedule: &OptimizationSchedule) -> bool {
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
+        .flat_map(ScheduleWave::passes)
         .all(|pass| pass.determinism() == PassDeterminism::Deterministic)
 }
 
@@ -1935,7 +1966,7 @@ pub fn schedule_is_reproducible(schedule: &OptimizationSchedule) -> bool {
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
+        .flat_map(ScheduleWave::passes)
         .all(|pass| pass.determinism().is_reproducible_with_seed())
 }
 
@@ -1945,7 +1976,7 @@ pub fn maximum_schedule_complexity(schedule: &OptimizationSchedule) -> Option<Pa
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
+        .flat_map(ScheduleWave::passes)
         .map(ScheduledPass::complexity)
         .max_by_key(|complexity| complexity.rank())
 }
@@ -1966,7 +1997,7 @@ pub fn schedule_uses_randomness(schedule: &OptimizationSchedule) -> bool {
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
+        .flat_map(ScheduleWave::passes)
         .any(|pass| {
             pass.determinism() == PassDeterminism::Seeded
                 || pass.determinism() == PassDeterminism::Nondeterministic
@@ -1981,9 +2012,9 @@ pub fn schedule_uses_randomness(schedule: &OptimizationSchedule) -> bool {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::QuantumCircuit;
     use crate::quantum::optimization::context::OptimizationContext;
-    use crate::quantum::optimization::errors::{OptimizationError, OptimizationResult};
+    use crate::quantum::optimization::errors::OptimizationError;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
     use crate::quantum::optimization::pass::{
         AnalysisInvalidation, AnalysisRequirement, PassEffects, PassExecutionResult, PassMetadata,
         PassOutcome, PassRequirements, PropertyInvalidation, PropertyRequirement,
@@ -2014,6 +2045,11 @@ mod tests {
     }
 
     impl TestPass {
+        fn with_complexity(mut self, complexity: PassComplexity) -> Self {
+            self.metadata = self.metadata.with_complexity(complexity);
+            self
+        }
+
         fn with_analysis_capability(mut self) -> Self {
             self.metadata = self.metadata.with_capability(PassCapability::AnalysisOnly);
             self
@@ -2087,13 +2123,17 @@ mod tests {
 
         fn run(
             &self,
-            circuit: &mut QuantumCircuit,
+            circuit: &mut GateCircuit,
             _context: &mut OptimizationContext,
         ) -> PassExecutionResult {
             let operations = circuit.operations().len();
 
-            let operations = u64::try_from(operations)
-                .map_err(|_| OptimizationError::internal("test operation count overflow"))?;
+            let operations = u64::try_from(operations).map_err(|_| {
+                OptimizationError::internal(
+                    crate::quantum::optimization::errors::OptimizationStage::Pipeline,
+                    "test operation count overflow",
+                )
+            })?;
 
             Ok(PassOutcome::unchanged(operations, operations))
         }
@@ -2146,7 +2186,7 @@ mod tests {
             .expect("schedule should succeed");
 
         assert_eq!(schedule.wave_count(), 1);
-        assert_eq!(schedule.waves()[0].parallel_analysis_eligible(), true);
+        assert!(schedule.waves()[0].parallel_analysis_eligible());
     }
 
     #[test]

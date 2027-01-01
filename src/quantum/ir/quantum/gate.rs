@@ -441,7 +441,9 @@ impl fmt::Display for OperandCount {
 /// It intentionally does not represent every possible future quantum
 /// operation. Custom, vendor, analog, pulse, logical, distributed and other
 /// operations belong to the extensible operation/dialect layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum GateKind {
     // ------------------------------------------------------------------------
     // Single-qubit fixed gates
@@ -801,6 +803,10 @@ impl Gate {
 
     /// Constructs a complete gate after validating all local invariants.
     ///
+    /// A measuring gate on one qubit that is given a classical target but no
+    /// measurement payload gets the standard Z-basis payload for that qubit
+    /// and target.
+    ///
     /// # Errors
     ///
     /// Returns a [`GateError`] when `validate` fails.
@@ -811,6 +817,18 @@ impl Gate {
         classical_target: Option<usize>,
         measurement: Option<Measurement>,
     ) -> GateResult<Self> {
+        // A measuring gate with one qubit and a classical target fully
+        // determines its measurement payload, so build it when none is given.
+        let measurement = match (measurement, classical_target, qubits.as_slice()) {
+            (None, Some(target), [qubit]) if kind.requires_classical_target() => {
+                Some(Measurement::new(
+                    *qubit,
+                    crate::quantum::ir::quantum::measurement::ClassicalBitId::new(target),
+                ))
+            }
+            (measurement, _, _) => measurement,
+        };
+
         let gate = Self {
             kind,
             qubits,

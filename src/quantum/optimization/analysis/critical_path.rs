@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Critical-Path Analysis
 //!
 //! Production-grade critical-path analysis over the canonical Zamani
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                  quantum::ir::QuantumCircuit
+//!                  quantum::ir::GateCircuit
 //!                             │
 //!                             ▼
 //!                 optimization::analysis
@@ -128,7 +128,7 @@
 //! The authoritative representations remain:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! crate::quantum::ir::qubit::QubitId
 //! ```
@@ -448,7 +448,7 @@
 
 use std::fmt;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::circuit::{CircuitView, OperationId};
 use super::super::limits::{OptimizationLimits, OptimizationLimitsError};
@@ -695,7 +695,7 @@ pub struct OperationCriticalPathInfo {
 }
 
 impl OperationCriticalPathInfo {
-    fn new(
+    const fn new(
         operation: OperationId,
         weight: u64,
         distance: u64,
@@ -773,13 +773,21 @@ impl CriticalPathAnalysis {
     /// weights.
     ///
     /// Each operation has weight `1`.
-    pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, CriticalPathAnalysisError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
+    pub fn analyze(circuit: &GateCircuit) -> Result<Self, CriticalPathAnalysisError> {
         Self::analyze_with_limits(circuit, &OptimizationLimits::production())
     }
 
     /// Analyze a circuit using explicit optimizer limits and unit weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] in these cases: the canonical circuit is invalid; or when `validate` fails.
     pub fn analyze_with_limits(
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         limits: &OptimizationLimits,
     ) -> Result<Self, CriticalPathAnalysisError> {
         circuit
@@ -797,6 +805,10 @@ impl CriticalPathAnalysis {
     ///
     /// This is the preferred pipeline API when another stage has already
     /// validated the canonical circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `reserve_exact` fails.
     pub fn analyze_view(
         view: &CircuitView<'_>,
         limits: &OptimizationLimits,
@@ -811,9 +823,7 @@ impl CriticalPathAnalysis {
             "critical-path operation weights",
         )?;
 
-        for _ in 0..operation_count {
-            weights.push(1);
-        }
+        weights.resize(operation_count, 1);
 
         Self::analyze_view_with_weights(view, &weights, limits)
     }
@@ -824,6 +834,10 @@ impl CriticalPathAnalysis {
     /// The weight at index `i` belongs to `OperationId::new(i)`.
     ///
     /// A zero weight is legal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `analyze_view` fails.
     pub fn analyze_view_with_weights(
         view: &CircuitView<'_>,
         weights: &[u64],
@@ -845,6 +859,18 @@ impl CriticalPathAnalysis {
     /// Because `OperationId` values are invocation-local, callers must never
     /// combine a graph from one circuit snapshot with a different circuit
     /// snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] in these cases: the dependency graph is invalid or unavailable; the number of supplied operation weights does not match the circuit; the supplied dependency graph contains a cycle; an operation ID is outside the analyzed circuit; A reconstructed path is internally inconsistent; or when `validate`, `topological_order`, `reserve_exact` or `add_work` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn analyze_with_graph_and_weights(
         view: &CircuitView<'_>,
         graph: &DependencyGraph,
@@ -971,7 +997,7 @@ impl CriticalPathAnalysis {
                         best_predecessor_distance = predecessor_distance;
                     }
 
-                    Some(current_best) if predecessor_distance > best_predecessor_distance => {
+                    Some(_) if predecessor_distance > best_predecessor_distance => {
                         best_predecessor = Some(predecessor);
 
                         best_predecessor_distance = predecessor_distance;
@@ -1122,7 +1148,7 @@ impl CriticalPathAnalysis {
 
     /// Returns the number of operations on the critical path.
     #[must_use]
-    pub fn critical_path_operation_count(&self) -> usize {
+    pub const fn critical_path_operation_count(&self) -> usize {
         self.critical_path.len()
     }
 
@@ -1138,7 +1164,7 @@ impl CriticalPathAnalysis {
     /// Returns true when the circuit contains no operations on its critical
     /// path.
     #[must_use]
-    pub fn critical_path_is_empty(&self) -> bool {
+    pub const fn critical_path_is_empty(&self) -> bool {
         self.critical_path.is_empty()
     }
 
@@ -1147,6 +1173,10 @@ impl CriticalPathAnalysis {
     // ========================================================================
 
     /// Returns the weight assigned to an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn operation_weight(
         &self,
         operation: OperationId,
@@ -1157,6 +1187,10 @@ impl CriticalPathAnalysis {
     }
 
     /// Returns the longest weighted dependency path ending at an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn operation_distance(
         &self,
         operation: OperationId,
@@ -1167,6 +1201,10 @@ impl CriticalPathAnalysis {
     }
 
     /// Returns the selected critical predecessor for an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn critical_predecessor(
         &self,
         operation: OperationId,
@@ -1177,6 +1215,10 @@ impl CriticalPathAnalysis {
     }
 
     /// Returns the complete per-operation critical-path information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn operation_info(
         &self,
         operation: OperationId,
@@ -1242,6 +1284,10 @@ impl CriticalPathAnalysis {
     /// This method does not require the original circuit or dependency graph.
     /// It verifies all invariants that can be established from the stored
     /// result alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] in these cases: A reconstructed path is internally inconsistent; checked arithmetic overflowed.
     pub fn validate(&self) -> Result<(), CriticalPathAnalysisError> {
         if self.operation_weights.len() != self.operation_count {
             return Err(CriticalPathAnalysisError::InvalidCriticalPath {
@@ -1278,9 +1324,9 @@ impl CriticalPathAnalysis {
 
             let weight = self.operation_weights[index];
 
-            let predecessor_distance = self.critical_predecessors[index]
-                .map(|predecessor| self.operation_distances[predecessor.index()])
-                .unwrap_or(0);
+            let predecessor_distance = self.critical_predecessors[index].map_or(0, |predecessor| {
+                self.operation_distances[predecessor.index()]
+            });
 
             let expected = predecessor_distance.checked_add(weight).ok_or(
                 CriticalPathAnalysisError::ArithmeticOverflow {
@@ -1335,7 +1381,7 @@ impl CriticalPathAnalysis {
     // Internal helpers
     // ========================================================================
 
-    fn checked_operation(
+    const fn checked_operation(
         &self,
         operation: OperationId,
     ) -> Result<usize, CriticalPathAnalysisError> {
@@ -1357,21 +1403,31 @@ impl CriticalPathAnalysis {
 // ============================================================================
 
 /// Computes the unit-weight critical path for a circuit.
-pub fn analyze(
-    circuit: &QuantumCircuit,
-) -> Result<CriticalPathAnalysis, CriticalPathAnalysisError> {
+///
+/// # Errors
+///
+/// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
+pub fn analyze(circuit: &GateCircuit) -> Result<CriticalPathAnalysis, CriticalPathAnalysisError> {
     CriticalPathAnalysis::analyze(circuit)
 }
 
 /// Computes the unit-weight critical path using explicit optimizer limits.
+///
+/// # Errors
+///
+/// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
 pub fn analyze_with_limits(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &OptimizationLimits,
 ) -> Result<CriticalPathAnalysis, CriticalPathAnalysisError> {
     CriticalPathAnalysis::analyze_with_limits(circuit, limits)
 }
 
 /// Computes a weighted critical path from a validated optimizer view.
+///
+/// # Errors
+///
+/// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
 pub fn analyze_with_weights(
     view: &CircuitView<'_>,
     weights: &[u64],
@@ -1531,7 +1587,7 @@ mod tests {
     fn empty_weighted_analysis_has_zero_critical_path() {
         /*
          * The test is deliberately expressed through the result structure
-         * because constructing an empty QuantumCircuit is an IR-owned concern.
+         * because constructing an empty GateCircuit is an IR-owned concern.
          *
          * The production invariant being tested is:
          *

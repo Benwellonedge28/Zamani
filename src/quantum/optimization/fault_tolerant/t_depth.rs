@@ -11,7 +11,7 @@
 //! Zamani source
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! optimization::fault_tolerant::t_depth
@@ -302,7 +302,7 @@
 //!
 //! Uses only the canonical:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `Gate`;
 //! - `GateKind`;
 //! - `QubitId`.
@@ -460,7 +460,9 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::quantum::ir::{Gate, GateKind, QuantumCircuit, QubitId};
+use crate::quantum::ir::{Gate, GateKind, QubitId};
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
 use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
@@ -501,7 +503,7 @@ pub struct TLayerInfo {
 }
 
 impl TLayerInfo {
-    fn new(layer: TLayer) -> Self {
+    const fn new(layer: TLayer) -> Self {
         Self {
             layer,
             operations: Vec::new(),
@@ -526,7 +528,7 @@ impl TLayerInfo {
 
     /// Returns the number of T/Tdg operations in this layer.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.operations.len()
     }
 }
@@ -535,7 +537,7 @@ impl TLayerInfo {
 ///
 /// `None` means the operation is not a T/Tdg operation. This vector is in
 /// canonical circuit order and is therefore safe to correlate directly with
-/// `QuantumCircuit::operations()`.
+/// `GateCircuit::operations()`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OperationTLayer {
     operation: OperationIndex,
@@ -543,7 +545,7 @@ pub struct OperationTLayer {
 }
 
 impl OperationTLayer {
-    fn new(operation: OperationIndex, layer: Option<TLayer>) -> Self {
+    const fn new(operation: OperationIndex, layer: Option<TLayer>) -> Self {
         Self { operation, layer }
     }
 
@@ -575,7 +577,7 @@ pub struct TDepthAnalysis {
 }
 
 impl TDepthAnalysis {
-    fn empty() -> Self {
+    const fn empty() -> Self {
         Self {
             depth: 0,
             t_count: 0,
@@ -648,6 +650,10 @@ pub struct TDepthPass {
 impl TDepthPass {
     /// Constructs the production T-depth analysis pass.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
         let identifier = PassIdentifier::new(PASS_ID)
             .expect("fault_tolerant.t_depth is a valid static identifier");
@@ -657,14 +663,15 @@ impl TDepthPass {
             .with_description(
                 "Exact logical T-depth analysis over canonical Quantum IR dependencies.",
             )
+            .expect("static pass description is not empty")
             .with_scope(PassScope::Circuit)
             .with_complexity(PassComplexity::Linear)
             .with_capability(PassCapability::AnalysisOnly)
             .with_semantic_preservation(true)
-            .supports_empty_circuit(true)
-            .supports_single_operation(true)
-            .supports_large_circuits(true)
-            .fixed_point_safe(true);
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_fixed_point_safe(true);
 
         Self { metadata }
     }
@@ -672,9 +679,21 @@ impl TDepthPass {
     /// Computes a complete T-depth report without changing the circuit.
     ///
     /// This API retains per-layer and per-operation information.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `check_cancelled` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn analyze(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         context: &mut OptimizationContext,
     ) -> TDepthResult<TDepthAnalysis> {
         context
@@ -705,7 +724,7 @@ impl TDepthPass {
         let mut maximum_layer_width: u128 = 0;
 
         for (operation_index, gate) in operations.iter().enumerate() {
-            if operation_index & 0x3ff == 0 {
+            if operation_index.trailing_zeros() >= 10 {
                 context
                     .check_cancelled()
                     .map_err(|error| cancelled_error("T-depth analysis was cancelled", error))?;
@@ -825,9 +844,17 @@ impl TDepthPass {
     /// not need explicit layer membership or per-operation assignments.
     ///
     /// Memory is O(K), rather than O(K + T).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `check_cancelled` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn depth(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         context: &mut OptimizationContext,
     ) -> TDepthResult<TLayer> {
         context
@@ -846,7 +873,7 @@ impl TDepthPass {
         let mut depth: TLayer = 0;
 
         for (operation_index, gate) in circuit.operations().iter().enumerate() {
-            if operation_index & 0x3ff == 0 {
+            if operation_index.trailing_zeros() >= 10 {
                 context
                     .check_cancelled()
                     .map_err(|error| cancelled_error("T-depth calculation was cancelled", error))?;
@@ -902,7 +929,7 @@ impl TDepthPass {
 
     /// Returns the stable pass identifier.
     #[must_use]
-    pub fn pass_id() -> &'static str {
+    pub const fn pass_id() -> &'static str {
         PASS_ID
     }
 
@@ -918,8 +945,16 @@ impl TDepthPass {
 ///
 /// This free function is the preferred integration point for other optimizer
 /// modules that do not need to retain a `TDepthPass` instance.
+///
+/// # Errors
+///
+/// Returns an [`OptimizationError`] when the analysis input is invalid.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn analyze_t_depth(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     context: &mut OptimizationContext,
 ) -> TDepthResult<TDepthAnalysis> {
     TDepthPass::new().analyze(circuit, context)
@@ -938,7 +973,7 @@ impl OptimizationPass for TDepthPass {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
         let operations = u64::try_from(circuit.len()).map_err(|_| {
@@ -975,20 +1010,16 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::Gate;
-    use crate::quantum::ir::QuantumCircuit;
     use crate::quantum::ir::QubitId;
     use crate::quantum::optimization::config::OptimizationConfig;
     use crate::quantum::optimization::context::OptimizationContext;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
     use crate::quantum::optimization::limits::OptimizationLimits;
 
     fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
         Gate::new(
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(|index| QubitId::new(index).expect("test qubit identifier must be valid"))
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             Vec::new(),
             None,
             None,
@@ -996,9 +1027,8 @@ mod tests {
         .expect("test gate must be valid")
     }
 
-    fn circuit(gates: Vec<Gate>, qubits: usize) -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(qubits, 8).expect("test circuit must be constructible");
+    fn circuit(gates: Vec<Gate>, qubits: usize) -> GateCircuit {
+        let mut circuit = GateCircuit::new(qubits, 8).expect("test circuit must be constructible");
 
         for gate in gates {
             circuit.push(gate).expect("test gate must be insertable");

@@ -5,7 +5,7 @@
 //!
 //! This module never executes a quantum circuit. It only selects indexed
 //! observations/operations and computes statistics over caller-supplied data.
-//! The canonical representation remains `crate::quantum::ir::QuantumCircuit`.
+//! The canonical representation remains `GateCircuit`.
 //!
 //! Sampling is bounded by the requested sample size rather than by circuit
 //! size. Uniform sampling without replacement uses Floyd's algorithm and is
@@ -23,7 +23,7 @@
 use std::collections::HashSet;
 use std::fmt;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::circuit::OperationId;
 
@@ -112,7 +112,7 @@ impl std::error::Error for SamplingError {}
 
 /// Deterministic, non-cryptographic random generator.
 ///
-/// SplitMix64 is used because it is compact, fast and requires no external
+/// `SplitMix64` is used because it is compact, fast and requires no external
 /// dependency. It is appropriate for compiler heuristics, sampling and
 /// reproducible tests, but MUST NOT be used for cryptography.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,7 +137,7 @@ impl DeterministicRng {
 
     /// Produces the next 64-bit value.
     #[must_use]
-    pub fn next_u64(&mut self) -> u64 {
+    pub const fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut z = self.state;
@@ -152,6 +152,10 @@ impl DeterministicRng {
     /// Returns a uniformly distributed value in `[0, upper)`.
     ///
     /// Rejection sampling prevents modulo bias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] in these cases: sample-size configuration is invalid; checked integer arithmetic detected overflow.
     pub fn gen_below(&mut self, upper: usize) -> SamplingResult<usize> {
         if upper == 0 {
             return Err(SamplingError::InvalidSampleSize {
@@ -189,6 +193,7 @@ pub struct SamplingConfig {
 
 impl SamplingConfig {
     /// Creates a sampling configuration.
+    #[must_use]
     pub const fn new(sample_size: usize, seed: u64) -> Self {
         Self { sample_size, seed }
     }
@@ -265,13 +270,13 @@ impl IndexSample {
 
     /// Returns the number of selected observations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.indices.len()
     }
 
     /// Returns whether no observations were selected.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.indices.is_empty()
     }
 
@@ -321,7 +326,11 @@ impl CircuitSampler {
     /// Samples operation positions from a canonical circuit.
     ///
     /// The circuit itself is never cloned.
-    pub fn sample_circuit(&self, circuit: &QuantumCircuit) -> SamplingResult<IndexSample> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] when the input violates this function's preconditions.
+    pub fn sample_circuit(&self, circuit: &GateCircuit) -> SamplingResult<IndexSample> {
         let population_size = circuit.operations().len();
 
         self.sample_indices(population_size)
@@ -333,6 +342,10 @@ impl CircuitSampler {
     /// Floyd's algorithm requires O(K) additional memory for a K-element
     /// sample. When almost the entire population is requested, the complement
     /// is sampled to avoid unnecessarily large hash-set storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] in these cases: requested sample is larger than its population; A non-empty observation is required; or when `sample_unique` fails.
     pub fn sample_indices(&self, population_size: usize) -> SamplingResult<IndexSample> {
         let k = self.config.sample_size;
 
@@ -517,6 +530,18 @@ impl MeanEstimate {
 /// selected without replacement and a finite-population correction is applied.
 ///
 /// If the complete finite population was observed, uncertainty is exactly zero.
+///
+/// # Errors
+///
+/// Returns a [`SamplingError`] in these cases: A non-empty observation is required; supplied counts are inconsistent; an observation must be finite; or when `validate_confidence` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn estimate_mean(
     observations: &[f64],
     population_size: Option<usize>,
@@ -672,6 +697,14 @@ impl RateEstimate {
 ///
 /// If the complete finite population is observed, the interval collapses to
 /// the exact observed rate.
+///
+/// # Errors
+///
+/// Returns a [`SamplingError`] in these cases: sample-size configuration is invalid; supplied counts are inconsistent; A non-empty observation is required; or when `validate_confidence` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn estimate_rate(
     successes: usize,
     sample_size: usize,
@@ -753,7 +786,7 @@ pub fn estimate_rate(
 }
 
 fn validate_confidence(confidence: f64) -> SamplingResult<()> {
-    if !confidence.is_finite() || !(0.0 < confidence && confidence < 1.0) {
+    if !(confidence.is_finite() && 0.0 < confidence && confidence < 1.0) {
         return Err(SamplingError::InvalidConfidenceLevel { confidence });
     }
 
@@ -764,10 +797,14 @@ fn validate_confidence(confidence: f64) -> SamplingResult<()> {
 ///
 /// The implementation is dependency-free and deterministic across platforms.
 fn normal_critical_value(confidence: f64) -> f64 {
-    inverse_standard_normal((1.0 + confidence) / 2.0)
+    inverse_standard_normal(f64::midpoint(1.0, confidence))
 }
 
 /// Acklam-style inverse standard-normal CDF approximation.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn inverse_standard_normal(p: f64) -> f64 {
     const A: [f64; 6] = [
         -3.969_683_028_665_376e1,
@@ -828,6 +865,10 @@ fn inverse_standard_normal(p: f64) -> f64 {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

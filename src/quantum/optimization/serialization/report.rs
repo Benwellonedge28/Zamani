@@ -50,7 +50,7 @@
 //! The canonical semantic circuit remains:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
 //! `OptimizationResult` owns that circuit. This report intentionally does not
@@ -288,7 +288,7 @@ pub const FORMAT_VERSION: u32 = 1;
 pub const REPORT_KIND: &str = "optimization_result";
 
 /// Canonical circuit representation named by this report.
-pub const CIRCUIT_REPRESENTATION: &str = "crate::quantum::ir::QuantumCircuit";
+pub const CIRCUIT_REPRESENTATION: &str = "GateCircuit";
 
 // =============================================================================
 // Serialization error
@@ -350,7 +350,7 @@ impl From<serde_json::Error> for ReportSerializationError {
 ///
 /// This type deliberately borrows the result rather than cloning it.
 ///
-/// The optimized `QuantumCircuit` itself remains owned by the canonical
+/// The optimized `GateCircuit` itself remains owned by the canonical
 /// `OptimizationResult` and is not duplicated into this report representation.
 #[derive(Debug, Clone, Copy)]
 pub struct OptimizationReport<'a> {
@@ -910,12 +910,8 @@ mod tests {
     use std::time::Duration;
 
     fn minimal_result() -> OptimizationResult {
-        let circuit = crate::quantum::ir::QuantumCircuit::new(
-            crate::quantum::ir::identity::CircuitId::new(1),
-            1,
-            0,
-        )
-        .expect("an empty one-qubit circuit is valid");
+        let circuit = crate::quantum::optimization::gate_circuit::GateCircuit::new(1, 0)
+            .expect("an empty one-qubit circuit is valid");
         OptimizationResult::new(circuit)
     }
 

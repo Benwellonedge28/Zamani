@@ -11,7 +11,7 @@
 //! Zamani source / frontend
 //!          │
 //!          ▼
-//!   quantum::ir::QuantumCircuit
+//!   quantum::ir::GateCircuit
 //!          │
 //!          ▼
 //! quantum::optimization
@@ -83,14 +83,14 @@
 //! # Canonical IR rule
 //!
 //! Stochastic optimization must operate on Zamani's canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
-//! This module must never introduce another `QuantumCircuit`, `QuantumGate`,
+//! This module must never introduce another `GateCircuit`, `QuantumGate`,
 //! operation graph, or competing quantum representation.
 //!
 //! The existing child modules follow this rule:
 //!
-//! - `randomized` operates on `crate::quantum::ir::QuantumCircuit`;
+//! - `randomized` operates on `GateCircuit`;
 //! - `sampling` remains independent of circuit representation while using
 //!   optimization-level operation identifiers;
 //! - `verification` is deliberately evaluator-driven and does not define a
@@ -296,13 +296,13 @@
 //! Stochastic optimization normally occurs before routing:
 //!
 //! ```text
-//! logical QuantumCircuit
+//! logical GateCircuit
 //!        │
 //!        ▼
 //! stochastic optimization
 //!        │
 //!        ▼
-//! logical optimized QuantumCircuit
+//! logical optimized GateCircuit
 //!        │
 //!        ▼
 //! routing
@@ -507,15 +507,13 @@
 /// and statistics contracts.
 ///
 /// The implementation operates on the canonical
-/// `crate::quantum::ir::QuantumCircuit` and does not execute circuits.
-#[cfg(feature = "full")]
+/// `GateCircuit` and does not execute circuits.
 pub mod randomized;
 
 /// Bounded statistical sampling primitives.
 ///
 /// This module provides reusable deterministic-capable sampling and statistical
 /// estimation facilities. It does not execute quantum circuits.
-#[cfg(feature = "full")]
 pub mod sampling;
 
 /// Statistical/randomized verification infrastructure.
@@ -567,7 +565,6 @@ pub const fn api_version() -> u32 {
 /// under their respective modules so that the public API does not become a
 /// dumping ground for every stochastic symbol.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::randomized::{
         RandomEntropySource, RandomizedCandidateEvaluator, RandomizedCandidateGenerator,
         RandomizedConfig, RandomizedConfigError, RandomizedPass, RandomizedStatistics,

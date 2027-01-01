@@ -158,7 +158,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::quantum::ir::errors::{IrParameterError, IrResult};
+use crate::quantum::ir::errors::{IrError, IrParameterError, IrResult};
 use crate::quantum::ir::parameter::{GateParameter, Parameter, ParameterExpression};
 
 // -----------------------------------------------------------------------------
@@ -191,7 +191,7 @@ pub const DEFAULT_MAX_OUTPUT_NODES: usize = 1_048_576;
 // -----------------------------------------------------------------------------
 
 /// Controls how unresolved symbols are handled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BindingMode {
     /// Replace symbols that exist in the binding environment and preserve
     /// unresolved symbols.
@@ -207,6 +207,7 @@ pub enum BindingMode {
     /// ```text
     /// 1 + y
     /// ```
+    #[default]
     Partial,
 
     /// Require every symbol to have a binding.
@@ -214,12 +215,6 @@ pub enum BindingMode {
     /// An unresolved symbol causes the operation to fail without modifying
     /// the caller's input.
     Complete,
-}
-
-impl Default for BindingMode {
-    fn default() -> Self {
-        Self::Partial
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -255,6 +250,7 @@ impl Default for BindingConfig {
 
 impl BindingConfig {
     /// Creates an explicit binding configuration.
+    #[must_use]
     pub const fn new(
         max_bindings: usize,
         max_nodes: usize,
@@ -273,13 +269,20 @@ impl BindingConfig {
     ///
     /// A zero resource limit is rejected because it would make even a single
     /// valid parameter impossible to process.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when validation finds a violated invariant.
     pub fn validate(self) -> IrResult<()> {
         if self.max_bindings == 0
             || self.max_nodes == 0
             || self.max_symbol_lookups == 0
             || self.max_output_nodes == 0
         {
-            return Err(IrParameterError::InvalidExpression.into());
+            return Err(IrParameterError::InvalidStructure {
+                reason: "invalid parameter expression",
+            }
+            .into());
         }
 
         Ok(())
@@ -399,23 +402,36 @@ impl fmt::Display for BindingError {
 impl std::error::Error for BindingError {}
 
 impl From<BindingError> for crate::quantum::ir::errors::IrError {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn from(error: BindingError) -> Self {
         match error {
-            BindingError::NonFiniteValue { .. } => IrParameterError::NonFinite.into(),
+            BindingError::NonFiniteValue { .. } => IrParameterError::NonFiniteValue {
+                context: "parameter optimization",
+            }
+            .into(),
 
             BindingError::MissingSymbol { name } => IrParameterError::UnboundSymbol { name }.into(),
 
             BindingError::MissingSymbols { names } => match names.into_iter().next() {
                 Some(name) => IrParameterError::UnboundSymbol { name }.into(),
 
-                None => IrParameterError::InvalidExpression.into(),
+                None => IrParameterError::InvalidStructure {
+                    reason: "invalid parameter expression",
+                }
+                .into(),
             },
 
             BindingError::DuplicateSymbol { .. }
             | BindingError::BindingLimitExceeded { .. }
             | BindingError::ResourceLimitExceeded { .. }
             | BindingError::InvalidConfiguration
-            | BindingError::InvalidResult => IrParameterError::InvalidExpression.into(),
+            | BindingError::InvalidResult => IrParameterError::InvalidStructure {
+                reason: "invalid parameter expression",
+            }
+            .into(),
         }
     }
 }
@@ -450,33 +466,33 @@ pub struct BindingStats {
 }
 
 impl BindingStats {
-    fn add_nodes(&mut self) {
+    const fn add_nodes(&mut self) {
         self.nodes_visited = self.nodes_visited.saturating_add(1);
     }
 
-    fn add_symbol_seen(&mut self) {
+    const fn add_symbol_seen(&mut self) {
         self.symbols_seen = self.symbols_seen.saturating_add(1);
     }
 
-    fn add_bound(&mut self) {
+    const fn add_bound(&mut self) {
         self.symbols_bound = self.symbols_bound.saturating_add(1);
     }
 
-    fn add_unresolved(&mut self) {
+    const fn add_unresolved(&mut self) {
         self.symbols_unresolved = self.symbols_unresolved.saturating_add(1);
     }
 
-    fn add_lookup(&mut self) {
+    const fn add_lookup(&mut self) {
         self.symbol_lookups = self.symbol_lookups.saturating_add(1);
     }
 
-    fn add_output_node(&mut self) {
+    const fn add_output_node(&mut self) {
         self.output_nodes = self.output_nodes.saturating_add(1);
     }
 }
 
 /// Result of binding one parameter.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoundParameter {
     /// Resulting parameter.
     pub parameter: Parameter,
@@ -487,13 +503,14 @@ pub struct BoundParameter {
 
 impl BoundParameter {
     /// Returns whether binding changed the parameter.
+    #[must_use]
     pub const fn changed(&self) -> bool {
         self.stats.changed
     }
 }
 
 /// Result of binding a gate parameter group.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoundGateParameters {
     /// Resulting gate parameter group.
     pub parameter: GateParameter,
@@ -504,6 +521,7 @@ pub struct BoundGateParameters {
 
 impl BoundGateParameters {
     /// Returns whether binding changed the parameter group.
+    #[must_use]
     pub const fn changed(&self) -> bool {
         self.stats.changed
     }
@@ -539,11 +557,13 @@ impl Default for ParameterBindings {
 
 impl ParameterBindings {
     /// Creates an empty binding environment with production defaults.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self::with_capacity_limit(DEFAULT_MAX_BINDINGS)
     }
 
     /// Creates an empty environment with an explicit entry limit.
+    #[must_use]
     pub const fn with_capacity_limit(max_bindings: usize) -> Self {
         Self {
             values: BTreeMap::new(),
@@ -552,6 +572,10 @@ impl ParameterBindings {
     }
 
     /// Creates an environment from an explicit binding configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate` fails.
     pub fn with_config(config: BindingConfig) -> IrResult<Self> {
         config.validate()?;
 
@@ -562,26 +586,31 @@ impl ParameterBindings {
     }
 
     /// Returns the maximum number of bindings permitted.
+    #[must_use]
     pub const fn max_bindings(&self) -> usize {
         self.max_bindings
     }
 
     /// Returns the number of bound symbols.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns true when no symbols are bound.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
     /// Returns the numerical value for a symbol.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<f64> {
         self.values.get(name).copied()
     }
 
     /// Returns whether the environment contains a symbol.
+    #[must_use]
     pub fn contains(&self, name: &str) -> bool {
         self.values.contains_key(name)
     }
@@ -597,6 +626,10 @@ impl ParameterBindings {
     ///
     /// Existing symbols are rejected rather than silently overwritten.
     /// This catches accidental duplicate parameter assignment early.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate_symbol_name` fails.
     pub fn insert<S: Into<String>>(&mut self, name: S, value: f64) -> IrResult<()> {
         let name = name.into();
 
@@ -614,7 +647,7 @@ impl ParameterBindings {
             self.values
                 .len()
                 .checked_add(1)
-                .ok_or_else(|| BindingError::BindingLimitExceeded {
+                .ok_or(BindingError::BindingLimitExceeded {
                     limit: self.max_bindings,
                     actual: usize::MAX,
                 })?;
@@ -636,6 +669,10 @@ impl ParameterBindings {
     ///
     /// This operation is useful for interactive parameter sweeps where a
     /// parameter value is intentionally updated between executions.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate_symbol_name` fails.
     pub fn insert_or_replace<S: Into<String>>(
         &mut self,
         name: S,
@@ -659,7 +696,7 @@ impl ParameterBindings {
             self.values
                 .len()
                 .checked_add(1)
-                .ok_or_else(|| BindingError::BindingLimitExceeded {
+                .ok_or(BindingError::BindingLimitExceeded {
                     limit: self.max_bindings,
                     actual: usize::MAX,
                 })?;
@@ -693,6 +730,10 @@ impl ParameterBindings {
     }
 
     /// Validates the complete binding environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate_symbol_name` fails.
     pub fn validate(&self) -> IrResult<()> {
         if self.values.len() > self.max_bindings {
             return Err(BindingError::BindingLimitExceeded {
@@ -715,6 +756,7 @@ impl ParameterBindings {
 
     /// Returns the number of bindings that fit within this environment's
     /// configured capacity.
+    #[must_use]
     pub const fn remaining_capacity(&self) -> usize {
         self.max_bindings.saturating_sub(0)
     }
@@ -745,6 +787,7 @@ impl Default for ParameterBinder {
 
 impl ParameterBinder {
     /// Creates a binder with production defaults.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             config: BindingConfig::new(
@@ -757,6 +800,10 @@ impl ParameterBinder {
     }
 
     /// Creates a binder with explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate` fails.
     pub fn with_config(config: BindingConfig) -> IrResult<Self> {
         config.validate()?;
 
@@ -764,6 +811,7 @@ impl ParameterBinder {
     }
 
     /// Returns this binder's resource configuration.
+    #[must_use]
     pub const fn config(&self) -> BindingConfig {
         self.config
     }
@@ -776,6 +824,10 @@ impl ParameterBinder {
     /// In complete mode, all symbols must be present and the resulting
     /// expression is fully evaluated using the canonical IR evaluation
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate`, `bind_partial_parameter` or `bind_complete_parameter` fails.
     pub fn bind_parameter(
         &self,
         parameter: &Parameter,
@@ -802,7 +854,7 @@ impl ParameterBinder {
 
         result
             .validate()
-            .map_err(|_| BindingError::InvalidResult.into())?;
+            .map_err(|_| IrError::from(BindingError::InvalidResult))?;
 
         stats.changed = result != *parameter;
 
@@ -816,6 +868,10 @@ impl ParameterBinder {
     ///
     /// This is the most useful API for symbolic optimization passes because
     /// unresolved symbols remain available for later compilation stages.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when the binding is rejected.
     pub fn bind_partial(
         &self,
         parameter: &Parameter,
@@ -827,6 +883,10 @@ impl ParameterBinder {
     /// Performs complete binding.
     ///
     /// Every symbol must have a finite numerical value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when the binding is rejected.
     pub fn bind_complete(
         &self,
         parameter: &Parameter,
@@ -836,6 +896,10 @@ impl ParameterBinder {
     }
 
     /// Binds a parameter transactionally in place.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `bind_parameter` fails.
     pub fn bind_parameter_in_place(
         &self,
         parameter: &mut Parameter,
@@ -852,6 +916,10 @@ impl ParameterBinder {
     /// Binds every parameter in a canonical gate-parameter group.
     ///
     /// Gate parameter arity and variant are preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate`, `bind_parameter` or `many` fails.
     pub fn bind_gate_parameter(
         &self,
         parameter: &GateParameter,
@@ -870,10 +938,10 @@ impl ParameterBinder {
 
                 stats.merge(result.stats);
 
-                GateParameter::angle(result.parameter)?
+                GateParameter::angle(result.parameter)
             }
 
-            GateParameter::TwoAngles { theta, phi } => {
+            GateParameter::TwoAngles(theta, phi) => {
                 let theta_result = self.bind_parameter(theta, bindings, mode)?;
 
                 stats.merge(theta_result.stats);
@@ -882,10 +950,10 @@ impl ParameterBinder {
 
                 stats.merge(phi_result.stats);
 
-                GateParameter::two_angles(theta_result.parameter, phi_result.parameter)?
+                GateParameter::two_angles(theta_result.parameter, phi_result.parameter)
             }
 
-            GateParameter::ThreeAngles { theta, phi, lambda } => {
+            GateParameter::ThreeAngles(theta, phi, lambda) => {
                 let theta_result = self.bind_parameter(theta, bindings, mode)?;
 
                 stats.merge(theta_result.stats);
@@ -902,7 +970,19 @@ impl ParameterBinder {
                     theta_result.parameter,
                     phi_result.parameter,
                     lambda_result.parameter,
-                )?
+                )
+            }
+
+            GateParameter::Many(values) => {
+                let mut bound = Vec::with_capacity(values.len());
+
+                for value in values {
+                    let result = self.bind_parameter(value, bindings, mode)?;
+                    stats.merge(result.stats);
+                    bound.push(result.parameter);
+                }
+
+                GateParameter::many(bound)?
             }
         };
 
@@ -917,6 +997,10 @@ impl ParameterBinder {
     }
 
     /// Binds a gate-parameter group transactionally in place.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `bind_gate_parameter` fails.
     pub fn bind_gate_parameter_in_place(
         &self,
         parameter: &mut GateParameter,
@@ -934,6 +1018,14 @@ impl ParameterBinder {
     ///
     /// Names are returned in deterministic lexical order with duplicates
     /// removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate` or `collect_symbols_recursive` fails.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn collect_symbols(&self, parameter: &Parameter) -> IrResult<Vec<String>> {
         self.config.validate()?;
         parameter.validate()?;
@@ -951,6 +1043,10 @@ impl ParameterBinder {
     /// `bindings`.
     ///
     /// The result is deterministic and duplicate-free.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `collect_symbols` fails.
     pub fn missing_symbols(
         &self,
         parameter: &Parameter,
@@ -971,6 +1067,10 @@ impl ParameterBinder {
 
     /// Returns whether a parameter can be completely bound using the supplied
     /// environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `missing_symbols` fails.
     pub fn can_bind_completely(
         &self,
         parameter: &Parameter,
@@ -1011,7 +1111,7 @@ impl BindingBudget {
     }
 
     fn visit_node(&mut self) -> IrResult<()> {
-        self.nodes = self.nodes.checked_add(1).ok_or_else(|| {
+        self.nodes = self.nodes.checked_add(1).ok_or_else(|| -> IrError {
             BindingError::ResourceLimitExceeded {
                 resource: "nodes",
                 limit: self.max_nodes,
@@ -1033,14 +1133,17 @@ impl BindingBudget {
     }
 
     fn lookup_symbol(&mut self) -> IrResult<()> {
-        self.symbol_lookups = self.symbol_lookups.checked_add(1).ok_or_else(|| {
-            BindingError::ResourceLimitExceeded {
-                resource: "symbol lookups",
-                limit: self.max_symbol_lookups,
-                actual: usize::MAX,
-            }
-            .into()
-        })?;
+        self.symbol_lookups = self
+            .symbol_lookups
+            .checked_add(1)
+            .ok_or_else(|| -> IrError {
+                BindingError::ResourceLimitExceeded {
+                    resource: "symbol lookups",
+                    limit: self.max_symbol_lookups,
+                    actual: usize::MAX,
+                }
+                .into()
+            })?;
 
         if self.symbol_lookups > self.max_symbol_lookups {
             return Err(BindingError::ResourceLimitExceeded {
@@ -1055,7 +1158,7 @@ impl BindingBudget {
     }
 
     fn output_node(&mut self) -> IrResult<()> {
-        self.output_nodes = self.output_nodes.checked_add(1).ok_or_else(|| {
+        self.output_nodes = self.output_nodes.checked_add(1).ok_or_else(|| -> IrError {
             BindingError::ResourceLimitExceeded {
                 resource: "output nodes",
                 limit: self.max_output_nodes,
@@ -1096,7 +1199,10 @@ fn bind_partial_parameter(
             stats.add_output_node();
 
             if !value.is_finite() {
-                return Err(IrParameterError::NonFinite.into());
+                return Err(IrParameterError::NonFiniteValue {
+                    context: "parameter optimization",
+                }
+                .into());
             }
 
             Ok(Parameter::Constant(*value))
@@ -1108,27 +1214,23 @@ fn bind_partial_parameter(
             budget.lookup_symbol()?;
             stats.add_lookup();
 
-            match bindings.get(name) {
-                Some(value) => {
-                    if !value.is_finite() {
-                        return Err(BindingError::NonFiniteValue { name: name.clone() }.into());
-                    }
+            let Some(value) = bindings.get(name) else {
+                budget.output_node()?;
+                stats.add_output_node();
+                stats.add_unresolved();
 
-                    budget.output_node()?;
-                    stats.add_output_node();
-                    stats.add_bound();
+                return Ok(Parameter::symbol(name.clone())?);
+            };
 
-                    Ok(Parameter::Constant(value))
-                }
-
-                None => {
-                    budget.output_node()?;
-                    stats.add_output_node();
-                    stats.add_unresolved();
-
-                    Ok(Parameter::symbol(name.clone())?)
-                }
+            if !value.is_finite() {
+                return Err(BindingError::NonFiniteValue { name: name.clone() }.into());
             }
+
+            budget.output_node()?;
+            stats.add_output_node();
+            stats.add_bound();
+
+            Ok(Parameter::Constant(value))
         }
 
         Parameter::Expression(expression) => {
@@ -1161,37 +1263,68 @@ fn bind_partial_expression(
         }
 
         ParameterExpression::Negate(value) => {
-            let bound = bind_partial_parameter(value, bindings, budget, stats)?;
+            let bound = bind_partial_parameter(&Parameter::from(value), bindings, budget, stats)?;
 
             budget.output_node()?;
             stats.add_output_node();
 
-            return Parameter::expression(ParameterExpression::Negate(Box::new(bound)));
+            return Parameter::expression(ParameterExpression::Negate(Box::new(
+                ParameterExpression::from(bound),
+            )))
+            .map_err(IrError::from);
+        }
+
+        ParameterExpression::Function { function, argument } => {
+            let bound =
+                bind_partial_parameter(&Parameter::from(argument), bindings, budget, stats)?;
+
+            budget.output_node()?;
+            stats.add_output_node();
+
+            // A fully bound argument folds through the IR's own function
+            // semantics; anything else stays symbolic.
+            return Parameter::expression(ParameterExpression::Function {
+                function: *function,
+                argument: Box::new(ParameterExpression::from(bound)),
+            })
+            .map_err(IrError::from);
+        }
+
+        leaf @ (ParameterExpression::Constant(_) | ParameterExpression::Symbol(_)) => {
+            return bind_partial_parameter(&Parameter::from(leaf), bindings, budget, stats);
         }
     };
 
-    let left = bind_partial_parameter(left, bindings, budget, stats)?;
+    let left = bind_partial_parameter(&Parameter::from(left), bindings, budget, stats)?;
 
-    let right = bind_partial_parameter(right, bindings, budget, stats)?;
+    let right = bind_partial_parameter(&Parameter::from(right), bindings, budget, stats)?;
 
     budget.output_node()?;
     stats.add_output_node();
 
     let expression = match operation {
-        ExpressionOperation::Add => ParameterExpression::Add(Box::new(left), Box::new(right)),
+        ExpressionOperation::Add => ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ),
 
-        ExpressionOperation::Subtract => {
-            ParameterExpression::Subtract(Box::new(left), Box::new(right))
-        }
+        ExpressionOperation::Subtract => ParameterExpression::Subtract(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ),
 
-        ExpressionOperation::Multiply => {
-            ParameterExpression::Multiply(Box::new(left), Box::new(right))
-        }
+        ExpressionOperation::Multiply => ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ),
 
-        ExpressionOperation::Divide => ParameterExpression::Divide(Box::new(left), Box::new(right)),
+        ExpressionOperation::Divide => ParameterExpression::Divide(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ),
     };
 
-    Parameter::expression(expression)
+    Parameter::expression(expression).map_err(IrError::from)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1224,13 +1357,17 @@ fn bind_complete_parameter(
 
     // The canonical IR owns numerical expression evaluation. This avoids
     // duplicating floating-point semantics in the optimizer.
-    let resolved = partial.bind(&|name| bindings.get(name))?;
+    let resolved = partial.evaluate_with_resolver(&|name: &str| bindings.get(name))?;
 
     stats.output_nodes = stats.output_nodes.saturating_add(1);
 
     Ok(Parameter::constant(resolved)?)
 }
 
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
 fn collect_missing_from_bound_parameter(
     parameter: &Parameter,
     bindings: &ParameterBindings,
@@ -1247,6 +1384,14 @@ fn collect_missing_from_bound_parameter(
 // Symbol collection
 // -----------------------------------------------------------------------------
 
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn collect_symbols_recursive(
     parameter: &Parameter,
     budget: &mut BindingBudget,
@@ -1257,7 +1402,10 @@ fn collect_symbols_recursive(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(IrParameterError::NonFinite.into());
+                return Err(IrParameterError::NonFiniteValue {
+                    context: "parameter optimization",
+                }
+                .into());
             }
         }
 
@@ -1267,18 +1415,29 @@ fn collect_symbols_recursive(
             names.insert(name.clone(), ());
         }
 
-        Parameter::Expression(expression) => match expression {
+        Parameter::Expression(expression) => match expression.as_ref() {
             ParameterExpression::Add(left, right)
             | ParameterExpression::Subtract(left, right)
             | ParameterExpression::Multiply(left, right)
             | ParameterExpression::Divide(left, right) => {
-                collect_symbols_recursive(left, budget, names)?;
+                collect_symbols_recursive(&Parameter::from(left), budget, names)?;
 
-                collect_symbols_recursive(right, budget, names)?;
+                collect_symbols_recursive(&Parameter::from(right), budget, names)?;
             }
 
             ParameterExpression::Negate(value) => {
-                collect_symbols_recursive(value, budget, names)?;
+                collect_symbols_recursive(&Parameter::from(value), budget, names)?;
+            }
+
+            ParameterExpression::Function {
+                argument: value, ..
+            } => {
+                collect_symbols_recursive(&Parameter::from(value), budget, names)?;
+            }
+
+            leaf @ (ParameterExpression::Constant(_) | ParameterExpression::Symbol(_)) => {
+                let value = leaf;
+                collect_symbols_recursive(&Parameter::from(value), budget, names)?;
             }
         },
     }
@@ -1286,6 +1445,14 @@ fn collect_symbols_recursive(
     Ok(())
 }
 
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn collect_missing_recursive(
     parameter: &Parameter,
     bindings: &ParameterBindings,
@@ -1297,7 +1464,10 @@ fn collect_missing_recursive(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(IrParameterError::NonFinite.into());
+                return Err(IrParameterError::NonFiniteValue {
+                    context: "parameter optimization",
+                }
+                .into());
             }
         }
 
@@ -1311,18 +1481,29 @@ fn collect_missing_recursive(
             }
         }
 
-        Parameter::Expression(expression) => match expression {
+        Parameter::Expression(expression) => match expression.as_ref() {
             ParameterExpression::Add(left, right)
             | ParameterExpression::Subtract(left, right)
             | ParameterExpression::Multiply(left, right)
             | ParameterExpression::Divide(left, right) => {
-                collect_missing_recursive(left, bindings, budget, names)?;
+                collect_missing_recursive(&Parameter::from(left), bindings, budget, names)?;
 
-                collect_missing_recursive(right, bindings, budget, names)?;
+                collect_missing_recursive(&Parameter::from(right), bindings, budget, names)?;
             }
 
             ParameterExpression::Negate(value) => {
-                collect_missing_recursive(value, bindings, budget, names)?;
+                collect_missing_recursive(&Parameter::from(value), bindings, budget, names)?;
+            }
+
+            ParameterExpression::Function {
+                argument: value, ..
+            } => {
+                collect_missing_recursive(&Parameter::from(value), bindings, budget, names)?;
+            }
+
+            leaf @ (ParameterExpression::Constant(_) | ParameterExpression::Symbol(_)) => {
+                let value = leaf;
+                collect_missing_recursive(&Parameter::from(value), bindings, budget, names)?;
             }
         },
     }
@@ -1337,7 +1518,9 @@ fn collect_missing_recursive(
 fn validate_symbol_name(name: &str) -> IrResult<()> {
     // Delegate canonical symbol validation to the IR. Creating a temporary
     // Parameter ensures binding and IR use exactly the same symbol contract.
-    Parameter::symbol(name.to_owned()).map(|_| ())
+    Parameter::symbol(name.to_owned())
+        .map(|_| ())
+        .map_err(IrError::from)
 }
 
 // -----------------------------------------------------------------------------
@@ -1345,7 +1528,7 @@ fn validate_symbol_name(name: &str) -> IrResult<()> {
 // -----------------------------------------------------------------------------
 
 impl BindingStats {
-    fn merge(&mut self, other: Self) {
+    const fn merge(&mut self, other: Self) {
         self.nodes_visited = self.nodes_visited.saturating_add(other.nodes_visited);
 
         self.symbols_seen = self.symbols_seen.saturating_add(other.symbols_seen);
@@ -1464,15 +1647,15 @@ mod tests {
         bindings.insert("x", 4.0).expect("insert");
 
         let parameter = expression(ParameterExpression::Add(
-            Box::new(symbol("x")),
-            Box::new(symbol("y")),
+            Box::new(ParameterExpression::from(symbol("x"))),
+            Box::new(ParameterExpression::from(symbol("y"))),
         ));
 
         let result = binder.bind_partial(&parameter, &bindings).expect("binding");
 
         let expected = expression(ParameterExpression::Add(
-            Box::new(constant(4.0)),
-            Box::new(symbol("y")),
+            Box::new(ParameterExpression::from(constant(4.0))),
+            Box::new(ParameterExpression::from(symbol("y"))),
         ));
 
         assert_eq!(result.parameter, expected);
@@ -1493,10 +1676,12 @@ mod tests {
         bindings.insert("y", 3.0).expect("insert y");
 
         let parameter = expression(ParameterExpression::Multiply(
-            Box::new(symbol("x")),
-            Box::new(expression(ParameterExpression::Add(
-                Box::new(symbol("y")),
-                Box::new(constant(1.0)),
+            Box::new(ParameterExpression::from(symbol("x"))),
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Add(
+                    Box::new(ParameterExpression::from(symbol("y"))),
+                    Box::new(ParameterExpression::from(constant(1.0))),
+                ),
             ))),
         ));
 
@@ -1525,10 +1710,12 @@ mod tests {
         let binder = ParameterBinder::new();
 
         let parameter = expression(ParameterExpression::Add(
-            Box::new(symbol("z")),
-            Box::new(expression(ParameterExpression::Add(
-                Box::new(symbol("a")),
-                Box::new(symbol("z")),
+            Box::new(ParameterExpression::from(symbol("z"))),
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Add(
+                    Box::new(ParameterExpression::from(symbol("a"))),
+                    Box::new(ParameterExpression::from(symbol("z"))),
+                ),
             ))),
         ));
 
@@ -1544,8 +1731,8 @@ mod tests {
         let bindings = ParameterBindings::new();
 
         let parameter = expression(ParameterExpression::Add(
-            Box::new(symbol("z")),
-            Box::new(symbol("a")),
+            Box::new(ParameterExpression::from(symbol("z"))),
+            Box::new(ParameterExpression::from(symbol("a"))),
         ));
 
         let missing = binder
@@ -1565,17 +1752,16 @@ mod tests {
 
         bindings.insert("phi", 2.0).expect("phi");
 
-        let parameter =
-            GateParameter::two_angles(symbol("theta"), symbol("phi")).expect("gate parameter");
+        let parameter = GateParameter::two_angles(symbol("theta"), symbol("phi"));
 
         let result = binder
             .bind_gate_parameter(&parameter, &bindings, BindingMode::Complete)
             .expect("bind gate parameters");
 
-        assert_eq!(result.parameter.arity(), 2);
+        assert_eq!(result.parameter.len(), 2);
 
         match result.parameter {
-            GateParameter::TwoAngles { theta, phi } => {
+            GateParameter::TwoAngles(theta, phi) => {
                 assert_eq!(theta, constant(1.0));
 
                 assert_eq!(phi, constant(2.0));

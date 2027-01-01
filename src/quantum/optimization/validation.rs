@@ -6,7 +6,7 @@
 //!
 //! The canonical quantum representation is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and the canonical operation representation is:
 //!
@@ -33,7 +33,7 @@
 //!                     Zamani source / frontend / algorithms
 //!                                      |
 //!                                      v
-//!                           quantum::ir::QuantumCircuit
+//!                           quantum::ir::GateCircuit
 //!                                      |
 //!                                      v
 //!                       quantum::ir::validate()
@@ -195,7 +195,7 @@
 //! This module is designed to be safe at compiler boundaries and untrusted IR
 //! boundaries. It does not trust callers to have constructed a valid circuit.
 //!
-//! The canonical `QuantumCircuit::validate()` and `Gate::validate_with_context()`
+//! The canonical `GateCircuit::validate()` and `Gate::validate_with_context()`
 //! contracts remain authoritative for structural correctness.
 //!
 //! The optimizer-specific layer adds deterministic resource and semantic-boundary
@@ -203,7 +203,9 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{Gate, GateKind, QuantumCircuit};
+use crate::quantum::ir::{Gate, GateKind};
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::circuit::{CircuitView, CircuitViewError};
 
@@ -232,12 +234,13 @@ pub const OPTIMIZATION_VALIDATION_VERSION: u32 = 1;
 ///
 /// The canonical Quantum IR remains authoritative regardless of mode.
 /// `ValidationMode` controls optimizer-specific policy only.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ValidationMode {
     /// Validate all canonical IR invariants and all optimizer safety
     /// invariants.
     ///
     /// This is the normal production mode.
+    #[default]
     Production,
 
     /// Validate everything required for deterministic optimizer execution,
@@ -263,12 +266,6 @@ pub enum ValidationMode {
     Minimal,
 }
 
-impl Default for ValidationMode {
-    fn default() -> Self {
-        Self::Production
-    }
-}
-
 // ============================================================================
 // Validation policy
 // ============================================================================
@@ -281,6 +278,10 @@ impl Default for ValidationMode {
 /// on `config.rs`, preventing a dependency cycle and allowing this module to
 /// be completed independently.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ValidationPolicy {
     /// Validation strictness.
     mode: ValidationMode,
@@ -706,6 +707,10 @@ impl ValidationCounters {
 
 /// Complete deterministic report produced by optimizer validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OptimizationValidationReport {
     /// Validation subsystem contract version.
     validation_version: u32,
@@ -1039,9 +1044,13 @@ impl OptimizationValidator {
 
     /// Validates a circuit using production validation and production
     /// optimization limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationError`] when validation finds a violated invariant.
     pub fn validate(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<OptimizationValidationReport, ValidationError> {
         validate_circuit(
             circuit,
@@ -1051,9 +1060,13 @@ impl OptimizationValidator {
     }
 
     /// Validates a circuit using explicit optimizer limits and policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationError`] when validation finds a violated invariant.
     pub fn validate_with(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         limits: &OptimizationLimits,
         policy: ValidationPolicy,
     ) -> Result<OptimizationValidationReport, ValidationError> {
@@ -1068,8 +1081,12 @@ impl OptimizationValidator {
 /// Validates a circuit using production optimizer validation.
 ///
 /// This is the primary optimizer entry point.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: the circuit is empty but the validation policy disallows empty circuits; or when `validate_limits`, `validate_optimizer_size`, `consume_validation_step` or `validate_operation` fails.
 pub fn validate_circuit(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &OptimizationLimits,
     policy: ValidationPolicy,
 ) -> Result<OptimizationValidationReport, ValidationError> {
@@ -1091,12 +1108,12 @@ pub fn validate_circuit(
 
     let mut validation_steps = 0_u64;
 
-    for operation in view.operations() {
+    for (index, operation) in view.operations().iter().enumerate() {
         consume_validation_step(&mut validation_steps, limits, 1)?;
 
-        validate_operation(operation.index(), operation.gate(), classical_bits, policy)?;
+        validate_operation(index, operation, classical_bits, policy)?;
 
-        counters.record_gate(operation.gate())?;
+        counters.record_gate(operation)?;
     }
 
     Ok(OptimizationValidationReport {
@@ -1114,16 +1131,24 @@ pub fn validate_circuit(
 }
 
 /// Validates a circuit using production policy and explicit optimizer limits.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when validation finds a violated invariant.
 pub fn validate_circuit_with_limits(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &OptimizationLimits,
 ) -> Result<OptimizationValidationReport, ValidationError> {
     validate_circuit(circuit, limits, ValidationPolicy::production())
 }
 
 /// Validates a circuit using the production optimizer limits.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when validation finds a violated invariant.
 pub fn validate_circuit_production(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
 ) -> Result<OptimizationValidationReport, ValidationError> {
     validate_circuit(
         circuit,
@@ -1133,8 +1158,12 @@ pub fn validate_circuit_production(
 }
 
 /// Validates a circuit using strict optimizer policy.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when validation finds a violated invariant.
 pub fn validate_circuit_strict(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &OptimizationLimits,
 ) -> Result<OptimizationValidationReport, ValidationError> {
     validate_circuit(circuit, limits, ValidationPolicy::strict())
@@ -1144,8 +1173,12 @@ pub fn validate_circuit_strict(
 /// semantic-boundary classification.
 ///
 /// Canonical IR validation and optimizer resource limits remain mandatory.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when validation finds a violated invariant.
 pub fn validate_circuit_structural(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &OptimizationLimits,
 ) -> Result<OptimizationValidationReport, ValidationError> {
     validate_circuit(circuit, limits, ValidationPolicy::structural())
@@ -1155,7 +1188,11 @@ pub fn validate_circuit_structural(
 // Optimizer limit validation
 // ============================================================================
 
-fn validate_limits(limits: &OptimizationLimits) -> Result<(), ValidationError> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_limits(limits: &OptimizationLimits) -> Result<(), ValidationError> {
     //
     // OptimizationLimits deliberately permits zero for ordinary resource
     // budgets. Therefore this function does not reject zero budgets.
@@ -1387,6 +1424,14 @@ fn usize_to_u64(value: usize, calculation: &'static str) -> Result<u64, Validati
 /// This function is useful for synthesis, rewrite, and edit code that needs
 /// to validate a newly generated operation without validating an entire
 /// circuit.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: A specific operation failed optimizer validation; A resource request exceeds the canonical QEC policy; A measurement is missing its classical destination; A classical target was found on an operation where it is not legal; or when `validate_complete`, `usize_to_u64` or `classical_target` fails.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn validate_operation_for_optimizer(
     gate: &Gate,
     logical_qubits: usize,
@@ -1396,9 +1441,10 @@ pub fn validate_operation_for_optimizer(
     //
     // Gate-local validation remains owned by Gate itself.
     //
-    gate.validate_with_context(
+    gate.validate_complete(
         &crate::quantum::ir::QuantumIrLimits::production(),
         logical_qubits,
+        classical_bits,
     )
     .map_err(|error| ValidationError::InvalidOperation {
         operation: 0,
@@ -1597,13 +1643,15 @@ impl ValidationFingerprint {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit};
+    use crate::quantum::ir::{Gate, GateKind};
 
-    fn one_qubit_circuit(gate: Gate) -> QuantumCircuit {
-        let mut circuit = QuantumCircuit::new(1, 0).expect("test circuit should be constructible");
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
+
+    fn one_qubit_circuit(gate: Gate) -> GateCircuit {
+        let mut circuit = GateCircuit::new(1, 0).expect("test circuit should be constructible");
 
         circuit
-            .push_operation(gate)
+            .push(gate)
             .expect("test operation should be insertable");
 
         circuit
@@ -1674,7 +1722,7 @@ mod tests {
 
     #[test]
     fn empty_circuit_is_valid_by_default() {
-        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should be constructible");
+        let circuit = GateCircuit::new(1, 0).expect("test circuit should be constructible");
 
         let report =
             validate_circuit_production(&circuit).expect("empty circuit is valid by default");

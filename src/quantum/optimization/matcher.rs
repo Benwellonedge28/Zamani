@@ -1,7 +1,7 @@
 //! Zamani Quantum Optimization — Production Pattern Matcher
 //!
 //! This module matches immutable optimization patterns from `pattern.rs`
-//! against the canonical `quantum::ir::QuantumCircuit` / `Gate` sequence.
+//! against the canonical `quantum::ir::GateCircuit` / `Gate` sequence.
 //!
 //! The matcher deliberately does not define a second quantum IR, mutate a
 //! circuit, perform rewrites, route qubits, schedule operations, or execute
@@ -11,7 +11,7 @@
 //! # Architectural contract
 //!
 //! ```text
-//! quantum::ir::Gate / QuantumCircuit
+//! quantum::ir::Gate / GateCircuit
 //!                 │
 //!                 ▼
 //!        optimization::matcher
@@ -87,7 +87,8 @@
 use std::fmt;
 
 use crate::quantum::ir::parameter::Parameter;
-use crate::quantum::ir::{Gate, GateKind, QuantumCircuit, QubitId};
+use crate::quantum::ir::{Gate, GateKind, QubitId};
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::pattern::{CompiledPattern, PatternFingerprint, PatternId};
 use super::rules::{ParameterConstraint, ParameterSlot, PatternOperation, QubitSlot};
@@ -260,7 +261,7 @@ impl MatcherLimits {
     }
 
     #[inline]
-    fn check(limit: usize, actual: usize, resource: &'static str) -> MatcherResult<()> {
+    const fn check(limit: usize, actual: usize, resource: &'static str) -> MatcherResult<()> {
         if limit != 0 && actual > limit {
             return Err(MatcherError::LimitExceeded {
                 resource,
@@ -333,6 +334,10 @@ impl MatchTolerance {
     }
 
     #[inline]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn equivalent(self, left: f64, right: f64) -> bool {
         if !left.is_finite() || !right.is_finite() {
             return false;
@@ -361,9 +366,10 @@ impl Default for MatchTolerance {
 // =============================================================================
 
 /// Pattern matching strategy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum MatchMode {
     /// Exact contiguous matching.
+    #[default]
     Exact,
 
     /// Exact contiguous matching plus dependency validation.
@@ -372,12 +378,6 @@ pub enum MatchMode {
     /// Dependency-safe matching across explicitly proven commuting
     /// operations.
     CommutationAware,
-}
-
-impl Default for MatchMode {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 // =============================================================================
@@ -472,7 +472,7 @@ pub struct QubitBinding {
 }
 
 /// Concrete binding of a rule-local parameter slot.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParameterBinding {
     /// Rule-local parameter slot.
     pub slot: ParameterSlot,
@@ -482,7 +482,7 @@ pub struct ParameterBinding {
 }
 
 /// Complete immutable binding environment.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchBindings {
     qubits: Vec<QubitBinding>,
     parameters: Vec<ParameterBinding>,
@@ -573,7 +573,7 @@ impl MatchSpan {
 // =============================================================================
 
 /// Immutable result of matching one compiled pattern.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternMatch {
     pattern_id: PatternId,
     fingerprint: PatternFingerprint,
@@ -583,7 +583,7 @@ pub struct PatternMatch {
 }
 
 impl PatternMatch {
-    fn new(
+    const fn new(
         pattern: &CompiledPattern,
         span: MatchSpan,
         matched_operations: Vec<usize>,
@@ -624,7 +624,7 @@ impl PatternMatch {
 
     /// Concrete bindings.
     #[must_use]
-    pub fn bindings(&self) -> &MatchBindings {
+    pub const fn bindings(&self) -> &MatchBindings {
         &self.bindings
     }
 }
@@ -639,8 +639,7 @@ impl PatternMatch {
 /// keeps dependency semantics owned by `analysis::dependency`.
 pub trait DependencyOracle {
     /// Returns whether a candidate operation may satisfy the pattern position.
-    fn permits(&self, circuit: &QuantumCircuit, circuit_index: usize, pattern_index: usize)
-        -> bool;
+    fn permits(&self, circuit: &GateCircuit, circuit_index: usize, pattern_index: usize) -> bool;
 }
 
 /// Dependency oracle for callers that already established safety.
@@ -650,7 +649,7 @@ pub struct AllowAllDependencies;
 impl DependencyOracle for AllowAllDependencies {
     fn permits(
         &self,
-        _circuit: &QuantumCircuit,
+        _circuit: &GateCircuit,
         _circuit_index: usize,
         _pattern_index: usize,
     ) -> bool {
@@ -759,9 +758,13 @@ impl PatternMatcher {
     /// `CommutationAware` requires an explicit commutation oracle and therefore
     /// returns an error through this convenience method rather than silently
     /// using an unsafe commutation assumption.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatcherError`] in these cases: an oracle could not provide the requested proof.
     pub fn find(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
     ) -> MatcherResult<Vec<PatternMatch>> {
         match self.options.mode {
@@ -780,18 +783,26 @@ impl PatternMatcher {
     }
 
     /// Finds every exact contiguous match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatcherError`] when the input violates this function's preconditions.
     pub fn find_exact(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
     ) -> MatcherResult<Vec<PatternMatch>> {
         self.find_exact_with_dependency_oracle(circuit, pattern, &AllowAllDependencies)
     }
 
     /// Finds exact matches while consulting an external dependency oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatcherError`] when the input violates this function's preconditions.
     pub fn find_with_dependency_oracle<O>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
         oracle: &O,
     ) -> MatcherResult<Vec<PatternMatch>>
@@ -802,9 +813,13 @@ impl PatternMatcher {
     }
 
     /// Finds commutation-aware matches using an explicit oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatcherError`] in these cases: the supplied pattern contains no operations; the compiled pattern contains inconsistent derived metadata; A matcher resource limit was reached; or when `validate_pattern_for_matching`, `operation`, `check` or `match_commuting_from` fails.
     pub fn find_with_commutation_oracle<O>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
         oracle: &O,
     ) -> MatcherResult<Vec<PatternMatch>>
@@ -831,20 +846,17 @@ impl PatternMatcher {
 
         let mut candidates = 0usize;
         let mut comparisons = 0usize;
-        let mut scanned = 0usize;
 
         for start in 0..circuit.len() {
             if self.options.limits.max_scanned_operations != 0
-                && scanned >= self.options.limits.max_scanned_operations
+                && start >= self.options.limits.max_scanned_operations
             {
                 return Err(MatcherError::LimitExceeded {
                     resource: "scanned_operations",
                     limit: self.options.limits.max_scanned_operations,
-                    actual: scanned,
+                    actual: start,
                 });
             }
-
-            scanned += 1;
 
             let Some(gate) = circuit.get(start) else {
                 break;
@@ -877,18 +889,26 @@ impl PatternMatcher {
     }
 
     /// Returns the first exact match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatcherError`] when the input violates this function's preconditions.
     pub fn first_exact(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
     ) -> MatcherResult<Option<PatternMatch>> {
         self.first_exact_with_dependency_oracle(circuit, pattern, &AllowAllDependencies)
     }
 
     /// Returns the first exact match satisfying a dependency oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatcherError`] in these cases: the supplied pattern contains no operations; the compiled pattern contains inconsistent derived metadata; A matcher resource limit was reached; or when `validate_pattern_for_matching`, `operation`, `check` or `match_exact_at` fails.
     pub fn first_exact_with_dependency_oracle<O>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
         oracle: &O,
     ) -> MatcherResult<Option<PatternMatch>>
@@ -961,7 +981,7 @@ impl PatternMatcher {
 
     fn find_exact_with_dependency_oracle<O>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
         oracle: &O,
     ) -> MatcherResult<Vec<PatternMatch>>
@@ -1033,7 +1053,7 @@ impl PatternMatcher {
 
     fn match_exact_at<O>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
         start: usize,
         oracle: &O,
@@ -1137,7 +1157,7 @@ impl PatternMatcher {
 
     fn match_commuting_from<O>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         pattern: &CompiledPattern,
         start: usize,
         oracle: &O,
@@ -1257,16 +1277,24 @@ impl Default for PatternMatcher {
 // =============================================================================
 
 /// Finds exact matches using production defaults.
+///
+/// # Errors
+///
+/// Returns a [`MatcherError`] when the input violates this function's preconditions.
 pub fn find_matches(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     pattern: &CompiledPattern,
 ) -> MatcherResult<Vec<PatternMatch>> {
     PatternMatcher::new().find_exact(circuit, pattern)
 }
 
 /// Finds matches using explicit matcher options.
+///
+/// # Errors
+///
+/// Returns a [`MatcherError`] when the input violates this function's preconditions.
 pub fn find_matches_with_options(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     pattern: &CompiledPattern,
     options: MatcherOptions,
 ) -> MatcherResult<Vec<PatternMatch>> {
@@ -1274,8 +1302,12 @@ pub fn find_matches_with_options(
 }
 
 /// Returns the first exact match.
+///
+/// # Errors
+///
+/// Returns a [`MatcherError`] when the input violates this function's preconditions.
 pub fn find_first_match(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     pattern: &CompiledPattern,
 ) -> MatcherResult<Option<PatternMatch>> {
     PatternMatcher::new().first_exact(circuit, pattern)
@@ -1450,8 +1482,7 @@ fn constraint_holds(
         ParameterConstraint::Zero(slot) => bindings
             .parameter(slot)
             .and_then(Parameter::as_constant)
-            .map(|value| tolerance.equivalent(value, 0.0))
-            .unwrap_or(false),
+            .is_some_and(|value| tolerance.equivalent(value, 0.0)),
 
         ParameterConstraint::Constant { slot, value } => {
             if !value.is_finite() {
@@ -1461,8 +1492,7 @@ fn constraint_holds(
             bindings
                 .parameter(slot)
                 .and_then(Parameter::as_constant)
-                .map(|actual| tolerance.equivalent(actual, value))
-                .unwrap_or(false)
+                .is_some_and(|actual| tolerance.equivalent(actual, value))
         }
 
         ParameterConstraint::Equal { left, right } => {
@@ -1507,7 +1537,7 @@ fn bound_pattern_qubits(
     Some(result)
 }
 
-fn is_semantic_boundary(gate: &Gate) -> bool {
+const fn is_semantic_boundary(gate: &Gate) -> bool {
     gate.is_measurement() || gate.is_barrier() || gate.is_reset()
 }
 
@@ -1520,7 +1550,8 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::{Gate, GateKind, QuantumCircuit, QubitId};
+    use crate::quantum::ir::{Gate, GateKind, QubitId};
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
 
     use crate::quantum::optimization::pattern::{CompiledPattern, PatternLimits};
 
@@ -1581,7 +1612,7 @@ mod tests {
 
     #[test]
     fn exact_match_returns_span_and_bindings() {
-        let circuit = QuantumCircuit::from_operations(
+        let circuit = GateCircuit::from_operations(
             1,
             0,
             vec![gate(GateKind::H, &[0]), gate(GateKind::X, &[0])],
@@ -1611,7 +1642,7 @@ mod tests {
         const CX_PATTERN: [PatternOperation; 1] =
             [PatternOperation::new(GateKind::CX, &CX, &[], None)];
 
-        let circuit = QuantumCircuit::from_operations(2, 0, vec![gate(GateKind::CX, &[0, 1])])
+        let circuit = GateCircuit::from_operations(2, 0, vec![gate(GateKind::CX, &[0, 1])])
             .expect("circuit must be valid");
 
         let pattern = compile_pattern(&CX_PATTERN, 2, 0);
@@ -1633,7 +1664,7 @@ mod tests {
 
     #[test]
     fn parameter_binding_is_preserved() {
-        let circuit = QuantumCircuit::from_operations(1, 0, vec![rotation(0.25)])
+        let circuit = GateCircuit::from_operations(1, 0, vec![rotation(0.25)])
             .expect("circuit must be valid");
 
         let pattern = compile_pattern(&RX_PATTERN, 1, 1);
@@ -1659,7 +1690,7 @@ mod tests {
         )
         .expect("measurement must be valid");
 
-        let circuit = QuantumCircuit::from_operations(
+        let circuit = GateCircuit::from_operations(
             1,
             1,
             vec![
@@ -1684,7 +1715,7 @@ mod tests {
             PatternOperation::new(GateKind::X, &Q0, &[], None),
         ];
 
-        let circuit = QuantumCircuit::from_operations(
+        let circuit = GateCircuit::from_operations(
             2,
             0,
             vec![
@@ -1697,9 +1728,9 @@ mod tests {
 
         let pattern = compile_pattern(&HX0, 1, 0);
 
-        let matcher = PatternMatcher::new();
+        let pattern_matcher = PatternMatcher::new();
 
-        let matches = matcher
+        let matches = pattern_matcher
             .find_with_commutation_oracle(&circuit, &pattern, &DisjointQubitCommutation)
             .expect(
                 "commutation matching \
@@ -1717,7 +1748,7 @@ mod tests {
     fn matcher_limits_are_enforced() {
         const H_PATTERN: [PatternOperation; 1] = [H];
 
-        let circuit = QuantumCircuit::from_operations(
+        let circuit = GateCircuit::from_operations(
             1,
             0,
             vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])],

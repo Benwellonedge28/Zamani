@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                    │
 //!                                    ▼
 //!                 optimization::passes::optimize_gate_count
@@ -55,7 +55,7 @@
 //!
 //! The only circuit representation accepted by this pass is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! This file intentionally does NOT define:
 //!
@@ -304,7 +304,7 @@
 //!
 //! Input and output are always:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! No optimization-local IR is created.
 //!
@@ -476,7 +476,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
 use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
@@ -641,11 +641,19 @@ pub struct OptimizeGateCount {
 
 impl OptimizeGateCount {
     /// Constructs the production gate-count optimizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the arguments are invalid.
     pub fn new() -> Result<Self, PassMetadataError> {
         Self::with_config(GateCountOptimizationConfig::default())
     }
 
     /// Constructs the optimizer with an explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when `from_static`, `with_description` or `validate` fails.
     pub fn with_config(config: GateCountOptimizationConfig) -> Result<Self, PassMetadataError> {
         let identifier = PassIdentifier::from_static(PASS_ID)?;
 
@@ -665,12 +673,12 @@ impl OptimizeGateCount {
                 PassCapability::ReordersOperations,
             ])
             .with_semantic_preservation(true)
-            .supports_empty_circuit(true)
-            .supports_single_operation(true)
-            .supports_large_circuits(true)
-            .requires_target(false)
-            .requires_verification(false)
-            .fixed_point_safe(true);
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_requires_target(false)
+            .with_requires_verification(false)
+            .with_fixed_point_safe(true);
 
         metadata.validate()?;
 
@@ -705,14 +713,28 @@ impl OptimizeGateCount {
     ///
     /// Compiler pipelines should normally call `run()` directly so that the
     /// shared context and resource budgets are preserved.
-    pub fn optimize(&self, circuit: &mut QuantumCircuit) -> Result<PassOutcome, OptimizationError> {
-        let mut context = OptimizationContext::standalone();
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn optimize(&self, circuit: &mut GateCircuit) -> Result<PassOutcome, OptimizationError> {
+        let mut context = OptimizationContext::standalone().map_err(|error| {
+            OptimizationError::internal(OptimizationStage::Pipeline, error.to_string())
+        })?;
 
         self.run(circuit, &mut context)
     }
 
     /// Converts a platform operation count into the optimizer's `u64`
     /// accounting representation.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn checked_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
         u64::try_from(value).map_err(|_| {
             OptimizationError::internal(
@@ -726,7 +748,11 @@ impl OptimizeGateCount {
     }
 
     /// Validates the canonical input circuit.
-    fn validate_input(circuit: &QuantumCircuit) -> Result<(), OptimizationError> {
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn validate_input(circuit: &GateCircuit) -> Result<(), OptimizationError> {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
@@ -736,13 +762,21 @@ impl OptimizeGateCount {
     }
 
     /// Checks whether optimizer cancellation has been requested.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn check_cancelled(
         context: &mut OptimizationContext,
         stage: OptimizationStage,
         message: String,
     ) -> Result<(), OptimizationError> {
         context.check_cancelled().map_err(|error| {
-            OptimizationError::resource_limit(stage, format!("{message}: {error}"))
+            OptimizationError::resource_exhausted(stage, format!("{message}: {error}"))
         })
     }
 
@@ -752,11 +786,19 @@ impl OptimizeGateCount {
     ///
     /// The candidate uses the canonical `Simplify` composite, which owns the
     /// actual exact local transformations.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn build_candidate(
         &self,
-        source: &QuantumCircuit,
+        source: &GateCircuit,
         context: &mut OptimizationContext,
-    ) -> Result<QuantumCircuit, OptimizationError> {
+    ) -> Result<GateCircuit, OptimizationError> {
         let mut candidate = source.clone();
 
         Self::check_cancelled(
@@ -765,15 +807,7 @@ impl OptimizeGateCount {
             format!("{PASS_ID}: candidate construction cancelled"),
         )?;
 
-        let simplify = Simplify::new().map_err(|error| {
-            OptimizationError::internal(
-                OptimizationStage::Rewrite,
-                format!(
-                    "{PASS_ID}: failed to construct canonical \
-                     simplification sub-pass: {error}"
-                ),
-            )
-        })?;
+        let simplify = Simplify::new();
 
         simplify.run(&mut candidate, context)?;
 
@@ -800,9 +834,17 @@ impl OptimizeGateCount {
     }
 
     /// Executes the complete gate-count optimization.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<(PassOutcome, GateCountOptimizationStatistics), OptimizationError> {
         Self::validate_input(circuit)?;
@@ -861,7 +903,7 @@ impl OptimizeGateCount {
             context
                 .charge_one(super::super::limits::OptimizationResource::Iterations)
                 .map_err(|error| {
-                    OptimizationError::resource_limit(
+                    OptimizationError::resource_exhausted(
                         OptimizationStage::Rewrite,
                         format!(
                             "{PASS_ID}: optimization iteration budget \
@@ -973,7 +1015,7 @@ impl OptimizeGateCount {
             ));
         }
 
-        let outcome = PassOutcome::changed(initial_count, final_count)
+        let outcome = PassOutcome::modified(initial_count, final_count)
             .with_change(PassChange::Changed)
             .with_iterations(iterations);
 
@@ -992,7 +1034,7 @@ impl OptimizationPass for OptimizeGateCount {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         let (outcome, _) = self.run_impl(circuit, context)?;

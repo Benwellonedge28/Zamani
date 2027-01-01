@@ -57,7 +57,7 @@
 //! Every generated circuit uses:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! crate::quantum::ir::GateKind
 //! crate::quantum::ir::parameter::Parameter
@@ -258,7 +258,7 @@ use std::f64::consts::PI;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Corpus constants
@@ -588,8 +588,8 @@ pub fn reset(qubit: usize) -> Gate {
 }
 
 /// Constructs a validated canonical circuit.
-pub fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
-    QuantumCircuit::from_operations(num_qubits, 0, operations)
+pub fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
         .expect("corpus circuit must satisfy canonical Quantum IR invariants")
 }
 
@@ -602,7 +602,7 @@ pub fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
 /// This is the primary public corpus API.
 ///
 /// All generated operations are canonical Quantum IR operations.
-pub fn generate(specification: CorpusSpec) -> QuantumCircuit {
+pub fn generate(specification: CorpusSpec) -> GateCircuit {
     let qubits = specification.qubits.max(MINIMUM_QUBIT_COUNT);
 
     match specification.kind {
@@ -667,14 +667,14 @@ pub fn generate(specification: CorpusSpec) -> QuantumCircuit {
 // ============================================================================
 
 /// Generates an empty circuit.
-pub fn generate_empty(qubits: usize) -> QuantumCircuit {
+pub fn generate_empty(qubits: usize) -> GateCircuit {
     circuit(qubits, Vec::new())
 }
 
 /// Generates a tiny deterministic circuit.
 ///
 /// The workload deliberately contains several fundamental gate families.
-pub fn generate_tiny(qubits: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_tiny(qubits: usize, seed: u64) -> GateCircuit {
     let available = qubits.max(1);
 
     let mut generator = DeterministicGenerator::new(seed);
@@ -718,7 +718,7 @@ pub fn generate_tiny(qubits: usize, seed: u64) -> QuantumCircuit {
 /// ```text
 /// G G → I
 /// ```
-pub fn generate_cancellation_heavy(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_cancellation_heavy(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -748,7 +748,7 @@ pub fn generate_cancellation_heavy(qubits: usize, operations: usize, seed: u64) 
 ///
 /// The generated sequence contains both self-inverse and explicit inverse
 /// relationships.
-pub fn generate_inverse_heavy(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_inverse_heavy(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -816,7 +816,7 @@ pub fn generate_inverse_heavy(qubits: usize, operations: usize, seed: u64) -> Qu
 // ============================================================================
 
 /// Generates rotation-heavy workloads.
-pub fn generate_rotation_heavy(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_rotation_heavy(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -845,7 +845,7 @@ pub fn generate_rotation_heavy(qubits: usize, operations: usize, seed: u64) -> Q
 ///
 /// This workload is useful for Clifford simplification, symplectic analysis,
 /// commutation analysis, cancellation, and synthesis tests.
-pub fn generate_clifford(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_clifford(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -894,7 +894,7 @@ pub fn generate_clifford(qubits: usize, operations: usize, seed: u64) -> Quantum
 ///
 /// The workload intentionally contains T/T† sequences of different lengths so
 /// fault-tolerant optimization can exercise T-count and phase simplification.
-pub fn generate_fault_tolerant(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_fault_tolerant(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -951,7 +951,7 @@ pub fn generate_fault_tolerant(qubits: usize, operations: usize, seed: u64) -> Q
 ///
 /// Two-qubit operations are deliberately emphasized because they are often a
 /// dominant hardware cost and therefore a critical optimization target.
-pub fn generate_two_qubit(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_two_qubit(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(2);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -996,7 +996,7 @@ pub fn generate_two_qubit(qubits: usize, operations: usize, seed: u64) -> Quantu
 ///
 /// This workload is useful for testing parallelism, dependency analysis,
 /// commutation analysis, and width optimization.
-pub fn generate_independent(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_independent(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1026,7 +1026,7 @@ pub fn generate_independent(qubits: usize, operations: usize, seed: u64) -> Quan
 ///
 /// Most operations touch the same logical qubit, creating a long dependency
 /// chain.
-pub fn generate_deep(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_deep(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1061,7 +1061,7 @@ pub fn generate_deep(qubits: usize, operations: usize, seed: u64) -> QuantumCirc
 
 /// Generates a wide circuit with independent operations distributed across
 /// many logical qubits.
-pub fn generate_wide(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_wide(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1094,7 +1094,7 @@ pub fn generate_wide(qubits: usize, operations: usize, seed: u64) -> QuantumCirc
 /// The construction deliberately places potentially cancellable operations on
 /// opposite sides of barriers so passes that respect semantic boundaries can
 /// be tested.
-pub fn generate_barrier_separated(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_barrier_separated(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1135,7 +1135,7 @@ pub fn generate_barrier_separated(qubits: usize, operations: usize, seed: u64) -
 ///
 /// Reset is treated as a semantic boundary rather than an ordinary unitary
 /// operation.
-pub fn generate_reset_separated(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_reset_separated(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1178,7 +1178,7 @@ pub fn generate_reset_separated(qubits: usize, operations: usize, seed: u64) -> 
 /// workload intentionally concentrates operations on selected identifiers.
 /// This tests whether optimizers incorrectly assume dense operational use of
 /// every logical qubit.
-pub fn generate_sparse(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_sparse(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1220,7 +1220,7 @@ pub fn generate_sparse(qubits: usize, operations: usize, seed: u64) -> QuantumCi
 
 /// Generates a heterogeneous workload representative of a general optimizer
 /// input.
-pub fn generate_mixed(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_mixed(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1289,7 +1289,7 @@ pub fn generate_mixed(qubits: usize, operations: usize, seed: u64) -> QuantumCir
 ///
 /// The function deliberately uses only O(n) corpus construction memory and
 /// does not recursively build circuits.
-pub fn generate_stress(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_stress(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1389,7 +1389,7 @@ pub fn generate_stress(qubits: usize, operations: usize, seed: u64) -> QuantumCi
 /// - alternating two-qubit interactions.
 ///
 /// The workload remains deterministic and linear to construct.
-pub fn generate_pathological(qubits: usize, operations: usize, seed: u64) -> QuantumCircuit {
+pub fn generate_pathological(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1447,7 +1447,7 @@ pub fn generate_pathological(qubits: usize, operations: usize, seed: u64) -> Qua
 /// Returns the standard small corpus suite.
 ///
 /// This function is intended for ordinary CI.
-pub fn small_suite() -> Vec<QuantumCircuit> {
+pub fn small_suite() -> Vec<GateCircuit> {
     vec![
         generate(CorpusSpec::small(CorpusKind::Empty)),
         generate(CorpusSpec::small(CorpusKind::Tiny)),
@@ -1472,7 +1472,7 @@ pub fn small_suite() -> Vec<QuantumCircuit> {
 ///
 /// The suite is intentionally separate from `small_suite()` so CI can choose
 /// the desired resource level.
-pub fn medium_suite() -> Vec<QuantumCircuit> {
+pub fn medium_suite() -> Vec<GateCircuit> {
     vec![
         generate(CorpusSpec::medium(CorpusKind::CancellationHeavy)),
         generate(CorpusSpec::medium(CorpusKind::RotationHeavy)),
@@ -1490,7 +1490,7 @@ pub fn medium_suite() -> Vec<QuantumCircuit> {
 ///
 /// This suite should normally be used by explicit stress jobs rather than
 /// every pull request.
-pub fn large_suite() -> Vec<QuantumCircuit> {
+pub fn large_suite() -> Vec<GateCircuit> {
     vec![
         generate(CorpusSpec::large(CorpusKind::CancellationHeavy)),
         generate(CorpusSpec::large(CorpusKind::RotationHeavy)),
@@ -1541,7 +1541,7 @@ pub fn configured_stress_spec(kind: CorpusKind) -> CorpusSpec {
 ///
 /// The function intentionally does not use a hash map or a randomized hash
 /// builder, so its result is stable across executions.
-pub fn fingerprint(circuit: &QuantumCircuit) -> u64 {
+pub fn fingerprint(circuit: &GateCircuit) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
     hash = mix(hash, circuit.num_qubits() as u64);
@@ -1622,19 +1622,19 @@ fn parameter_fingerprint(parameter: &Parameter) -> u64 {
 
 /// Returns the number of operations in a canonical circuit.
 #[must_use]
-pub fn operation_count(circuit: &QuantumCircuit) -> usize {
+pub fn operation_count(circuit: &GateCircuit) -> usize {
     circuit.operations().len()
 }
 
 /// Returns the number of logical qubits in a canonical circuit.
 #[must_use]
-pub fn qubit_count(circuit: &QuantumCircuit) -> usize {
+pub fn qubit_count(circuit: &GateCircuit) -> usize {
     circuit.num_qubits()
 }
 
 /// Returns whether all circuit operations use valid logical qubit indices.
 #[must_use]
-pub fn has_valid_qubit_operands(circuit: &QuantumCircuit) -> bool {
+pub fn has_valid_qubit_operands(circuit: &GateCircuit) -> bool {
     let count = circuit.num_qubits();
 
     circuit
@@ -1645,7 +1645,7 @@ pub fn has_valid_qubit_operands(circuit: &QuantumCircuit) -> bool {
 
 /// Returns whether a circuit contains at least one two-qubit operation.
 #[must_use]
-pub fn contains_two_qubit_operation(circuit: &QuantumCircuit) -> bool {
+pub fn contains_two_qubit_operation(circuit: &GateCircuit) -> bool {
     circuit
         .operations()
         .iter()
@@ -1654,7 +1654,7 @@ pub fn contains_two_qubit_operation(circuit: &QuantumCircuit) -> bool {
 
 /// Returns whether a circuit contains parameterized operations.
 #[must_use]
-pub fn contains_parameters(circuit: &QuantumCircuit) -> bool {
+pub fn contains_parameters(circuit: &GateCircuit) -> bool {
     circuit
         .operations()
         .iter()
@@ -1663,7 +1663,7 @@ pub fn contains_parameters(circuit: &QuantumCircuit) -> bool {
 
 /// Returns whether a circuit contains a semantic boundary operation.
 #[must_use]
-pub fn contains_boundary(circuit: &QuantumCircuit) -> bool {
+pub fn contains_boundary(circuit: &GateCircuit) -> bool {
     circuit
         .operations()
         .iter()

@@ -458,6 +458,10 @@ pub struct ConstraintId(String);
 
 impl ConstraintId {
     /// Creates and validates a constraint identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> ConstraintResult<Self> {
         let value = value.into();
 
@@ -498,18 +502,14 @@ impl fmt::Display for ConstraintId {
 /// Whether a target constraint is mandatory or advisory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ConstraintStrength {
     /// Violating the constraint makes the target invalid.
+    #[default]
     Hard,
 
     /// Violating the constraint is allowed but should influence optimization.
     Soft,
-}
-
-impl Default for ConstraintStrength {
-    fn default() -> Self {
-        Self::Hard
-    }
 }
 
 // =============================================================================
@@ -519,8 +519,10 @@ impl Default for ConstraintStrength {
 /// Scope at which a constraint is evaluated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ConstraintScope {
     /// Applies to the complete circuit.
+    #[default]
     Circuit,
 
     /// Applies to one operation.
@@ -537,12 +539,6 @@ pub enum ConstraintScope {
 
     /// Applies to the target as a whole.
     Target,
-}
-
-impl Default for ConstraintScope {
-    fn default() -> Self {
-        Self::Circuit
-    }
 }
 
 // =============================================================================
@@ -604,6 +600,10 @@ impl ResourceBound {
     /// All `u128` values are valid. The method exists so that resource bounds
     /// have a stable validation contract and can later gain representation
     /// metadata without changing callers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when validation finds a violated invariant.
     pub const fn validate(self) -> ConstraintResult<()> {
         Ok(())
     }
@@ -631,6 +631,10 @@ pub struct NumericRange {
 
 impl NumericRange {
     /// Creates a validated numeric range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
     pub fn new(minimum: f64, maximum: f64) -> ConstraintResult<Self> {
         let range = Self { minimum, maximum };
         range.validate()?;
@@ -648,6 +652,10 @@ impl NumericRange {
     }
 
     /// Validates the range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A numerical value is invalid; A resource range is invalid.
     pub fn validate(&self) -> ConstraintResult<()> {
         if !self.minimum.is_finite() || !self.maximum.is_finite() {
             return Err(ConstraintError::InvalidNumericValue {
@@ -670,7 +678,7 @@ impl NumericRange {
 // =============================================================================
 
 /// Target-level resource constraints.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ResourceConstraints {
     /// Maximum logical qubits.
     pub logical_qubits: ResourceBound,
@@ -730,34 +738,12 @@ pub struct ResourceConstraints {
     pub duration: Option<f64>,
 }
 
-impl Default for ResourceConstraints {
-    fn default() -> Self {
-        Self {
-            logical_qubits: ResourceBound::unbounded(),
-            ancillas: ResourceBound::unbounded(),
-            classical_bits: ResourceBound::unbounded(),
-            operations: ResourceBound::unbounded(),
-            depth: ResourceBound::unbounded(),
-            two_qubit_depth: ResourceBound::unbounded(),
-            single_qubit_operations: ResourceBound::unbounded(),
-            two_qubit_operations: ResourceBound::unbounded(),
-            multi_qubit_operations: ResourceBound::unbounded(),
-            measurements: ResourceBound::unbounded(),
-            resets: ResourceBound::unbounded(),
-            barriers: ResourceBound::unbounded(),
-            delays: ResourceBound::unbounded(),
-            control_flow_operations: ResourceBound::unbounded(),
-            classical_control_operations: ResourceBound::unbounded(),
-            t_count: ResourceBound::unbounded(),
-            t_depth: ResourceBound::unbounded(),
-            non_clifford_operations: ResourceBound::unbounded(),
-            duration: None,
-        }
-    }
-}
-
 impl ResourceConstraints {
     /// Validates the complete resource-constraint set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` or `validate_non_negative_finite` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         self.logical_qubits.validate()?;
         self.ancillas.validate()?;
@@ -817,6 +803,10 @@ impl ResourceConstraints {
 
     /// Returns whether the supplied duration is accepted.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn accepts_duration(&self, value: f64) -> bool {
         match self.duration {
             Some(maximum) => value.is_finite() && value >= 0.0 && value <= maximum,
@@ -831,6 +821,10 @@ impl ResourceConstraints {
 
 /// Constraints on operation structure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OperationConstraints {
     /// Maximum quantum operands accepted by any operation.
     pub max_arity: Option<usize>,
@@ -882,6 +876,10 @@ impl Default for OperationConstraints {
 
 impl OperationConstraints {
     /// Validates the operation-shape contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent.
     pub fn validate(&self) -> ConstraintResult<()> {
         if let Some(max_arity) = self.max_arity {
             if max_arity == 0 && !self.zero_qubit_operations {
@@ -938,7 +936,7 @@ impl OperationConstraints {
 
     /// Returns whether an operation arity is accepted.
     #[must_use]
-    pub fn accepts_arity(&self, arity: usize) -> bool {
+    pub const fn accepts_arity(&self, arity: usize) -> bool {
         if let Some(maximum) = self.max_arity {
             if arity > maximum {
                 return false;
@@ -956,7 +954,7 @@ impl OperationConstraints {
 
     /// Returns whether a parameter count is accepted.
     #[must_use]
-    pub fn accepts_parameter_count(&self, count: usize) -> bool {
+    pub const fn accepts_parameter_count(&self, count: usize) -> bool {
         match self.max_parameters_per_operation {
             Some(maximum) => count <= maximum,
             None => true,
@@ -980,8 +978,7 @@ impl OperationConstraints {
 
         controls
             .checked_add(targets)
-            .map(|arity| self.accepts_arity(arity))
-            .unwrap_or(false)
+            .is_some_and(|arity| self.accepts_arity(arity))
     }
 }
 
@@ -991,6 +988,10 @@ impl OperationConstraints {
 
 /// Constraints governing symbolic and concrete operation parameters.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ParameterConstraints {
     /// Whether symbolic parameters are permitted.
     pub symbolic_parameters: bool,
@@ -1038,6 +1039,10 @@ impl Default for ParameterConstraints {
 
 impl ParameterConstraints {
     /// Validates parameter constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent; or when `validate` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         if let Some(range) = &self.parameter_range {
             range.validate()?;
@@ -1063,6 +1068,10 @@ impl ParameterConstraints {
 
     /// Returns whether a concrete parameter is accepted.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn accepts_value(&self, value: f64) -> bool {
         if self.finite_parameters && !value.is_finite() {
             return false;
@@ -1072,8 +1081,7 @@ impl ParameterConstraints {
             return self
                 .parameter_range
                 .as_ref()
-                .map(|range| range.accepts(value))
-                .unwrap_or(false);
+                .is_some_and(|range| range.accepts(value));
         }
 
         match &self.parameter_range {
@@ -1103,6 +1111,10 @@ impl ParameterConstraints {
 ///
 /// Units are target-defined. The target should document its time unit.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TimingConstraints {
     /// Whether timing information is meaningful for this target.
     pub timing_is_semantic: bool,
@@ -1150,6 +1162,10 @@ impl Default for TimingConstraints {
 
 impl TimingConstraints {
     /// Validates timing constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A resource range is invalid; or when `validate_optional_non_negative_finite` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         validate_optional_non_negative_finite(self.max_circuit_duration, "max_circuit_duration")?;
 
@@ -1180,6 +1196,10 @@ impl TimingConstraints {
 
     /// Returns whether a circuit duration satisfies the hard duration limit.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn accepts_circuit_duration(&self, duration: f64) -> bool {
         if !duration.is_finite() || duration < 0.0 {
             return false;
@@ -1193,6 +1213,10 @@ impl TimingConstraints {
 
     /// Returns whether an operation duration satisfies the target.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn accepts_operation_duration(&self, duration: f64) -> bool {
         if !duration.is_finite() || duration < 0.0 {
             return false;
@@ -1221,6 +1245,10 @@ impl TimingConstraints {
 
 /// Constraints governing measurement and dynamic execution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DynamicCircuitConstraints {
     /// Whether measurement is permitted before circuit termination.
     pub mid_circuit_measurement: bool,
@@ -1281,6 +1309,10 @@ impl Default for DynamicCircuitConstraints {
 
 impl DynamicCircuitConstraints {
     /// Adds a supported control-flow operation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: too many control-flow operation identifiers were supplied; or when `validate_identifier` fails.
     pub fn add_supported_control_flow(
         &mut self,
         operation: impl Into<String>,
@@ -1313,6 +1345,10 @@ impl DynamicCircuitConstraints {
     }
 
     /// Validates dynamic-circuit constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent; too many control-flow operation identifiers were supplied; or when `validate_identifier` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.measurement_based_control && !self.mid_circuit_measurement {
             return Err(ConstraintError::InvalidConstraint {
@@ -1391,6 +1427,10 @@ impl DynamicCircuitConstraints {
 
 /// Measurement-specific target constraints.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MeasurementConstraints {
     /// Whether measurement is supported at all.
     pub supported: bool,
@@ -1434,6 +1474,10 @@ impl Default for MeasurementConstraints {
 
 impl MeasurementConstraints {
     /// Validates measurement constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent.
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.mid_circuit && !self.supported {
             return Err(ConstraintError::InvalidConstraint {
@@ -1463,6 +1507,10 @@ impl MeasurementConstraints {
 
 /// Reset-specific target constraints.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ResetConstraints {
     /// Whether reset is supported.
     pub supported: bool,
@@ -1490,6 +1538,10 @@ impl Default for ResetConstraints {
 
 impl ResetConstraints {
     /// Validates reset constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent.
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.after_measurement && !self.supported {
             return Err(ConstraintError::InvalidConstraint {
@@ -1513,6 +1565,10 @@ impl ResetConstraints {
 
 /// Ordering and barrier semantics.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OrderingConstraints {
     /// Whether barriers are semantically meaningful.
     pub barriers_semantic: bool,
@@ -1553,6 +1609,10 @@ impl Default for OrderingConstraints {
 
 impl OrderingConstraints {
     /// Validates ordering constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent.
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.operation_order_semantic && self.independent_reordering_allowed {
             return Err(ConstraintError::InvalidConstraint {
@@ -1611,6 +1671,10 @@ impl Default for GlobalPhaseConstraints {
 
 impl GlobalPhaseConstraints {
     /// Validates global-phase semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent.
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.exact_unitary_required && self.optimization_may_change_global_phase {
             return Err(ConstraintError::InvalidConstraint {
@@ -1638,6 +1702,10 @@ impl GlobalPhaseConstraints {
 
 /// Constraints for approximate optimization and synthesis.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ApproximationConstraints {
     /// Whether approximate transformations are allowed.
     pub allowed: bool,
@@ -1677,6 +1745,10 @@ impl Default for ApproximationConstraints {
 
 impl ApproximationConstraints {
     /// Validates approximation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent; or when `validate_optional_non_negative_finite` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         validate_optional_non_negative_finite(self.absolute_tolerance, "absolute_tolerance")?;
 
@@ -1697,6 +1769,10 @@ impl ApproximationConstraints {
 
     /// Returns whether an approximation error is accepted.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn accepts_error(&self, error: f64) -> bool {
         if !error.is_finite() || error < 0.0 {
             return false;
@@ -1718,7 +1794,7 @@ impl ApproximationConstraints {
 // =============================================================================
 
 /// Fault-tolerant resource constraints.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct FaultTolerantConstraints {
     /// Whether fault-tolerant optimization is applicable.
     pub enabled: bool,
@@ -1742,22 +1818,12 @@ pub struct FaultTolerantConstraints {
     pub logical_operations_allowed: bool,
 }
 
-impl Default for FaultTolerantConstraints {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            max_t_count: ResourceBound::unbounded(),
-            max_t_depth: ResourceBound::unbounded(),
-            max_magic_states: ResourceBound::unbounded(),
-            max_non_clifford_operations: ResourceBound::unbounded(),
-            clifford_t_required: false,
-            logical_operations_allowed: false,
-        }
-    }
-}
-
 impl FaultTolerantConstraints {
     /// Validates fault-tolerant constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent; or when `validate` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         self.max_t_count.validate()?;
         self.max_t_depth.validate()?;
@@ -1780,6 +1846,10 @@ impl FaultTolerantConstraints {
 
 /// Classical-control and control-flow constraints.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ControlConstraints {
     /// Whether classically controlled quantum operations are allowed.
     pub classical_control: bool,
@@ -1819,6 +1889,10 @@ impl Default for ControlConstraints {
 
 impl ControlConstraints {
     /// Validates control constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent; or when `validate` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         self.max_control_depth.validate()?;
         self.max_control_dependencies.validate()?;
@@ -1848,8 +1922,10 @@ impl ControlConstraints {
 /// Policy used when a constraint is encountered during optimization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ConstraintPolicy {
     /// Reject a circuit that violates the constraint.
+    #[default]
     Reject,
 
     /// Allow the circuit to remain temporarily invalid while a later
@@ -1861,12 +1937,6 @@ pub enum ConstraintPolicy {
 
     /// Record the violation but do not reject the result.
     Warn,
-}
-
-impl Default for ConstraintPolicy {
-    fn default() -> Self {
-        Self::Reject
-    }
 }
 
 // =============================================================================
@@ -1907,6 +1977,10 @@ pub struct CustomConstraint {
 
 impl CustomConstraint {
     /// Creates a custom constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when the arguments are invalid.
     pub fn new(id: impl Into<String>, description: impl Into<String>) -> ConstraintResult<Self> {
         Ok(Self {
             id: ConstraintId::new(id)?,
@@ -1942,6 +2016,10 @@ impl CustomConstraint {
     }
 
     /// Sets an optional threshold.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_negative_finite` fails.
     pub fn with_threshold(mut self, threshold: f64) -> ConstraintResult<Self> {
         validate_non_negative_finite(threshold, "custom_constraint_threshold")?;
         self.threshold = Some(threshold);
@@ -1956,13 +2034,17 @@ impl CustomConstraint {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A metadata value is invalid; too much metadata was supplied; or when `validate_metadata_key` fails.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> ConstraintResult<()> {
-        validate_metadata_key(&key.into())?;
         let key = key.into();
+        validate_metadata_key(&key)?;
         let value = value.into();
 
         if value.len() > MAX_METADATA_VALUE_LENGTH {
@@ -1982,6 +2064,10 @@ impl CustomConstraint {
     }
 
     /// Validates the custom constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A metadata value is invalid; or when `validate_non_negative_finite` or `validate_metadata_key` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.description.len() > MAX_METADATA_VALUE_LENGTH {
             return Err(ConstraintError::InvalidMetadataValue {
@@ -2167,7 +2253,7 @@ impl TargetConstraints {
     /// Returns whether the target is effectively unbounded with respect to
     /// target-level circuit size.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.resources.logical_qubits.is_unbounded()
             && self.resources.ancillas.is_unbounded()
             && self.resources.operations.is_unbounded()
@@ -2177,6 +2263,10 @@ impl TargetConstraints {
     }
 
     /// Adds a custom constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: too many custom constraints were supplied; or when `validate` fails.
     pub fn add_custom(&mut self, constraint: CustomConstraint) -> ConstraintResult<()> {
         constraint.validate()?;
 
@@ -2194,6 +2284,10 @@ impl TargetConstraints {
     }
 
     /// Adds target metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A metadata value is invalid; too much metadata was supplied; or when `validate_metadata_key` fails.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -2221,6 +2315,10 @@ impl TargetConstraints {
     }
 
     /// Validates the complete constraint contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint is internally inconsistent; too many custom constraints were supplied; A metadata value is invalid; too much metadata was supplied; or when `validate` or `validate_metadata_key` fails.
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.schema_id != TARGET_CONSTRAINTS_SCHEMA_ID {
             return Err(ConstraintError::InvalidConstraint {
@@ -2302,13 +2400,13 @@ impl TargetConstraints {
 
     /// Returns whether an operation arity is accepted.
     #[must_use]
-    pub fn accepts_operation_arity(&self, arity: usize) -> bool {
+    pub const fn accepts_operation_arity(&self, arity: usize) -> bool {
         self.operations.accepts_arity(arity)
     }
 
     /// Returns whether a parameter count is accepted.
     #[must_use]
-    pub fn accepts_parameter_count(&self, count: usize) -> bool {
+    pub const fn accepts_parameter_count(&self, count: usize) -> bool {
         self.operations.accepts_parameter_count(count)
     }
 
@@ -2368,6 +2466,10 @@ impl TargetConstraints {
 
     /// Returns whether a circuit summary satisfies target resource bounds.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn accepts_resource_summary(&self, summary: &ResourceSummary) -> bool {
         self.resources
             .logical_qubits
@@ -2549,6 +2651,10 @@ impl ResourceSummary {
     }
 
     /// Validates the summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A numerical value is invalid.
     pub fn validate(&self) -> ConstraintResult<()> {
         if !self.duration.is_finite() || self.duration < 0.0 {
             return Err(ConstraintError::InvalidNumericValue {
@@ -2603,28 +2709,28 @@ impl TargetConstraintsBuilder {
 
     /// Sets the resource constraints.
     #[must_use]
-    pub fn resources(mut self, resources: ResourceConstraints) -> Self {
+    pub const fn resources(mut self, resources: ResourceConstraints) -> Self {
         self.constraints.resources = resources;
         self
     }
 
     /// Sets operation constraints.
     #[must_use]
-    pub fn operations(mut self, operations: OperationConstraints) -> Self {
+    pub const fn operations(mut self, operations: OperationConstraints) -> Self {
         self.constraints.operations = operations;
         self
     }
 
     /// Sets parameter constraints.
     #[must_use]
-    pub fn parameters(mut self, parameters: ParameterConstraints) -> Self {
+    pub const fn parameters(mut self, parameters: ParameterConstraints) -> Self {
         self.constraints.parameters = parameters;
         self
     }
 
     /// Sets timing constraints.
     #[must_use]
-    pub fn timing(mut self, timing: TimingConstraints) -> Self {
+    pub const fn timing(mut self, timing: TimingConstraints) -> Self {
         self.constraints.timing = timing;
         self
     }
@@ -2638,49 +2744,49 @@ impl TargetConstraintsBuilder {
 
     /// Sets measurement constraints.
     #[must_use]
-    pub fn measurement(mut self, measurement: MeasurementConstraints) -> Self {
+    pub const fn measurement(mut self, measurement: MeasurementConstraints) -> Self {
         self.constraints.measurement = measurement;
         self
     }
 
     /// Sets reset constraints.
     #[must_use]
-    pub fn reset(mut self, reset: ResetConstraints) -> Self {
+    pub const fn reset(mut self, reset: ResetConstraints) -> Self {
         self.constraints.reset = reset;
         self
     }
 
     /// Sets ordering constraints.
     #[must_use]
-    pub fn ordering(mut self, ordering: OrderingConstraints) -> Self {
+    pub const fn ordering(mut self, ordering: OrderingConstraints) -> Self {
         self.constraints.ordering = ordering;
         self
     }
 
     /// Sets global-phase constraints.
     #[must_use]
-    pub fn global_phase(mut self, global_phase: GlobalPhaseConstraints) -> Self {
+    pub const fn global_phase(mut self, global_phase: GlobalPhaseConstraints) -> Self {
         self.constraints.global_phase = global_phase;
         self
     }
 
     /// Sets approximation constraints.
     #[must_use]
-    pub fn approximation(mut self, approximation: ApproximationConstraints) -> Self {
+    pub const fn approximation(mut self, approximation: ApproximationConstraints) -> Self {
         self.constraints.approximation = approximation;
         self
     }
 
     /// Sets fault-tolerant constraints.
     #[must_use]
-    pub fn fault_tolerance(mut self, fault_tolerance: FaultTolerantConstraints) -> Self {
+    pub const fn fault_tolerance(mut self, fault_tolerance: FaultTolerantConstraints) -> Self {
         self.constraints.fault_tolerance = fault_tolerance;
         self
     }
 
     /// Sets control constraints.
     #[must_use]
-    pub fn control(mut self, control: ControlConstraints) -> Self {
+    pub const fn control(mut self, control: ControlConstraints) -> Self {
         self.constraints.control = control;
         self
     }
@@ -2693,12 +2799,20 @@ impl TargetConstraintsBuilder {
     }
 
     /// Adds a custom constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `add_custom` fails.
     pub fn add_custom(mut self, constraint: CustomConstraint) -> ConstraintResult<Self> {
         self.constraints.add_custom(constraint)?;
         Ok(self)
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `add_metadata` fails.
     pub fn add_metadata(
         mut self,
         key: impl Into<String>,
@@ -2709,6 +2823,10 @@ impl TargetConstraintsBuilder {
     }
 
     /// Validates and returns the final constraint object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
     pub fn build(self) -> ConstraintResult<TargetConstraints> {
         self.constraints.validate()?;
         Ok(self.constraints)

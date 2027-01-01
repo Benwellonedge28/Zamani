@@ -46,13 +46,13 @@
 //!
 //! The only circuit representation accepted here is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! This file does NOT define:
 //!
 //! - QuantumGate;
 //! - QuantumOperation;
-//! - QuantumCircuit;
+//! - GateCircuit;
 //! - a private gate enum;
 //! - a second qubit representation.
 //!
@@ -348,7 +348,7 @@ use std::cmp::Ordering;
 use std::fmt;
 
 use crate::quantum::ir::gate::GateKind;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use crate::quantum::optimization::analysis::gate_counts::{analyze_gate_counts, GateCountAnalysis};
 
@@ -479,6 +479,10 @@ impl TExponent {
     ///
     /// The value is normalized modulo eight.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub const fn new(value: i16) -> Self {
         let normalized = value.rem_euclid(8) as u8;
         Self(normalized)
@@ -561,6 +565,10 @@ impl TExponent {
     /// This assumes the surrounding compiler permits the corresponding
     /// Clifford replacement.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn minimum_non_clifford_factors(self) -> u8 {
         match self.0 {
             0 | 2 | 4 | 6 => 0,
@@ -572,7 +580,7 @@ impl TExponent {
     /// Returns whether the exponent itself is a Clifford phase.
     #[must_use]
     pub const fn is_clifford_phase(self) -> bool {
-        self.0 % 2 == 0
+        self.0.is_multiple_of(2)
     }
 
     /// Returns whether the exponent contains a non-Clifford component.
@@ -631,7 +639,7 @@ impl fmt::Display for TExponent {
 // =============================================================================
 
 /// Resource interpretation used when comparing T-count candidates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum TCountMetric {
     /// Count T gates only.
     T,
@@ -640,6 +648,7 @@ pub enum TCountMetric {
     Tdg,
 
     /// Count both T and T-dagger.
+    #[default]
     TFamily,
 }
 
@@ -652,12 +661,6 @@ impl TCountMetric {
             Self::Tdg => "t_dagger_count",
             Self::TFamily => "t_family_count",
         }
-    }
-}
-
-impl Default for TCountMetric {
-    fn default() -> Self {
-        Self::TFamily
     }
 }
 
@@ -686,6 +689,10 @@ impl fmt::Display for TCountMetric {
 ///
 /// All structural counters are exact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct TCountAnalysis {
     /// Number of T gates.
     t_count: u128,
@@ -718,6 +725,10 @@ impl TCountAnalysis {
     ///
     /// This is public so another analysis subsystem can avoid traversing the
     /// circuit twice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TCountError`] in these cases: an arithmetic operation overflowed; an internal invariant was violated; or when `validate` fails.
     pub fn from_gate_counts(counts: &GateCountAnalysis) -> TCountResult<Self> {
         let t_count = counts.t_count() as u128;
         let t_dagger_count = counts.t_dagger_count() as u128;
@@ -828,6 +839,10 @@ impl TCountAnalysis {
     ///
     /// Returns `None` when the circuit contains no unitary gates.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn t_family_fraction(&self) -> Option<f64> {
         if self.gate_count == 0 {
             None
@@ -840,6 +855,10 @@ impl TCountAnalysis {
     ///
     /// Returns `None` for an empty circuit.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn t_family_operation_fraction(&self) -> Option<f64> {
         if self.operation_count == 0 {
             None
@@ -853,7 +872,11 @@ impl TCountAnalysis {
     /// A positive value means more T gates than T-dagger gates.
     /// A negative value means more T-dagger gates.
     #[must_use]
-    pub fn signed_t_imbalance(&self) -> i128 {
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
+    pub const fn signed_t_imbalance(&self) -> i128 {
         self.t_count as i128 - self.t_dagger_count as i128
     }
 
@@ -874,6 +897,10 @@ impl TCountAnalysis {
     }
 
     /// Validates internal invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TCountError`] in these cases: an arithmetic operation overflowed; an internal invariant was violated.
     pub fn validate(&self) -> TCountResult<()> {
         let expected_t_family = self.t_count.checked_add(self.t_dagger_count).ok_or(
             TCountError::ArithmeticOverflow {
@@ -945,6 +972,10 @@ impl TCountDelta {
     /// -3 => three fewer T resources
     /// +2 => two more T resources
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TCountError`] when `signed_difference` fails.
     pub fn between(before: &TCountAnalysis, after: &TCountAnalysis) -> TCountResult<Self> {
         let t_count = signed_difference(after.t_count(), before.t_count(), "T-count delta")?;
 
@@ -987,7 +1018,11 @@ impl TCountDelta {
 
     /// Returns the number of T-family operations removed.
     #[must_use]
-    pub fn removed_t_family(&self) -> u128 {
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    pub const fn removed_t_family(&self) -> u128 {
         if self.t_family_count < 0 {
             (-self.t_family_count) as u128
         } else {
@@ -997,7 +1032,11 @@ impl TCountDelta {
 
     /// Returns the number of T-family operations added.
     #[must_use]
-    pub fn added_t_family(&self) -> u128 {
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    pub const fn added_t_family(&self) -> u128 {
         if self.t_family_count > 0 {
             self.t_family_count as u128
         } else {
@@ -1007,6 +1046,10 @@ impl TCountDelta {
 
     /// Returns a percentage reduction when `before` is non-zero.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn reduction_percentage(&self, before: &TCountAnalysis) -> Option<f64> {
         if before.t_family_count() == 0 {
             return None;
@@ -1019,7 +1062,15 @@ impl TCountDelta {
     }
 }
 
-fn signed_difference(after: u128, before: u128, calculation: &'static str) -> TCountResult<i128> {
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+const fn signed_difference(
+    after: u128,
+    before: u128,
+    calculation: &'static str,
+) -> TCountResult<i128> {
     if after >= before {
         let difference = after - before;
 
@@ -1124,7 +1175,11 @@ pub fn compare_t_count(
 /// - synthesis.
 ///
 /// Those are transformations and belong to dedicated optimization passes.
-pub fn analyze_t_count(circuit: &QuantumCircuit) -> TCountResult<TCountAnalysis> {
+///
+/// # Errors
+///
+/// Returns a [`TCountError`] in these cases: the canonical circuit could not be analyzed; or when `analyze_gate_counts` fails.
+pub fn analyze_t_count(circuit: &GateCircuit) -> TCountResult<TCountAnalysis> {
     let gate_counts =
         analyze_gate_counts(circuit).map_err(|error| TCountError::InvalidCircuit {
             message: error.to_string(),
@@ -1138,6 +1193,10 @@ pub fn analyze_t_count(circuit: &QuantumCircuit) -> TCountResult<TCountAnalysis>
 ///
 /// Use this function when the optimizer already has a cached
 /// `GateCountAnalysis`, avoiding a second circuit traversal.
+///
+/// # Errors
+///
+/// Returns a [`TCountError`] when the analysis input is invalid.
 pub fn analyze_t_count_from_gate_counts(
     gate_counts: &GateCountAnalysis,
 ) -> TCountResult<TCountAnalysis> {

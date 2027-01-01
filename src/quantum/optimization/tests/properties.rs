@@ -10,7 +10,7 @@
 //!
 //! The tests are intentionally written against the canonical public contracts:
 //!
-//! - `crate::quantum::ir::QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `crate::quantum::ir::Gate`;
 //! - `crate::quantum::ir::GateKind`;
 //! - `crate::quantum::ir::Parameter`;
@@ -227,7 +227,7 @@
 //! deterministic generator
 //!   |
 //!   v
-//! canonical QuantumCircuit
+//! canonical GateCircuit
 //!   |
 //!   +----------+
 //!   |          |
@@ -266,7 +266,7 @@ use std::f64::consts::PI;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use crate::quantum::optimization::config::OptimizationConfig;
 use crate::quantum::optimization::context::OptimizationContext;
@@ -411,8 +411,8 @@ fn reset(qubit: usize) -> Gate {
 }
 
 /// Builds a validated canonical circuit.
-fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
-    QuantumCircuit::from_operations(num_qubits, 0, operations)
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
         .expect("generated test circuit must satisfy canonical IR invariants")
 }
 
@@ -426,7 +426,7 @@ fn production_context() -> OptimizationContext {
 ///
 /// The helper deliberately constructs a fresh context for each invocation so
 /// the property is about optimizer behavior rather than context-counter reuse.
-fn run_cancellation(original: &QuantumCircuit) -> QuantumCircuit {
+fn run_cancellation(original: &GateCircuit) -> GateCircuit {
     let mut optimized = original.clone();
     let pass = CancellationPass::new();
     let mut context = production_context();
@@ -438,7 +438,7 @@ fn run_cancellation(original: &QuantumCircuit) -> QuantumCircuit {
 }
 
 /// Verifies exact structural equivalence.
-fn assert_structurally_equivalent(left: &QuantumCircuit, right: &QuantumCircuit) {
+fn assert_structurally_equivalent(left: &GateCircuit, right: &GateCircuit) {
     let report = verify(
         left,
         right,
@@ -461,7 +461,7 @@ fn assert_structurally_equivalent(left: &QuantumCircuit, right: &QuantumCircuit)
 /// The exact verifier is used for small unitary circuits. If the circuit is
 /// too large for the configured dense verifier, the property is deliberately
 /// skipped rather than treating `Inconclusive` as success.
-fn assert_semantically_equivalent_if_verifiable(left: &QuantumCircuit, right: &QuantumCircuit) {
+fn assert_semantically_equivalent_if_verifiable(left: &GateCircuit, right: &GateCircuit) {
     let report = verify(
         left,
         right,
@@ -518,7 +518,7 @@ fn property_scale() -> usize {
 /// - multi-qubit operations.
 ///
 /// This gives the optimizer a heterogeneous but fully controlled workload.
-fn generated_circuit(seed: u64, operations: usize) -> QuantumCircuit {
+fn generated_circuit(seed: u64, operations: usize) -> GateCircuit {
     let mut generator = DeterministicGenerator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);
@@ -587,7 +587,7 @@ fn generated_circuit(seed: u64, operations: usize) -> QuantumCircuit {
 }
 
 /// Counts operations without relying on optimizer statistics.
-fn operation_count(circuit: &QuantumCircuit) -> usize {
+fn operation_count(circuit: &GateCircuit) -> usize {
     circuit.operations().len()
 }
 
@@ -1384,7 +1384,7 @@ fn property_optimization_output_always_passes_canonical_validation() {
 
         optimized
             .validate()
-            .expect("optimization must never return an invalid canonical QuantumCircuit");
+            .expect("optimization must never return an invalid canonical GateCircuit");
     }
 }
 
