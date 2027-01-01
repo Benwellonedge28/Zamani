@@ -171,6 +171,7 @@ pub enum Connectivity {
 
 impl Connectivity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Bidirectional => "bidirectional",
@@ -180,6 +181,7 @@ impl Connectivity {
 
     /// Returns whether this coupling permits traversal in the supplied
     /// direction.
+    #[must_use]
     pub const fn permits(self, source: ResourceId, target: ResourceId) -> bool {
         match self {
             Self::Bidirectional => {
@@ -215,6 +217,7 @@ pub struct Coupling {
 
 impl Coupling {
     /// Creates a bidirectional coupling.
+    #[must_use]
     pub const fn bidirectional(source: ResourceId, target: ResourceId) -> Self {
         Self {
             source,
@@ -224,6 +227,7 @@ impl Coupling {
     }
 
     /// Creates a directed coupling.
+    #[must_use]
     pub const fn directed(source: ResourceId, target: ResourceId) -> Self {
         Self {
             source,
@@ -233,6 +237,7 @@ impl Coupling {
     }
 
     /// Returns the opposite endpoint for an incident edge.
+    #[must_use]
     pub const fn opposite(self, resource: ResourceId) -> Option<ResourceId> {
         if self.source == resource {
             Some(self.target)
@@ -244,6 +249,7 @@ impl Coupling {
     }
 
     /// Returns whether this edge represents the supplied native direction.
+    #[must_use]
     pub const fn permits_native_direction(self, source: ResourceId, target: ResourceId) -> bool {
         match self.connectivity {
             Connectivity::Bidirectional => {
@@ -256,6 +262,7 @@ impl Coupling {
     }
 
     /// Returns whether this coupling touches a resource.
+    #[must_use]
     pub const fn contains(self, resource: ResourceId) -> bool {
         self.source == resource || self.target == resource
     }
@@ -321,57 +328,48 @@ impl fmt::Display for TopologyError {
             } => {
                 write!(
                     f,
-                    "resource {} is outside topology containing {} resources",
-                    resource, resource_count
+                    "resource {resource} is outside topology containing {resource_count} resources"
                 )
             }
 
             Self::SelfCoupling { resource } => {
-                write!(f, "resource {} cannot be coupled to itself", resource)
+                write!(f, "resource {resource} cannot be coupled to itself")
             }
 
             Self::DuplicateCoupling { source, target } => {
                 write!(
                     f,
-                    "coupling between resources {} and {} already exists",
-                    source, target
+                    "coupling between resources {source} and {target} already exists"
                 )
             }
 
             Self::MissingCoupling { source, target } => {
                 write!(
                     f,
-                    "no native coupling exists from resource {} to {}",
-                    source, target
+                    "no native coupling exists from resource {source} to {target}"
                 )
             }
 
             Self::NoPath { source, target } => {
                 write!(
                     f,
-                    "no topology path exists from resource {} to {}",
-                    source, target
+                    "no topology path exists from resource {source} to {target}"
                 )
             }
 
             Self::InvalidTopology { message } => {
-                write!(f, "invalid benchmark topology: {}", message)
+                write!(f, "invalid benchmark topology: {message}")
             }
 
             Self::ConversionError { message } => {
                 write!(
                     f,
-                    "failed to convert canonical hardware topology: {}",
-                    message
+                    "failed to convert canonical hardware topology: {message}"
                 )
             }
 
             Self::NumericOverflow { operation } => {
-                write!(
-                    f,
-                    "numeric overflow while calculating topology {}",
-                    operation
-                )
+                write!(f, "numeric overflow while calculating topology {operation}")
             }
         }
     }
@@ -398,6 +396,7 @@ pub enum PathMode {
 
 impl PathMode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Directed => "directed",
@@ -465,6 +464,7 @@ pub struct TopologyStatistics {
 
 impl TopologyStatistics {
     /// Returns whether this topology has a single connected component.
+    #[must_use]
     pub const fn is_fully_connected(&self) -> bool {
         self.is_connected
     }
@@ -490,7 +490,7 @@ impl TopologyStatistics {
 ///
 /// Routing/transpilation must continue to use the canonical hardware/routing
 /// subsystem.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HardwareTopology {
     /// Number of physical resources.
     resource_count: usize,
@@ -514,6 +514,10 @@ impl HardwareTopology {
     // -------------------------------------------------------------------------
 
     /// Creates an empty-coupling topology with `resource_count` resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: alias used by generic resource-oriented callers.
     pub fn new(resource_count: usize) -> Result<Self, TopologyError> {
         if resource_count == 0 {
             return Err(TopologyError::ZeroResources);
@@ -541,6 +545,10 @@ impl HardwareTopology {
     /// Creates a topology from a coupling list.
     ///
     /// All invariants are checked before the resulting topology is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `add_coupling` fails.
     pub fn from_couplings<I>(resource_count: usize, couplings: I) -> Result<Self, TopologyError>
     where
         I: IntoIterator<Item = Coupling>,
@@ -555,6 +563,10 @@ impl HardwareTopology {
     }
 
     /// Creates a fully connected bidirectional topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `add_coupling` fails.
     pub fn fully_connected(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::new(resource_count)?;
 
@@ -568,6 +580,10 @@ impl HardwareTopology {
     }
 
     /// Creates a bidirectional linear nearest-neighbour topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `add_coupling` fails.
     pub fn linear(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::new(resource_count)?;
 
@@ -583,6 +599,10 @@ impl HardwareTopology {
     /// A one-resource topology contains no edge.
     /// A two-resource topology contains exactly one edge; a second edge would
     /// represent the same physical adjacency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `linear` or `add_coupling` fails.
     pub fn ring(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::linear(resource_count)?;
 
@@ -596,6 +616,10 @@ impl HardwareTopology {
     /// Creates a two-dimensional rectangular lattice.
     ///
     /// `rows * columns` must fit in `usize`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: alias used by generic resource-oriented callers; numeric calculation cannot be represented safely; or when `add_coupling` fails.
     pub fn grid(rows: usize, columns: usize) -> Result<Self, TopologyError> {
         if rows == 0 || columns == 0 {
             return Err(TopologyError::ZeroResources);
@@ -641,6 +665,10 @@ impl HardwareTopology {
     ///
     /// Once handed to a benchmark, the topology should normally be treated as
     /// immutable by convention.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A resource cannot be coupled to itself; A coupling already exists in a conflicting or duplicate form; or when `validate_resource` fails.
     pub fn add_coupling(&mut self, coupling: Coupling) -> Result<(), TopologyError> {
         self.validate_resource(coupling.source)?;
         self.validate_resource(coupling.target)?;
@@ -695,16 +723,19 @@ impl HardwareTopology {
     // -------------------------------------------------------------------------
 
     /// Number of physical resources.
+    #[must_use]
     pub const fn resource_count(&self) -> usize {
         self.resource_count
     }
 
     /// Number of represented couplings.
+    #[must_use]
     pub const fn coupling_count(&self) -> usize {
         self.couplings.len()
     }
 
     /// Returns all couplings in canonical deterministic order.
+    #[must_use]
     pub fn couplings(&self) -> &[Coupling] {
         &self.couplings
     }
@@ -715,16 +746,19 @@ impl HardwareTopology {
     }
 
     /// Returns whether the resource exists.
+    #[must_use]
     pub const fn contains_resource(&self, resource: ResourceId) -> bool {
         resource < self.resource_count
     }
 
     /// Returns the topology schema version.
+    #[must_use]
     pub const fn schema_version(&self) -> u16 {
         TOPOLOGY_SCHEMA_VERSION
     }
 
     /// Returns the topology schema identifier.
+    #[must_use]
     pub const fn schema_id(&self) -> &'static str {
         TOPOLOGY_SCHEMA_ID
     }
@@ -736,46 +770,53 @@ impl HardwareTopology {
     /// Returns native outgoing neighbours.
     ///
     /// Directed edges are respected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn outgoing_neighbours(
         &self,
         resource: ResourceId,
     ) -> Result<&[ResourceId], TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self
-            .outgoing
-            .get(&resource)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]))
+        Ok(self.outgoing.get(&resource).map_or(&[][..], Vec::as_slice))
     }
 
     /// Returns native incoming neighbours.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn incoming_neighbours(
         &self,
         resource: ResourceId,
     ) -> Result<&[ResourceId], TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self
-            .incoming
-            .get(&resource)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]))
+        Ok(self.incoming.get(&resource).map_or(&[][..], Vec::as_slice))
     }
 
     /// Returns physical neighbours ignoring coupling direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn neighbours(&self, resource: ResourceId) -> Result<&[ResourceId], TopologyError> {
         self.validate_resource(resource)?;
 
         Ok(self
             .undirected
             .get(&resource)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]))
+            .map_or(&[][..], Vec::as_slice))
     }
 
     /// Returns whether a native operation is supported from `source` to
     /// `target`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn is_connected(
         &self,
         source: ResourceId,
@@ -789,6 +830,10 @@ impl HardwareTopology {
 
     /// Returns whether two resources share a physical coupling, ignoring
     /// direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn is_physically_adjacent(
         &self,
         source: ResourceId,
@@ -800,11 +845,14 @@ impl HardwareTopology {
         Ok(self
             .undirected
             .get(&source)
-            .map(|items| items.binary_search(&target).is_ok())
-            .unwrap_or(false))
+            .is_some_and(|items| items.binary_search(&target).is_ok()))
     }
 
     /// Returns the exact coupling for a native direction if one exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A requested coupling does not exist; or when `validate_resource` fails.
     pub fn coupling(
         &self,
         source: ResourceId,
@@ -829,6 +877,10 @@ impl HardwareTopology {
     /// `PathMode::Directed` respects native gate direction.
     ///
     /// `PathMode::Undirected` treats every physical coupling as an adjacency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: no path exists under the selected path semantics; or when `validate_resource` fails.
     pub fn shortest_path(
         &self,
         source: ResourceId,
@@ -851,17 +903,11 @@ impl HardwareTopology {
 
         while let Some(current) = queue.pop_front() {
             let neighbours = match mode {
-                PathMode::Directed => self
-                    .outgoing
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Directed => self.outgoing.get(&current).map_or(&[][..], Vec::as_slice),
 
-                PathMode::Undirected => self
-                    .undirected
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Undirected => {
+                    self.undirected.get(&current).map_or(&[][..], Vec::as_slice)
+                }
             };
 
             for &next in neighbours {
@@ -883,6 +929,10 @@ impl HardwareTopology {
     }
 
     /// Returns the shortest path length in physical couplings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `shortest_path` fails.
     pub fn distance(
         &self,
         source: ResourceId,
@@ -895,6 +945,10 @@ impl HardwareTopology {
     }
 
     /// Returns whether a path exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: no path exists under the selected path semantics.
     pub fn has_path(
         &self,
         source: ResourceId,
@@ -915,6 +969,10 @@ impl HardwareTopology {
     /// Returns the weakly connected component containing `resource`.
     ///
     /// Coupling direction is ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn component(&self, resource: ResourceId) -> Result<Vec<ResourceId>, TopologyError> {
         self.validate_resource(resource)?;
 
@@ -928,11 +986,7 @@ impl HardwareTopology {
         while let Some(current) = queue.pop_front() {
             component.push(current);
 
-            let neighbours = self
-                .undirected
-                .get(&current)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
+            let neighbours = self.undirected.get(&current).map_or(&[][..], Vec::as_slice);
 
             for &next in neighbours {
                 if visited.insert(next) {
@@ -967,11 +1021,7 @@ impl HardwareTopology {
             while let Some(current) = queue.pop_front() {
                 component.push(current);
 
-                let neighbours = self
-                    .undirected
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
+                let neighbours = self.undirected.get(&current).map_or(&[][..], Vec::as_slice);
 
                 for &next in neighbours {
                     if visited.insert(next) {
@@ -988,13 +1038,15 @@ impl HardwareTopology {
     }
 
     /// Returns the number of weakly connected components.
+    #[must_use]
     pub fn connected_component_count(&self) -> usize {
         self.connected_components().len()
     }
 
     /// Returns whether all physical resources belong to one weakly connected
     /// component.
-    pub fn is_connected(&self) -> bool {
+    #[must_use]
+    pub fn is_connected_graph(&self) -> bool {
         self.resource_count > 0 && self.connected_component_count() == 1
     }
 
@@ -1003,43 +1055,62 @@ impl HardwareTopology {
     // -------------------------------------------------------------------------
 
     /// Returns the undirected degree of a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn degree(&self, resource: ResourceId) -> Result<usize, TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
+        Ok(self.undirected.get(&resource).map_or(0, Vec::len))
     }
 
     /// Returns the native outgoing degree.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn out_degree(&self, resource: ResourceId) -> Result<usize, TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self.outgoing.get(&resource).map(Vec::len).unwrap_or(0))
+        Ok(self.outgoing.get(&resource).map_or(0, Vec::len))
     }
 
     /// Returns the native incoming degree.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate_resource` fails.
     pub fn in_degree(&self, resource: ResourceId) -> Result<usize, TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self.incoming.get(&resource).map(Vec::len).unwrap_or(0))
+        Ok(self.incoming.get(&resource).map_or(0, Vec::len))
     }
 
     /// Returns the minimum undirected degree.
+    #[must_use]
     pub fn minimum_degree(&self) -> usize {
         self.resources()
-            .map(|resource| self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
+            .map(|resource| self.undirected.get(&resource).map_or(0, Vec::len))
             .min()
             .unwrap_or(0)
     }
 
     /// Returns the maximum undirected degree.
+    #[must_use]
     pub fn maximum_degree(&self) -> usize {
         self.resources()
-            .map(|resource| self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
+            .map(|resource| self.undirected.get(&resource).map_or(0, Vec::len))
             .max()
             .unwrap_or(0)
     }
 
     /// Returns the average undirected degree.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_degree(&self) -> f64 {
         if self.resource_count == 0 {
             return 0.0;
@@ -1047,7 +1118,7 @@ impl HardwareTopology {
 
         let total: usize = self
             .resources()
-            .map(|resource| self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
+            .map(|resource| self.undirected.get(&resource).map_or(0, Vec::len))
             .sum();
 
         total as f64 / self.resource_count as f64
@@ -1064,18 +1135,21 @@ impl HardwareTopology {
     /// `n * (n - 1) / 2`
     ///
     /// The result is in `[0, 1]`.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn undirected_density(&self) -> f64 {
         if self.resource_count < 2 {
             return 0.0;
         }
 
-        let possible = match self
+        let Some(possible) = self
             .resource_count
             .checked_mul(self.resource_count - 1)
             .and_then(|value| value.checked_div(2))
-        {
-            Some(value) => value,
-            None => return 0.0,
+        else {
+            return 0.0;
         };
 
         if possible == 0 {
@@ -1094,8 +1168,9 @@ impl HardwareTopology {
     /// Returns the undirected topology diameter.
     ///
     /// Returns `None` when the topology is disconnected.
+    #[must_use]
     pub fn diameter(&self) -> Option<usize> {
-        if !self.is_connected() {
+        if !self.is_connected_graph() {
             return None;
         }
 
@@ -1121,6 +1196,11 @@ impl HardwareTopology {
     /// Returns the average finite undirected shortest-path distance.
     ///
     /// Each unordered pair is counted exactly once.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_shortest_path(&self) -> Option<f64> {
         if self.resource_count < 2 {
             return None;
@@ -1171,17 +1251,11 @@ impl HardwareTopology {
             let current_distance = distances.get(&current).copied().unwrap_or(0);
 
             let neighbours = match mode {
-                PathMode::Directed => self
-                    .outgoing
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Directed => self.outgoing.get(&current).map_or(&[][..], Vec::as_slice),
 
-                PathMode::Undirected => self
-                    .undirected
-                    .get(&current)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]),
+                PathMode::Undirected => {
+                    self.undirected.get(&current).map_or(&[][..], Vec::as_slice)
+                }
             };
 
             for &next in neighbours {
@@ -1203,36 +1277,35 @@ impl HardwareTopology {
     // -------------------------------------------------------------------------
 
     /// Returns resources that have no physical neighbours.
+    #[must_use]
     pub fn isolated_resources(&self) -> Vec<ResourceId> {
         self.resources()
-            .filter(|resource| {
-                self.undirected
-                    .get(resource)
-                    .map(Vec::is_empty)
-                    .unwrap_or(true)
-            })
+            .filter(|resource| self.undirected.get(resource).is_none_or(Vec::is_empty))
             .collect()
     }
 
     /// Returns resources having the maximum undirected degree.
+    #[must_use]
     pub fn highest_degree_resources(&self) -> Vec<ResourceId> {
         let maximum = self.maximum_degree();
 
         self.resources()
-            .filter(|resource| self.undirected.get(resource).map(Vec::len).unwrap_or(0) == maximum)
+            .filter(|resource| self.undirected.get(resource).map_or(0, Vec::len) == maximum)
             .collect()
     }
 
     /// Returns resources having the minimum undirected degree.
+    #[must_use]
     pub fn lowest_degree_resources(&self) -> Vec<ResourceId> {
         let minimum = self.minimum_degree();
 
         self.resources()
-            .filter(|resource| self.undirected.get(resource).map(Vec::len).unwrap_or(0) == minimum)
+            .filter(|resource| self.undirected.get(resource).map_or(0, Vec::len) == minimum)
             .collect()
     }
 
     /// Returns whether the topology contains at least one directed coupling.
+    #[must_use]
     pub fn has_directed_couplings(&self) -> bool {
         self.couplings
             .iter()
@@ -1241,6 +1314,7 @@ impl HardwareTopology {
 
     /// Returns whether the topology contains at least one bidirectional
     /// coupling.
+    #[must_use]
     pub fn has_bidirectional_couplings(&self) -> bool {
         self.couplings
             .iter()
@@ -1248,6 +1322,7 @@ impl HardwareTopology {
     }
 
     /// Counts directed couplings.
+    #[must_use]
     pub fn directed_coupling_count(&self) -> usize {
         self.couplings
             .iter()
@@ -1256,6 +1331,7 @@ impl HardwareTopology {
     }
 
     /// Counts bidirectional couplings.
+    #[must_use]
     pub fn bidirectional_coupling_count(&self) -> usize {
         self.couplings
             .iter()
@@ -1264,13 +1340,13 @@ impl HardwareTopology {
     }
 
     /// Counts resources that have at least one physical neighbour.
+    #[must_use]
     pub fn connected_resource_count(&self) -> usize {
         self.resources()
             .filter(|resource| {
                 self.undirected
                     .get(resource)
-                    .map(|items| !items.is_empty())
-                    .unwrap_or(false)
+                    .is_some_and(|items| !items.is_empty())
             })
             .count()
     }
@@ -1280,6 +1356,7 @@ impl HardwareTopology {
     // -------------------------------------------------------------------------
 
     /// Calculates the complete topology statistics snapshot.
+    #[must_use]
     pub fn statistics(&self) -> TopologyStatistics {
         TopologyStatistics {
             resource_count: self.resource_count,
@@ -1292,7 +1369,7 @@ impl HardwareTopology {
             maximum_degree: self.maximum_degree(),
             average_degree: self.average_degree(),
             undirected_density: self.undirected_density(),
-            is_connected: self.is_connected(),
+            is_connected: self.is_connected_graph(),
             diameter: self.diameter(),
             average_shortest_path: self.average_shortest_path(),
         }
@@ -1306,6 +1383,7 @@ impl HardwareTopology {
     ///
     /// This representation is intended for hashing/fingerprinting, not as the
     /// primary user-facing serialization format.
+    #[must_use]
     pub fn canonical_representation(&self) -> String {
         let mut representation = String::new();
 
@@ -1342,11 +1420,13 @@ impl HardwareTopology {
     /// identify a topology snapshot.
     ///
     /// This is an identity/fingerprint mechanism, not a cryptographic hash.
+    #[must_use]
     pub fn fingerprint(&self) -> u64 {
         fnv1a_64(self.canonical_representation().as_bytes())
     }
 
     /// Returns the fingerprint formatted as lowercase hexadecimal.
+    #[must_use]
     pub fn fingerprint_hex(&self) -> String {
         format!("{:016x}", self.fingerprint())
     }
@@ -1356,6 +1436,10 @@ impl HardwareTopology {
     // -------------------------------------------------------------------------
 
     /// Validates all topology invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: alias used by generic resource-oriented callers; the topology violates an internal invariant; A resource cannot be coupled to itself; A coupling already exists in a conflicting or duplicate form; or when `validate_indexes` fails.
     pub fn validate(&self) -> Result<(), TopologyError> {
         if self.resource_count == 0 {
             return Err(TopologyError::ZeroResources);
@@ -1403,6 +1487,10 @@ impl HardwareTopology {
     ///
     /// This function is deliberately the only place in this file that knows
     /// about the canonical hardware topology module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when the input is invalid.
     pub fn from_hardware_topology(
         source: &crate::quantum::hardware::topology::HardwareTopology,
     ) -> Result<Self, TopologyError> {
@@ -1429,7 +1517,7 @@ impl HardwareTopology {
     // Internal helpers
     // -------------------------------------------------------------------------
 
-    fn validate_resource(&self, resource: ResourceId) -> Result<(), TopologyError> {
+    const fn validate_resource(&self, resource: ResourceId) -> Result<(), TopologyError> {
         if !self.contains_resource(resource) {
             return Err(TopologyError::InvalidResource {
                 resource,
@@ -1533,19 +1621,19 @@ impl HardwareTopology {
         for resource in 0..self.resource_count {
             if !self.outgoing.contains_key(&resource) {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!("missing outgoing adjacency for resource {}", resource),
+                    message: format!("missing outgoing adjacency for resource {resource}"),
                 });
             }
 
             if !self.incoming.contains_key(&resource) {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!("missing incoming adjacency for resource {}", resource),
+                    message: format!("missing incoming adjacency for resource {resource}"),
                 });
             }
 
             if !self.undirected.contains_key(&resource) {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!("missing undirected adjacency for resource {}", resource),
+                    message: format!("missing undirected adjacency for resource {resource}"),
                 });
             }
         }
@@ -1586,8 +1674,8 @@ fn reconstruct_path(
 /// This is intentionally implemented locally to keep the topology module
 /// dependency-free. It is not intended for cryptographic security.
 fn fnv1a_64(bytes: &[u8]) -> u64 {
-    const OFFSET_BASIS: u64 = 0xcbf29ce484222325;
-    const PRIME: u64 = 0x00000100000001b3;
+    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
 
     let mut hash = OFFSET_BASIS;
 
@@ -1604,6 +1692,10 @@ fn fnv1a_64(bytes: &[u8]) -> u64 {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1653,7 +1745,7 @@ mod tests {
         let topology = HardwareTopology::fully_connected(4).unwrap();
 
         assert_eq!(topology.coupling_count(), 6);
-        assert!(topology.is_connected());
+        assert!(topology.is_connected_graph());
         assert_eq!(topology.maximum_degree(), 3);
     }
 
@@ -1793,7 +1885,7 @@ mod tests {
 
         assert_eq!(topology.connected_component_count(), 2);
 
-        assert!(!topology.is_connected());
+        assert!(!topology.is_connected_graph());
 
         assert_eq!(
             topology.connected_components(),
@@ -1955,7 +2047,7 @@ mod tests {
         assert_eq!(topology.resource_count(), 9);
         assert_eq!(topology.coupling_count(), 12);
         assert_eq!(topology.maximum_degree(), 4);
-        assert!(topology.is_connected());
+        assert!(topology.is_connected_graph());
         assert_eq!(topology.diameter(), Some(4));
     }
 

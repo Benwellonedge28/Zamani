@@ -496,7 +496,7 @@ impl Error for DriftError {}
 ///
 /// This does not affect the raw measured values. It only affects interpretation
 /// of the detected drift direction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MetricDirection {
     /// Higher values normally represent better performance.
     HigherIsBetter,
@@ -505,17 +505,13 @@ pub enum MetricDirection {
     LowerIsBetter,
 
     /// No universal quality direction exists.
+    #[default]
     Neutral,
-}
-
-impl Default for MetricDirection {
-    fn default() -> Self {
-        Self::Neutral
-    }
 }
 
 impl MetricDirection {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HigherIsBetter => "higher_is_better",
@@ -555,7 +551,8 @@ pub enum MetricUnit {
 
 impl MetricUnit {
     /// Stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Dimensionless => "dimensionless",
             Self::Probability => "probability",
@@ -589,6 +586,7 @@ pub enum SampleQuality {
 
 impl SampleQuality {
     /// Returns whether this observation is numerically usable.
+    #[must_use]
     pub const fn is_usable(self, include_flagged: bool) -> bool {
         match self {
             Self::Valid => true,
@@ -614,11 +612,13 @@ pub struct DriftTimestamp {
 
 impl DriftTimestamp {
     /// Creates a timestamp from nanoseconds since Unix epoch.
+    #[must_use]
     pub const fn from_unix_nanos(unix_ns: u128) -> Self {
         Self { unix_ns }
     }
 
     /// Returns the underlying nanosecond timestamp.
+    #[must_use]
     pub const fn as_unix_nanos(self) -> u128 {
         self.unix_ns
     }
@@ -627,6 +627,10 @@ impl DriftTimestamp {
     ///
     /// This helper is intended for live acquisition adapters. Deterministic
     /// tests and replay should supply explicit timestamps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: timestamp conversion overflowed; or when `duration_since` fails.
     pub fn now() -> Result<Self, DriftError> {
         let duration = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -640,6 +644,14 @@ impl DriftTimestamp {
     /// Returns elapsed seconds between two timestamps.
     ///
     /// The caller must provide `later >= earlier`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: timestamp is invalid; an internal statistical computation became invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn elapsed_seconds(later: Self, earlier: Self) -> Result<f64, DriftError> {
         if later < earlier {
             return Err(DriftError::InvalidTimestamp { index: 0 });
@@ -695,7 +707,11 @@ pub struct DriftSample {
 
 impl DriftSample {
     /// Creates a valid sample.
-    pub fn new(timestamp: DriftTimestamp, value: f64) -> Result<Self, DriftError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: an observation contains a non-finite number.
+    pub const fn new(timestamp: DriftTimestamp, value: f64) -> Result<Self, DriftError> {
         if !value.is_finite() {
             return Err(DriftError::NonFiniteValue { index: 0 });
         }
@@ -720,6 +736,10 @@ impl DriftSample {
     }
 
     /// Attaches uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: an observation contains a non-finite number.
     pub fn with_uncertainty(mut self, uncertainty: f64) -> Result<Self, DriftError> {
         if !uncertainty.is_finite() || uncertainty < 0.0 {
             return Err(DriftError::NonFiniteValue { index: 0 });
@@ -751,6 +771,10 @@ impl DriftSample {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: too many metadata fields were supplied.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -774,22 +798,17 @@ impl DriftSample {
 // =============================================================================
 
 /// Strategy used to establish the reference behavior.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BaselineStrategy {
     /// Use the first valid/eligible observation.
     FirstSample,
 
     /// Use the arithmetic mean of the first N eligible observations.
+    #[default]
     InitialMean,
 
     /// Use the median of the first N eligible observations.
     InitialMedian,
-}
-
-impl Default for BaselineStrategy {
-    fn default() -> Self {
-        Self::InitialMean
-    }
 }
 
 // =============================================================================
@@ -869,6 +888,10 @@ impl Default for DriftConfig {
 
 impl DriftConfig {
     /// Creates a production configuration for one metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] when `validate` fails.
     pub fn production(
         metric_id: impl Into<String>,
         unit: MetricUnit,
@@ -887,6 +910,10 @@ impl DriftConfig {
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: baseline window is invalid; too many samples were supplied; EWMA lambda is invalid; CUSUM parameter is invalid; drift threshold is invalid; or when `validate_metric_id` fails.
     pub fn validate(&self) -> Result<(), DriftError> {
         validate_metric_id(&self.metric_id)?;
 
@@ -976,16 +1003,19 @@ pub struct LinearTrend {
 
 impl LinearTrend {
     /// Returns whether the trend is increasing.
+    #[must_use]
     pub fn is_increasing(self) -> bool {
         self.slope_per_second > EPSILON
     }
 
     /// Returns whether the trend is decreasing.
+    #[must_use]
     pub fn is_decreasing(self) -> bool {
         self.slope_per_second < -EPSILON
     }
 
     /// Returns whether the trend is effectively flat.
+    #[must_use]
     pub fn is_flat(self) -> bool {
         self.slope_per_second.abs() <= EPSILON
     }
@@ -1042,7 +1072,8 @@ pub struct CusumResult {
 
 impl CusumResult {
     /// Returns whether any CUSUM alarm was triggered.
-    pub fn alarmed(self) -> bool {
+    #[must_use]
+    pub const fn alarmed(self) -> bool {
         self.first_positive_alarm.is_some() || self.first_negative_alarm.is_some()
     }
 }
@@ -1069,6 +1100,7 @@ pub enum DriftDirection {
 
 impl DriftDirection {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stable => "stable",
@@ -1101,6 +1133,7 @@ pub enum DriftSeverity {
 
 impl DriftSeverity {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -1233,22 +1266,26 @@ pub struct DriftResult {
 
 impl DriftResult {
     /// Returns true when the metric is trending upward.
+    #[must_use]
     pub fn is_increasing(&self) -> bool {
         self.direction == DriftDirection::Increasing
     }
 
     /// Returns true when the metric is trending downward.
+    #[must_use]
     pub fn is_decreasing(&self) -> bool {
         self.direction == DriftDirection::Decreasing
     }
 
     /// Returns true when at least one detector generated an event.
-    pub fn has_events(&self) -> bool {
+    #[must_use]
+    pub const fn has_events(&self) -> bool {
         !self.events.is_empty()
     }
 
     /// Returns whether the observed drift represents degradation according to
     /// the metric's direction semantics.
+    #[must_use]
     pub fn is_degradation(&self) -> bool {
         match self.metric_direction {
             MetricDirection::HigherIsBetter => self.direction == DriftDirection::Decreasing,
@@ -1261,6 +1298,7 @@ impl DriftResult {
 
     /// Returns whether the observed drift represents improvement according to
     /// the metric's direction semantics.
+    #[must_use]
     pub fn is_improvement(&self) -> bool {
         match self.metric_direction {
             MetricDirection::HigherIsBetter => self.direction == DriftDirection::Increasing,
@@ -1285,6 +1323,10 @@ pub struct DriftBenchmark {
 
 impl DriftBenchmark {
     /// Creates a validated drift benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] when `validate` fails.
     pub fn new(config: DriftConfig) -> Result<Self, DriftError> {
         config.validate()?;
 
@@ -1292,6 +1334,14 @@ impl DriftBenchmark {
     }
 
     /// Analyzes a complete ordered time series.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: insufficient observations for requested analysis; no samples were supplied; or when `validate_samples`, `calculate_baseline`, `last` or `calculate_linear_trend` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn analyze(&self, samples: &[DriftSample]) -> Result<DriftResult, DriftError> {
         validate_samples(samples, self.config.max_samples)?;
 
@@ -1481,6 +1531,10 @@ impl DriftBenchmark {
 }
 
 /// Convenience function for production-default drift analysis.
+///
+/// # Errors
+///
+/// Returns a [`DriftError`] when the analysis input is invalid.
 pub fn analyze_drift(
     config: DriftConfig,
     samples: &[DriftSample],
@@ -1556,10 +1610,7 @@ fn validate_samples(samples: &[DriftSample], maximum: usize) -> Result<(), Drift
     Ok(())
 }
 
-fn collect_usable_samples<'a>(
-    samples: &'a [DriftSample],
-    include_flagged: bool,
-) -> Vec<&'a DriftSample> {
+fn collect_usable_samples(samples: &[DriftSample], include_flagged: bool) -> Vec<&DriftSample> {
     samples
         .iter()
         .filter(|sample| sample.quality.is_usable(include_flagged))
@@ -1577,6 +1628,10 @@ fn flagged_sample_count(samples: &[DriftSample]) -> usize {
 // Baseline calculations
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_baseline(
     samples: &[&DriftSample],
     strategy: BaselineStrategy,
@@ -1659,6 +1714,14 @@ fn maximum_relative_excursion(samples: &[&DriftSample], baseline: f64) -> Option
 // Linear regression
 // =============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_linear_trend(samples: &[&DriftSample]) -> Result<LinearTrend, DriftError> {
     if samples.len() < MIN_TREND_SAMPLES {
         return Err(DriftError::InsufficientSamples {
@@ -1723,7 +1786,7 @@ fn calculate_linear_trend(samples: &[&DriftSample]) -> Result<LinearTrend, Drift
         Some((1.0 - ss_residual / ss_total).clamp(0.0, 1.0))
     };
 
-    let duration_seconds = points.last().map(|point| point.0).unwrap_or(0.0);
+    let duration_seconds = points.last().map_or(0.0, |point| point.0);
 
     if !slope.is_finite() || !intercept.is_finite() || !duration_seconds.is_finite() {
         return Err(DriftError::NumericalFailure {
@@ -1744,6 +1807,10 @@ fn calculate_linear_trend(samples: &[&DriftSample]) -> Result<LinearTrend, Drift
 // Standard deviation
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_standard_deviation(values: &[f64]) -> Result<f64, DriftError> {
     if values.is_empty() {
         return Err(DriftError::InsufficientSamples {
@@ -1782,6 +1849,10 @@ fn calculate_standard_deviation(values: &[f64]) -> Result<f64, DriftError> {
 // EWMA
 // =============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn calculate_ewma(samples: &[&DriftSample], lambda: f64) -> Result<EwmaResult, DriftError> {
     if samples.len() < MIN_CHANGE_DETECTION_SAMPLES {
         return Err(DriftError::InsufficientSamples {
@@ -1862,8 +1933,8 @@ fn calculate_cusum(
     let mut positive = 0.0;
     let mut negative = 0.0;
 
-    let mut maximum_positive = 0.0;
-    let mut maximum_negative = 0.0;
+    let mut maximum_positive = 0.0_f64;
+    let mut maximum_negative = 0.0_f64;
 
     let mut first_positive_alarm = None;
     let mut first_negative_alarm = None;
@@ -1950,9 +2021,7 @@ fn append_threshold_events(
         let relative_change = calculate_relative_change(baseline, sample.value);
 
         let relative_trigger = relative_threshold > 0.0
-            && relative_change
-                .map(|value| value.abs() >= relative_threshold)
-                .unwrap_or(false);
+            && relative_change.is_some_and(|value| value.abs() >= relative_threshold);
 
         if !absolute_trigger && !relative_trigger {
             continue;
@@ -2045,7 +2114,16 @@ fn calculate_severity(
     relative_threshold: f64,
 ) -> DriftSeverity {
     if events.is_empty() {
-        if maximum_absolute_excursion > EPSILON {
+        // Without detector events, an excursion is only worth reporting once
+        // it reaches half the absolute threshold; smaller wobble is noise.
+        let informational_floor = if absolute_threshold > 0.0 {
+            0.5 * absolute_threshold
+        } else {
+            EPSILON
+        };
+
+        if maximum_absolute_excursion >= informational_floor && maximum_absolute_excursion > EPSILON
+        {
             return DriftSeverity::Informational;
         }
 
@@ -2066,8 +2144,7 @@ fn calculate_severity(
         events.iter().any(|event| {
             event
                 .relative_change
-                .map(|change| change.abs() >= 2.0 * relative_threshold)
-                .unwrap_or(false)
+                .is_some_and(|change| change.abs() >= 2.0 * relative_threshold)
         })
     } else {
         false
@@ -2084,6 +2161,10 @@ fn calculate_severity(
 // Metadata extraction
 // =============================================================================
 
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
 fn collect_backend_ids(samples: &[DriftSample]) -> Vec<String> {
     let mut values = BTreeMap::<String, ()>::new();
 
@@ -2096,6 +2177,10 @@ fn collect_backend_ids(samples: &[DriftSample]) -> Vec<String> {
     values.into_keys().collect()
 }
 
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
 fn collect_calibration_ids(samples: &[DriftSample]) -> Vec<String> {
     let mut values = BTreeMap::<String, ()>::new();
 
@@ -2127,8 +2212,8 @@ fn median(values: &[f64]) -> Result<f64, DriftError> {
 
     let middle = sorted.len() / 2;
 
-    let result = if sorted.len() % 2 == 0 {
-        (sorted[middle - 1] + sorted[middle]) / 2.0
+    let result = if sorted.len().is_multiple_of(2) {
+        f64::midpoint(sorted[middle - 1], sorted[middle])
     } else {
         sorted[middle]
     };
@@ -2151,7 +2236,7 @@ mod tests {
     use super::*;
 
     fn timestamp(seconds: u64) -> DriftTimestamp {
-        DriftTimestamp::from_unix_nanos(seconds as u128 * 1_000_000_000)
+        DriftTimestamp::from_unix_nanos(u128::from(seconds) * 1_000_000_000)
     }
 
     fn sample(seconds: u64, value: f64) -> DriftSample {
@@ -2323,7 +2408,7 @@ mod tests {
 
     #[test]
     fn linear_trend_has_positive_slope() {
-        let samples = vec![
+        let samples = [
             sample(1, 1.0),
             sample(2, 2.0),
             sample(3, 3.0),
@@ -2374,7 +2459,7 @@ mod tests {
 
     #[test]
     fn ewma_is_deterministic() {
-        let samples = vec![sample(1, 1.0), sample(2, 2.0), sample(3, 3.0)];
+        let samples = [sample(1, 1.0), sample(2, 2.0), sample(3, 3.0)];
 
         let references: Vec<&DriftSample> = samples.iter().collect();
 
@@ -2387,7 +2472,7 @@ mod tests {
 
     #[test]
     fn cusum_detects_strong_increase() {
-        let samples = vec![
+        let samples = [
             sample(1, 0.0),
             sample(2, 0.0),
             sample(3, 0.0),

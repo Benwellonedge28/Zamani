@@ -448,11 +448,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::fmt::Write as _;
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::limits::BenchmarkLimits;
+use super::super::core::limits::{BenchmarkLimits, LimitError};
 use super::super::core::workload::{
-    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError, WorkloadId,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
 };
 use super::super::generators::application::{
     ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
@@ -505,7 +507,7 @@ pub const MAX_QAOA_EDGES: usize = 10_000_000;
 /// Maximum number of bytes accepted for the custom edge-list parameter.
 pub const MAX_EDGE_PARAMETER_BYTES: usize = 1_000_000;
 
-/// Maximum number of qubits for exact classical MaxCut verification.
+/// Maximum number of qubits for exact classical `MaxCut` verification.
 ///
 /// This is intentionally much smaller than the circuit-generation limit.
 pub const MAX_EXACT_REFERENCE_QUBITS: usize = 20;
@@ -532,7 +534,7 @@ pub const MAX_QAOA_PARAMETER_VALUE_BYTES: usize = 1_024;
 // Graph model
 // =============================================================================
 
-/// One weighted undirected MaxCut edge.
+/// One weighted undirected `MaxCut` edge.
 ///
 /// Edge endpoints are canonicalized so:
 ///
@@ -555,6 +557,10 @@ pub struct QaoaEdge {
 
 impl QaoaEdge {
     /// Creates and validates an edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new(u: usize, v: usize, weight: f64) -> BenchmarkResult<Self> {
         if u == v {
             return Err(invalid_configuration(
@@ -589,7 +595,7 @@ impl QaoaEdge {
     }
 }
 
-/// Weighted undirected MaxCut graph.
+/// Weighted undirected `MaxCut` graph.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QaoaGraph {
     /// Number of vertices.
@@ -601,6 +607,10 @@ pub struct QaoaGraph {
 
 impl QaoaGraph {
     /// Creates and validates a weighted graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new(qubits: usize, edges: Vec<QaoaEdge>) -> BenchmarkResult<Self> {
         if qubits < 2 {
             return Err(invalid_configuration(
@@ -679,6 +689,10 @@ impl QaoaGraph {
     }
 
     /// Constructs an unweighted path graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn path(qubits: usize) -> BenchmarkResult<Self> {
         if qubits < 2 {
             return Err(invalid_configuration(
@@ -697,6 +711,10 @@ impl QaoaGraph {
     }
 
     /// Constructs an unweighted ring graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn ring(qubits: usize) -> BenchmarkResult<Self> {
         if qubits < 2 {
             return Err(invalid_configuration(
@@ -736,6 +754,10 @@ impl QaoaGraph {
     }
 
     /// Constructs an unweighted complete graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn complete(qubits: usize) -> BenchmarkResult<Self> {
         if qubits < 2 {
             return Err(invalid_configuration(
@@ -769,6 +791,10 @@ impl QaoaGraph {
     }
 
     /// Returns the total edge weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn total_weight(&self) -> BenchmarkResult<f64> {
         let mut total = 0.0;
 
@@ -783,9 +809,13 @@ impl QaoaGraph {
         Ok(total)
     }
 
-    /// Evaluates the MaxCut objective for one bit string.
+    /// Evaluates the `MaxCut` objective for one bit string.
     ///
     /// `bit i = 0` and `bit i = 1` represent the two partitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_bitstring` fails.
     pub fn cut_value(&self, bits: &str) -> BenchmarkResult<f64> {
         validate_bitstring(bits, self.qubits)?;
 
@@ -808,12 +838,17 @@ impl QaoaGraph {
     /// Returns the expected cut value of uniformly random bit strings.
     ///
     /// Every positive-weight edge is cut with probability 1/2.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `total_weight` fails.
     pub fn random_expected_cut(&self) -> BenchmarkResult<f64> {
         Ok(self.total_weight()? * 0.5)
     }
 
     /// Returns the number of logical cost-layer edge blocks.
-    pub fn cost_edge_count(&self) -> usize {
+    #[must_use]
+    pub const fn cost_edge_count(&self) -> usize {
         self.edges.len()
     }
 }
@@ -855,6 +890,10 @@ impl QaoaAngleSchedule {
     }
 
     /// Validates the schedule for a QAOA depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate(&self, depth: usize) -> BenchmarkResult<()> {
         if depth == 0 {
             return Err(invalid_configuration(
@@ -916,8 +955,16 @@ impl QaoaAngleSchedule {
 
     /// Materializes exactly p gamma/beta values.
     ///
-    /// This allocation is bounded by MAX_QAOA_DEPTH because callers validate
+    /// This allocation is bounded by `MAX_QAOA_DEPTH` because callers validate
     /// depth before invoking this function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn angles(&self, depth: usize) -> BenchmarkResult<(Vec<f64>, Vec<f64>)> {
         self.validate(depth)?;
 
@@ -970,7 +1017,7 @@ impl QaoaAngleSchedule {
 /// Complete typed QAOA/MaxCut benchmark problem.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QaoaProblem {
-    /// Weighted MaxCut graph.
+    /// Weighted `MaxCut` graph.
     pub graph: QaoaGraph,
 
     /// QAOA depth.
@@ -985,6 +1032,10 @@ pub struct QaoaProblem {
 
 impl QaoaProblem {
     /// Creates and validates a QAOA benchmark problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         graph: QaoaGraph,
         depth: usize,
@@ -1024,6 +1075,10 @@ impl QaoaProblem {
     }
 
     /// Returns the materialized gamma/beta vectors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn angles(&self) -> BenchmarkResult<(Vec<f64>, Vec<f64>)> {
         self.schedule.angles(self.depth)
     }
@@ -1050,6 +1105,10 @@ impl QaoaProblem {
     /// n H gates
     /// n measurement gates
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn logical_gate_count(&self) -> BenchmarkResult<usize> {
         let edge_gates = self
             .graph
@@ -1074,6 +1133,10 @@ impl QaoaProblem {
     }
 
     /// Returns the logical two-qubit gate count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn logical_two_qubit_gate_count(&self) -> BenchmarkResult<usize> {
         self.graph
             .edges
@@ -1085,6 +1148,10 @@ impl QaoaProblem {
 
     /// Returns the expected random approximation ratio when an exact optimum
     /// exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `exact_maxcut_if_available` or `random_expected_cut` fails.
     pub fn random_approximation_ratio(&self) -> BenchmarkResult<Option<f64>> {
         let optimum = exact_maxcut_if_available(&self.graph)?;
 
@@ -1139,6 +1206,10 @@ pub struct QaoaWorkloadDescription {
 
 impl QaoaWorkloadDescription {
     /// Constructs and validates a static description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `check_qubits`, `logical_gate_count` or `logical_two_qubit_gate_count` fails.
     pub fn new(problem: QaoaProblem, limits: &BenchmarkLimits) -> BenchmarkResult<Self> {
         limits.validate().map_err(limit_error)?;
 
@@ -1154,9 +1225,12 @@ impl QaoaWorkloadDescription {
             .check_gate_count(logical_gate_count)
             .map_err(limit_error)?;
 
-        limits
-            .check_two_qubit_gates(logical_two_qubit_gate_count)
-            .map_err(limit_error)?;
+        // A graph with no edges has no two-qubit gates, which is valid.
+        if logical_two_qubit_gate_count > 0 {
+            limits
+                .check_two_qubit_gates(logical_two_qubit_gate_count)
+                .map_err(limit_error)?;
+        }
 
         let exact_optimum = exact_maxcut_if_available(&problem.graph)?;
 
@@ -1260,6 +1334,10 @@ pub struct QaoaBenchmarkResult {
 
 impl QaoaBenchmarkResult {
     /// Validates the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_non_negative_finite`, `validate_probability_or_nonnegative` or `validate_probability` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         if self.benchmark_id != QAOA_BENCHMARK_ID {
             return Err(BenchmarkError::InvalidWorkload {
@@ -1382,6 +1460,10 @@ pub struct QaoaBenchmarkGenerator {
 impl QaoaBenchmarkGenerator {
     /// Creates the canonical production generator using production resource
     /// limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         Self::with_limits(BenchmarkLimits::production())
     }
@@ -1390,6 +1472,10 @@ impl QaoaBenchmarkGenerator {
     ///
     /// This is useful for CI, simulator profiles, embedded environments, and
     /// controlled test environments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_limits(limits: BenchmarkLimits) -> BenchmarkResult<Self> {
         limits.validate().map_err(limit_error)?;
 
@@ -1421,6 +1507,10 @@ impl QaoaBenchmarkGenerator {
     }
 
     /// Parses and validates a benchmark request into a typed problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `ensure_application`, `parse_depth` or `parse_graph` fails.
     pub fn problem_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1440,6 +1530,10 @@ impl QaoaBenchmarkGenerator {
     }
 
     /// Describes the benchmark without allocating Quantum IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `problem_from_request` fails.
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1468,6 +1562,10 @@ impl QaoaBenchmarkGenerator {
     /// │
     /// measure
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe`, `angles`, `set_source` or `push_single` fails.
     pub fn generate_circuit(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1478,8 +1576,12 @@ impl QaoaBenchmarkGenerator {
 
         let qubits = description.problem.graph.qubits;
 
-        let mut circuit = QuantumCircuit::new(qubits, qubits)
-            .map_err(|error| circuit_error("unable to construct QAOA Quantum IR circuit", error))?;
+        let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(QAOA_APPLICATION_ID, request.instance_id().as_str()),
+            qubits,
+            qubits,
+        )
+        .map_err(|error| circuit_error("unable to construct QAOA Quantum IR circuit", error))?;
 
         circuit
             .set_name(Some(format!("qaoa_{}", request.instance_id().as_str())))
@@ -1525,6 +1627,10 @@ impl QaoaBenchmarkGenerator {
     }
 
     /// Generates the canonical application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe`, `generate_circuit`, `from_circuit` or `add_parameter` fails.
     pub fn generate_application_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1644,6 +1750,10 @@ impl QaoaBenchmarkGenerator {
     ///
     /// The execution layer must normalize backend bit ordering before this
     /// method is called.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe` fails.
     pub fn analyze_counts(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1654,8 +1764,12 @@ impl QaoaBenchmarkGenerator {
         analyze_counts_for_description(&description, counts)
     }
 
-    /// Returns the exact MaxCut optimum when the problem is within the bounded
+    /// Returns the exact `MaxCut` optimum when the problem is within the bounded
     /// classical reference domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `problem_from_request` fails.
     pub fn exact_optimum(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1665,6 +1779,10 @@ impl QaoaBenchmarkGenerator {
         exact_maxcut_if_available(&problem.graph)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn ensure_application(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         if request.application_id() != QAOA_APPLICATION_ID {
             return Err(BenchmarkError::InconsistentConfiguration {
@@ -2190,6 +2308,7 @@ fn push_single(circuit: &mut QuantumCircuit, kind: GateKind, qubit: usize) -> Be
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append QAOA single-qubit gate", error))
 }
 
@@ -2214,6 +2333,7 @@ fn push_parameterized_single(
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append QAOA parameterized gate", error))
 }
 
@@ -2241,6 +2361,7 @@ fn push_two_qubit(
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append QAOA two-qubit gate", error))
 }
 
@@ -2263,6 +2384,7 @@ fn push_measurement(
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append QAOA measurement", error))
 }
 
@@ -2270,8 +2392,12 @@ fn push_measurement(
 // Classical reference calculation
 // =============================================================================
 
-/// Returns the exact MaxCut optimum when the graph is within the bounded
+/// Returns the exact `MaxCut` optimum when the graph is within the bounded
 /// classical reference domain.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn exact_maxcut_if_available(graph: &QaoaGraph) -> BenchmarkResult<Option<f64>> {
     if graph.qubits > MAX_EXACT_REFERENCE_QUBITS {
         return Ok(None);
@@ -2318,6 +2444,18 @@ fn exact_maxcut_if_available(graph: &QaoaGraph) -> BenchmarkResult<Option<f64>> 
 // Count analysis
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn analyze_counts_for_description(
     description: &QaoaWorkloadDescription,
     counts: &BTreeMap<String, u64>,
@@ -2444,11 +2582,11 @@ fn analyze_counts_for_description(
         total_edge_weight: description.problem.graph.total_weight()?,
         exact_optimum: description.exact_optimum,
         random_expected_cut: description.random_expected_cut,
-        random_approximation_ratio: random_approximation_ratio,
+        random_approximation_ratio,
         shots: total_shots,
         observed_expected_cut,
         approximation_ratio,
-        effective_approximation_ratio: effective_approximation_ratio,
+        effective_approximation_ratio,
         best_observed_cut: best_cut,
         best_observed_approximation_ratio,
         optimal_solution_probability,
@@ -2557,12 +2695,16 @@ fn format_angle_vector(values: &[f64]) -> String {
             output.push(',');
         }
 
-        output.push_str(&format!("{value:.17}"));
+        let _ = write!(output, "{value:.17}");
     }
 
     output
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn format_edge_list(graph: &QaoaGraph) -> String {
     let mut output = String::new();
 
@@ -2571,7 +2713,7 @@ fn format_edge_list(graph: &QaoaGraph) -> String {
             output.push(',');
         }
 
-        output.push_str(&format!("{}-{}:{:.17}", edge.u, edge.v, edge.weight));
+        let _ = write!(output, "{}-{}:{:.17}", edge.u, edge.v, edge.weight);
     }
 
     output
@@ -2595,6 +2737,10 @@ fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> Benchmark
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: QAOA_APPLICATION_ID.to_owned(),
@@ -2616,11 +2762,21 @@ fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     }
 }
 
-fn limit_error(error: impl fmt::Display) -> BenchmarkError {
-    BenchmarkError::ResourceLimitExceeded {
-        resource: "benchmark_limits".to_owned(),
-        requested: 1,
-        maximum: 0,
+fn limit_error(error: LimitError) -> BenchmarkError {
+    match error {
+        LimitError::Exceeded {
+            resource,
+            requested,
+            maximum,
+        } => BenchmarkError::ResourceLimitExceeded {
+            resource: resource.to_owned(),
+            requested,
+            maximum,
+        },
+        other => BenchmarkError::InvalidConfiguration {
+            field: "benchmark_limits".to_owned(),
+            reason: other.to_string(),
+        },
     }
 }
 
@@ -2629,6 +2785,10 @@ fn limit_error(error: impl fmt::Display) -> BenchmarkError {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2652,9 +2812,11 @@ mod tests {
         let mut request = request(problem_size);
 
         for &(name, value) in parameters {
-            request = request.with_parameter(
-                ApplicationParameter::new(name, value).expect("test parameter must be valid"),
-            );
+            request = request
+                .with_parameter(
+                    ApplicationParameter::new(name, value).expect("test parameter must be valid"),
+                )
+                .expect("test parameter must be accepted");
         }
 
         request
@@ -2809,9 +2971,9 @@ mod tests {
             .generate_circuit(&request(3))
             .expect("QAOA circuit must generate");
 
-        assert_eq!(circuit.qubit_count(), 3);
+        assert_eq!(circuit.num_qubits(), 3);
 
-        assert_eq!(circuit.classical_bit_count(), 3);
+        assert_eq!(circuit.num_classical_bits(), 3);
 
         assert!(circuit.validate().is_ok());
     }
@@ -2912,12 +3074,12 @@ mod tests {
 
         // n initial H + p * (3E + n) + n measurements
         //
-        // 4 + 2 * (3*4 + 4) + 4 = 36.
+        // 4 + 2 * (3*4 + 4) + 4 = 40.
         assert_eq!(
             problem
                 .logical_gate_count()
                 .expect("resource count must calculate",),
-            36
+            40
         );
 
         // p * E * 2 CX.

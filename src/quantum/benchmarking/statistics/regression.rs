@@ -286,7 +286,7 @@ pub const DEFAULT_MIN_CONDITION_RECIPROCAL: f64 = 1.0e-12;
 pub const MIN_DISTINCT_X_VALUES: usize = 2;
 
 /// Errors produced by regression.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum RegressionError {
     /// No observations were supplied.
     EmptyObservations,
@@ -419,6 +419,10 @@ pub enum RegressionError {
 }
 
 impl fmt::Display for RegressionError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyObservations => {
@@ -586,11 +590,13 @@ pub struct RegressionObservation {
 
 impl RegressionObservation {
     /// Creates an unweighted observation.
+    #[must_use]
     pub const fn new(x: f64, y: f64) -> Self {
         Self { x, y, weight: None }
     }
 
     /// Creates an inverse-variance weighted observation.
+    #[must_use]
     pub const fn weighted(x: f64, y: f64, weight: f64) -> Self {
         Self {
             x,
@@ -652,11 +658,16 @@ impl Default for RegressionConfig {
 
 impl RegressionConfig {
     /// Creates the default production configuration.
+    #[must_use]
     pub fn production() -> Self {
         Self::default()
     }
 
     /// Validates the configuration independently of benchmark limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] in these cases: the configured lower decay rate is invalid; the configured upper decay rate is invalid; the decay-rate bounds are reversed or equal; the configured grid size is invalid; the configured iteration count is invalid.
     pub fn validate(&self) -> RegressionResult<()> {
         ConfidenceLevel::new(self.confidence_level.value())?;
 
@@ -708,6 +719,10 @@ impl RegressionConfig {
 
     /// Validates the configuration against the global benchmarking resource
     /// policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] when `validate` or `check_statistical_iterations` fails.
     pub fn validate_against_limits(&self, limits: &BenchmarkLimits) -> RegressionResult<()> {
         self.validate()?;
 
@@ -737,6 +752,7 @@ pub struct ParameterEstimate {
 
 impl ParameterEstimate {
     /// Creates a point-only estimate.
+    #[must_use]
     pub const fn point(value: f64) -> Self {
         Self {
             value,
@@ -747,6 +763,7 @@ impl ParameterEstimate {
     }
 
     /// Creates a fully specified estimate.
+    #[must_use]
     pub const fn with_uncertainty(value: f64, standard_error: f64, lower: f64, upper: f64) -> Self {
         Self {
             value,
@@ -757,6 +774,7 @@ impl ParameterEstimate {
     }
 
     /// Returns whether uncertainty information is available.
+    #[must_use]
     pub const fn has_uncertainty(self) -> bool {
         self.standard_error.is_some() && self.lower.is_some() && self.upper.is_some()
     }
@@ -764,6 +782,10 @@ impl ParameterEstimate {
 
 /// Regression diagnostics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RegressionDiagnostics {
     /// Number of observations.
     pub observations: usize,
@@ -831,17 +853,20 @@ pub struct RegressionDiagnostics {
 
 impl RegressionDiagnostics {
     /// Returns whether the fit has positive residual degrees of freedom.
-    pub fn has_residual_degrees_of_freedom(&self) -> bool {
+    #[must_use]
+    pub const fn has_residual_degrees_of_freedom(&self) -> bool {
         self.degrees_of_freedom > 0
     }
 
     /// Returns whether the model has a potentially meaningful R².
-    pub fn has_r_squared(&self) -> bool {
+    #[must_use]
+    pub const fn has_r_squared(&self) -> bool {
         self.r_squared.is_some()
     }
 
     /// Returns whether the fit was numerically converged.
-    pub fn is_converged(&self) -> bool {
+    #[must_use]
+    pub const fn is_converged(&self) -> bool {
         self.converged
     }
 }
@@ -887,6 +912,14 @@ pub struct RegressionFit {
 
 impl RegressionFit {
     /// Predicts a value at a new independent-variable value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] in these cases: A numerical calculation produced NaN or infinity.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn predict(&self, x: f64) -> RegressionResult<f64> {
         if !x.is_finite() {
             return Err(RegressionError::NumericalFailure {
@@ -913,22 +946,26 @@ impl RegressionFit {
     ///
     /// This is a mathematical transformation only. Protocols must decide
     /// whether this quantity has the required physical interpretation.
+    #[must_use]
     pub fn error_rate(&self) -> f64 {
         1.0 - self.decay_parameter.value
     }
 
     /// Returns the Akaike information criterion, when available.
-    pub fn aic(&self) -> Option<f64> {
+    #[must_use]
+    pub const fn aic(&self) -> Option<f64> {
         self.diagnostics.aic
     }
 
     /// Returns the Bayesian information criterion, when available.
-    pub fn bic(&self) -> Option<f64> {
+    #[must_use]
+    pub const fn bic(&self) -> Option<f64> {
         self.diagnostics.bic
     }
 
     /// Returns whether the fit landed on the decay-rate search boundary.
-    pub fn is_boundary_solution(&self) -> bool {
+    #[must_use]
+    pub const fn is_boundary_solution(&self) -> bool {
         self.diagnostics.boundary_solution
     }
 }
@@ -952,6 +989,10 @@ struct LinearFit {
 ///
 /// where `z = exp(-k*x)`.
 #[derive(Debug, Clone, Copy, Default)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 struct LinearAccumulator {
     s_zz: f64,
     s_z: f64,
@@ -998,6 +1039,14 @@ impl LinearAccumulator {
         Ok(())
     }
 
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn solve(self) -> RegressionResult<(f64, f64)> {
         let determinant = self.s_zz * self.s_one - self.s_z * self.s_z;
 
@@ -1022,6 +1071,10 @@ impl LinearAccumulator {
 }
 
 /// Internal evaluator for a fixed decay rate.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn evaluate_decay_rate(
     observations: &[RegressionObservation],
     decay_rate: f64,
@@ -1112,6 +1165,14 @@ fn approximately_equal(a: f64, b: f64, relative_tolerance: f64, absolute_toleran
 ///
 /// The function is internal because the confidence module remains the
 /// canonical owner of general confidence-interval semantics.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn standard_normal_quantile(p: f64) -> RegressionResult<f64> {
     if !p.is_finite() || p <= 0.0 || p >= 1.0 {
         return Err(RegressionError::InvalidConfiguration {
@@ -1120,36 +1181,36 @@ fn standard_normal_quantile(p: f64) -> RegressionResult<f64> {
     }
 
     const A: [f64; 6] = [
-        -3.969683028665376e1,
-        2.209460984245205e2,
-        -2.759285104469687e2,
-        1.383577518672690e2,
-        -3.066479806614716e1,
-        2.506628277459239e0,
+        -3.969_683_028_665_376e1,
+        2.209_460_984_245_205e2,
+        -2.759_285_104_469_687e2,
+        1.383_577_518_672_69e2,
+        -3.066_479_806_614_716e1,
+        2.506_628_277_459_239,
     ];
 
     const B: [f64; 5] = [
-        -5.447609879822406e1,
-        1.615858368580409e2,
-        -1.556989798598866e2,
-        6.680131188771972e1,
-        -1.328068155288572e1,
+        -5.447_609_879_822_406e1,
+        1.615_858_368_580_409e2,
+        -1.556_989_798_598_866e2,
+        6.680_131_188_771_972e1,
+        -1.328_068_155_288_572e1,
     ];
 
     const C: [f64; 6] = [
-        -7.784894002430293e-3,
-        -3.223964580411365e-1,
-        -2.400758277161838e0,
-        -2.549732539343734e0,
-        4.374664141464968e0,
-        2.938163982698783e0,
+        -7.784_894_002_430_293e-3,
+        -3.223_964_580_411_365e-1,
+        -2.400_758_277_161_838,
+        -2.549_732_539_343_734,
+        4.374_664_141_464_968,
+        2.938_163_982_698_783,
     ];
 
     const D: [f64; 4] = [
-        7.784695709041462e-3,
-        3.224671290700398e-1,
-        2.445134137142996e0,
-        3.754408661907416e0,
+        7.784_695_709_041_462e-3,
+        3.224_671_290_700_398e-1,
+        2.445_134_137_142_996,
+        3.754_408_661_907_416,
     ];
 
     const LOW: f64 = 0.02425;
@@ -1162,7 +1223,8 @@ fn standard_normal_quantile(p: f64) -> RegressionResult<f64> {
 
         let denominator = (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0;
 
-        return Ok(-numerator / denominator);
+        // Lower tail: the rational approximation is already negative here.
+        return Ok(numerator / denominator);
     }
 
     if p > HIGH {
@@ -1172,7 +1234,8 @@ fn standard_normal_quantile(p: f64) -> RegressionResult<f64> {
 
         let denominator = (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0;
 
-        return Ok(numerator / denominator);
+        // Upper tail: mirror of the lower tail.
+        return Ok(-numerator / denominator);
     }
 
     let q = p - 0.5;
@@ -1202,7 +1265,7 @@ struct Matrix3 {
 }
 
 impl Matrix3 {
-    fn zero() -> Self {
+    const fn zero() -> Self {
         Self {
             values: [[0.0; 3]; 3],
         }
@@ -1229,6 +1292,10 @@ impl Matrix3 {
         Ok(())
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn determinant(&self) -> f64 {
         let a = self.values;
 
@@ -1237,6 +1304,14 @@ impl Matrix3 {
             + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn inverse(&self) -> RegressionResult<Self> {
         let determinant = self.determinant();
 
@@ -1362,13 +1437,35 @@ fn conditioning_reciprocal(matrix: &Matrix3) -> Option<f64> {
 }
 
 /// Calculates weighted/unweighted residual statistics.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
 fn calculate_diagnostics(
     observations: &[RegressionObservation],
     predictions: &[f64],
     residuals: &[f64],
     parameter_count: usize,
-    amplitude: f64,
-    decay_rate: f64,
     refinement_iterations: u64,
     converged: bool,
     boundary_solution: bool,
@@ -1393,7 +1490,7 @@ fn calculate_diagnostics(
 
     let mut residual_min = f64::INFINITY;
     let mut residual_max = f64::NEG_INFINITY;
-    let mut maximum_absolute_residual = 0.0;
+    let mut maximum_absolute_residual = 0.0_f64;
 
     let mut weighted_y_sum = 0.0;
     let mut weight_sum = 0.0;
@@ -1495,7 +1592,7 @@ fn calculate_diagnostics(
         None
     };
 
-    let conditioning = covariance_matrix.and_then(conditioning_reciprocal);
+    let conditioning = covariance_matrix.as_ref().and_then(conditioning_reciprocal);
 
     let mut standard_errors = None;
 
@@ -1522,10 +1619,8 @@ fn calculate_diagnostics(
                         }
                     }
 
-                    if standard_errors.is_none() {
-                        if errors.iter().all(|value| value.is_finite()) {
-                            standard_errors = Some(errors);
-                        }
+                    if standard_errors.is_none() && errors.iter().all(|value| value.is_finite()) {
+                        standard_errors = Some(errors);
                     }
                 }
             }
@@ -1653,6 +1748,10 @@ fn decay_parameter_from_rate(
 }
 
 /// Validates and normalizes input observations.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn validate_observations(observations: &[RegressionObservation]) -> RegressionResult<()> {
     if observations.is_empty() {
         return Err(RegressionError::EmptyObservations);
@@ -1698,7 +1797,7 @@ fn validate_observations(observations: &[RegressionObservation]) -> RegressionRe
             }
         }
 
-        if !distinct_x.iter().any(|existing| *existing == observation.x) {
+        if !distinct_x.contains(&observation.x) {
             distinct_x.push(observation.x);
         }
     }
@@ -1717,6 +1816,10 @@ fn validate_observations(observations: &[RegressionObservation]) -> RegressionRe
 ///
 /// `k = 0` is included separately because it cannot be represented by
 /// logarithmic coordinates.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn generate_decay_grid(minimum: f64, maximum: f64, points: u64) -> RegressionResult<Vec<f64>> {
     if points < 2 {
         return Err(RegressionError::InvalidGridPoints { value: points });
@@ -1746,9 +1849,15 @@ fn generate_decay_grid(minimum: f64, maximum: f64, points: u64) -> RegressionRes
         let fraction = index as f64 / (count - 1) as f64;
         let log_rate = lower + fraction * (upper - lower);
 
-        let rate = log_rate.exp();
+        // exp(ln(x)) can land one ULP outside the range, so the endpoints
+        // are taken exactly and interior points are clamped.
+        let rate = if index + 1 == count {
+            maximum
+        } else {
+            log_rate.exp().clamp(minimum, maximum)
+        };
 
-        if !rate.is_finite() || rate < minimum || rate > maximum {
+        if !rate.is_finite() {
             return Err(RegressionError::NumericalFailure {
                 operation: "decay-rate search grid generation",
             });
@@ -1761,6 +1870,10 @@ fn generate_decay_grid(minimum: f64, maximum: f64, points: u64) -> RegressionRes
 }
 
 /// Finds the best initial decay-rate candidate.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn find_grid_candidate(
     observations: &[RegressionObservation],
     grid: &[f64],
@@ -1801,6 +1914,10 @@ fn find_grid_candidate(
 }
 
 /// Performs golden-section refinement inside a bounded decay-rate interval.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn refine_decay_rate(
     observations: &[RegressionObservation],
     mut lower: f64,
@@ -1808,7 +1925,7 @@ fn refine_decay_rate(
     config: &RegressionConfig,
     iteration_limit: u64,
 ) -> RegressionResult<(f64, LinearFit, u64, bool)> {
-    const GOLDEN_RATIO: f64 = 0.6180339887498949;
+    const GOLDEN_RATIO: f64 = 0.618_033_988_749_894_9;
 
     if lower < 0.0 || upper <= lower || !lower.is_finite() || !upper.is_finite() {
         return Err(RegressionError::InvalidDecayRateRange {
@@ -1871,8 +1988,8 @@ fn refine_decay_rate(
         (x1, f1),
         (x2, f2),
         (
-            (lower + upper) / 2.0,
-            evaluate_decay_rate(observations, (lower + upper) / 2.0)?,
+            f64::midpoint(lower, upper),
+            evaluate_decay_rate(observations, f64::midpoint(lower, upper))?,
         ),
     ];
 
@@ -1896,11 +2013,19 @@ pub struct RegressionEngine {
 
 impl RegressionEngine {
     /// Creates an engine using production benchmark limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] when the arguments are invalid.
     pub fn new(config: RegressionConfig) -> RegressionResult<Self> {
         Self::with_limits(config, BenchmarkLimits::production())
     }
 
     /// Creates an engine with an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] when `validate_against_limits` or `validate` fails.
     pub fn with_limits(
         config: RegressionConfig,
         limits: BenchmarkLimits,
@@ -1912,18 +2037,36 @@ impl RegressionEngine {
     }
 
     /// Returns the configured regression settings.
-    pub fn config(&self) -> RegressionConfig {
+    #[must_use]
+    pub const fn config(&self) -> RegressionConfig {
         self.config
     }
 
     /// Returns the resource policy used by this engine.
-    pub fn limits(&self) -> BenchmarkLimits {
+    #[must_use]
+    pub const fn limits(&self) -> BenchmarkLimits {
         self.limits
     }
 
     /// Fits the canonical exponential-decay model:
     ///
     /// `y = A * p^x + B`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] in these cases: the optimization did not produce a finite candidate; the fitted result violates the configured model bounds; A numerical calculation produced NaN or infinity; or when `validate_input`, `generate_decay_grid`, `find_grid_candidate` or `refine_decay_rate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn fit(&self, observations: &[RegressionObservation]) -> RegressionResult<RegressionFit> {
         self.validate_input(observations)?;
 
@@ -1938,7 +2081,9 @@ impl RegressionEngine {
         let mut best_rate = grid_rate;
         let mut best_fit = grid_fit;
         let mut refinement_iterations = 0u64;
-        let mut converged = false;
+
+        // Set on both branches below.
+        let converged;
 
         let boundary_at_zero = grid_index == 0 && grid_rate == 0.0;
 
@@ -1977,7 +2122,7 @@ impl RegressionEngine {
 
         let decay_parameter = (-best_rate).exp();
 
-        if !decay_parameter.is_finite() || decay_parameter < 0.0 || decay_parameter > 1.0 {
+        if !decay_parameter.is_finite() || !(0.0..=1.0).contains(&decay_parameter) {
             return Err(RegressionError::InvalidFit {
                 reason: "decay parameter is outside [0, 1]",
             });
@@ -2020,8 +2165,6 @@ impl RegressionEngine {
             &predictions,
             &residuals,
             3,
-            best_fit.amplitude,
-            best_rate,
             refinement_iterations,
             converged,
             boundary_at_zero
@@ -2084,6 +2227,10 @@ impl RegressionEngine {
     }
 
     /// Convenience API for unweighted `(x, y)` observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] when the input violates this function's preconditions.
     pub fn fit_pairs(&self, observations: &[(f64, f64)]) -> RegressionResult<RegressionFit> {
         let converted = observations
             .iter()
@@ -2110,6 +2257,10 @@ impl RegressionEngine {
 /// Model:
 ///
 /// `y = A * p^x + B`
+///
+/// # Errors
+///
+/// Returns a [`RegressionError`] when the input violates this function's preconditions.
 pub fn fit_exponential_decay(
     observations: &[RegressionObservation],
 ) -> RegressionResult<RegressionFit> {
@@ -2117,6 +2268,10 @@ pub fn fit_exponential_decay(
 }
 
 /// Fits the canonical exponential-decay model from `(x, y)` pairs.
+///
+/// # Errors
+///
+/// Returns a [`RegressionError`] when the input violates this function's preconditions.
 pub fn fit_exponential_decay_pairs(observations: &[(f64, f64)]) -> RegressionResult<RegressionFit> {
     RegressionEngine::new(RegressionConfig::production())?.fit_pairs(observations)
 }
@@ -2124,6 +2279,14 @@ pub fn fit_exponential_decay_pairs(observations: &[(f64, f64)]) -> RegressionRes
 /// Evaluates the canonical exponential-decay model.
 ///
 /// This helper is intentionally independent of the fitting engine.
+///
+/// # Errors
+///
+/// Returns a [`RegressionError`] in these cases: A numerical calculation produced NaN or infinity; the fitted result violates the configured model bounds.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 pub fn exponential_decay(
     x: f64,
     amplitude: f64,
@@ -2158,17 +2321,25 @@ pub fn exponential_decay(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn synthetic_data() -> Vec<RegressionObservation> {
-        let amplitude = 0.45;
-        let decay = 0.985;
-        let offset = 0.50;
+        let amplitude = 0.45_f64;
+        let decay = 0.985_f64;
+        let offset = 0.50_f64;
 
         (0..=20)
             .map(|x| {
-                let x = x as f64;
+                let x = f64::from(x);
                 let y = amplitude * decay.powf(x) + offset;
 
                 RegressionObservation::new(x, y)
@@ -2322,7 +2493,7 @@ mod tests {
 
         let fit = fit_exponential_decay(&observations).expect("fit");
 
-        let x = 17.5;
+        let x = 17.5_f64;
 
         let predicted = fit.predict(x).expect("prediction");
 
@@ -2373,7 +2544,7 @@ mod tests {
             confidence_level: ConfidenceLevel::default(),
         };
 
-        assert_eq!(fit.error_rate(), 0.1);
+        assert!((fit.error_rate() - 0.1).abs() < 1.0e-12);
     }
 
     #[test]
@@ -2414,9 +2585,9 @@ mod tests {
 
         assert_eq!(fit.residuals.len(), observations.len());
 
-        assert!(fit.diagnostics.observations == observations.len());
+        assert_eq!(fit.diagnostics.observations, observations.len());
 
-        assert!(fit.diagnostics.parameters == 3);
+        assert_eq!(fit.diagnostics.parameters, 3);
     }
 
     #[test]

@@ -358,6 +358,24 @@ pub const DEFAULT_MAX_BITSTRING_LENGTH: usize = 4096;
 // =============================================================================
 
 /// Binomial confidence interval.
+/// Method used to build a binomial confidence interval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BinomialIntervalMethod {
+    /// Wilson score interval.
+    Wilson,
+}
+
+impl BinomialIntervalMethod {
+    /// Stable machine-readable identifier.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Wilson => MIRROR_BINOMIAL_INTERVAL_METHOD,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct BinomialConfidenceInterval {
     /// Lower confidence bound.
@@ -370,7 +388,7 @@ pub struct BinomialConfidenceInterval {
     pub confidence_level: f64,
 
     /// Statistical method.
-    pub method: &'static str,
+    pub method: BinomialIntervalMethod,
 }
 
 // =============================================================================
@@ -402,6 +420,10 @@ impl Default for AcceptancePolicy {
 
 impl AcceptancePolicy {
     /// Creates an acceptance policy requiring a point estimate threshold.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] when `validate_probability` fails.
     pub fn point_estimate(threshold: f64) -> Result<Self, MirrorBenchmarkError> {
         validate_probability(threshold)?;
 
@@ -412,6 +434,10 @@ impl AcceptancePolicy {
     }
 
     /// Creates an acceptance policy requiring the confidence lower bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] when `validate_probability` fails.
     pub fn confidence_lower_bound(threshold: f64) -> Result<Self, MirrorBenchmarkError> {
         validate_probability(threshold)?;
 
@@ -475,6 +501,10 @@ impl Default for MirrorBenchmarkConfig {
 
 impl MirrorBenchmarkConfig {
     /// Validates the benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] in these cases: invalid configuration; or when `validate_confidence_level` or `validate` fails.
     pub fn validate(&self) -> Result<(), MirrorBenchmarkError> {
         validate_confidence_level(self.confidence_level)?;
         self.acceptance.validate()?;
@@ -538,18 +568,24 @@ pub struct MirrorBenchmarkCase {
 impl MirrorBenchmarkCase {
     /// Creates a case using the all-zero output expected for a standard
     /// computational-basis mirror experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] when the arguments are invalid.
     pub fn new(
         case_id: impl Into<String>,
         circuit: MirrorCircuit,
     ) -> Result<Self, MirrorBenchmarkError> {
-        let benchmark_depth = circuit.forward_depth();
-
         let expected_output = "0".repeat(circuit.qubit_count());
 
         Self::with_expected_output(case_id, circuit, expected_output)
     }
 
     /// Creates a case with an explicit expected output bitstring.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] when `validate_case_id`, `validate_circuit` or `validate_bitstring` fails.
     pub fn with_expected_output(
         case_id: impl Into<String>,
         circuit: MirrorCircuit,
@@ -573,32 +609,38 @@ impl MirrorBenchmarkCase {
     }
 
     /// Returns the logical qubit count.
-    pub fn qubit_count(&self) -> usize {
+    #[must_use]
+    pub const fn qubit_count(&self) -> usize {
         self.circuit.qubit_count()
     }
 
     /// Returns the complete physical/logical mirror depth before compilation.
+    #[must_use]
     pub fn total_logical_depth(&self) -> usize {
         self.circuit.total_depth()
     }
 
     /// Returns the number of forward logical operations.
+    #[must_use]
     pub fn forward_operation_count(&self) -> usize {
         self.circuit.forward_operation_count()
     }
 
     /// Returns the number of CX operations in the forward circuit.
+    #[must_use]
     pub fn forward_cx_count(&self) -> usize {
         self.circuit.forward_cx_count()
     }
 
     /// Returns the generator version.
-    pub fn generator_version(&self) -> u16 {
+    #[must_use]
+    pub const fn generator_version(&self) -> u16 {
         self.circuit.generator_version()
     }
 
     /// Returns the stable generator identifier.
-    pub fn generator_id(&self) -> &'static str {
+    #[must_use]
+    pub const fn generator_id(&self) -> &'static str {
         self.circuit.generator_id()
     }
 }
@@ -619,7 +661,7 @@ impl MirrorBenchmarkCase {
 /// - a local runtime.
 ///
 /// The protocol does not know which.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MirrorExecutionObservation {
     /// Case identifier corresponding to `MirrorBenchmarkCase::case_id`.
     pub case_id: String,
@@ -648,7 +690,8 @@ impl MirrorExecutionObservation {
     }
 
     /// Adds execution timing metadata.
-    pub fn with_execution_time_ns(mut self, execution_time_ns: u64) -> Self {
+    #[must_use]
+    pub const fn with_execution_time_ns(mut self, execution_time_ns: u64) -> Self {
         self.execution_time_ns = Some(execution_time_ns);
         self
     }
@@ -1015,21 +1058,28 @@ pub struct MirrorBenchmarkProtocol;
 
 impl MirrorBenchmarkProtocol {
     /// Creates a protocol instance.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Returns the stable benchmark identifier.
+    #[must_use]
     pub const fn benchmark_id(&self) -> &'static str {
         MIRROR_BENCHMARK_ID
     }
 
     /// Returns the semantic protocol version.
+    #[must_use]
     pub const fn protocol_version(&self) -> &'static str {
         MIRROR_BENCHMARK_PROTOCOL_VERSION
     }
 
     /// Validates a benchmark plan before execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] in these cases: invalid configuration; number of cases exceeded the configured limit; or when `validate` or `validate_case` fails.
     pub fn validate_cases(
         &self,
         config: &MirrorBenchmarkConfig,
@@ -1074,6 +1124,14 @@ impl MirrorBenchmarkProtocol {
     }
 
     /// Validates normalized execution observations against benchmark cases.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] in these cases: invalid configuration; duplicate case observation; observation is missing for a configured case; or when `validate_cases` or `validate_observation` fails.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn validate_observations(
         &self,
         config: &MirrorBenchmarkConfig,
@@ -1122,6 +1180,14 @@ impl MirrorBenchmarkProtocol {
     /// Analyzes a complete mirror benchmark.
     ///
     /// The execution layer must have already completed all backend work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] in these cases: observation is missing for a configured case; an observed count overflowed an aggregate; statistical calculation became non-finite; or when `validate_observations`, `analyze_case`, `validate_probability` or `wilson_interval` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn analyze(
         &self,
         config: &MirrorBenchmarkConfig,
@@ -1217,6 +1283,10 @@ impl MirrorBenchmarkProtocol {
     ///
     /// This is useful for streaming execution and for independently
     /// re-analyzing archived observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorBenchmarkError`] when `validate_observation` fails.
     pub fn analyze_case(
         &self,
         config: &MirrorBenchmarkConfig,
@@ -1234,10 +1304,7 @@ impl MirrorBenchmarkProtocol {
 // =============================================================================
 
 fn validate_case_id(case_id: &str) -> Result<(), MirrorBenchmarkError> {
-    if case_id.is_empty()
-        || case_id.len() > 256
-        || case_id.chars().any(|character| character.is_control())
-    {
+    if case_id.is_empty() || case_id.len() > 256 || case_id.chars().any(char::is_control) {
         return Err(MirrorBenchmarkError::InvalidCaseId {
             case_id: case_id.to_owned(),
         });
@@ -1403,8 +1470,7 @@ fn validate_confidence_level(level: f64) -> Result<(), MirrorBenchmarkError> {
 
 fn validate_probability(probability: f64) -> Result<(), MirrorBenchmarkError> {
     if !probability.is_finite()
-        || probability < -PROBABILITY_EPSILON
-        || probability > 1.0 + PROBABILITY_EPSILON
+        || !(-PROBABILITY_EPSILON..=1.0 + PROBABILITY_EPSILON).contains(&probability)
     {
         return Err(MirrorBenchmarkError::InvalidProbability { value: probability });
     }
@@ -1416,6 +1482,10 @@ fn validate_probability(probability: f64) -> Result<(), MirrorBenchmarkError> {
 // Case analysis
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn analyze_case(
     config: &MirrorBenchmarkConfig,
     case: &MirrorBenchmarkCase,
@@ -1490,6 +1560,14 @@ struct HammingMetrics {
     polarization: f64,
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_hamming_metrics(
     expected: &str,
     counts: &BTreeMap<String, u64>,
@@ -1517,7 +1595,7 @@ fn calculate_hamming_metrics(
 
         weighted_distance = weighted_distance
             .checked_add(
-                (*count as u128)
+                u128::from(*count)
                     .checked_mul(distance as u128)
                     .ok_or_else(|| MirrorBenchmarkError::CountOverflow {
                         case_id: "<hamming-analysis>".to_owned(),
@@ -1572,6 +1650,10 @@ fn hamming_distance(expected: &str, observed: &str) -> Result<usize, MirrorBench
 // Wilson interval
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn wilson_interval(
     successes: u64,
     samples: u64,
@@ -1598,9 +1680,11 @@ fn wilson_interval(
 
     let half_width = z * ((p * (1.0 - p) / n + z2 / (4.0 * n * n)).sqrt()) / denominator;
 
-    let lower = clamp_unit_interval(center - half_width);
+    // The Wilson interval always contains the point estimate; min/max keeps
+    // that true when rounding lands an endpoint a few ULPs inside.
+    let lower = clamp_unit_interval((center - half_width).min(p));
 
-    let upper = clamp_unit_interval(center + half_width);
+    let upper = clamp_unit_interval((center + half_width).max(p));
 
     if !lower.is_finite() || !upper.is_finite() {
         return Err(MirrorBenchmarkError::NonFiniteStatistic {
@@ -1612,7 +1696,7 @@ fn wilson_interval(
         lower,
         upper,
         confidence_level,
-        method: MIRROR_BINOMIAL_INTERVAL_METHOD,
+        method: BinomialIntervalMethod::Wilson,
     })
 }
 
@@ -1625,36 +1709,44 @@ fn wilson_interval(
 /// This implementation uses the Acklam rational approximation. It is
 /// deterministic, dependency-free, and sufficiently accurate for benchmark
 /// confidence intervals.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn normal_quantile(probability: f64) -> Result<f64, MirrorBenchmarkError> {
     if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
         return Err(MirrorBenchmarkError::InvalidProbability { value: probability });
     }
 
     // Coefficients from Peter J. Acklam's inverse-normal approximation.
-    const A1: f64 = -3.969683028665376e1;
-    const A2: f64 = 2.209460984245205e2;
-    const A3: f64 = -2.759285104469687e2;
-    const A4: f64 = 1.383577518672690e2;
-    const A5: f64 = -3.066479806614716e1;
-    const A6: f64 = 2.506628277459239e0;
+    const A1: f64 = -3.969_683_028_665_376e1;
+    const A2: f64 = 2.209_460_984_245_205e2;
+    const A3: f64 = -2.759_285_104_469_687e2;
+    const A4: f64 = 1.383_577_518_672_69e2;
+    const A5: f64 = -3.066_479_806_614_716e1;
+    const A6: f64 = 2.506_628_277_459_239;
 
-    const B1: f64 = -5.447609879822406e1;
-    const B2: f64 = 1.615858368580409e2;
-    const B3: f64 = -1.556989798598866e2;
-    const B4: f64 = 6.680131188771972e1;
-    const B5: f64 = -1.328068155288572e1;
+    const B1: f64 = -5.447_609_879_822_406e1;
+    const B2: f64 = 1.615_858_368_580_409e2;
+    const B3: f64 = -1.556_989_798_598_866e2;
+    const B4: f64 = 6.680_131_188_771_972e1;
+    const B5: f64 = -1.328_068_155_288_572e1;
 
-    const C1: f64 = -7.784894002430293e-3;
-    const C2: f64 = -3.223964580411365e-1;
-    const C3: f64 = -2.400758277161838e0;
-    const C4: f64 = -2.549732539343734e0;
-    const C5: f64 = 4.374664141464968e0;
-    const C6: f64 = 2.938163982698783e0;
+    const C1: f64 = -7.784_894_002_430_293e-3;
+    const C2: f64 = -3.223_964_580_411_365e-1;
+    const C3: f64 = -2.400_758_277_161_838;
+    const C4: f64 = -2.549_732_539_343_734;
+    const C5: f64 = 4.374_664_141_464_968;
+    const C6: f64 = 2.938_163_982_698_783;
 
-    const D1: f64 = 7.784695709041462e-3;
-    const D2: f64 = 3.224671290700398e-1;
-    const D3: f64 = 2.445134137142996e0;
-    const D4: f64 = 3.754408661907416e0;
+    const D1: f64 = 7.784_695_709_041_462e-3;
+    const D2: f64 = 3.224_671_290_700_398e-1;
+    const D3: f64 = 2.445_134_137_142_996;
+    const D4: f64 = 3.754_408_661_907_416;
 
     const P_LOW: f64 = 0.02425;
     const P_HIGH: f64 = 1.0 - P_LOW;
@@ -1703,6 +1795,10 @@ fn normal_quantile(probability: f64) -> Result<f64, MirrorBenchmarkError> {
 ///
 /// This avoids introducing a heavyweight numerical optimizer merely for a
 /// protocol diagnostic.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn fit_depth_decay(cases: &[MirrorCaseResult]) -> Result<MirrorDecayFit, MirrorBenchmarkError> {
     let mut points = cases
         .iter()
@@ -1799,11 +1895,27 @@ fn fit_depth_decay(cases: &[MirrorCaseResult]) -> Result<MirrorDecayFit, MirrorB
 /// ```text
 /// (SSE, A, B)
 /// ```
+#[allow(
+    clippy::suspicious_operation_groupings,
+    reason = "the formula is correct as written"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn fit_linear_amplitude_offset(
     points: &[(f64, f64)],
     p: f64,
 ) -> Result<(f64, f64, f64), MirrorBenchmarkError> {
-    if !p.is_finite() || p < 0.0 || p > 1.0 {
+    if !p.is_finite() || !(0.0..=1.0).contains(&p) {
         return Err(MirrorBenchmarkError::InvalidProbability { value: p });
     }
 
@@ -1871,6 +1983,14 @@ fn fit_linear_amplitude_offset(
     Ok((sse, amplitude, offset))
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_fit_diagnostics(
     points: &[(f64, f64)],
     amplitude: f64,
@@ -1904,7 +2024,7 @@ fn calculate_fit_diagnostics(
         Some(1.0 - sse / total_sum_squares)
     };
 
-    if !rmse.is_finite() || r_squared.map(|value| !value.is_finite()).unwrap_or(false) {
+    if !rmse.is_finite() || r_squared.is_some_and(|value| !value.is_finite()) {
         return Err(MirrorBenchmarkError::NonFiniteStatistic {
             statistic: "decay_diagnostics",
         });
@@ -1924,6 +2044,10 @@ fn calculate_fit_diagnostics(
 // Utility
 // =============================================================================
 
+#[allow(
+    clippy::manual_clamp,
+    reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+)]
 fn clamp_unit_interval(value: f64) -> f64 {
     if value <= 0.0 {
         0.0
@@ -1939,6 +2063,10 @@ fn clamp_unit_interval(value: f64) -> f64 {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
     use crate::quantum::benchmarking::generators::clifford::CliffordPrimitive;
@@ -2060,6 +2188,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn confidence_lower_bound_acceptance_is_conservative() {
         let circuit = simple_mirror();
 

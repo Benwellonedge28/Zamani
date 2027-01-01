@@ -318,6 +318,10 @@ pub struct ApplicationGeneratorDescriptor {
 
 impl ApplicationGeneratorDescriptor {
     /// Creates a validated generator descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_version` or `validate_bounded_text` fails.
     pub fn new<G, A, V, D>(
         generator_id: G,
         application_id: A,
@@ -339,7 +343,7 @@ impl ApplicationGeneratorDescriptor {
 
         validate_identifier("application_id", &application_id, MAX_GENERATOR_ID_BYTES)?;
 
-        validate_identifier("generator_version", &version, MAX_GENERATOR_VERSION_BYTES)?;
+        validate_version("generator_version", &version, MAX_GENERATOR_VERSION_BYTES)?;
 
         validate_bounded_text(
             "generator_description",
@@ -360,6 +364,7 @@ impl ApplicationGeneratorDescriptor {
     ///
     /// Duplicate capabilities are ignored so that descriptor equality remains
     /// stable regardless of repeated registration attempts.
+    #[must_use]
     pub fn with_capability(mut self, capability: ApplicationGeneratorCapability) -> Self {
         if !self.capabilities.contains(&capability) {
             self.capabilities.push(capability);
@@ -370,6 +375,7 @@ impl ApplicationGeneratorDescriptor {
     }
 
     /// Adds multiple capabilities.
+    #[must_use]
     pub fn with_capabilities<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = ApplicationGeneratorCapability>,
@@ -448,6 +454,7 @@ pub struct ApplicationGenerationMetadata {
 
 impl ApplicationGenerationMetadata {
     /// Creates generation metadata.
+    #[must_use]
     pub const fn new(seed: u64, sequence_index: u64, generator_revision: u32) -> Self {
         Self {
             seed,
@@ -498,6 +505,10 @@ pub struct GenerationTag {
 
 impl GenerationTag {
     /// Creates a validated generation tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new<S: Into<String>>(value: S) -> BenchmarkResult<Self> {
         let value = value.into();
 
@@ -578,6 +589,10 @@ pub struct ApplicationGenerationRequest {
 
 impl ApplicationGenerationRequest {
     /// Creates a validated generation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new<A>(
         application_id: A,
         instance_id: WorkloadId,
@@ -597,6 +612,10 @@ impl ApplicationGenerationRequest {
     }
 
     /// Creates a request with explicit generation metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_instance_id`, `validate_problem_size` or `validate_parameter_count` fails.
     pub fn with_metadata<A>(
         application_id: A,
         instance_id: WorkloadId,
@@ -628,6 +647,10 @@ impl ApplicationGenerationRequest {
     }
 
     /// Adds one application parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_parameter_count` fails.
     pub fn with_parameter(mut self, parameter: ApplicationParameter) -> BenchmarkResult<Self> {
         validate_parameter_count(self.parameters.len().saturating_add(1))?;
 
@@ -636,6 +659,10 @@ impl ApplicationGenerationRequest {
     }
 
     /// Adds multiple application parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_parameter_count` fails.
     pub fn with_parameters<I>(mut self, parameters: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = ApplicationParameter>,
@@ -650,6 +677,10 @@ impl ApplicationGenerationRequest {
     }
 
     /// Adds one generation tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the value is rejected.
     pub fn with_tag(mut self, tag: GenerationTag) -> BenchmarkResult<Self> {
         if self.tags.len() >= MAX_GENERATION_TAGS {
             return Err(BenchmarkError::ResourceLimitExceeded {
@@ -667,6 +698,10 @@ impl ApplicationGenerationRequest {
     }
 
     /// Adds multiple generation tags.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the value is rejected.
     pub fn with_tags<I>(mut self, tags: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = GenerationTag>,
@@ -696,7 +731,7 @@ impl ApplicationGenerationRequest {
 
     /// Returns the workload instance identifier.
     #[must_use]
-    pub fn instance_id(&self) -> &WorkloadId {
+    pub const fn instance_id(&self) -> &WorkloadId {
         &self.instance_id
     }
 
@@ -749,6 +784,10 @@ impl ApplicationGenerationRequest {
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_instance_id`, `validate_problem_size` or `validate_parameter_count` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         validate_identifier(
             "application_id",
@@ -800,6 +839,10 @@ pub struct ApplicationGeneration {
 impl ApplicationGeneration {
     /// Creates a generation result after validating the generated workload
     /// against the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         workload: ApplicationWorkload,
         request: &ApplicationGenerationRequest,
@@ -849,7 +892,7 @@ impl ApplicationGeneration {
 
     /// Returns the canonical application workload.
     #[must_use]
-    pub fn workload(&self) -> &ApplicationWorkload {
+    pub const fn workload(&self) -> &ApplicationWorkload {
         &self.workload
     }
 
@@ -923,29 +966,31 @@ pub trait ApplicationBenchmarkGenerator: Send + Sync {
     /// Performs generator-specific validation.
     ///
     /// The default implementation checks the common contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
-        request.validate()?;
-
-        if self.descriptor().application_id() != request.application_id() {
-            return Err(BenchmarkError::InconsistentConfiguration {
-                first: "generator.application_id".to_owned(),
-                second: "request.application_id".to_owned(),
-                reason: "generator and request application identifiers must match".to_owned(),
-            });
-        }
-
-        Ok(())
+        validate_generation_request(self.descriptor(), request)
     }
 
     /// Generates one application workload.
     ///
     /// Implementations must not execute the generated workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `generate_workload` fails.
     fn generate_workload(
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<ApplicationWorkload>;
 
     /// Generates and validates one application benchmark instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `generate_workload` fails.
     fn generate(
         &self,
         request: &ApplicationGenerationRequest,
@@ -965,6 +1010,10 @@ pub trait ApplicationBenchmarkGenerator: Send + Sync {
     /// The seed itself is not changed. Generators that need independent
     /// streams must derive them through the common random-generation layer
     /// rather than modifying the semantic seed here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `generate` fails.
     fn generate_batch(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1040,12 +1089,23 @@ where
     generator: F,
 }
 
+impl<F> std::fmt::Debug for FunctionApplicationGenerator<F>
+where
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FunctionApplicationGenerator")
+            .field("descriptor", &self.descriptor)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<F> FunctionApplicationGenerator<F>
 where
     F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
     /// Creates a function-backed application generator.
-    pub fn new(descriptor: ApplicationGeneratorDescriptor, generator: F) -> Self {
+    pub const fn new(descriptor: ApplicationGeneratorDescriptor, generator: F) -> Self {
         Self {
             descriptor,
             generator,
@@ -1113,6 +1173,68 @@ fn validate_identifier(field: &'static str, value: &str, maximum: usize) -> Benc
     if !bytes.iter().all(|byte| {
         byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_' || *byte == b'-'
     }) {
+        return Err(BenchmarkError::InvalidIdentifier {
+            field: field.to_owned(),
+            value: value.to_owned(),
+        });
+    }
+
+    Ok(())
+}
+
+/// Checks the common generator contract for one request.
+///
+/// This is the body of [`ApplicationBenchmarkGenerator::validate`]'s default
+/// implementation. Generators that override `validate` call it first so they
+/// keep the common checks without recursing into their own override.
+///
+/// # Errors
+///
+/// Returns an error when the request is invalid or names another application.
+pub fn validate_generation_request(
+    descriptor: &ApplicationGeneratorDescriptor,
+    request: &ApplicationGenerationRequest,
+) -> BenchmarkResult<()> {
+    request.validate()?;
+
+    if descriptor.application_id() != request.application_id() {
+        return Err(BenchmarkError::InconsistentConfiguration {
+            first: "generator.application_id".to_owned(),
+            second: "request.application_id".to_owned(),
+            reason: "generator and request application identifiers must match".to_owned(),
+        });
+    }
+
+    Ok(())
+}
+
+/// Validates a version string such as `1`, `1.0.0` or `2.1.0-rc.1`.
+///
+/// Versions start with an ASCII letter or digit and may contain ASCII
+/// letters, digits, `.`, `-`, `_` and `+`.
+pub(crate) fn validate_version(
+    field: &'static str,
+    value: &str,
+    maximum: usize,
+) -> BenchmarkResult<()> {
+    if value.len() > maximum {
+        return Err(BenchmarkError::InvalidRange {
+            field: field.to_owned(),
+            value: value.len().to_string(),
+            minimum: Some("1".to_owned()),
+            maximum: Some(maximum.to_string()),
+        });
+    }
+
+    let valid = value
+        .as_bytes()
+        .first()
+        .is_some_and(u8::is_ascii_alphanumeric)
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b'+'));
+
+    if !valid {
         return Err(BenchmarkError::InvalidIdentifier {
             field: field.to_owned(),
             value: value.to_owned(),
@@ -1200,6 +1322,10 @@ fn validate_parameter_count(count: usize) -> BenchmarkResult<()> {
 ///
 /// This adapter can be removed later if `core::workload` itself is migrated
 /// completely to `BenchmarkError`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(application_id: &str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: application_id.to_owned(),
@@ -1215,7 +1341,11 @@ fn workload_error(application_id: &str, error: WorkloadError) -> BenchmarkError 
 /// generator.
 ///
 /// This helper is intended for application modules such as QFT, Grover,
-/// QAOA, VQE, and MaxCut.
+/// QAOA, VQE, and `MaxCut`.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn circuit_application_descriptor(
     generator_id: impl Into<String>,
     application_id: impl Into<String>,
@@ -1239,6 +1369,10 @@ pub fn circuit_application_descriptor(
 ///
 /// Intended for workloads such as VQE and QAOA where quantum execution is
 /// embedded in a classical optimization loop.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn hybrid_application_descriptor(
     generator_id: impl Into<String>,
     application_id: impl Into<String>,
@@ -1263,6 +1397,10 @@ pub fn hybrid_application_descriptor(
 ///
 /// Resource-estimation generators are allowed to produce an
 /// `ApplicationWorkload` without an attached circuit.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn resource_estimation_descriptor(
     generator_id: impl Into<String>,
     application_id: impl Into<String>,
@@ -1302,6 +1440,10 @@ pub fn resource_estimation_descriptor(
 ///
 /// The circuit itself must be produced by the application/circuit generator
 /// and must already be represented by the canonical Quantum IR.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate` fails.
 pub fn make_application_workload(
     request: &ApplicationGenerationRequest,
 ) -> BenchmarkResult<ApplicationWorkload> {

@@ -170,7 +170,7 @@ pub const DEFAULT_SEED: u64 = 0x5A4D_4254_5354_4150;
 ///
 /// This is used only for safe conversion from the externally configured
 /// `u64` replicate count.
-fn max_usize() -> u64 {
+const fn max_usize() -> u64 {
     usize::MAX as u64
 }
 
@@ -387,6 +387,7 @@ pub enum BootstrapIntervalMethod {
 
 impl BootstrapIntervalMethod {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Percentile => "percentile",
@@ -419,6 +420,10 @@ impl Default for BootstrapConfig {
 
 impl BootstrapConfig {
     /// Creates a validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: at least one bootstrap replicate is required; the requested number of resamples cannot be represented by `usize`.
     pub fn new(resamples: u64, seed: u64, confidence_level: f64) -> BootstrapResult<Self> {
         if resamples == 0 {
             return Err(BootstrapError::ZeroResamples);
@@ -438,11 +443,19 @@ impl BootstrapConfig {
     }
 
     /// Creates a configuration using the default confidence level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when the value is rejected.
     pub fn with_seed(resamples: u64, seed: u64) -> BootstrapResult<Self> {
         Self::new(resamples, seed, ConfidenceLevel::default().value())
     }
 
     /// Validates the configuration against production resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: at least one bootstrap replicate is required; the requested number of resamples cannot be represented by `usize`; or when `check_bootstrap_samples` fails.
     pub fn validate(&self, limits: &BenchmarkLimits) -> BootstrapResult<()> {
         if self.resamples == 0 {
             return Err(BootstrapError::ZeroResamples);
@@ -511,21 +524,25 @@ pub struct BootstrapEstimate {
 
 impl BootstrapEstimate {
     /// Returns the percentile confidence interval.
-    pub fn percentile_interval(&self) -> (f64, f64) {
+    #[must_use]
+    pub const fn percentile_interval(&self) -> (f64, f64) {
         (self.lower, self.upper)
     }
 
     /// Returns the interval width.
+    #[must_use]
     pub fn interval_width(&self) -> f64 {
         self.upper - self.lower
     }
 
     /// Returns the margin from the percentile interval.
+    #[must_use]
     pub fn interval_margin(&self) -> f64 {
         self.interval_width() / 2.0
     }
 
     /// Returns whether the confidence interval contains a value.
+    #[must_use]
     pub fn contains(&self, value: f64) -> bool {
         value.is_finite() && value >= self.lower && value <= self.upper
     }
@@ -557,11 +574,19 @@ pub struct BootstrapEngine {
 
 impl BootstrapEngine {
     /// Creates an engine using the production benchmark limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when the arguments are invalid.
     pub fn new(config: BootstrapConfig) -> BootstrapResult<Self> {
         Self::with_limits(config, BenchmarkLimits::production())
     }
 
     /// Creates an engine using an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when `validate` fails.
     pub fn with_limits(config: BootstrapConfig, limits: BenchmarkLimits) -> BootstrapResult<Self> {
         limits.validate()?;
         config.validate(&limits)?;
@@ -570,16 +595,22 @@ impl BootstrapEngine {
     }
 
     /// Returns the immutable bootstrap configuration.
-    pub fn config(&self) -> BootstrapConfig {
+    #[must_use]
+    pub const fn config(&self) -> BootstrapConfig {
         self.config
     }
 
     /// Returns the immutable resource policy.
-    pub fn limits(&self) -> BenchmarkLimits {
+    #[must_use]
+    pub const fn limits(&self) -> BenchmarkLimits {
         self.limits
     }
 
     /// Bootstraps the arithmetic mean.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when the input violates this function's preconditions.
     pub fn mean(&self, observations: &[f64]) -> BootstrapResult<BootstrapEstimate> {
         self.run(observations, mean_statistic)
     }
@@ -594,6 +625,10 @@ impl BootstrapEngine {
     /// - not access ambient randomness;
     /// - not mutate external state;
     /// - return an error instead of NaN/infinity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when `run_internal` fails.
     pub fn run<F>(&self, observations: &[f64], statistic: F) -> BootstrapResult<BootstrapEstimate>
     where
         F: Fn(&[f64]) -> Result<f64, String>,
@@ -603,6 +638,10 @@ impl BootstrapEngine {
 
     /// Runs an arbitrary statistic and retains the sorted bootstrap
     /// distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when a pass fails.
     pub fn run_with_replicates<F>(
         &self,
         observations: &[f64],
@@ -660,7 +699,7 @@ impl BootstrapEngine {
         let mut replicates = Vec::with_capacity(replicate_count);
 
         for replicate_index in 0..replicate_count {
-            for value in sample.iter_mut() {
+            for value in &mut sample {
                 let index = rng.gen_range(0..observations.len());
                 *value = observations[index];
             }
@@ -688,6 +727,10 @@ impl BootstrapEngine {
     ///
     /// The same sampled index is used for the corresponding element of both
     /// input arrays, preserving the paired structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: A paired sample has a different length from its counterpart; A statistic callback failed; the requested number of resamples cannot be represented by `usize`; or when `validate_observations`, `statistic`, `validate_statistic` or `checked_allocation_bytes` fails.
     pub fn paired<F>(
         &self,
         left: &[f64],
@@ -755,7 +798,7 @@ impl BootstrapEngine {
             replicates.push(value);
         }
 
-        finalize_result(estimate, left.len(), self.config, &mut replicates, false)
+        Ok(finalize_result(estimate, left.len(), self.config, &mut replicates, false)?.summary)
     }
 
     /// Runs a stratified bootstrap.
@@ -764,6 +807,10 @@ impl BootstrapEngine {
     ///
     /// Each replicate samples independently within each stratum and retains
     /// the original number of observations in every stratum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: A stratification label has a different length from the observations; A statistic callback failed; the requested number of resamples cannot be represented by `usize`; or when `validate_observations`, `build_strata`, `statistic` or `validate_statistic` fails.
     pub fn stratified<F>(
         &self,
         observations: &[f64],
@@ -834,17 +881,22 @@ impl BootstrapEngine {
             replicates.push(value);
         }
 
-        finalize_result(
+        Ok(finalize_result(
             estimate,
             observations.len(),
             self.config,
             &mut replicates,
             false,
-        )
+        )?
+        .summary)
     }
 }
 
 /// Convenience function for bootstrapping the arithmetic mean.
+///
+/// # Errors
+///
+/// Returns a [`BootstrapError`] when the input violates this function's preconditions.
 pub fn bootstrap_mean(
     observations: &[f64],
     config: BootstrapConfig,
@@ -853,6 +905,10 @@ pub fn bootstrap_mean(
 }
 
 /// Convenience function for bootstrapping an arbitrary statistic.
+///
+/// # Errors
+///
+/// Returns a [`BootstrapError`] when the input violates this function's preconditions.
 pub fn bootstrap<F>(
     observations: &[f64],
     config: BootstrapConfig,
@@ -868,6 +924,14 @@ where
 ///
 /// Uses checked finite accumulation semantics so an overflowing sum is
 /// rejected rather than becoming infinity.
+///
+/// # Errors
+///
+/// Returns a [`String`] when the input violates this function's preconditions.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn mean_statistic(observations: &[f64]) -> Result<f64, String> {
     if observations.is_empty() {
         return Err("mean requires at least one observation".to_owned());
@@ -912,7 +976,7 @@ fn validate_observations(observations: &[f64]) -> BootstrapResult<()> {
 }
 
 /// Validates one statistic result.
-fn validate_statistic(value: f64, replicate: usize) -> BootstrapResult<()> {
+const fn validate_statistic(value: f64, replicate: usize) -> BootstrapResult<()> {
     if !value.is_finite() {
         return Err(BootstrapError::NonFiniteStatistic { replicate, value });
     }
@@ -982,7 +1046,7 @@ fn finalize_result(
     estimate: f64,
     observations: usize,
     config: BootstrapConfig,
-    replicates: &mut Vec<f64>,
+    replicates: &mut [f64],
     retain_replicates: bool,
 ) -> BootstrapResult<BootstrapEstimateWithReplicates> {
     if replicates.is_empty() {
@@ -1022,7 +1086,7 @@ fn finalize_result(
     };
 
     let retained = if retain_replicates {
-        replicates.clone()
+        replicates.to_owned()
     } else {
         Vec::new()
     };
@@ -1041,6 +1105,22 @@ fn finalize_result(
 ///
 /// This makes the result deterministic and avoids discontinuous changes when
 /// the requested confidence level changes slightly.
+///
+/// # Errors
+///
+/// Returns a [`BootstrapError`] in these cases: the source observation set is empty; A requested quantile is outside `[0, 1]`; A source observation is NaN or infinite; A computed statistic is invalid.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn quantile_sorted(sorted: &[f64], probability: f64) -> BootstrapResult<f64> {
     if sorted.is_empty() {
         return Err(BootstrapError::EmptyObservations);
@@ -1092,6 +1172,10 @@ pub fn quantile_sorted(sorted: &[f64], probability: f64) -> BootstrapResult<f64>
 ///
 /// For one replicate, the standard error is defined as zero because no
 /// empirical variance can be estimated from a single observation.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn sample_standard_deviation(values: &[f64]) -> BootstrapResult<f64> {
     if values.is_empty() {
         return Err(BootstrapError::ZeroResamples);
@@ -1146,6 +1230,10 @@ fn sample_standard_deviation(values: &[f64]) -> BootstrapResult<f64> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1363,12 +1451,16 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn paired_bootstrap_preserves_pairing() {
         let engine = BootstrapEngine::new(BootstrapConfig::with_seed(500, 7).unwrap()).unwrap();
 
         let result = engine
             .paired(&[1.0, 2.0, 3.0], &[2.0, 4.0, 6.0], |left, right| {
-                let mut sum = 0.0;
+                let mut sum = 0.0_f64;
 
                 for i in 0..left.len() {
                     sum += right[i] - left[i];

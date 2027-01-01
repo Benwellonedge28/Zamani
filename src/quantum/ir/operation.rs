@@ -748,6 +748,21 @@ impl Operation {
         }
     }
 
+    /// Returns the gate-level kind of the instruction: the gate kind of a
+    /// gate, and [`GateKind::Measure`], [`GateKind::Reset`] or
+    /// [`GateKind::Barrier`] for those operations. Delays, pulses, waveforms
+    /// and conditionals have no gate-level kind.
+    #[must_use]
+    pub const fn instruction_kind(&self) -> Option<GateKind> {
+        match &self.body {
+            OperationBody::Gate(gate) => Some(gate.kind()),
+            OperationBody::Measurement(_) => Some(GateKind::Measure),
+            OperationBody::Reset { .. } => Some(GateKind::Reset),
+            OperationBody::Barrier { .. } => Some(GateKind::Barrier),
+            _ => None,
+        }
+    }
+
     /// Returns how many logical qubits the operation touches.
     #[must_use]
     pub fn qubit_count(&self) -> usize {

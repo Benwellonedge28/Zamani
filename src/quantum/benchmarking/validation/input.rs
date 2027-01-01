@@ -173,6 +173,10 @@ pub const MAX_INPUT_DIMENSION_VALUES: usize = 4_096;
 /// This type is intentionally small and copyable so callers can construct it
 /// without allocation or global state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct InputValidationPolicy {
     /// Global production resource ceiling.
     ///
@@ -231,6 +235,10 @@ impl InputValidationPolicy {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         if self.enforce_production_limits {
             self.production_limits.validate().map_err(map_limit_error)?;
@@ -270,6 +278,7 @@ impl InputValidator {
     }
 
     /// Creates a validator using an explicit policy.
+    #[must_use]
     pub const fn new(policy: InputValidationPolicy) -> Self {
         Self { policy }
     }
@@ -284,6 +293,10 @@ impl InputValidator {
     ///
     /// This is the primary API downstream modules should call before
     /// generation or execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `validate_benchmark_identity`, `validate_dimension` or `validate_sampling` fails.
     pub fn validate(&self, config: &BenchmarkConfig) -> BenchmarkResult<()> {
         self.policy.validate()?;
 
@@ -371,6 +384,10 @@ impl InputValidator {
     }
 
     /// Validates a benchmark configuration using the production policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate_config(config: &BenchmarkConfig) -> BenchmarkResult<()> {
         Self::production().validate(config)
     }
@@ -380,6 +397,10 @@ impl InputValidator {
     ///
     /// This is primarily useful for tests that intentionally exercise values
     /// above the production envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate_configuration_only(config: &BenchmarkConfig) -> BenchmarkResult<()> {
         Self::new(InputValidationPolicy::configuration_only()).validate(config)
     }
@@ -388,6 +409,10 @@ impl InputValidator {
     // Benchmark identity
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_benchmark_identity(&self, identity: &BenchmarkIdentity) -> BenchmarkResult<()> {
         validate_identifier(
             "benchmark.id",
@@ -409,6 +434,10 @@ impl InputValidator {
     // Dimension validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_dimension(
         &self,
         dimension: &DimensionRange,
@@ -467,7 +496,7 @@ impl InputValidator {
 
                 if cardinality > MAX_INPUT_DIMENSION_VALUES {
                     return Err(BenchmarkError::ResourceLimitExceeded {
-                        resource: format!("{}_dimension_values", field),
+                        resource: format!("{field}_dimension_values"),
                         requested: cardinality as u64,
                         maximum: MAX_INPUT_DIMENSION_VALUES as u64,
                     });
@@ -485,7 +514,7 @@ impl InputValidator {
 
                 if values.len() > MAX_INPUT_DIMENSION_VALUES {
                     return Err(BenchmarkError::ResourceLimitExceeded {
-                        resource: format!("{}_dimension_values", field),
+                        resource: format!("{field}_dimension_values"),
                         requested: values.len() as u64,
                         maximum: MAX_INPUT_DIMENSION_VALUES as u64,
                     });
@@ -514,7 +543,7 @@ impl InputValidator {
                     if previous != 0 && value <= previous {
                         return Err(BenchmarkError::InvalidRange {
                             field: field.to_owned(),
-                            value: format!("{} after {}", value, previous),
+                            value: format!("{value} after {previous}"),
                             minimum: Some("strictly increasing values".to_owned()),
                             maximum: None,
                         });
@@ -620,7 +649,7 @@ impl InputValidator {
         check_configured_ceiling(
             "limits.max_bootstrap_samples",
             limits.max_bootstrap_samples,
-            production.max_bootstrap_samples as usize,
+            production.max_bootstrap_samples,
         )?;
 
         check_configured_ceiling(
@@ -642,6 +671,10 @@ impl InputValidator {
     // Execution policy
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_execution_policy(
         &self,
         mode: ExecutionMode,
@@ -677,6 +710,10 @@ impl InputValidator {
     // Backend selection
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_backend_selection(&self, backend: &BackendSelection) -> BenchmarkResult<()> {
         match backend {
             BackendSelection::Auto => Ok(()),
@@ -701,6 +738,10 @@ impl InputValidator {
     // Metadata
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_metadata(&self, config: &BenchmarkConfig) -> BenchmarkResult<()> {
         if config.metadata.len() > config.limits.max_metadata_entries {
             return Err(BenchmarkError::ResourceLimitExceeded {
@@ -792,6 +833,10 @@ impl InputValidator {
 ///
 /// This is the primary free-function API for callers that do not need to keep
 /// a validator instance.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_config(config: &BenchmarkConfig) -> BenchmarkResult<()> {
     InputValidator::production().validate(config)
 }
@@ -801,16 +846,28 @@ pub fn validate_config(config: &BenchmarkConfig) -> BenchmarkResult<()> {
 /// This intentionally skips the additional global production-envelope
 /// comparison and is mainly useful for tests and tooling that needs to inspect
 /// configuration semantics independently of deployment policy.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_configuration_only(config: &BenchmarkConfig) -> BenchmarkResult<()> {
     InputValidator::validate_configuration_only(config)
 }
 
 /// Validates a benchmark identity without requiring a complete configuration.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_benchmark_identity(identity: &BenchmarkIdentity) -> BenchmarkResult<()> {
     InputValidator::production().validate_benchmark_identity(identity)
 }
 
 /// Validates a stable benchmark/backend/metadata identifier.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_identifier(
     field: &'static str,
     value: &str,
@@ -828,7 +885,7 @@ pub fn validate_identifier(
             field: field.to_owned(),
             value: format!("{} bytes", value.len()),
             minimum: Some("1".to_owned()),
-            maximum: Some(format!("{} bytes", maximum_bytes)),
+            maximum: Some(format!("{maximum_bytes} bytes")),
         });
     }
 
@@ -854,6 +911,10 @@ pub fn validate_identifier(
 }
 
 /// Validates a metadata value independently of a complete configuration.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_metadata_value(value: &str) -> BenchmarkResult<()> {
     if value.len() > MAX_METADATA_VALUE_BYTES {
         return Err(BenchmarkError::InvalidRange {
@@ -875,6 +936,10 @@ pub fn validate_metadata_value(value: &str) -> BenchmarkResult<()> {
 }
 
 /// Validates a probability that must lie in the closed interval `[0, 1]`.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_probability(field: &'static str, value: f64) -> BenchmarkResult<()> {
     if !value.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
@@ -896,6 +961,10 @@ pub fn validate_probability(field: &'static str, value: f64) -> BenchmarkResult<
 /// Validates a confidence level.
 ///
 /// Confidence levels are strictly inside `(0, 1)`.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_confidence_level(value: f64) -> BenchmarkResult<()> {
     if !value.is_finite() {
         return Err(BenchmarkError::InvalidConfidenceLevel {
@@ -903,7 +972,7 @@ pub fn validate_confidence_level(value: f64) -> BenchmarkResult<()> {
         });
     }
 
-    if !(0.0..1.0).contains(&value) {
+    if value <= 0.0 || value >= 1.0 {
         return Err(BenchmarkError::InvalidConfidenceLevel {
             value: value.to_string(),
         });
@@ -913,6 +982,10 @@ pub fn validate_confidence_level(value: f64) -> BenchmarkResult<()> {
 }
 
 /// Validates a finite floating-point quantity.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_finite(field: &'static str, value: f64) -> BenchmarkResult<()> {
     if !value.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
@@ -925,6 +998,10 @@ pub fn validate_finite(field: &'static str, value: f64) -> BenchmarkResult<()> {
 }
 
 /// Validates a non-negative finite floating-point quantity.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_finite` fails.
 pub fn validate_non_negative_finite(field: &'static str, value: f64) -> BenchmarkResult<()> {
     validate_finite(field, value)?;
 
@@ -944,11 +1021,19 @@ pub fn validate_non_negative_finite(field: &'static str, value: f64) -> Benchmar
 ///
 /// This is deliberately an alias with semantic naming for metric/protocol
 /// code.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_unit_interval(field: &'static str, value: f64) -> BenchmarkResult<()> {
     validate_probability(field, value)
 }
 
 /// Validates an unsigned count and an optional upper bound.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_count(
     field: &'static str,
     value: u64,
@@ -979,6 +1064,10 @@ pub fn validate_count(
 ///
 /// This is useful for quantities such as "number of errors" where zero is a
 /// legitimate result.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_non_negative_count(
     field: &'static str,
     value: u64,
@@ -998,6 +1087,10 @@ pub fn validate_non_negative_count(
 }
 
 /// Validates that a sample count is sufficient for a requested analysis.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_sample_count(
     context: &'static str,
     required: usize,
@@ -1022,6 +1115,10 @@ pub fn validate_sample_count(
 }
 
 /// Validates a timeout against the production safety ceiling.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_timeout_ms(timeout_ms: u64) -> BenchmarkResult<()> {
     BenchmarkLimits::production()
         .check_timeout_ms(timeout_ms)
@@ -1032,6 +1129,10 @@ pub fn validate_timeout_ms(timeout_ms: u64) -> BenchmarkResult<()> {
 ///
 /// This is useful for generators that know the concrete circuit dimensions
 /// before constructing the actual Quantum IR object.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_circuit_resources(
     qubits: usize,
     depth: usize,
@@ -1044,6 +1145,10 @@ pub fn validate_circuit_resources(
 }
 
 /// Validates aggregate benchmark shots without allowing arithmetic overflow.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_total_shots(circuits: u64, shots_per_circuit: u64) -> BenchmarkResult<u64> {
     BenchmarkLimits::production()
         .check_total_shots(circuits, shots_per_circuit)
@@ -1051,6 +1156,10 @@ pub fn validate_total_shots(circuits: u64, shots_per_circuit: u64) -> BenchmarkR
 }
 
 /// Performs an overflow-safe product and checks it against a production limit.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_product(
     resource: &'static str,
     left: u64,
@@ -1086,27 +1195,21 @@ pub const MAX_METADATA_VALUE_BYTES: usize = 4_096;
 // Internal helpers
 // =============================================================================
 
-fn check_configured_ceiling(
+fn check_configured_ceiling<C, P>(
     field: &'static str,
-    configured: usize,
-    production_maximum: usize,
-) -> BenchmarkResult<()> {
-    if configured == 0 {
-        return Err(BenchmarkError::InvalidConfiguration {
-            field: field.to_owned(),
-            reason: "configured resource limits must be greater than zero".to_owned(),
-        });
-    }
-
-    if configured > production_maximum {
-        return Err(BenchmarkError::ResourceLimitExceeded {
-            resource: field.to_owned(),
-            requested: configured as u64,
-            maximum: production_maximum as u64,
-        });
-    }
-
-    Ok(())
+    configured: C,
+    production_maximum: P,
+) -> BenchmarkResult<()>
+where
+    C: TryInto<u64>,
+    P: TryInto<u64>,
+{
+    // A value that does not fit in u64 is larger than any production ceiling.
+    check_configured_ceiling_u64(
+        field,
+        configured.try_into().unwrap_or(u64::MAX),
+        production_maximum.try_into().unwrap_or(u64::MAX),
+    )
 }
 
 fn check_configured_ceiling_u64(
@@ -1136,7 +1239,7 @@ fn range_cardinality(start: usize, end: usize, step: usize) -> BenchmarkResult<u
     if start == 0 || end == 0 || step == 0 {
         return Err(BenchmarkError::InvalidRange {
             field: "dimension".to_owned(),
-            value: format!("start={}, end={}, step={}", start, end, step),
+            value: format!("start={start}, end={end}, step={step}"),
             minimum: Some("all values must be non-zero".to_owned()),
             maximum: None,
         });
@@ -1145,7 +1248,7 @@ fn range_cardinality(start: usize, end: usize, step: usize) -> BenchmarkResult<u
     if start > end {
         return Err(BenchmarkError::InvalidRange {
             field: "dimension".to_owned(),
-            value: format!("{}..{}", start, end),
+            value: format!("{start}..{end}"),
             minimum: Some("start <= end".to_owned()),
             maximum: None,
         });
@@ -1191,7 +1294,7 @@ fn map_limit_error(error: LimitError) -> BenchmarkError {
         },
 
         LimitError::ArithmeticOverflow { resource } => BenchmarkError::NumericalOverflow {
-            operation: format!("resource calculation for {}", resource),
+            operation: format!("resource calculation for {resource}"),
             value: None,
         },
 
@@ -1227,10 +1330,15 @@ mod tests {
     fn production_validator_accepts_default_configuration() {
         let config = BenchmarkConfig::default();
 
-        assert!(InputValidator::production().validate(&config).is_ok());
+        let r = InputValidator::production().validate(&config);
+        assert!(r.is_ok(), "{r:?}");
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn production_validator_rejects_zero_circuits() {
         let mut config = BenchmarkConfig::default();
         config.circuits = 0;
@@ -1246,6 +1354,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn production_validator_rejects_zero_shots() {
         let mut config = BenchmarkConfig::default();
         config.shots = 0;
@@ -1388,6 +1500,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn plan_only_permission_requires_plan_only_mode() {
         let mut config = BenchmarkConfig::default();
 
@@ -1399,6 +1515,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn non_qpu_permission_rejects_qpu_mode() {
         let mut config = BenchmarkConfig::default();
 
@@ -1410,6 +1530,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn qpu_permission_allows_qpu_mode_at_input_boundary() {
         let mut config = BenchmarkConfig::default();
 

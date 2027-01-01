@@ -280,8 +280,7 @@ impl fmt::Display for QuantumVolumeError {
             Self::InvalidThreshold { value } => {
                 write!(
                     formatter,
-                    "heavy-output threshold must be finite and in [0, 1], got {}",
-                    value
+                    "heavy-output threshold must be finite and in [0, 1], got {value}"
                 )
             }
 
@@ -289,8 +288,7 @@ impl fmt::Display for QuantumVolumeError {
                 write!(
                     formatter,
                     "confidence level must be finite, greater than 0.5, \
-                     and no greater than {}, got {}",
-                    MAX_CONFIDENCE_LEVEL, value
+                     and no greater than {MAX_CONFIDENCE_LEVEL}, got {value}"
                 )
             }
 
@@ -304,40 +302,35 @@ impl fmt::Display for QuantumVolumeError {
             } => {
                 write!(
                     formatter,
-                    "heavy-output count {} exceeds sample count {}",
-                    heavy_outputs, samples
+                    "heavy-output count {heavy_outputs} exceeds sample count {samples}"
                 )
             }
 
             Self::InvalidProbability { value } => {
                 write!(
                     formatter,
-                    "heavy-output probability must be finite and in [0, 1], got {}",
-                    value
+                    "heavy-output probability must be finite and in [0, 1], got {value}"
                 )
             }
 
             Self::ExponentOverflow { exponent } => {
                 write!(
                     formatter,
-                    "quantum-volume exponent {} cannot be represented by usize",
-                    exponent
+                    "quantum-volume exponent {exponent} cannot be represented by usize"
                 )
             }
 
             Self::VolumeOverflow { exponent } => {
                 write!(
                     formatter,
-                    "quantum-volume value 2^{} cannot be represented by usize",
-                    exponent
+                    "quantum-volume value 2^{exponent} cannot be represented by usize"
                 )
             }
 
             Self::NonFiniteStatistic { statistic } => {
                 write!(
                     formatter,
-                    "statistical calculation produced a non-finite {}",
-                    statistic
+                    "statistical calculation produced a non-finite {statistic}"
                 )
             }
         }
@@ -362,6 +355,7 @@ pub enum ConfidenceIntervalMethod {
 
 impl ConfidenceIntervalMethod {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Wilson => "wilson",
@@ -407,6 +401,10 @@ pub struct QuantumVolumeConfig {
 
 impl QuantumVolumeConfig {
     /// Creates a configuration using Zamani's production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the arguments are invalid.
     pub fn new(num_qubits: usize, gate_depth: usize) -> Result<Self, QuantumVolumeError> {
         Self {
             num_qubits,
@@ -419,6 +417,10 @@ impl QuantumVolumeConfig {
     }
 
     /// Creates a configuration with a custom threshold.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the value is rejected.
     pub fn with_threshold(
         num_qubits: usize,
         gate_depth: usize,
@@ -435,6 +437,10 @@ impl QuantumVolumeConfig {
     }
 
     /// Creates a configuration with explicit threshold and confidence level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the value is rejected.
     pub fn with_threshold_and_confidence(
         num_qubits: usize,
         gate_depth: usize,
@@ -455,6 +461,10 @@ impl QuantumVolumeConfig {
     ///
     /// Wilson is currently the only implementation provided by this
     /// independent module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the value is rejected.
     pub fn with_statistical_method(
         num_qubits: usize,
         gate_depth: usize,
@@ -473,6 +483,10 @@ impl QuantumVolumeConfig {
     }
 
     /// Validate all configuration values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] in these cases: number of qubits is zero; circuit depth is zero; heavy-output threshold is invalid; confidence level is invalid; or when `validate_unit_interval` fails.
     pub fn validate(&self) -> Result<Self, QuantumVolumeError> {
         if self.num_qubits == 0 {
             return Err(QuantumVolumeError::InvalidQubitCount);
@@ -482,10 +496,9 @@ impl QuantumVolumeConfig {
             return Err(QuantumVolumeError::InvalidGateDepth);
         }
 
-        validate_unit_interval(
-            self.heavy_output_threshold,
-            QuantumVolumeError::InvalidThreshold,
-        )?;
+        validate_unit_interval(self.heavy_output_threshold, |value| {
+            QuantumVolumeError::InvalidThreshold { value }
+        })?;
 
         if !self.confidence_level.is_finite()
             || self.confidence_level < MIN_CONFIDENCE_LEVEL
@@ -504,6 +517,7 @@ impl QuantumVolumeConfig {
     /// QV uses the largest square dimension, therefore:
     ///
     /// `m = min(width, depth)`.
+    #[must_use]
     pub const fn exponent(&self) -> usize {
         if self.num_qubits < self.gate_depth {
             self.num_qubits
@@ -515,11 +529,16 @@ impl QuantumVolumeConfig {
     /// Returns the theoretical QV associated with this square dimension.
     ///
     /// This is the mathematical `2^m`, not an experimental result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the input violates this function's preconditions.
     pub fn theoretical_volume(&self) -> Result<usize, QuantumVolumeError> {
         checked_quantum_volume(self.exponent())
     }
 
     /// Returns the statistical method identifier.
+    #[must_use]
     pub const fn confidence_interval_method(&self) -> &'static str {
         self.confidence_interval_method.as_str()
     }
@@ -547,6 +566,10 @@ pub struct ConfidenceInterval {
 
 impl ConfidenceInterval {
     /// Creates a validated confidence interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] in these cases: an internal statistical calculation produced a non-finite value; A probability was outside [0, 1] or was not finite; confidence level is invalid.
     pub fn new(
         lower: f64,
         upper: f64,
@@ -567,17 +590,16 @@ impl ConfidenceInterval {
 
         if lower < 0.0 || upper > 1.0 || lower > upper {
             return Err(QuantumVolumeError::InvalidProbability {
-                value: if lower < 0.0 || lower > 1.0 {
-                    lower
-                } else {
+                value: if (0.0..=1.0).contains(&lower) {
                     upper
+                } else {
+                    lower
                 },
             });
         }
 
         if !confidence_level.is_finite()
-            || confidence_level < MIN_CONFIDENCE_LEVEL
-            || confidence_level > MAX_CONFIDENCE_LEVEL
+            || !(MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&confidence_level)
         {
             return Err(QuantumVolumeError::InvalidConfidenceLevel {
                 value: confidence_level,
@@ -593,16 +615,19 @@ impl ConfidenceInterval {
     }
 
     /// Returns the interval width.
+    #[must_use]
     pub fn width(&self) -> f64 {
         self.upper - self.lower
     }
 
     /// Returns whether the entire interval is above the supplied threshold.
+    #[must_use]
     pub fn strictly_above(&self, threshold: f64) -> bool {
         threshold.is_finite() && self.lower > threshold
     }
 
     /// Returns whether the interval contains a supplied probability.
+    #[must_use]
     pub fn contains(&self, probability: f64) -> bool {
         probability.is_finite() && probability >= self.lower && probability <= self.upper
     }
@@ -666,6 +691,14 @@ impl QuantumVolumeResult {
     ///
     /// This is the preferred production entry point when the execution layer
     /// has raw counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] in these cases: number of samples is zero; heavy-output count cannot be represented by the supplied sample count; or when `validate` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_samples(
         config: QuantumVolumeConfig,
         samples: usize,
@@ -696,6 +729,10 @@ impl QuantumVolumeResult {
     ///
     /// Because a probability alone does not identify the exact observed count,
     /// `heavy_outputs_are_exact` is false in the resulting object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] in these cases: number of samples is zero; or when `validate`, `validate_probability` or `probability_to_nearest_count` fails.
     pub fn from_probability(
         config: QuantumVolumeConfig,
         samples: usize,
@@ -755,22 +792,26 @@ impl QuantumVolumeResult {
     }
 
     /// Returns the confidence lower bound.
-    pub fn confidence_lower(&self) -> f64 {
+    #[must_use]
+    pub const fn confidence_lower(&self) -> f64 {
         self.confidence_interval.lower
     }
 
     /// Returns the confidence upper bound.
-    pub fn confidence_upper(&self) -> f64 {
+    #[must_use]
+    pub const fn confidence_upper(&self) -> f64 {
         self.confidence_interval.upper
     }
 
     /// Returns the confidence interval width.
+    #[must_use]
     pub fn confidence_width(&self) -> f64 {
         self.confidence_interval.width()
     }
 
     /// Returns the statistical method identifier.
-    pub fn confidence_method(&self) -> &'static str {
+    #[must_use]
+    pub const fn confidence_method(&self) -> &'static str {
         self.confidence_interval.method.as_str()
     }
 
@@ -778,11 +819,16 @@ impl QuantumVolumeResult {
     ///
     /// Unlike `quantum_volume`, this returns the mathematical volume even if
     /// the experimental test failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the input violates this function's preconditions.
     pub fn theoretical_volume(&self) -> Result<usize, QuantumVolumeError> {
         checked_quantum_volume(self.exponent)
     }
 
     /// Returns a concise stable decision classification.
+    #[must_use]
     pub const fn decision(&self) -> QuantumVolumeDecision {
         if self.passed {
             QuantumVolumeDecision::Passed
@@ -808,6 +854,7 @@ pub enum QuantumVolumeDecision {
 
 impl QuantumVolumeDecision {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Passed => "passed",
@@ -848,16 +895,25 @@ impl QuantumVolumeEstimator {
     ///
     /// For new production code where invalid user input is possible, prefer
     /// `try_new()`.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new(num_qubits: usize, gate_depth: usize) -> Self {
         match Self::try_new(num_qubits, gate_depth) {
             Ok(estimator) => estimator,
             Err(error) => {
-                panic!("invalid quantum volume estimator configuration: {}", error)
+                panic!("invalid quantum volume estimator configuration: {error}")
             }
         }
     }
 
     /// Fallible constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the arguments are invalid.
     pub fn try_new(num_qubits: usize, gate_depth: usize) -> Result<Self, QuantumVolumeError> {
         let config = QuantumVolumeConfig::new(num_qubits, gate_depth)?;
 
@@ -865,6 +921,10 @@ impl QuantumVolumeEstimator {
     }
 
     /// Constructor with custom threshold.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when `with_threshold` fails.
     pub fn with_threshold(
         num_qubits: usize,
         gate_depth: usize,
@@ -876,6 +936,10 @@ impl QuantumVolumeEstimator {
     }
 
     /// Constructor with explicit threshold and confidence level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when `with_threshold_and_confidence` fails.
     pub fn with_threshold_and_confidence(
         num_qubits: usize,
         gate_depth: usize,
@@ -893,7 +957,8 @@ impl QuantumVolumeEstimator {
     }
 
     /// Construct from a validated configuration.
-    pub fn from_config(config: QuantumVolumeConfig) -> Self {
+    #[must_use]
+    pub const fn from_config(config: QuantumVolumeConfig) -> Self {
         Self {
             num_qubits: config.num_qubits,
             gate_depth: config.gate_depth,
@@ -903,6 +968,10 @@ impl QuantumVolumeEstimator {
     }
 
     /// Return the configuration represented by this estimator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when the input violates this function's preconditions.
     pub fn config(&self) -> Result<QuantumVolumeConfig, QuantumVolumeError> {
         QuantumVolumeConfig {
             num_qubits: self.num_qubits,
@@ -915,7 +984,8 @@ impl QuantumVolumeEstimator {
     }
 
     /// Return the QV exponent.
-    pub fn exponent(&self) -> usize {
+    #[must_use]
+    pub const fn exponent(&self) -> usize {
         if self.num_qubits < self.gate_depth {
             self.num_qubits
         } else {
@@ -932,20 +1002,30 @@ impl QuantumVolumeEstimator {
     /// this method returns `0` rather than emitting output or panicking.
     ///
     /// New code should prefer `try_estimate_quantum_volume()`.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn estimate_quantum_volume(&self) -> usize {
-        match self.try_estimate_quantum_volume() {
-            Ok(volume) => volume,
-            Err(_) => 0,
-        }
+        self.try_estimate_quantum_volume().unwrap_or_default()
     }
 
     /// Fallible theoretical QV calculation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when `config` fails.
     pub fn try_estimate_quantum_volume(&self) -> Result<usize, QuantumVolumeError> {
         let config = self.config()?;
         config.theoretical_volume()
     }
 
     /// Evaluate raw heavy-output observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when `config` fails.
     pub fn evaluate(
         &self,
         samples: usize,
@@ -957,6 +1037,10 @@ impl QuantumVolumeEstimator {
     }
 
     /// Evaluate an externally calculated heavy-output probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] when `config` fails.
     pub fn evaluate_probability(
         &self,
         samples: usize,
@@ -974,11 +1058,16 @@ impl QuantumVolumeEstimator {
     /// a statistically valid QV pass decision.
     ///
     /// Use `evaluate()` for the production benchmark decision.
+    #[must_use]
     pub fn passes_threshold(&self, probability: f64) -> bool {
         probability.is_finite() && probability > self.heavy_output_threshold
     }
 
     /// Calculate a Wilson interval for an externally supplied probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeError`] in these cases: number of samples is zero; or when `config` or `validate_probability` fails.
     pub fn confidence_interval(
         &self,
         samples: usize,
@@ -1002,7 +1091,7 @@ impl QuantumVolumeEstimator {
 
 /// Validate a probability in the closed unit interval.
 fn validate_probability(probability: f64) -> Result<(), QuantumVolumeError> {
-    if !probability.is_finite() || probability < MIN_PROBABILITY || probability > MAX_PROBABILITY {
+    if !probability.is_finite() || !(MIN_PROBABILITY..=MAX_PROBABILITY).contains(&probability) {
         return Err(QuantumVolumeError::InvalidProbability { value: probability });
     }
 
@@ -1014,7 +1103,9 @@ fn validate_unit_interval<F>(value: f64, error: F) -> Result<(), QuantumVolumeEr
 where
     F: FnOnce(f64) -> QuantumVolumeError,
 {
-    if !value.is_finite() || value < -UNIT_INTERVAL_EPSILON || value > 1.0 + UNIT_INTERVAL_EPSILON {
+    if !value.is_finite()
+        || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value)
+    {
         return Err(error(value));
     }
 
@@ -1022,6 +1113,10 @@ where
 }
 
 /// Checked calculation of `2^exponent` in `usize`.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_quantum_volume(exponent: usize) -> Result<usize, QuantumVolumeError> {
     if exponent > MAX_USIZE_EXPONENT {
         return Err(QuantumVolumeError::ExponentOverflow { exponent });
@@ -1036,6 +1131,18 @@ fn checked_quantum_volume(exponent: usize) -> Result<usize, QuantumVolumeError> 
 ///
 /// This conversion is only metadata when the original backend supplied a
 /// probability. It must never be represented as an exact observed count.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn probability_to_nearest_count(
     probability: f64,
     samples: usize,
@@ -1082,6 +1189,14 @@ fn probability_to_nearest_count(
 /// ```
 ///
 /// The result is clamped to the mathematical probability interval [0, 1].
+///
+/// # Errors
+///
+/// Returns a [`QuantumVolumeError`] in these cases: number of samples is zero; confidence level is invalid; an internal statistical calculation produced a non-finite value; or when `validate_probability` or `inverse_normal_cdf` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_interval(
     probability: f64,
     samples: usize,
@@ -1094,8 +1209,7 @@ pub fn wilson_interval(
     }
 
     if !confidence_level.is_finite()
-        || confidence_level < MIN_CONFIDENCE_LEVEL
-        || confidence_level > MAX_CONFIDENCE_LEVEL
+        || !(MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&confidence_level)
     {
         return Err(QuantumVolumeError::InvalidConfidenceLevel {
             value: confidence_level,
@@ -1142,9 +1256,12 @@ pub fn wilson_interval(
         });
     }
 
-    let lower = (center - margin).clamp(0.0, 1.0);
+    // The Wilson interval always contains the point estimate; taking the
+    // min/max keeps that true when rounding lands an endpoint a few ULPs
+    // inside, as happens at p = 0 and p = 1.
+    let lower = (center - margin).min(probability).clamp(0.0, 1.0);
 
-    let upper = (center + margin).clamp(0.0, 1.0);
+    let upper = (center + margin).max(probability).clamp(0.0, 1.0);
 
     ConfidenceInterval::new(
         lower,
@@ -1166,6 +1283,14 @@ pub fn wilson_interval(
 /// Wilson interval. If Zamani later introduces a shared statistics module, that
 /// implementation can replace this function without changing the public QV
 /// result contract.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn inverse_normal_cdf(probability: f64) -> Result<f64, QuantumVolumeError> {
     if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
         return Err(QuantumVolumeError::InvalidProbability { value: probability });
@@ -1214,7 +1339,8 @@ fn inverse_normal_cdf(probability: f64) -> Result<f64, QuantumVolumeError> {
 
         let denominator = ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q) + 1.0;
 
-        -numerator / denominator
+        // Lower tail: the rational approximation is already negative here.
+        numerator / denominator
     } else if probability > HIGH {
         let q = (-2.0 * (1.0 - probability).ln()).sqrt();
 
@@ -1222,7 +1348,8 @@ fn inverse_normal_cdf(probability: f64) -> Result<f64, QuantumVolumeError> {
 
         let denominator = ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q) + 1.0;
 
-        numerator / denominator
+        // Upper tail: mirror of the lower tail.
+        -numerator / denominator
     } else {
         let q = probability - 0.5;
 
@@ -1246,6 +1373,10 @@ fn inverse_normal_cdf(probability: f64) -> Result<f64, QuantumVolumeError> {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1456,8 +1587,7 @@ mod tests {
 
             assert!(
                 interval.contains(probability),
-                "probability {} should be inside its Wilson interval",
-                probability
+                "probability {probability} should be inside its Wilson interval"
             );
         }
     }

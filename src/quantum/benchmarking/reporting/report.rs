@@ -188,8 +188,9 @@ use std::fmt::Write as FmtWrite;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::super::core::Result::{
+use super::super::core::result::{
     BenchmarkResult, BENCHMARK_RESULT_SCHEMA_ID, BENCHMARK_RESULT_SCHEMA_VERSION,
+    MAX_BENCHMARK_VERSION_LENGTH,
 };
 
 // =============================================================================
@@ -221,7 +222,7 @@ pub const MAX_SECTION_ID_LENGTH: usize = 256;
 pub const MAX_SECTION_TITLE_LENGTH: usize = 512;
 
 /// Maximum section body length.
-pub const MAX_SECTION_BODY_LENGTH: usize = 1 * 1024 * 1024;
+pub const MAX_SECTION_BODY_LENGTH: usize = 1024 * 1024;
 
 /// Maximum number of findings in a report.
 pub const MAX_REPORT_FINDINGS: usize = 4_096;
@@ -273,6 +274,7 @@ pub enum ReportSeverity {
 
 impl ReportSeverity {
     /// Returns the stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -306,6 +308,7 @@ pub enum ReportFormat {
 
 impl ReportFormat {
     /// Returns the stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Json => "json",
@@ -341,6 +344,10 @@ pub struct ReportFinding {
 
 impl ReportFinding {
     /// Creates a validated finding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate` fails.
     pub fn new(
         severity: ReportSeverity,
         code: impl Into<String>,
@@ -358,6 +365,10 @@ impl ReportFinding {
     }
 
     /// Associates the finding with a report section.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate_identifier` or `validate` fails.
     pub fn with_section(mut self, section_id: impl Into<String>) -> Result<Self, ReportError> {
         let section_id = section_id.into();
 
@@ -370,6 +381,10 @@ impl ReportFinding {
     }
 
     /// Validates the finding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate_identifier` or `validate_non_empty_bounded` fails.
     pub fn validate(&self) -> Result<(), ReportError> {
         validate_identifier("finding.code", &self.code, MAX_FINDING_CODE_LENGTH)?;
 
@@ -392,7 +407,7 @@ impl ReportFinding {
 /// Sections intentionally contain a textual body plus optional structured
 /// data. This lets future table/JSON/Markdown renderers reuse the same report
 /// without forcing protocol-specific presentation logic into this file.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportSection {
     /// Stable section identifier.
     pub id: String,
@@ -413,6 +428,10 @@ pub struct ReportSection {
 
 impl ReportSection {
     /// Creates an empty validated section.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate` fails.
     pub fn new(id: impl Into<String>, title: impl Into<String>) -> Result<Self, ReportError> {
         let section = Self {
             id: id.into(),
@@ -426,6 +445,10 @@ impl ReportSection {
     }
 
     /// Adds a textual body.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A bounded field exceeded its permitted size; or when `validate` fails.
     pub fn with_body(mut self, body: impl Into<String>) -> Result<Self, ReportError> {
         let body = body.into();
 
@@ -443,6 +466,10 @@ impl ReportSection {
     }
 
     /// Inserts one structured data field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A collection exceeded its production safety bound; or when `validate_identifier` or `validate_json_value_size` fails.
     pub fn insert(&mut self, key: impl Into<String>, value: Value) -> Result<(), ReportError> {
         let key = key.into();
 
@@ -466,6 +493,10 @@ impl ReportSection {
     }
 
     /// Validates the section.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A bounded field exceeded its permitted size; A collection exceeded its production safety bound; or when `validate_identifier`, `validate_non_empty_bounded` or `validate_json_value_size` fails.
     pub fn validate(&self) -> Result<(), ReportError> {
         validate_identifier("section.id", &self.id, MAX_SECTION_ID_LENGTH)?;
 
@@ -548,7 +579,7 @@ impl fmt::Display for ReportError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyField { field } => {
-                write!(formatter, "{} must not be empty", field)
+                write!(formatter, "{field} must not be empty")
             }
 
             Self::LengthExceeded {
@@ -558,40 +589,35 @@ impl fmt::Display for ReportError {
             } => {
                 write!(
                     formatter,
-                    "{} exceeds maximum length {} bytes; actual {} bytes",
-                    field, maximum, actual
+                    "{field} exceeds maximum length {maximum} bytes; actual {actual} bytes"
                 )
             }
 
             Self::CollectionLimitExceeded { field, maximum } => {
                 write!(
                     formatter,
-                    "{} exceeds maximum collection size {}",
-                    field, maximum
+                    "{field} exceeds maximum collection size {maximum}"
                 )
             }
 
             Self::InvalidIdentifier { field, reason } => {
                 write!(
                     formatter,
-                    "{} contains an invalid identifier: {}",
-                    field, reason
+                    "{field} contains an invalid identifier: {reason}"
                 )
             }
 
             Self::JsonValueTooLarge { field, maximum } => {
                 write!(
                     formatter,
-                    "{} exceeds maximum JSON value size {} bytes",
-                    field, maximum
+                    "{field} exceeds maximum JSON value size {maximum} bytes"
                 )
             }
 
             Self::ResultSerialization { message } => {
                 write!(
                     formatter,
-                    "benchmark result serialization failed: {}",
-                    message
+                    "benchmark result serialization failed: {message}"
                 )
             }
 
@@ -605,13 +631,12 @@ impl fmt::Display for ReportError {
             Self::RenderedReportTooLarge { maximum, actual } => {
                 write!(
                     formatter,
-                    "rendered report exceeds maximum size {} bytes; actual {} bytes",
-                    maximum, actual
+                    "rendered report exceeds maximum size {maximum} bytes; actual {actual} bytes"
                 )
             }
 
             Self::InvalidReport { reason } => {
-                write!(formatter, "invalid benchmark report: {}", reason)
+                write!(formatter, "invalid benchmark report: {reason}")
             }
         }
     }
@@ -638,7 +663,7 @@ impl std::error::Error for ReportError {}
 /// It contains a normalized snapshot of the source `BenchmarkResult`, rather
 /// than holding a reference to it. This makes the report independently
 /// serializable and prevents lifetime coupling to the result object.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BenchmarkReport {
     /// Report schema identifier.
     pub schema_id: String,
@@ -704,6 +729,10 @@ impl BenchmarkReport {
     ///
     /// The source result is serialized into a bounded JSON representation.
     /// No scientific values are recalculated here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: the supplied benchmark result serialized incorrectly; or when `to_value` fails.
     pub fn from_result(result: &BenchmarkResult) -> Result<Self, ReportError> {
         let source_result =
             serde_json::to_value(result).map_err(|error| ReportError::ResultSerialization {
@@ -725,12 +754,18 @@ impl BenchmarkReport {
     ///
     /// The caller is expected to have validated the result using the canonical
     /// result validator before treating the result as scientifically trusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: the serialized benchmark result was not an object; or when `validate_json_value_size`, `as_object`, `required_string` or `extract_nested_string` fails.
     pub fn from_serialized_result(source_result: Value) -> Result<Self, ReportError> {
         validate_json_value_size("source_result", &source_result, MAX_SECTION_BODY_LENGTH * 8)?;
 
         let object = source_result
             .as_object()
-            .ok_or(ReportError::ResultNotObject)?;
+            .ok_or(ReportError::ResultNotObject)?
+            .clone();
+        let object = &object;
 
         let result_id =
             required_string(object, &["result_id", "id", "result_identity"], "result_id")?;
@@ -787,6 +822,10 @@ impl BenchmarkReport {
     /// This method is useful when callers want to customize title,
     /// description, sections or findings without reconstructing the source
     /// result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `from_result` fails.
     pub fn builder(result: &BenchmarkResult) -> Result<BenchmarkReportBuilder, ReportError> {
         Ok(BenchmarkReportBuilder {
             report: Self::from_result(result)?,
@@ -794,6 +833,10 @@ impl BenchmarkReport {
     }
 
     /// Sets the report title.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate_non_empty_bounded` fails.
     pub fn set_title(&mut self, title: impl Into<String>) -> Result<(), ReportError> {
         let title = title.into();
 
@@ -804,6 +847,10 @@ impl BenchmarkReport {
     }
 
     /// Sets the report description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A bounded field exceeded its permitted size.
     pub fn set_description(&mut self, description: impl Into<String>) -> Result<(), ReportError> {
         let description = description.into();
 
@@ -822,6 +869,10 @@ impl BenchmarkReport {
     /// Inserts report metadata.
     ///
     /// Metadata keys are sorted automatically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A collection exceeded its production safety bound; or when `validate_identifier` or `validate_json_value_size` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -849,6 +900,10 @@ impl BenchmarkReport {
     }
 
     /// Adds a section while preserving explicit caller ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A collection exceeded its production safety bound; A report invariant was violated; or when `validate` fails.
     pub fn add_section(&mut self, section: ReportSection) -> Result<(), ReportError> {
         section.validate()?;
 
@@ -874,6 +929,10 @@ impl BenchmarkReport {
     }
 
     /// Adds a structured finding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A collection exceeded its production safety bound; or when `validate` fails.
     pub fn add_finding(&mut self, finding: ReportFinding) -> Result<(), ReportError> {
         finding.validate()?;
 
@@ -889,6 +948,10 @@ impl BenchmarkReport {
     }
 
     /// Adds a warning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A collection exceeded its production safety bound; or when `validate_non_empty_bounded` fails.
     pub fn add_warning(&mut self, warning: impl Into<String>) -> Result<(), ReportError> {
         let warning = warning.into();
 
@@ -906,6 +969,10 @@ impl BenchmarkReport {
     }
 
     /// Adds an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A collection exceeded its production safety bound; or when `validate_non_empty_bounded` fails.
     pub fn add_error(&mut self, error: impl Into<String>) -> Result<(), ReportError> {
         let error = error.into();
 
@@ -924,13 +991,13 @@ impl BenchmarkReport {
 
     /// Returns the number of report sections.
     #[must_use]
-    pub fn section_count(&self) -> usize {
+    pub const fn section_count(&self) -> usize {
         self.sections.len()
     }
 
     /// Returns the number of report findings.
     #[must_use]
-    pub fn finding_count(&self) -> usize {
+    pub const fn finding_count(&self) -> usize {
         self.findings.len()
     }
 
@@ -955,6 +1022,14 @@ impl BenchmarkReport {
     }
 
     /// Validates all report invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: A report invariant was violated; A bounded field exceeded its permitted size; A collection exceeded its production safety bound; or when `validate_non_empty_bounded`, `validate_identifier`, `validate_json_value_size` or `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> Result<(), ReportError> {
         if self.schema_id != BENCHMARK_REPORT_SCHEMA_ID {
             return Err(ReportError::InvalidReport {
@@ -1065,7 +1140,7 @@ impl BenchmarkReport {
         }
 
         if self.errors.len() > MAX_REPORT_ERRORS {
-            return Err(ReportError::CollectionLimitExceeded {
+            Err(ReportError::CollectionLimitExceeded {
                 field: "report.errors",
                 maximum: MAX_REPORT_ERRORS,
             })?;
@@ -1089,6 +1164,10 @@ impl BenchmarkReport {
     /// `serde_json` is intentionally used here rather than a hand-written JSON
     /// serializer so escaping and JSON correctness remain delegated to the
     /// serialization library.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: the supplied benchmark result serialized incorrectly; or when `validate` or `to_value` fails.
     pub fn to_json(&self) -> Result<String, ReportError> {
         self.validate()?;
 
@@ -1101,6 +1180,10 @@ impl BenchmarkReport {
     }
 
     /// Returns pretty-printed canonical JSON.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] in these cases: the supplied benchmark result serialized incorrectly; or when `validate`, `to_string_pretty` or `validate_rendered_size` fails.
     pub fn to_json_pretty(&self) -> Result<String, ReportError> {
         self.validate()?;
 
@@ -1115,6 +1198,10 @@ impl BenchmarkReport {
     }
 
     /// Returns deterministic human-readable text.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate`, `write_report_header`, `write_section_text` or `write_findings_text` fails.
     pub fn to_text(&self) -> Result<String, ReportError> {
         self.validate()?;
 
@@ -1139,6 +1226,10 @@ impl BenchmarkReport {
     /// This intentionally lives here as a minimal canonical renderer. A future
     /// `reporting::markdown` module can build richer presentation without
     /// changing the report data model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate` or `validate_rendered_size` fails.
     pub fn to_markdown(&self) -> Result<String, ReportError> {
         self.validate()?;
 
@@ -1236,6 +1327,10 @@ impl BenchmarkReport {
     }
 
     /// Returns a format-selected representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when the input violates this function's preconditions.
     pub fn render(&self, format: ReportFormat) -> Result<String, ReportError> {
         match format {
             ReportFormat::Json => self.to_json_pretty(),
@@ -1363,7 +1458,7 @@ impl BenchmarkReport {
                     self.add_finding(ReportFinding::new(
                         ReportSeverity::Error,
                         "execution_not_successful",
-                        format!("Benchmark execution status is `{}`.", status),
+                        format!("Benchmark execution status is `{status}`."),
                     )?)?;
                 }
 
@@ -1438,48 +1533,80 @@ pub struct BenchmarkReportBuilder {
 
 impl BenchmarkReportBuilder {
     /// Sets the title.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `set_title` fails.
     pub fn title(mut self, title: impl Into<String>) -> Result<Self, ReportError> {
         self.report.set_title(title)?;
         Ok(self)
     }
 
     /// Sets the description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `set_description` fails.
     pub fn description(mut self, description: impl Into<String>) -> Result<Self, ReportError> {
         self.report.set_description(description)?;
         Ok(self)
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `insert_metadata` fails.
     pub fn metadata(mut self, key: impl Into<String>, value: Value) -> Result<Self, ReportError> {
         self.report.insert_metadata(key, value)?;
         Ok(self)
     }
 
     /// Adds a section.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `add_section` fails.
     pub fn section(mut self, section: ReportSection) -> Result<Self, ReportError> {
         self.report.add_section(section)?;
         Ok(self)
     }
 
     /// Adds a finding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `add_finding` fails.
     pub fn finding(mut self, finding: ReportFinding) -> Result<Self, ReportError> {
         self.report.add_finding(finding)?;
         Ok(self)
     }
 
     /// Adds a warning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `add_warning` fails.
     pub fn warning(mut self, warning: impl Into<String>) -> Result<Self, ReportError> {
         self.report.add_warning(warning)?;
         Ok(self)
     }
 
     /// Adds an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `add_error` fails.
     pub fn error(mut self, error: impl Into<String>) -> Result<Self, ReportError> {
         self.report.add_error(error)?;
         Ok(self)
     }
 
     /// Finishes and validates the report.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportError`] when `validate` fails.
     pub fn build(self) -> Result<BenchmarkReport, ReportError> {
         self.report.validate()?;
         Ok(self.report)
@@ -1517,7 +1644,7 @@ fn validate_identifier(
 ) -> Result<(), ReportError> {
     validate_non_empty_bounded(field, value, maximum)?;
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(ReportError::InvalidIdentifier {
             field,
             reason: "control characters are not allowed",
@@ -1544,7 +1671,7 @@ fn validate_json_value_size(
     Ok(())
 }
 
-fn validate_rendered_size(output: &str) -> Result<(), ReportError> {
+const fn validate_rendered_size(output: &str) -> Result<(), ReportError> {
     if output.len() > MAX_RENDERED_REPORT_SIZE {
         return Err(ReportError::RenderedReportTooLarge {
             maximum: MAX_RENDERED_REPORT_SIZE,
@@ -1606,10 +1733,7 @@ fn lookup_path<'a>(object: &'a Map<String, Value>, path: &[&str]) -> Option<&'a 
 }
 
 fn build_default_title(benchmark_id: &str, benchmark_version: &str) -> String {
-    format!(
-        "Zamani Quantum Benchmark — {} v{}",
-        benchmark_id, benchmark_version
-    )
+    format!("Zamani Quantum Benchmark — {benchmark_id} v{benchmark_version}")
 }
 
 fn copy_if_present(
@@ -1640,6 +1764,10 @@ fn compact_json_value(value: &Value) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "<invalid-json>".to_owned())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn write_report_header(output: &mut String, report: &BenchmarkReport) -> Result<(), ReportError> {
     writeln!(output, "{}", report.title).expect("writing to String cannot fail");
 
@@ -1661,12 +1789,16 @@ fn write_report_header(output: &mut String, report: &BenchmarkReport) -> Result<
     .expect("writing to String cannot fail");
 
     if let Some(description) = &report.description {
-        writeln!(output, "\n{}", description).expect("writing to String cannot fail");
+        writeln!(output, "\n{description}").expect("writing to String cannot fail");
     }
 
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn write_section_text(output: &mut String, section: &ReportSection) -> Result<(), ReportError> {
     writeln!(output, "\n{}", section.title).expect("writing to String cannot fail");
 
@@ -1674,7 +1806,7 @@ fn write_section_text(output: &mut String, section: &ReportSection) -> Result<()
         .expect("writing to String cannot fail");
 
     if let Some(body) = &section.body {
-        writeln!(output, "{}", body).expect("writing to String cannot fail");
+        writeln!(output, "{body}").expect("writing to String cannot fail");
     }
 
     for (key, value) in &section.data {
@@ -1685,6 +1817,10 @@ fn write_section_text(output: &mut String, section: &ReportSection) -> Result<()
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn write_findings_text(output: &mut String, findings: &[ReportFinding]) -> Result<(), ReportError> {
     if findings.is_empty() {
         return Ok(());
@@ -1706,6 +1842,10 @@ fn write_findings_text(output: &mut String, findings: &[ReportFinding]) -> Resul
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn write_messages_text(
     output: &mut String,
     heading: &str,
@@ -1719,7 +1859,7 @@ fn write_messages_text(
         .expect("writing to String cannot fail");
 
     for message in messages {
-        writeln!(output, "- {}", message).expect("writing to String cannot fail");
+        writeln!(output, "- {message}").expect("writing to String cannot fail");
     }
 
     Ok(())

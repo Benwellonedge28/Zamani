@@ -104,7 +104,7 @@
 //! represents one execution lifecycle and should normally be owned by the
 //! orchestrating execution thread.
 //!
-//! `TimingHandle` is `Send + Sync` because it contains no shared mutable state.
+//! A finished `ExecutionTiming` is plain data, so it is `Send + Sync`.
 //! A future concurrent timing implementation can be introduced without
 //! changing the serialized timing representation.
 //!
@@ -229,6 +229,7 @@ pub enum TimingPhase {
 
 impl TimingPhase {
     /// Returns every defined phase in canonical reporting order.
+    #[must_use]
     pub const fn all() -> &'static [Self] {
         &[
             Self::Preparation,
@@ -246,6 +247,7 @@ impl TimingPhase {
     }
 
     /// Returns a stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Preparation => "preparation",
@@ -263,6 +265,7 @@ impl TimingPhase {
     }
 
     /// Returns whether the phase normally occurs before provider execution.
+    #[must_use]
     pub const fn is_pre_execution(self) -> bool {
         matches!(
             self,
@@ -275,6 +278,7 @@ impl TimingPhase {
     }
 
     /// Returns whether the phase belongs to provider-side lifecycle timing.
+    #[must_use]
     pub const fn is_provider_side(self) -> bool {
         matches!(
             self,
@@ -287,6 +291,7 @@ impl TimingPhase {
     }
 
     /// Returns whether the phase is benchmark-side post-processing.
+    #[must_use]
     pub const fn is_post_execution(self) -> bool {
         matches!(self, Self::Analysis)
     }
@@ -313,11 +318,13 @@ pub struct TimingValue {
 
 impl TimingValue {
     /// Creates a timing value.
+    #[must_use]
     pub const fn new(duration: Duration) -> Self {
         Self { duration }
     }
 
     /// Returns the duration.
+    #[must_use]
     pub const fn duration(self) -> Duration {
         self.duration
     }
@@ -326,17 +333,20 @@ impl TimingValue {
     ///
     /// `Duration::as_nanos()` returns `u128`, preventing overflow at the API
     /// boundary.
-    pub fn as_nanos(self) -> u128 {
+    #[must_use]
+    pub const fn as_nanos(self) -> u128 {
         self.duration.as_nanos()
     }
 
     /// Returns elapsed microseconds.
-    pub fn as_micros(self) -> u128 {
+    #[must_use]
+    pub const fn as_micros(self) -> u128 {
         self.duration.as_micros()
     }
 
     /// Returns elapsed milliseconds.
-    pub fn as_millis(self) -> u128 {
+    #[must_use]
+    pub const fn as_millis(self) -> u128 {
         self.duration.as_millis()
     }
 
@@ -344,7 +354,8 @@ impl TimingValue {
     ///
     /// This conversion is intended for reporting/analysis only. The canonical
     /// representation remains `Duration`.
-    pub fn as_secs_f64(self) -> f64 {
+    #[must_use]
+    pub const fn as_secs_f64(self) -> f64 {
         self.duration.as_secs_f64()
     }
 }
@@ -373,6 +384,7 @@ pub struct PhaseTiming {
 
 impl PhaseTiming {
     /// Creates a phase timing.
+    #[must_use]
     pub const fn new(phase: TimingPhase, duration: Duration) -> Self {
         Self {
             phase,
@@ -402,6 +414,7 @@ impl TimingTimestamp {
     /// Captures the current wall-clock timestamp.
     ///
     /// If the system clock is before the Unix epoch, no timestamp is produced.
+    #[must_use]
     pub fn now() -> Option<Self> {
         let duration = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
 
@@ -492,7 +505,8 @@ impl ExecutionTiming {
     /// Creates an empty timing object.
     ///
     /// All phase timings are initially absent.
-    pub fn empty(total_wall_time: Duration) -> Self {
+    #[must_use]
+    pub const fn empty(total_wall_time: Duration) -> Self {
         Self {
             schema_version: EXECUTION_TIMING_SCHEMA_VERSION,
             total_wall_time: TimingValue::new(total_wall_time),
@@ -513,6 +527,7 @@ impl ExecutionTiming {
     }
 
     /// Returns the measured duration for a phase.
+    #[must_use]
     pub const fn phase(&self, phase: TimingPhase) -> Option<TimingValue> {
         match phase {
             TimingPhase::Preparation => self.preparation,
@@ -535,6 +550,7 @@ impl ExecutionTiming {
     ///
     /// Overlapping provider operations, unmeasured gaps, scheduling overhead,
     /// and external work can cause a difference.
+    #[must_use]
     pub fn measured_phase_time(&self) -> Duration {
         let mut total = Duration::ZERO;
 
@@ -552,6 +568,7 @@ impl ExecutionTiming {
     /// If measured phases exceed total wall time because phases overlap or were
     /// independently reported by a provider, this returns zero rather than
     /// producing an invalid negative duration.
+    #[must_use]
     pub fn unattributed_time(&self) -> Duration {
         self.total_wall_time
             .duration()
@@ -560,16 +577,19 @@ impl ExecutionTiming {
 
     /// Returns whether the execution has an explicitly measured quantum
     /// execution phase.
-    pub fn has_execution_time(&self) -> bool {
+    #[must_use]
+    pub const fn has_execution_time(&self) -> bool {
         self.execution.is_some()
     }
 
     /// Returns whether the execution has an explicitly measured queue phase.
-    pub fn has_queue_time(&self) -> bool {
+    #[must_use]
+    pub const fn has_queue_time(&self) -> bool {
         self.queue.is_some()
     }
 
     /// Returns whether all lifecycle phases have explicit measurements.
+    #[must_use]
     pub fn is_fully_attributed(&self) -> bool {
         TimingPhase::all()
             .iter()
@@ -577,6 +597,7 @@ impl ExecutionTiming {
     }
 
     /// Returns phase timings in canonical order.
+    #[must_use]
     pub fn phases(&self) -> Vec<PhaseTiming> {
         TimingPhase::all()
             .iter()
@@ -644,6 +665,7 @@ struct ActivePhase {
 
 impl TimingRecorder {
     /// Starts a new execution timing recorder.
+    #[must_use]
     pub fn start() -> Self {
         Self {
             started: Instant::now(),
@@ -666,11 +688,13 @@ impl TimingRecorder {
     }
 
     /// Returns whether the recorder has been finalized.
-    pub fn is_finished(&self) -> bool {
+    #[must_use]
+    pub const fn is_finished(&self) -> bool {
         self.finished
     }
 
     /// Returns elapsed wall time since recorder creation.
+    #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
@@ -679,6 +703,10 @@ impl TimingRecorder {
     ///
     /// Only one phase may be active at a time. This prevents accidental nested
     /// timings from corrupting the phase representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A phase was started while another phase was already active; or when `ensure_active` fails.
     pub fn start_phase(&mut self, phase: TimingPhase) -> Result<(), TimingError> {
         self.ensure_active()?;
 
@@ -698,6 +726,10 @@ impl TimingRecorder {
     ///
     /// The elapsed duration is stored under the phase started by
     /// `start_phase`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: `stop_phase` was called without a started phase; or when `ensure_active`, `take` or `store_phase` fails.
     pub fn stop_phase(&mut self) -> Result<TimingValue, TimingError> {
         self.ensure_active()?;
 
@@ -715,6 +747,10 @@ impl TimingRecorder {
     ///
     /// If the operation returns an error, timing is still recorded before the
     /// error is propagated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn measure<T, E, F>(&mut self, phase: TimingPhase, operation: F) -> Result<T, E>
     where
         F: FnOnce() -> Result<T, E>,
@@ -749,6 +785,10 @@ impl TimingRecorder {
     /// Provider-reported durations must already be validated by the provider
     /// adapter. This method accepts only `Duration`, which cannot represent a
     /// negative interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A phase was started while another phase was already active; or when `ensure_active` fails.
     pub fn record(&mut self, phase: TimingPhase, duration: Duration) -> Result<(), TimingError> {
         self.ensure_active()?;
 
@@ -760,6 +800,10 @@ impl TimingRecorder {
     }
 
     /// Records a timing value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A phase was started while another phase was already active; or when `ensure_active` fails.
     pub fn record_value(
         &mut self,
         phase: TimingPhase,
@@ -780,6 +824,10 @@ impl TimingRecorder {
     ///
     /// This is intentional: an execution that is cancelled, times out, or
     /// fails must still preserve the time spent in its final active phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: the recorder was used after finalization; or when `stop_phase` fails.
     pub fn finish(mut self) -> Result<ExecutionTiming, TimingError> {
         if self.finished {
             return Err(TimingError::AlreadyFinished);
@@ -814,7 +862,7 @@ impl TimingRecorder {
         })
     }
 
-    fn ensure_active(&self) -> Result<(), TimingError> {
+    const fn ensure_active(&self) -> Result<(), TimingError> {
         if self.finished {
             Err(TimingError::AlreadyFinished)
         } else {
@@ -822,7 +870,11 @@ impl TimingRecorder {
         }
     }
 
-    fn store_phase(&mut self, phase: TimingPhase, value: TimingValue) -> Result<(), TimingError> {
+    const fn store_phase(
+        &mut self,
+        phase: TimingPhase,
+        value: TimingValue,
+    ) -> Result<(), TimingError> {
         let target = match phase {
             TimingPhase::Preparation => &mut self.preparation,
             TimingPhase::Compilation => &mut self.compilation,
@@ -920,6 +972,7 @@ pub struct TimingAccumulator {
 
 impl TimingAccumulator {
     /// Creates an empty accumulator.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             count: 0,
@@ -946,6 +999,10 @@ impl TimingAccumulator {
     /// counts.
     ///
     /// Use `phase_sample_count` to inspect those counts.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn add(&mut self, timing: &ExecutionTiming) {
         self.count = self.count.saturating_add(1);
 
@@ -967,11 +1024,13 @@ impl TimingAccumulator {
     }
 
     /// Number of executions added.
+    #[must_use]
     pub const fn count(&self) -> u64 {
         self.count
     }
 
     /// Returns accumulated total wall time.
+    #[must_use]
     pub const fn total_wall_time(&self) -> Duration {
         self.total_wall_time
     }
@@ -979,6 +1038,7 @@ impl TimingAccumulator {
     /// Returns average total wall time.
     ///
     /// Returns `None` when no executions have been added.
+    #[must_use]
     pub fn mean_total_wall_time(&self) -> Option<Duration> {
         if self.count == 0 {
             return None;
@@ -988,7 +1048,8 @@ impl TimingAccumulator {
     }
 
     /// Returns accumulated time for a phase.
-    pub fn phase_total(&self, phase: TimingPhase) -> Duration {
+    #[must_use]
+    pub const fn phase_total(&self, phase: TimingPhase) -> Duration {
         match phase {
             TimingPhase::Preparation => self.preparation,
             TimingPhase::Compilation => self.compilation,
@@ -1008,6 +1069,11 @@ impl TimingAccumulator {
     ///
     /// This deliberately cannot be inferred from `count()` because a backend
     /// may omit unsupported phases.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn phase_sample_count(&self, phase: TimingPhase) -> u64 {
         // Phase sample counts are tracked separately by the private helper
         // below in production extensions. For the current accumulator,
@@ -1030,6 +1096,7 @@ impl TimingAccumulator {
     ///
     /// For exact sample-aware analysis, callers should aggregate raw
     /// `ExecutionTiming` values in `statistics`.
+    #[must_use]
     pub fn mean_phase(&self, phase: TimingPhase) -> Option<Duration> {
         let total = self.phase_total(phase);
 
@@ -1040,7 +1107,7 @@ impl TimingAccumulator {
         }
     }
 
-    fn add_phase(&mut self, phase: TimingPhase, value: Option<TimingValue>) {
+    const fn add_phase(&mut self, phase: TimingPhase, value: Option<TimingValue>) {
         let Some(value) = value else {
             return;
         };
@@ -1077,6 +1144,10 @@ impl Default for TimingAccumulator {
 /// floating point.
 ///
 /// This avoids precision loss for large durations.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn duration_divide(duration: Duration, divisor: u64) -> Option<Duration> {
     if divisor == 0 {
         return None;
@@ -1251,14 +1322,18 @@ mod tests {
     }
 
     #[test]
-    fn recorder_rejects_use_after_finish() {
+    fn finish_consumes_the_recorder() {
+        // `finish` takes the recorder by value, so recording after finishing
+        // is rejected at compile time rather than at run time.
         let mut recorder = TimingRecorder::start();
 
-        let _ = recorder.finish().expect("finish timing");
+        recorder
+            .record(TimingPhase::Execution, Duration::from_millis(1))
+            .expect("record before finish");
 
-        let result = recorder.record(TimingPhase::Execution, Duration::from_millis(1));
+        let timing = recorder.finish().expect("finish timing");
 
-        assert_eq!(result, Err(TimingError::AlreadyFinished));
+        assert!(timing.execution.is_some());
     }
 
     #[test]

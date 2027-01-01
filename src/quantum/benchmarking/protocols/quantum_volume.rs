@@ -111,7 +111,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use super::super::volume_estimator::{
-    QuantumVolumeConfig, QuantumVolumeError, QuantumVolumeResult, DEFAULT_HEAVY_OUTPUT_THRESHOLD,
+    ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError, QuantumVolumeResult,
+    DEFAULT_HEAVY_OUTPUT_THRESHOLD,
 };
 
 // =============================================================================
@@ -266,6 +267,10 @@ pub enum QuantumVolumeProtocolError {
 }
 
 impl fmt::Display for QuantumVolumeProtocolError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration(message) => {
@@ -448,7 +453,11 @@ pub struct QuantumVolumePoint {
 
 impl QuantumVolumePoint {
     /// Creates a width/depth point.
-    pub fn new(width: usize, depth: usize) -> Result<Self, QuantumVolumeProtocolError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: width is zero; depth is zero.
+    pub const fn new(width: usize, depth: usize) -> Result<Self, QuantumVolumeProtocolError> {
         if width == 0 {
             return Err(QuantumVolumeProtocolError::InvalidWidth);
         }
@@ -461,6 +470,14 @@ impl QuantumVolumePoint {
     }
 
     /// Creates the conventional square Quantum Volume point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn square(width: usize) -> Result<Self, QuantumVolumeProtocolError> {
         Self::new(width, width)
     }
@@ -532,6 +549,10 @@ impl Default for QuantumVolumeProtocolConfig {
 
 impl QuantumVolumeProtocolConfig {
     /// Creates a conventional square Quantum Volume configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] when `validate` fails.
     pub fn square(
         widths: impl IntoIterator<Item = usize>,
     ) -> Result<Self, QuantumVolumeProtocolError> {
@@ -551,47 +572,61 @@ impl QuantumVolumeProtocolConfig {
     }
 
     /// Creates a single-point square Quantum Volume configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] when the input violates this function's preconditions.
     pub fn single(width: usize) -> Result<Self, QuantumVolumeProtocolError> {
         Self::square([width])
     }
 
     /// Replaces the points.
+    #[must_use]
     pub fn with_points(mut self, points: Vec<QuantumVolumePoint>) -> Self {
         self.points = points;
         self
     }
 
     /// Sets trials per point.
-    pub fn with_trials(mut self, trials: usize) -> Self {
+    #[must_use]
+    pub const fn with_trials(mut self, trials: usize) -> Self {
         self.trials_per_point = trials;
         self
     }
 
     /// Sets shots per circuit.
-    pub fn with_shots(mut self, shots: usize) -> Self {
+    #[must_use]
+    pub const fn with_shots(mut self, shots: usize) -> Self {
         self.shots_per_circuit = shots;
         self
     }
 
     /// Sets deterministic seed.
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    #[must_use]
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
     }
 
     /// Sets confidence level.
-    pub fn with_confidence(mut self, confidence_level: f64) -> Self {
+    #[must_use]
+    pub const fn with_confidence(mut self, confidence_level: f64) -> Self {
         self.confidence_level = confidence_level;
         self
     }
 
     /// Sets the heavy-output threshold.
-    pub fn with_threshold(mut self, threshold: f64) -> Self {
+    #[must_use]
+    pub const fn with_threshold(mut self, threshold: f64) -> Self {
         self.heavy_output_threshold = threshold;
         self
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: no widths were supplied; too many widths were requested; protocol configuration is invalid; too many trials were requested; too many shots were requested.
     pub fn validate(&self) -> Result<(), QuantumVolumeProtocolError> {
         if self.points.is_empty() {
             return Err(QuantumVolumeProtocolError::EmptyWidthSet);
@@ -683,6 +718,10 @@ impl QuantumVolumeProtocolConfig {
     }
 
     /// Returns a normalized copy with points sorted and deduplicated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: no widths were supplied; or when `validate` fails.
     pub fn normalized(&self) -> Result<Self, QuantumVolumeProtocolError> {
         self.validate()?;
 
@@ -703,6 +742,10 @@ impl QuantumVolumeProtocolConfig {
     ///
     /// The protocol deliberately supplies its own explicit confidence level
     /// instead of inheriting the estimator's historical 95% default.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] when `validate` fails.
     pub fn estimator_config(
         &self,
         point: QuantumVolumePoint,
@@ -712,6 +755,7 @@ impl QuantumVolumeProtocolConfig {
             gate_depth: point.depth,
             heavy_output_threshold: self.heavy_output_threshold,
             confidence_level: self.confidence_level,
+            confidence_interval_method: ConfidenceIntervalMethod::Wilson,
         };
 
         config.validate()?;
@@ -745,6 +789,11 @@ impl QuantumVolumeTrialId {
     ///
     /// This uses a fixed integer-mixing function rather than a process-global
     /// random generator.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn derive(master_seed: u64, point: QuantumVolumePoint, trial: usize) -> Self {
         let mut value = master_seed;
 
@@ -795,7 +844,11 @@ pub struct QuantumVolumeCircuit {
 
 impl QuantumVolumeCircuit {
     /// Creates a circuit descriptor.
-    pub fn new(id: QuantumVolumeTrialId) -> Result<Self, QuantumVolumeProtocolError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: width is zero; depth is zero.
+    pub const fn new(id: QuantumVolumeTrialId) -> Result<Self, QuantumVolumeProtocolError> {
         if id.width == 0 {
             return Err(QuantumVolumeProtocolError::InvalidWidth);
         }
@@ -813,6 +866,7 @@ impl QuantumVolumeCircuit {
     }
 
     /// Adds a generator-provided fingerprint.
+    #[must_use]
     pub fn with_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
         self.fingerprint = Some(fingerprint.into());
         self
@@ -825,6 +879,10 @@ pub trait QuantumVolumeCircuitGenerator {
     type Error: std::error::Error + Send + Sync + 'static;
 
     /// Generates one deterministic QV model circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn generate(&self, trial: QuantumVolumeTrialId) -> Result<QuantumVolumeCircuit, Self::Error>;
 }
 
@@ -846,6 +904,14 @@ pub struct QuantumVolumeIdealDistribution {
 
 impl QuantumVolumeIdealDistribution {
     /// Creates and validates an ideal distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: the ideal distribution was empty; invalid ideal probability; ideal probabilities did not form a valid probability distribution; or when `validate_bitstring` fails.
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     pub fn new(probabilities: BTreeMap<String, f64>) -> Result<Self, QuantumVolumeProtocolError> {
         if probabilities.is_empty() {
             return Err(QuantumVolumeProtocolError::EmptyIdealDistribution { trial: 0 });
@@ -900,6 +966,10 @@ impl QuantumVolumeIdealDistribution {
     }
 
     /// Returns whether an output is a heavy output.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] when `validate_bitstring` fails.
     pub fn is_heavy(&self, output: &str) -> Result<bool, QuantumVolumeProtocolError> {
         validate_bitstring(output)?;
 
@@ -916,6 +986,7 @@ impl QuantumVolumeIdealDistribution {
 
     /// Returns the number of heavy outputs represented by the ideal
     /// distribution.
+    #[must_use]
     pub fn heavy_output_count(&self) -> usize {
         self.probabilities
             .values()
@@ -943,6 +1014,14 @@ pub struct QuantumVolumeExecution {
 
 impl QuantumVolumeExecution {
     /// Creates a raw execution result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: protocol configuration is invalid; arithmetic would overflow; or when `validate_bitstring` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn new(
         backend_id: impl Into<String>,
         shots: usize,
@@ -988,6 +1067,10 @@ impl QuantumVolumeExecution {
     /// Creates an execution result with a backend ID.
     ///
     /// This is the actual constructor used by callers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: protocol configuration is invalid; arithmetic would overflow; or when `validate_bitstring` fails.
     pub fn with_backend_id(
         backend_id: impl Into<String>,
         shots: usize,
@@ -1051,6 +1134,10 @@ pub trait QuantumVolumeExecutor {
     type Error: std::error::Error + Send + Sync + 'static;
 
     /// Executes one generated circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn execute(
         &self,
         circuit: &QuantumVolumeCircuit,
@@ -1075,6 +1162,10 @@ pub trait QuantumVolumeIdealProvider {
     type Error: std::error::Error + Send + Sync + 'static;
 
     /// Returns the ideal computational-basis probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn ideal_distribution(
         &self,
         circuit: &QuantumVolumeCircuit,
@@ -1118,6 +1209,14 @@ pub struct QuantumVolumeTrialResult {
 
 impl QuantumVolumeTrialResult {
     /// Analyze one circuit execution against its ideal distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: A generated circuit has inconsistent width; width is zero; depth is zero; A trial contains an invalid measurement count; arithmetic would overflow; or when `is_heavy` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn analyze(
         circuit: &QuantumVolumeCircuit,
         ideal: &QuantumVolumeIdealDistribution,
@@ -1229,6 +1328,14 @@ pub struct QuantumVolumePointResult {
 
 impl QuantumVolumePointResult {
     /// Builds the aggregate result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: A width has insufficient successful trials; protocol configuration is invalid; arithmetic would overflow; A trial contains an invalid measurement count; heavy-output count exceeds total samples; or when `estimator_config` or `from_samples` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_trials(
         point: QuantumVolumePoint,
         requested_trials: usize,
@@ -1295,7 +1402,7 @@ impl QuantumVolumePointResult {
          * 95% estimator default.
          */
         let passed = trials.len() == requested_trials
-            && estimator_result.confidence_lower > config.heavy_output_threshold;
+            && estimator_result.confidence_lower() > config.heavy_output_threshold;
 
         let quantum_volume =
             if passed {
@@ -1315,8 +1422,8 @@ impl QuantumVolumePointResult {
             total_samples,
             total_heavy_outputs,
             pooled_heavy_output_probability: probability,
-            confidence_lower: estimator_result.confidence_lower,
-            confidence_upper: estimator_result.confidence_upper,
+            confidence_lower: estimator_result.confidence_lower(),
+            confidence_upper: estimator_result.confidence_upper(),
             passed,
             quantum_volume,
             trials,
@@ -1324,7 +1431,8 @@ impl QuantumVolumePointResult {
     }
 
     /// Returns whether the requested number of trials completed.
-    pub fn is_complete(&self) -> bool {
+    #[must_use]
+    pub const fn is_complete(&self) -> bool {
         self.completed_trials == self.requested_trials
     }
 }
@@ -1381,6 +1489,10 @@ pub struct QuantumVolumeBenchmarkResult {
 
 impl QuantumVolumeBenchmarkResult {
     /// Creates the final protocol result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: no trial was successfully completed; arithmetic would overflow.
     pub fn new(
         config: &QuantumVolumeProtocolConfig,
         mut points: Vec<QuantumVolumePointResult>,
@@ -1404,7 +1516,7 @@ impl QuantumVolumeBenchmarkResult {
                 .ok_or(QuantumVolumeProtocolError::ArithmeticOverflow)?;
         }
 
-        let mut successful_exponent = None;
+        let mut successful_exponent: Option<usize> = None;
 
         for point in &points {
             if point.passed {
@@ -1463,7 +1575,8 @@ impl QuantumVolumeBenchmarkResult {
     }
 
     /// Returns the largest successful width.
-    pub fn largest_successful_width(&self) -> Option<usize> {
+    #[must_use]
+    pub const fn largest_successful_width(&self) -> Option<usize> {
         self.successful_exponent
     }
 }
@@ -1487,11 +1600,16 @@ impl QuantumVolumeProtocol {
     pub const VERSION: &'static str = QUANTUM_VOLUME_PROTOCOL_VERSION;
 
     /// Returns a default protocol.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Validates a protocol configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] when validation finds a violated invariant.
     pub fn validate_config(
         &self,
         config: &QuantumVolumeProtocolConfig,
@@ -1510,6 +1628,10 @@ impl QuantumVolumeProtocol {
     /// - distributed execution;
     /// - CI fixtures;
     /// - hardware job submission.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: arithmetic would overflow; or when `validate_config` fails.
     pub fn plan(
         &self,
         config: &QuantumVolumeProtocolConfig,
@@ -1541,6 +1663,10 @@ impl QuantumVolumeProtocol {
     ///
     /// execution does not have to be repeated in order to recalculate the
     /// benchmark under the same protocol configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: no trial was successfully completed; protocol configuration is invalid; or when `validate_config` or `from_trials` fails.
     pub fn analyze(
         &self,
         config: &QuantumVolumeProtocolConfig,
@@ -1594,6 +1720,10 @@ impl QuantumVolumeProtocol {
     /// - the executor can target hardware;
     /// - the ideal provider can use exact state-vector simulation;
     /// - future verification providers can use another validated mechanism.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeProtocolError`] in these cases: circuit generation failed; A generated circuit has inconsistent width; width/depth relationship is invalid; execution failed; A trial contains an invalid measurement count; or when `validate_config`, `analyze` or `from_trials` fails.
     pub fn run<G, E, I>(
         &self,
         config: &QuantumVolumeProtocolConfig,
@@ -1672,9 +1802,9 @@ impl QuantumVolumeProtocol {
 // Helper functions
 // =============================================================================
 
-/// SplitMix64 deterministic mixing function.
+/// `SplitMix64` deterministic mixing function.
 #[inline]
-fn splitmix64(mut value: u64) -> u64 {
+const fn splitmix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
@@ -1691,7 +1821,7 @@ fn splitmix64(mut value: u64) -> u64 {
 /// QV = 2^m.
 ///
 /// Returns zero only when the exponent is outside the representable range.
-fn quantum_volume_from_exponent(exponent: usize) -> usize {
+const fn quantum_volume_from_exponent(exponent: usize) -> usize {
     if exponent >= usize::BITS as usize {
         return 0;
     }
@@ -1707,8 +1837,8 @@ fn median_sorted(values: &[f64]) -> f64 {
 
     let middle = values.len() / 2;
 
-    if values.len() % 2 == 0 {
-        (values[middle - 1] + values[middle]) / 2.0
+    if values.len().is_multiple_of(2) {
+        f64::midpoint(values[middle - 1], values[middle])
     } else {
         values[middle]
     }
@@ -1746,9 +1876,9 @@ mod tests {
 
     #[test]
     fn default_confidence_represents_two_sigma_one_sided_target() {
-        assert!(DEFAULT_TWO_SIGMA_CONFIDENCE > 0.977);
+        const { assert!(DEFAULT_TWO_SIGMA_CONFIDENCE > 0.977) };
 
-        assert!(DEFAULT_TWO_SIGMA_CONFIDENCE < 0.978);
+        const { assert!(DEFAULT_TWO_SIGMA_CONFIDENCE < 0.978) };
     }
 
     #[test]

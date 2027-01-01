@@ -285,9 +285,9 @@
 //! that a particular hardware execution necessarily demonstrates an ideal
 //! quantum advantage.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
     ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
@@ -331,7 +331,7 @@ pub const HIDDEN_SHIFT_FUNCTION_QUADRATIC_BENT: &str = "quadratic_bent";
 
 /// Maximum UTF-8 byte length accepted for a textual shift parameter.
 ///
-/// The canonical ApplicationParameter model is already bounded more tightly;
+/// The canonical `ApplicationParameter` model is already bounded more tightly;
 /// this application-specific constant documents the intended contract.
 pub const MAX_SHIFT_PARAMETER_BYTES: usize = 512;
 
@@ -402,6 +402,10 @@ pub struct HiddenShift {
 
 impl HiddenShift {
     /// Creates a hidden shift from canonical logical bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new(bits: Vec<bool>) -> BenchmarkResult<Self> {
         if bits.is_empty() {
             return Err(invalid_configuration(
@@ -423,6 +427,10 @@ impl HiddenShift {
     /// Creates a hidden shift from a canonical binary string.
     ///
     /// The first character corresponds to logical qubit zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input is invalid.
     pub fn from_bit_string(value: &str, expected_width: usize) -> BenchmarkResult<Self> {
         if value.is_empty() {
             return Err(invalid_configuration("shift", "shift must not be empty"));
@@ -464,6 +472,10 @@ impl HiddenShift {
     ///
     /// This is a small local deterministic generator intentionally kept
     /// independent of any external RNG implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn deterministic(
         width: usize,
         seed: u64,
@@ -492,7 +504,7 @@ impl HiddenShift {
             let input = seed
                 .wrapping_add(sequence_index.rotate_left(17))
                 .wrapping_add(index.wrapping_mul(0x9E37_79B9_7F4A_7C15))
-                .wrapping_add((generator_revision as u64).rotate_left(29));
+                .wrapping_add(u64::from(generator_revision).rotate_left(29));
 
             let mixed = splitmix64(input);
 
@@ -504,13 +516,13 @@ impl HiddenShift {
 
     /// Returns the number of logical shift bits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     /// Returns whether the shift is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 
@@ -603,6 +615,14 @@ pub struct HiddenShiftWorkloadDescription {
 
 impl HiddenShiftWorkloadDescription {
     /// Creates and validates a workload description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_problem_size` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn new(
         qubits: usize,
         hidden_shift: HiddenShift,
@@ -681,6 +701,10 @@ pub struct HiddenShiftBenchmarkGenerator {
 
 impl HiddenShiftBenchmarkGenerator {
     /// Creates the canonical Hidden Shift generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             HIDDEN_SHIFT_BENCHMARK_ID,
@@ -704,6 +728,10 @@ impl HiddenShiftBenchmarkGenerator {
     }
 
     /// Returns the typed function configuration represented by a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_common` fails.
     pub fn function_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -746,6 +774,14 @@ impl HiddenShiftBenchmarkGenerator {
     }
 
     /// Returns the typed hidden shift represented by a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_common` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn shift_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -787,6 +823,10 @@ impl HiddenShiftBenchmarkGenerator {
     }
 
     /// Returns the strongly typed workload description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `function_from_request` or `shift_from_request` fails.
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
@@ -818,16 +858,24 @@ impl HiddenShiftBenchmarkGenerator {
     /// f(x) = x0*x1 xor x2*x3 xor ...
     /// g(x) = f(x xor s)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe`, `set_source`, `append_hadamards` or `append_shift_x` fails.
     pub fn generate_circuit(
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QuantumCircuit> {
         let description = self.describe(request)?;
 
-        let mut circuit = QuantumCircuit::new(description.qubits, description.classical_bits)
-            .map_err(|error| {
-                circuit_error("unable to construct Hidden Shift Quantum IR circuit", error)
-            })?;
+        let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(HIDDEN_SHIFT_APPLICATION_ID, request.instance_id().as_str()),
+            description.qubits,
+            description.classical_bits,
+        )
+        .map_err(|error| {
+            circuit_error("unable to construct Hidden Shift Quantum IR circuit", error)
+        })?;
 
         circuit
             .set_name(Some(format!(
@@ -925,6 +973,10 @@ impl HiddenShiftBenchmarkGenerator {
     }
 
     /// Generates the canonical application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `describe`, `generate_circuit` or `from_circuit` fails.
     pub fn generate_application_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1034,6 +1086,10 @@ impl HiddenShiftBenchmarkGenerator {
     }
 
     /// Performs validation shared by all public generator entry points.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_common(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
@@ -1219,7 +1275,7 @@ fn validate_problem_size(problem_size: usize) -> BenchmarkResult<()> {
         ));
     }
 
-    if problem_size % 2 != 0 {
+    if !problem_size.is_multiple_of(2) {
         return Err(invalid_configuration(
             "problem_size",
             "Hidden Shift quadratic bent construction requires an even number of qubits",
@@ -1236,12 +1292,12 @@ fn validate_problem_size(problem_size: usize) -> BenchmarkResult<()> {
     Ok(())
 }
 
-/// Deterministic SplitMix64 mixer.
+/// Deterministic `SplitMix64` mixer.
 ///
 /// This is not a cryptographic RNG and MUST NOT be used for cryptographic
 /// secrets. It is used only to derive reproducible benchmark instances.
 #[must_use]
-fn splitmix64(mut value: u64) -> u64 {
+const fn splitmix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
@@ -1281,6 +1337,10 @@ fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> Benchmark
 }
 
 /// Converts a canonical workload-model error.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: HIDDEN_SHIFT_APPLICATION_ID.to_owned(),
@@ -1530,7 +1590,7 @@ mod tests {
             .generate_circuit(&request)
             .expect("second circuit");
 
-        assert_eq!(first.operations(), second.operations());
+        assert_eq!(first.operation_slice(), second.operation_slice());
     }
 
     #[test]
@@ -1625,7 +1685,8 @@ mod tests {
 
     #[test]
     fn quadratic_bent_oracle_requires_even_width() {
-        let mut circuit = QuantumCircuit::new(4, 4).expect("circuit");
+        let mut circuit =
+            QuantumCircuit::new(crate::quantum::ir::CircuitId::new(1), 4, 4).expect("circuit");
 
         append_quadratic_bent_oracle(&mut circuit, 4).expect("oracle");
 

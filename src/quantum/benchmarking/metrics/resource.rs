@@ -184,7 +184,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricResult, MetricUnit};
+use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricUnit};
 
 // =============================================================================
 // Public constants
@@ -294,11 +294,15 @@ impl ResourceKind {
 
     /// Returns whether this resource is a user-defined extension.
     #[must_use]
-    pub fn is_custom(&self) -> bool {
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 
     /// Creates a validated custom resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_identifier` fails.
     pub fn custom<S: Into<String>>(id: S) -> Result<Self, ResourceError> {
         let id = id.into();
         validate_identifier(&id, MAX_CUSTOM_RESOURCE_ID_BYTES, "resource identifier")?;
@@ -357,6 +361,10 @@ impl ResourceCount {
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
     pub fn checked_add(self, other: Self) -> Result<Self, ResourceError> {
         self.0
             .checked_add(other.0)
@@ -365,6 +373,10 @@ impl ResourceCount {
     }
 
     /// Checked subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: subtraction would result in a negative resource.
     pub fn checked_sub(self, other: Self) -> Result<Self, ResourceError> {
         self.0
             .checked_sub(other.0)
@@ -473,6 +485,10 @@ impl ResourceSnapshot {
     }
 
     /// Validates the snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource schema version is invalid; too many custom resources were supplied; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ResourceError> {
         if self.schema_version == 0 {
             return Err(ResourceError::InvalidSchemaVersion {
@@ -496,7 +512,7 @@ impl ResourceSnapshot {
 
     /// Returns true when no resource value has been supplied.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_none()
             && self.logical_qubits.is_none()
             && self.physical_qubits.is_none()
@@ -516,7 +532,7 @@ impl ResourceSnapshot {
 
     /// Returns the number of populated resource fields.
     #[must_use]
-    pub fn populated_count(&self) -> usize {
+    pub const fn populated_count(&self) -> usize {
         let mut count = self.custom.len();
 
         if self.qubits.is_some() {
@@ -567,7 +583,7 @@ impl ResourceSnapshot {
 
     /// Returns the resource count associated with a built-in resource kind.
     #[must_use]
-    pub fn get_count(&self, kind: &ResourceKind) -> Option<ResourceCount> {
+    pub const fn get_count(&self, kind: &ResourceKind) -> Option<ResourceCount> {
         match kind {
             ResourceKind::Qubits => self.qubits,
             ResourceKind::LogicalQubits => self.logical_qubits,
@@ -600,6 +616,10 @@ impl ResourceSnapshot {
     ///
     /// This operation is intended for aggregating independent benchmark
     /// executions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate`, `checked_add_optional`, `checked_add_optional_float` or `merge_custom_resources` fails.
     pub fn checked_add(&self, other: &Self) -> Result<Self, ResourceError> {
         self.validate()?;
         other.validate()?;
@@ -652,6 +672,10 @@ impl ResourceSnapshot {
     ///
     /// If a resource is present in only one snapshot, the delta is unavailable
     /// rather than being fabricated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate`, `checked_delta_optional`, `checked_delta_optional_float` or `delta_custom_resources` fails.
     pub fn checked_delta(&self, previous: &Self) -> Result<Self, ResourceError> {
         self.validate()?;
         previous.validate()?;
@@ -712,8 +736,16 @@ impl ResourceSnapshot {
 #[serde(transparent)]
 pub struct FiniteResourceValue(f64);
 
+// The value is always finite (the constructor rejects NaN), so equality is
+// reflexive and `Eq` holds.
+impl Eq for FiniteResourceValue {}
+
 impl FiniteResourceValue {
     /// Creates a validated non-negative finite resource value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: A floating-point resource was NaN or infinite; A resource value was negative.
     pub fn new(value: f64) -> Result<Self, ResourceError> {
         if !value.is_finite() {
             return Err(ResourceError::NonFiniteValue { value });
@@ -733,6 +765,10 @@ impl FiniteResourceValue {
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
     pub fn checked_add(self, other: Self) -> Result<Self, ResourceError> {
         let value = self.0 + other.0;
 
@@ -744,6 +780,10 @@ impl FiniteResourceValue {
     }
 
     /// Checked subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn checked_sub(self, other: Self) -> Result<Self, ResourceError> {
         let value = self.0 - other.0;
 
@@ -765,7 +805,7 @@ impl FiniteResourceValue {
 /// ```text
 /// ResourceKind::Custom("optical_modes")
 /// ```
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CustomResource {
     /// Stable resource identifier.
     pub kind: String,
@@ -782,6 +822,10 @@ pub struct CustomResource {
 
 impl CustomResource {
     /// Creates a validated custom resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_identifier` or `validate_unit` fails.
     pub fn new(
         kind: impl Into<String>,
         value: f64,
@@ -807,6 +851,10 @@ impl CustomResource {
     }
 
     /// Adds an optional description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: an identifier was empty.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -825,6 +873,10 @@ impl CustomResource {
     }
 
     /// Validates the resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_identifier` or `validate_unit` fails.
     pub fn validate(&self) -> Result<(), ResourceError> {
         validate_identifier(
             &self.kind,
@@ -862,6 +914,14 @@ impl ResourceMetrics {
     ///
     /// The returned vector follows the fixed order of the resource vocabulary,
     /// guaranteeing deterministic output.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceMetricError`] in these cases: the canonical metric rejected the constructed resource metric; or when `validate`, `push_count_metric`, `observed` or `with_description` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn from_snapshot(
         &self,
         snapshot: &ResourceSnapshot,
@@ -993,6 +1053,18 @@ impl ResourceMetrics {
     }
 
     /// Creates one metric from a built-in resource count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceMetricError`] in these cases: the canonical metric rejected the constructed resource metric; or when `metric_definition` or `observed` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn metric_for_count(
         &self,
         kind: ResourceKind,
@@ -1006,8 +1078,16 @@ impl ResourceMetrics {
             .map_err(ResourceMetricError::Metric)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn push_count_metric(
-        &self,
+        self,
         output: &mut Vec<Metric>,
         value: Option<ResourceCount>,
         metric_kind: MetricKind,
@@ -1026,7 +1106,11 @@ impl ResourceMetrics {
         Ok(())
     }
 
-    fn custom_metric(&self, resource: &CustomResource) -> Result<Metric, ResourceMetricError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn custom_metric(self, resource: &CustomResource) -> Result<Metric, ResourceMetricError> {
         let kind = MetricKind::Custom(resource.kind.clone());
         let unit = MetricUnit::Custom(resource.unit.clone());
 
@@ -1047,6 +1131,10 @@ impl ResourceMetrics {
 // Canonical resource definitions
 // =============================================================================
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn metric_definition(
     kind: &ResourceKind,
 ) -> Result<(MetricKind, MetricUnit, &'static str), ResourceMetricError> {
@@ -1156,9 +1244,9 @@ fn checked_add_optional(
     match (left, right) {
         (Some(left), Some(right)) => Ok(Some(left.checked_add(right)?)),
 
-        (Some(value), None) | (None, Some(value)) => Some(value)
-            .map(Some)
-            .ok_or(ResourceError::InvalidOptionalState),
+        (Some(value), None) | (None, Some(value)) => {
+            Some(Some(value)).ok_or(ResourceError::InvalidOptionalState)
+        }
 
         (None, None) => Ok(None),
     }
@@ -1421,8 +1509,7 @@ impl std::fmt::Display for ResourceError {
         match self {
             Self::InvalidSchemaVersion { version } => write!(
                 formatter,
-                "unsupported resource snapshot schema version: {}",
-                version
+                "unsupported resource snapshot schema version: {version}"
             ),
 
             Self::ArithmeticOverflow => {
@@ -1434,14 +1521,14 @@ impl std::fmt::Display for ResourceError {
             }
 
             Self::NonFiniteValue { value } => {
-                write!(formatter, "resource value must be finite: {}", value)
+                write!(formatter, "resource value must be finite: {value}")
             }
 
             Self::NegativeValue { value } => {
-                write!(formatter, "resource value cannot be negative: {}", value)
+                write!(formatter, "resource value cannot be negative: {value}")
             }
 
-            Self::EmptyIdentifier { field } => write!(formatter, "{} cannot be empty", field),
+            Self::EmptyIdentifier { field } => write!(formatter, "{field} cannot be empty"),
 
             Self::IdentifierTooLong {
                 field,
@@ -1449,18 +1536,16 @@ impl std::fmt::Display for ResourceError {
                 maximum,
             } => write!(
                 formatter,
-                "{} is {} bytes; maximum is {} bytes",
-                field, length, maximum
+                "{field} is {length} bytes; maximum is {maximum} bytes"
             ),
 
             Self::InvalidIdentifier { field, reason } => {
-                write!(formatter, "invalid {}: {}", field, reason)
+                write!(formatter, "invalid {field}: {reason}")
             }
 
             Self::TooManyCustomResources { count, maximum } => write!(
                 formatter,
-                "resource snapshot contains {} custom resources; maximum is {}",
-                count, maximum
+                "resource snapshot contains {count} custom resources; maximum is {maximum}"
             ),
 
             Self::CustomUnitMismatch {
@@ -1469,8 +1554,7 @@ impl std::fmt::Display for ResourceError {
                 right_unit,
             } => write!(
                 formatter,
-                "custom resource '{}' has incompatible units '{}' and '{}'",
-                kind, left_unit, right_unit
+                "custom resource '{kind}' has incompatible units '{left_unit}' and '{right_unit}'"
             ),
 
             Self::InvalidOptionalState => formatter.write_str("invalid optional resource state"),
@@ -1494,11 +1578,11 @@ impl std::fmt::Display for ResourceMetricError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Resource(error) => {
-                write!(formatter, "invalid resource data: {}", error)
+                write!(formatter, "invalid resource data: {error}")
             }
 
             Self::Metric(error) => {
-                write!(formatter, "invalid resource metric: {}", error)
+                write!(formatter, "invalid resource metric: {error}")
             }
         }
     }
@@ -1517,6 +1601,10 @@ impl From<ResourceError> for ResourceMetricError {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1558,10 +1646,11 @@ mod tests {
 
     #[test]
     fn finite_energy_rejects_nan() {
-        assert_eq!(
+        // NaN never compares equal, so match on the variant.
+        assert!(matches!(
             FiniteResourceValue::new(f64::NAN),
-            Err(ResourceError::NonFiniteValue { value: f64::NAN })
-        );
+            Err(ResourceError::NonFiniteValue { value }) if value.is_nan()
+        ));
     }
 
     #[test]

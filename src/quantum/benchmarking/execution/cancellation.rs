@@ -196,7 +196,6 @@
 //! `core::execution::CancellationToken`.
 
 use std::fmt;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::super::core::execution::{CancellationToken, ExecutionError};
@@ -218,7 +217,7 @@ pub const CANCELLATION_API_VERSION: u32 = 1;
 ///
 /// The source is diagnostic/provenance information. It does not change the
 /// semantics of the canonical cancellation token.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CancellationSource {
     /// The benchmark caller explicitly requested cancellation.
     User,
@@ -246,13 +245,8 @@ pub enum CancellationSource {
     Backend,
 
     /// The reason is intentionally not more specific.
+    #[default]
     Unknown,
-}
-
-impl Default for CancellationSource {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl fmt::Display for CancellationSource {
@@ -294,7 +288,7 @@ impl fmt::Display for CancellationSource {
 /// source = User
 /// reason = UserRequested
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CancellationReason {
     /// Explicit cancellation by the caller.
     UserRequested,
@@ -333,13 +327,8 @@ pub enum CancellationReason {
     ParentCancelled,
 
     /// The cancellation reason is intentionally unspecified.
+    #[default]
     Unknown,
-}
-
-impl Default for CancellationReason {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl fmt::Display for CancellationReason {
@@ -375,9 +364,10 @@ impl fmt::Display for CancellationReason {
 ///
 /// The token remains authoritative for the actual cancellation bit. This enum
 /// is the execution-layer interpretation of that bit plus controller metadata.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CancellationState {
     /// No cancellation has been requested.
+    #[default]
     Active,
 
     /// Cancellation has been requested but the execution adapter has not yet
@@ -398,25 +388,22 @@ pub enum CancellationState {
 
 impl CancellationState {
     /// Returns whether cancellation has been requested.
+    #[must_use]
     pub const fn is_requested(self) -> bool {
         !matches!(self, Self::Active)
     }
 
     /// Returns whether cancellation was cooperatively acknowledged.
+    #[must_use]
     pub const fn is_acknowledged(self) -> bool {
         matches!(self, Self::Acknowledged)
     }
 
     /// Returns whether the cancellation state is terminal from the execution
     /// layer's perspective.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Acknowledged | Self::Unconfirmed | Self::TooLate)
-    }
-}
-
-impl Default for CancellationState {
-    fn default() -> Self {
-        Self::Active
     }
 }
 
@@ -443,6 +430,7 @@ pub struct CancellationCapability {
 
 impl CancellationCapability {
     /// Backend-independent local cooperative cancellation.
+    #[must_use]
     pub const fn cooperative_only() -> Self {
         Self {
             cooperative: true,
@@ -452,6 +440,7 @@ impl CancellationCapability {
     }
 
     /// Fully cancellable provider.
+    #[must_use]
     pub const fn fully_cancellable() -> Self {
         Self {
             cooperative: true,
@@ -461,6 +450,7 @@ impl CancellationCapability {
     }
 
     /// Provider cannot cancel after submission.
+    #[must_use]
     pub const fn non_cancellable() -> Self {
         Self {
             cooperative: false,
@@ -485,6 +475,10 @@ impl Default for CancellationCapability {
 /// This does not itself cancel execution. It defines how cancellation should
 /// be interpreted and what the executor is expected to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CancellationPolicy {
     /// Whether execution should check the token before starting provider work.
     pub check_before_execution: bool,
@@ -522,6 +516,7 @@ impl Default for CancellationPolicy {
 
 impl CancellationPolicy {
     /// Production default.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             check_before_execution: true,
@@ -533,6 +528,7 @@ impl CancellationPolicy {
     }
 
     /// Strict policy intended for safety-critical execution orchestration.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             check_before_execution: true,
@@ -545,6 +541,7 @@ impl CancellationPolicy {
 
     /// Policy suitable for analysis-only local operations where the caller
     /// controls the complete execution loop.
+    #[must_use]
     pub const fn permissive() -> Self {
         Self {
             check_before_execution: true,
@@ -556,7 +553,11 @@ impl CancellationPolicy {
     }
 
     /// Validates the policy itself.
-    pub fn validate(self) -> Result<(), CancellationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] in these cases: the cancellation policy is internally inconsistent.
+    pub const fn validate(self) -> Result<(), CancellationError> {
         if let Some(interval) = self.max_checkpoint_interval {
             if interval.is_zero() {
                 return Err(CancellationError::InvalidPolicy {
@@ -590,6 +591,10 @@ impl CancellationPolicy {
 /// It can be attached to diagnostics/provenance without retaining the mutable
 /// controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CancellationObservation {
     /// Current state.
     pub state: CancellationState,
@@ -621,6 +626,7 @@ pub struct CancellationObservation {
 
 impl CancellationObservation {
     /// Creates an active observation.
+    #[must_use]
     pub const fn active() -> Self {
         Self {
             state: CancellationState::Active,
@@ -636,6 +642,7 @@ impl CancellationObservation {
     }
 
     /// Returns whether cancellation is actually requested.
+    #[must_use]
     pub const fn is_cancelled(self) -> bool {
         self.token_cancelled
     }
@@ -743,20 +750,24 @@ impl std::error::Error for CancellationError {}
 // =============================================================================
 
 impl From<CancellationError> for ExecutionError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn from(error: CancellationError) -> Self {
         match error {
             CancellationError::Cancelled { .. }
             | CancellationError::AlreadyCancelled
             | CancellationError::ParentCancelled
-            | CancellationError::DeadlineExceeded => ExecutionError::Cancelled,
+            | CancellationError::DeadlineExceeded => Self::Cancelled,
 
-            CancellationError::TooLate => ExecutionError::Cancelled,
+            CancellationError::TooLate => Self::Cancelled,
 
             CancellationError::InvalidPolicy { .. }
             | CancellationError::UnsupportedByBackend
             | CancellationError::RemoteCancellationUnconfirmed
             | CancellationError::InvalidCheckpointInterval
-            | CancellationError::InvalidTransition { .. } => ExecutionError::Cancelled,
+            | CancellationError::InvalidTransition { .. } => Self::Cancelled,
         }
     }
 }
@@ -809,12 +820,21 @@ pub struct CancellationController {
 
 impl CancellationController {
     /// Creates a controller with the production cancellation policy.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
         Self::with_policy(CancellationPolicy::production())
             .expect("production cancellation policy must be valid")
     }
 
     /// Creates a controller with an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] when `validate` fails.
     pub fn with_policy(policy: CancellationPolicy) -> Result<Self, CancellationError> {
         policy.validate()?;
 
@@ -833,6 +853,10 @@ impl CancellationController {
     /// `ExecutionRequest`.
     ///
     /// The controller does not clone or replace the token state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] when `validate` fails.
     pub fn from_token(
         token: CancellationToken,
         policy: CancellationPolicy,
@@ -852,16 +876,19 @@ impl CancellationController {
     ///
     /// This is the token that should be placed into
     /// `core::execution::ExecutionRequest`.
+    #[must_use]
     pub fn token(&self) -> CancellationToken {
         self.token.clone()
     }
 
     /// Returns the active cancellation policy.
+    #[must_use]
     pub const fn policy(&self) -> CancellationPolicy {
         self.policy
     }
 
     /// Returns the time elapsed since controller creation.
+    #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.created_at.elapsed()
     }
@@ -922,6 +949,7 @@ impl CancellationController {
     }
 
     /// Returns whether cancellation was requested.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.token.is_cancelled()
     }
@@ -930,6 +958,10 @@ impl CancellationController {
     ///
     /// This is the primary method execution adapters should call before
     /// starting work and periodically during long-running work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] in these cases: A cancellation checkpoint detected cancellation.
     pub fn checkpoint(&self) -> Result<(), CancellationError> {
         self.token
             .check()
@@ -941,11 +973,16 @@ impl CancellationController {
 
     /// Performs a checkpoint and converts the result directly into the
     /// canonical execution error.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the check fails.
     pub fn check_execution(&self) -> Result<(), ExecutionError> {
         self.token.check()
     }
 
     /// Returns an immutable observation of the current cancellation state.
+    #[must_use]
     pub fn observation(&self) -> CancellationObservation {
         if self.is_cancelled() {
             CancellationObservation {
@@ -968,6 +1005,7 @@ impl CancellationController {
     ///
     /// The checkpoint can be passed into inner execution loops without
     /// exposing the complete controller.
+    #[must_use]
     pub fn checkpoint_handle(&self) -> CancellationCheckpoint {
         CancellationCheckpoint::new(self.token.clone(), self.policy)
     }
@@ -997,6 +1035,7 @@ pub struct CancellationCheckpoint {
 
 impl CancellationCheckpoint {
     /// Creates a checkpoint.
+    #[must_use]
     pub fn new(token: CancellationToken, policy: CancellationPolicy) -> Self {
         Self {
             token,
@@ -1006,16 +1045,22 @@ impl CancellationCheckpoint {
     }
 
     /// Returns the underlying canonical token.
+    #[must_use]
     pub fn token(&self) -> CancellationToken {
         self.token.clone()
     }
 
     /// Returns the configured cancellation policy.
+    #[must_use]
     pub const fn policy(&self) -> CancellationPolicy {
         self.policy
     }
 
     /// Performs an unconditional cancellation check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] in these cases: A cancellation checkpoint detected cancellation.
     pub fn check(&mut self) -> Result<(), CancellationError> {
         self.last_check = Instant::now();
 
@@ -1035,6 +1080,10 @@ impl CancellationCheckpoint {
     ///
     /// A caller may always use [`Self::check`] when immediate observation is
     /// required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] when `check` fails.
     pub fn check_if_due(&mut self) -> Result<bool, CancellationError> {
         let Some(interval) = self.policy.max_checkpoint_interval else {
             return Ok(false);
@@ -1050,6 +1099,7 @@ impl CancellationCheckpoint {
 
     /// Returns whether the token is currently cancelled without producing an
     /// error.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.token.is_cancelled()
     }
@@ -1072,6 +1122,10 @@ pub struct CancellationDeadline {
 
 impl CancellationDeadline {
     /// Creates a deadline relative to now.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] in these cases: the supplied checkpoint interval was invalid.
     pub fn after(duration: Duration) -> Result<Self, CancellationError> {
         if duration.is_zero() {
             return Err(CancellationError::InvalidCheckpointInterval);
@@ -1085,16 +1139,19 @@ impl CancellationDeadline {
     }
 
     /// Creates a deadline at a specific monotonic instant.
+    #[must_use]
     pub const fn at(deadline: Instant) -> Self {
         Self { deadline }
     }
 
     /// Returns the underlying deadline.
+    #[must_use]
     pub const fn instant(self) -> Instant {
         self.deadline
     }
 
     /// Returns whether the deadline has expired.
+    #[must_use]
     pub fn is_expired(self) -> bool {
         Instant::now() >= self.deadline
     }
@@ -1102,6 +1159,7 @@ impl CancellationDeadline {
     /// Returns the remaining duration.
     ///
     /// Returns zero after expiry.
+    #[must_use]
     pub fn remaining(self) -> Duration {
         self.deadline
             .checked_duration_since(Instant::now())
@@ -1109,6 +1167,10 @@ impl CancellationDeadline {
     }
 
     /// Checks the deadline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] in these cases: the cancellation deadline has expired.
     pub fn check(self) -> Result<(), CancellationError> {
         if self.is_expired() {
             Err(CancellationError::DeadlineExceeded)
@@ -1142,6 +1204,7 @@ pub struct CancellationGuard {
 
 impl CancellationGuard {
     /// Creates a guard without a deadline.
+    #[must_use]
     pub fn new(controller: &CancellationController) -> Self {
         Self {
             checkpoint: controller.checkpoint_handle(),
@@ -1150,6 +1213,7 @@ impl CancellationGuard {
     }
 
     /// Creates a guard with a deadline.
+    #[must_use]
     pub fn with_deadline(
         controller: &CancellationController,
         deadline: CancellationDeadline,
@@ -1161,6 +1225,10 @@ impl CancellationGuard {
     }
 
     /// Performs a full cancellation/deadline checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] when `check` fails.
     pub fn check(&mut self) -> Result<(), CancellationError> {
         if let Some(deadline) = self.deadline {
             deadline.check()?;
@@ -1171,6 +1239,10 @@ impl CancellationGuard {
 
     /// Checks the deadline and cancellation only when the configured
     /// checkpoint interval is due.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CancellationError`] when `check` fails.
     pub fn check_if_due(&mut self) -> Result<bool, CancellationError> {
         if let Some(deadline) = self.deadline {
             deadline.check()?;
@@ -1180,6 +1252,7 @@ impl CancellationGuard {
     }
 
     /// Returns whether cancellation has been requested.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.checkpoint.is_cancelled()
     }
@@ -1190,6 +1263,7 @@ impl CancellationGuard {
     }
 
     /// Returns the canonical token.
+    #[must_use]
     pub fn token(&self) -> CancellationToken {
         self.checkpoint.token()
     }
@@ -1219,6 +1293,10 @@ impl CancellationGuard {
 ///
 /// For strict shared-state semantics, callers should pass the parent's token
 /// into [`CancellationController::from_token`].
+///
+/// # Errors
+///
+/// Returns a [`CancellationError`] when the input violates this function's preconditions.
 pub fn child_from_parent(
     parent: &CancellationController,
     policy: CancellationPolicy,
@@ -1231,6 +1309,14 @@ pub fn child_from_parent(
 // =============================================================================
 
 /// Validates that a cancellation policy is safe for production use.
+///
+/// # Errors
+///
+/// Returns a [`CancellationError`] when validation finds a violated invariant.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn validate_policy(policy: CancellationPolicy) -> Result<(), CancellationError> {
     policy.validate()
 }
@@ -1239,6 +1325,10 @@ pub fn validate_policy(policy: CancellationPolicy) -> Result<(), CancellationErr
 ///
 /// This is useful for execution adapters that already receive the token from
 /// `ExecutionRequest`.
+///
+/// # Errors
+///
+/// Returns a [`CancellationError`] in these cases: A cancellation checkpoint detected cancellation.
 pub fn check_token(token: &CancellationToken) -> Result<(), CancellationError> {
     token.check().map_err(|_| CancellationError::Cancelled {
         source: CancellationSource::Unknown,
@@ -1251,6 +1341,7 @@ pub fn check_token(token: &CancellationToken) -> Result<(), CancellationError> {
 /// This function exists as an explicit API so execution adapters do not need
 /// to depend on the `From` implementation if they want to make the conversion
 /// visually obvious.
+#[must_use]
 pub fn to_execution_error(error: CancellationError) -> ExecutionError {
     error.into()
 }
@@ -1354,13 +1445,13 @@ mod tests {
         let controller = CancellationController::new();
 
         let policy = CancellationPolicy {
-            max_checkpoint_interval: Some(Duration::from_secs(60)),
+            max_checkpoint_interval: Some(Duration::from_mins(1)),
             ..CancellationPolicy::production()
         };
 
         let mut checkpoint = CancellationCheckpoint::new(controller.token(), policy);
 
-        assert_eq!(checkpoint.check_if_due().unwrap(), false);
+        assert!(!checkpoint.check_if_due().unwrap());
     }
 
     #[test]

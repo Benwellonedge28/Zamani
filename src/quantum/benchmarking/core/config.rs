@@ -77,9 +77,8 @@
 //!
 //! # Serialization
 //!
-//! `serde` derives are enabled only under Zamani's existing `full` feature,
-//! matching the convention already used by the quantum benchmarking
-//! foundation modules.
+//! Configuration types derive `serde` serialization so that a benchmark
+//! configuration can be stored and replayed exactly.
 //!
 //! # Security/resource policy
 //!
@@ -134,7 +133,10 @@ pub const DEFAULT_MAX_CIRCUITS: usize = 100_000;
 pub const DEFAULT_MAX_SHOTS_PER_CIRCUIT: usize = 10_000_000;
 
 /// Default maximum total shots across the complete benchmark.
-pub const DEFAULT_MAX_TOTAL_SHOTS: u64 = 1_000_000_000;
+///
+/// Every shot yields one observation, so this matches the production
+/// observation ceiling that input validation enforces.
+pub const DEFAULT_MAX_TOTAL_SHOTS: u64 = super::limits::DEFAULT_MAX_OBSERVATIONS;
 
 /// Default maximum generated circuits retained by one experiment.
 pub const DEFAULT_MAX_GENERATED_CIRCUITS: usize = 100_000;
@@ -169,8 +171,9 @@ pub const MAX_EXPLICIT_DEPTHS: usize = 4096;
 /// The identifier is deliberately separate from the Rust type name. This
 /// allows the Zamani language, JSON reports, CI systems, and external tools
 /// to refer to benchmarks without knowing Rust implementation details.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct BenchmarkIdentity {
     /// Stable machine-readable benchmark identifier.
     pub id: String,
@@ -219,8 +222,9 @@ impl BenchmarkIdentity {
 /// This is intentionally not `std::ops::RangeInclusive` because benchmark
 /// configurations need stable serialization, validation, and deterministic
 /// expansion semantics.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct InclusiveRange {
     /// Smallest value included in the range.
     pub start: usize,
@@ -334,9 +338,7 @@ impl InclusiveRange {
 ///
 /// A benchmark may use an automatically selected sequence or an explicit
 /// bounded sequence.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 pub enum DimensionRange {
     /// Backend/protocol determines appropriate values subject to safety limits.
     #[default]
@@ -408,9 +410,19 @@ impl DimensionRange {
 // =============================================================================
 
 /// Execution mode requested by the benchmark.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ExecutionMode {
     /// Do not execute circuits. Generate/validate/analyze only.
     ///
@@ -432,9 +444,19 @@ pub enum ExecutionMode {
 }
 
 /// Policy controlling whether a benchmark may perform external execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ExecutionPermission {
     /// Configuration may only be planned/validated.
     PlanOnly,
@@ -456,9 +478,18 @@ pub enum ExecutionPermission {
 ///
 /// This type does not contain a backend implementation. It only describes
 /// which execution target the execution/registry layer should resolve.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum BackendSelection {
     /// Let the backend registry select a compatible backend.
     #[default]
@@ -503,9 +534,19 @@ impl BackendSelection {
 ///
 /// Benchmarking must record this configuration because compiler optimization
 /// can materially alter circuit depth, gate count, routing, and fidelity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum OptimizationLevel {
     /// No optional optimization.
     None,
@@ -522,9 +563,19 @@ pub enum OptimizationLevel {
 }
 
 /// Routing policy requested for benchmark execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum RoutingPolicy {
     /// Do not perform routing; require a compatible circuit.
     Disabled,
@@ -541,9 +592,19 @@ pub enum RoutingPolicy {
 }
 
 /// Scheduling policy requested for benchmark execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum SchedulingPolicy {
     /// Do not schedule beyond the circuit's existing order.
     Disabled,
@@ -560,8 +621,7 @@ pub enum SchedulingPolicy {
 }
 
 /// Compiler configuration recorded with every benchmark experiment.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CompilerConfig {
     /// Compiler optimization level.
     pub optimization: OptimizationLevel,
@@ -619,9 +679,19 @@ impl CompilerConfig {
 // =============================================================================
 
 /// Confidence interval method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ConfidenceMethod {
     /// Wilson score interval for binomial proportions.
     #[default]
@@ -641,9 +711,19 @@ pub enum ConfidenceMethod {
 }
 
 /// Bootstrap strategy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum BootstrapMethod {
     /// Percentile bootstrap.
     #[default]
@@ -659,8 +739,7 @@ pub enum BootstrapMethod {
 /// Statistical analysis configuration.
 ///
 /// This structure describes statistical policy, not statistical results.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StatisticsConfig {
     /// Confidence level in the open interval `(0, 1)`.
     pub confidence_level: f64,
@@ -745,9 +824,19 @@ impl StatisticsConfig {
 // =============================================================================
 
 /// Policy controlling benchmark validation strictness.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ValidationMode {
     /// Reject invalid or unsupported configuration before execution.
     #[default]
@@ -761,8 +850,7 @@ pub enum ValidationMode {
 }
 
 /// Validation configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[allow(
     clippy::struct_excessive_bools,
     reason = "independent switches, not states of one machine"
@@ -808,8 +896,7 @@ impl Default for ValidationConfig {
 ///
 /// These are benchmark-level limits. Backend-specific limits are supplied by
 /// the hardware/backend subsystem and checked later by execution validation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ResourceLimits {
     /// Maximum qubits permitted in one generated circuit.
     pub max_qubits: usize,
@@ -966,9 +1053,19 @@ impl ResourceLimits {
 // =============================================================================
 
 /// Output formats supported by the reporting layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
-#[derive(Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ReportFormat {
     /// Canonical machine-readable JSON.
     #[default]
@@ -984,8 +1081,7 @@ pub enum ReportFormat {
 /// Reporting configuration.
 ///
 /// The reporter implementation lives in `benchmarking::reporting`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[allow(
     clippy::struct_excessive_bools,
     reason = "independent switches, not states of one machine"
@@ -1067,8 +1163,7 @@ impl ReportingConfig {
 /// Protocol-specific extensions should be represented by their own protocol
 /// configuration types and composed by `BenchmarkSpec`/`Benchmark` rather
 /// than added here every time a new benchmark is introduced.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BenchmarkConfig {
     /// Serialized schema identifier.
     pub schema: String,
@@ -1919,8 +2014,7 @@ const fn validate_execution_policy(
 /// This type is intentionally local to `config.rs` during the foundation
 /// phase. Once `core::errors` is implemented, it can wrap or absorb these
 /// variants without changing the public semantics of the configuration API.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ConfigError {
     /// Unsupported configuration schema.
     UnsupportedSchema { schema: String },
@@ -2199,7 +2293,7 @@ impl std::error::Error for ConfigError {}
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2286,9 +2380,19 @@ mod tests {
 
         assert!(result.is_ok());
 
-        let result = result.unwrap().with_circuits(20).unwrap().with_shots(100);
+        // 20 circuits of 10 shots fit the 1,000-shot budget.
+        let config = result
+            .unwrap()
+            .with_shots(10)
+            .unwrap()
+            .with_circuits(20)
+            .unwrap();
 
-        assert!(result.is_err());
+        // 20 circuits of 100 shots do not.
+        assert!(config.clone().with_shots(100).is_err());
+
+        // Neither does raising the circuit count past the budget.
+        assert!(config.with_circuits(101).is_err());
     }
 
     #[test]
@@ -2298,8 +2402,7 @@ mod tests {
             .with_execution_mode(ExecutionMode::Qpu)
             .with_execution_permission(ExecutionPermission::AllowQpu);
 
-        assert!(config.is_ok());
-        assert!(config.unwrap().allows_qpu());
+        assert!(config.allows_qpu());
     }
 
     #[test]

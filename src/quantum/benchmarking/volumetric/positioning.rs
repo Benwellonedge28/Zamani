@@ -331,72 +331,60 @@ impl fmt::Display for PositioningError {
             Self::InvalidCoordinate { value } => {
                 write!(
                     formatter,
-                    "volumetric coordinate must be greater than zero, got {}",
-                    value
+                    "volumetric coordinate must be greater than zero, got {value}"
                 )
             }
 
             Self::InvalidRange { minimum, maximum } => {
                 write!(
                     formatter,
-                    "invalid volumetric range: minimum {} > maximum {}",
-                    minimum, maximum
+                    "invalid volumetric range: minimum {minimum} > maximum {maximum}"
                 )
             }
 
             Self::RangeOverflow { width, depth } => {
                 write!(
                     formatter,
-                    "volumetric range {} x {} overflows usize",
-                    width, depth
+                    "volumetric range {width} x {depth} overflows usize"
                 )
             }
 
             Self::AnalysisLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "positioning analysis requires {} points, exceeding limit {}",
-                    requested, maximum
+                    "positioning analysis requires {requested} points, exceeding limit {maximum}"
                 )
             }
 
             Self::NonFiniteQuality { value } => {
-                write!(
-                    formatter,
-                    "positioning quality must be finite, got {}",
-                    value
-                )
+                write!(formatter, "positioning quality must be finite, got {value}")
             }
 
             Self::InvalidNormalizationBounds { minimum, maximum } => {
                 write!(
                     formatter,
-                    "invalid normalization bounds: minimum {} > maximum {}",
-                    minimum, maximum
+                    "invalid normalization bounds: minimum {minimum} > maximum {maximum}"
                 )
             }
 
             Self::ZeroNormalizationRange { value } => {
                 write!(
                     formatter,
-                    "normalization range cannot have zero width; value={}",
-                    value
+                    "normalization range cannot have zero width; value={value}"
                 )
             }
 
             Self::NonFiniteThreshold { value } => {
                 write!(
                     formatter,
-                    "positioning threshold must be finite, got {}",
-                    value
+                    "positioning threshold must be finite, got {value}"
                 )
             }
 
             Self::ThresholdOutOfRange { value } => {
                 write!(
                     formatter,
-                    "positioning threshold must be in [0, 1], got {}",
-                    value
+                    "positioning threshold must be in [0, 1], got {value}"
                 )
             }
 
@@ -412,16 +400,14 @@ impl fmt::Display for PositioningError {
             Self::IncompatibleMetric { left, right } => {
                 write!(
                     formatter,
-                    "incompatible volumetric metrics: '{}' vs '{}'",
-                    left, right
+                    "incompatible volumetric metrics: '{left}' vs '{right}'"
                 )
             }
 
             Self::IncompatibleUnit { left, right } => {
                 write!(
                     formatter,
-                    "incompatible volumetric units: '{}' vs '{}'",
-                    left, right
+                    "incompatible volumetric units: '{left}' vs '{right}'"
                 )
             }
 
@@ -442,8 +428,7 @@ impl fmt::Display for PositioningError {
             Self::ComparisonLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "comparison requires {} records, exceeding limit {}",
-                    requested, maximum
+                    "comparison requires {requested} records, exceeding limit {maximum}"
                 )
             }
         }
@@ -480,6 +465,10 @@ pub enum QualityNormalization {
 
 impl QualityNormalization {
     /// Creates an explicit normalization range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] when `validate_normalization_bounds` fails.
     pub fn explicit(minimum: f64, maximum: f64) -> Result<Self, PositioningError> {
         validate_normalization_bounds(minimum, maximum)?;
 
@@ -497,6 +486,10 @@ impl QualityNormalization {
     /// 1.0 = best
     /// 0.0 = worst
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: the quality value is not finite; A quality threshold lies outside a unit interval; A computed score was not finite; or when `validate_normalization_bounds` fails.
     pub fn normalize(
         self,
         value: f64,
@@ -564,7 +557,7 @@ fn validate_normalization_bounds(minimum: f64, maximum: f64) -> Result<(), Posit
 // ============================================================================
 
 /// Normalization specification for width and depth.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CoordinateNormalization {
     /// Maximum reference width.
     pub max_width: usize,
@@ -575,7 +568,11 @@ pub struct CoordinateNormalization {
 
 impl CoordinateNormalization {
     /// Construct explicit coordinate normalization.
-    pub fn new(max_width: usize, max_depth: usize) -> Result<Self, PositioningError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: A requested coordinate is zero.
+    pub const fn new(max_width: usize, max_depth: usize) -> Result<Self, PositioningError> {
         if max_width == 0 {
             return Err(PositioningError::InvalidCoordinate { value: max_width });
         }
@@ -592,12 +589,20 @@ impl CoordinateNormalization {
 
     /// Normalize a width into [0, 1].
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn width(&self, width: usize) -> f64 {
         width as f64 / self.max_width as f64
     }
 
     /// Normalize a depth into [0, 1].
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn depth(&self, depth: usize) -> f64 {
         depth as f64 / self.max_depth as f64
     }
@@ -630,6 +635,10 @@ pub struct PositioningConfig {
 
 impl PositioningConfig {
     /// Create production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] when the arguments are invalid.
     pub fn new(
         max_width: usize,
         max_depth: usize,
@@ -645,7 +654,11 @@ impl PositioningConfig {
     }
 
     /// Attach a quality threshold.
-    pub fn with_threshold(mut self, threshold: f64) -> Result<Self, PositioningError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: A threshold is not finite.
+    pub const fn with_threshold(mut self, threshold: f64) -> Result<Self, PositioningError> {
         if !threshold.is_finite() {
             return Err(PositioningError::NonFiniteThreshold { value: threshold });
         }
@@ -663,7 +676,14 @@ impl PositioningConfig {
     }
 
     /// Configure the analysis point limit.
-    pub fn with_max_analysis_points(mut self, maximum: usize) -> Result<Self, PositioningError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: A requested analysis exceeds the configured point limit.
+    pub const fn with_max_analysis_points(
+        mut self,
+        maximum: usize,
+    ) -> Result<Self, PositioningError> {
         if maximum == 0 {
             return Err(PositioningError::AnalysisLimitExceeded {
                 requested: 1,
@@ -723,6 +743,10 @@ impl PositionVector {
 
     /// Returns the Euclidean norm of the normalized position vector.
     #[must_use]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn euclidean_norm(&self) -> f64 {
         let value = self.normalized_width * self.normalized_width
             + self.normalized_depth * self.normalized_depth
@@ -757,6 +781,7 @@ pub struct PositionWeights {
 
 impl PositionWeights {
     /// Equal weighting.
+    #[must_use]
     pub const fn equal() -> Self {
         Self {
             width: 1.0,
@@ -766,6 +791,7 @@ impl PositionWeights {
     }
 
     /// Workload-focused weighting.
+    #[must_use]
     pub const fn workload_focused() -> Self {
         Self {
             width: 1.0,
@@ -775,6 +801,7 @@ impl PositionWeights {
     }
 
     /// Quality-focused weighting.
+    #[must_use]
     pub const fn quality_focused() -> Self {
         Self {
             width: 0.5,
@@ -784,6 +811,10 @@ impl PositionWeights {
     }
 
     /// Validate the weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: A computed score was not finite.
     pub fn validate(&self) -> Result<(), PositioningError> {
         if !self.width.is_finite() || !self.depth.is_finite() || !self.quality.is_finite() {
             return Err(PositioningError::NonFiniteScore);
@@ -804,6 +835,14 @@ impl PositionWeights {
     ///
     /// The result is normalized to the interval [0, 1] when each input
     /// dimension is normalized to [0, 1].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: A computed score was not finite; or when `validate` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn score(&self, position: &PositionVector) -> Result<f64, PositioningError> {
         self.validate()?;
 
@@ -875,7 +914,7 @@ pub struct SurfacePosition {
 impl SurfacePosition {
     /// Returns the normalized aggregate vector.
     #[must_use]
-    pub fn mean_vector(&self) -> (f64, f64, f64) {
+    pub const fn mean_vector(&self) -> (f64, f64, f64) {
         (
             self.mean_normalized_width,
             self.mean_normalized_depth,
@@ -889,6 +928,10 @@ impl SurfacePosition {
 // ============================================================================
 
 /// Position one point using a positioning configuration.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: A threshold is not finite; or when `validate_point`, `normalize`, `classifies` or `classifies_conservatively` fails.
 pub fn position_point(
     point: &SurfacePoint,
     surface: &VolumetricSurface,
@@ -937,6 +980,18 @@ pub fn position_point(
 // ============================================================================
 
 /// Calculate the aggregate positioning of a volumetric surface.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: the supplied surface is empty; A requested analysis exceeds the configured point limit; A computed score was not finite; or when `validate`, `position_point`, `score` or `calculate_surface_coverage` fails.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn position_surface(
     surface: &VolumetricSurface,
     config: &PositioningConfig,
@@ -1015,10 +1070,7 @@ pub fn position_surface(
             maximum_depth = position.depth;
         }
 
-        let rectangular = position
-            .width
-            .checked_mul(position.depth)
-            .unwrap_or(usize::MAX);
+        let rectangular = position.width.saturating_mul(position.depth);
 
         if rectangular > maximum_rectangular_volume {
             maximum_rectangular_volume = rectangular;
@@ -1121,6 +1173,10 @@ fn is_position_better(
 /// ```
 ///
 /// No interpolation is performed.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: the supplied surface is empty; or when `bounds` fails.
 pub fn calculate_surface_coverage(surface: &VolumetricSurface) -> Result<f64, PositioningError> {
     let (min_width, max_width, min_depth, max_depth) =
         surface.bounds().ok_or(PositioningError::EmptySurface)?;
@@ -1129,6 +1185,14 @@ pub fn calculate_surface_coverage(surface: &VolumetricSurface) -> Result<f64, Po
 }
 
 /// Calculate coverage for an explicitly requested rectangle.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: A requested range would overflow when its cell count is calculated; A computed score was not finite; or when `validate_range` or `measured_cells` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn calculate_range_coverage(
     surface: &VolumetricSurface,
     min_width: usize,
@@ -1211,6 +1275,10 @@ pub struct MeasuredEnvelope {
 
 impl MeasuredEnvelope {
     /// Returns `width * depth` safely.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: A requested range would overflow when its cell count is calculated.
     pub fn rectangular_volume(&self) -> Result<usize, PositioningError> {
         self.width
             .checked_mul(self.depth)
@@ -1227,6 +1295,10 @@ impl MeasuredEnvelope {
 /// The rectangle always starts at `(1, 1)`.
 ///
 /// This function intentionally does not interpolate missing points.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: the supplied surface is empty; A requested coordinate is zero; A requested range would overflow when its cell count is calculated; A threshold is not finite; or when `validate_threshold`, `is_complete_rectangle`, `conservatively_passing_points` or `passing_points` fails.
 pub fn largest_passing_envelope(
     surface: &VolumetricSurface,
     threshold: f64,
@@ -1326,6 +1398,7 @@ pub enum ComparisonMode {
 
 impl ComparisonMode {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::AbsoluteDifference => "absolute_difference",
@@ -1370,6 +1443,7 @@ pub struct PointComparison {
 
 impl PointComparison {
     /// Return the coordinate.
+    #[must_use]
     pub const fn coordinate(&self) -> (usize, usize) {
         (self.width, self.depth)
     }
@@ -1436,7 +1510,8 @@ pub struct ComparisonConfig {
 
 impl ComparisonConfig {
     /// Create an absolute-difference comparison.
-    pub fn absolute() -> Self {
+    #[must_use]
+    pub const fn absolute() -> Self {
         Self {
             mode: ComparisonMode::AbsoluteDifference,
             normalization: QualityNormalization::Raw,
@@ -1445,7 +1520,8 @@ impl ComparisonConfig {
     }
 
     /// Create a relative-difference comparison.
-    pub fn relative() -> Self {
+    #[must_use]
+    pub const fn relative() -> Self {
         Self {
             mode: ComparisonMode::RelativeDifference,
             normalization: QualityNormalization::Raw,
@@ -1454,7 +1530,8 @@ impl ComparisonConfig {
     }
 
     /// Create a normalized comparison.
-    pub fn normalized(normalization: QualityNormalization) -> Self {
+    #[must_use]
+    pub const fn normalized(normalization: QualityNormalization) -> Self {
         Self {
             mode: ComparisonMode::NormalizedDifference,
             normalization,
@@ -1463,7 +1540,11 @@ impl ComparisonConfig {
     }
 
     /// Set the comparison point limit.
-    pub fn with_max_points(mut self, maximum: usize) -> Result<Self, PositioningError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PositioningError`] in these cases: A comparison result would exceed its configured storage limit.
+    pub const fn with_max_points(mut self, maximum: usize) -> Result<Self, PositioningError> {
         if maximum == 0 {
             return Err(PositioningError::ComparisonLimitExceeded {
                 requested: 1,
@@ -1483,6 +1564,14 @@ impl ComparisonConfig {
 ///
 /// A point absent from one surface is excluded from common-coordinate
 /// comparison and is counted separately.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: A comparison result would exceed its configured storage limit; A computed score was not finite; or when `validate_surface_compatibility` or `compare_points` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn compare_surfaces(
     left: &VolumetricSurface,
     right: &VolumetricSurface,
@@ -1697,6 +1786,10 @@ fn direction_aware_difference(left: f64, right: f64, direction: QualityDirection
 // ============================================================================
 
 /// Validate that two surfaces are scientifically comparable.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: surfaces have incompatible quality directions; both surfaces explicitly identify different metrics; both surfaces explicitly identify different units.
 pub fn validate_surface_compatibility(
     left: &VolumetricSurface,
     right: &VolumetricSurface,
@@ -1767,6 +1860,10 @@ pub struct MeasuredFrontierPoint {
 /// This uses the configured quality direction.
 ///
 /// The result contains only actual measured points.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: the supplied surface is empty; A requested analysis exceeds the configured point limit.
 pub fn measured_pareto_frontier(
     surface: &VolumetricSurface,
     maximum_points: usize,
@@ -1851,6 +1948,14 @@ fn dominates(candidate: &SurfacePoint, other: &SurfacePoint, direction: QualityD
 /// Select the best measured point satisfying workload limits.
 ///
 /// `max_width` and `max_depth` are upper bounds, not interpolation targets.
+///
+/// # Errors
+///
+/// Returns a [`PositioningError`] in these cases: A requested coordinate is zero.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn best_point_within(
     surface: &VolumetricSurface,
     max_width: usize,
@@ -1901,15 +2006,9 @@ fn better_within(
         return false;
     }
 
-    let candidate_volume = candidate
-        .width
-        .checked_mul(candidate.depth)
-        .unwrap_or(usize::MAX);
+    let candidate_volume = candidate.width.saturating_mul(candidate.depth);
 
-    let current_volume = current
-        .width
-        .checked_mul(current.depth)
-        .unwrap_or(usize::MAX);
+    let current_volume = current.width.saturating_mul(current.depth);
 
     candidate_volume > current_volume
         || (candidate_volume == current_volume && candidate.width > current.width)
@@ -1919,7 +2018,7 @@ fn better_within(
 // Utility validation
 // ============================================================================
 
-fn validate_point(point: &SurfacePoint) -> Result<(), PositioningError> {
+const fn validate_point(point: &SurfacePoint) -> Result<(), PositioningError> {
     if point.width == 0 {
         return Err(PositioningError::InvalidCoordinate { value: point.width });
     }
@@ -1937,7 +2036,7 @@ fn validate_point(point: &SurfacePoint) -> Result<(), PositioningError> {
     Ok(())
 }
 
-fn validate_range(minimum: usize, maximum: usize) -> Result<(), PositioningError> {
+const fn validate_range(minimum: usize, maximum: usize) -> Result<(), PositioningError> {
     if minimum == 0 {
         return Err(PositioningError::InvalidCoordinate { value: minimum });
     }
@@ -1953,7 +2052,7 @@ fn validate_range(minimum: usize, maximum: usize) -> Result<(), PositioningError
     Ok(())
 }
 
-fn validate_threshold(threshold: f64) -> Result<(), PositioningError> {
+const fn validate_threshold(threshold: f64) -> Result<(), PositioningError> {
     if !threshold.is_finite() {
         return Err(PositioningError::NonFiniteThreshold { value: threshold });
     }
@@ -1980,6 +2079,10 @@ fn compare_quality_for_direction(direction: QualityDirection, left: f64, right: 
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2323,7 +2426,7 @@ mod tests {
 
         let mut sorted = coordinates.clone();
 
-        sorted.sort();
+        sorted.sort_unstable();
 
         assert_eq!(coordinates, sorted);
     }

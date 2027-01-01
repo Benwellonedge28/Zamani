@@ -182,11 +182,9 @@ pub mod distributions;
 pub mod confidence;
 
 /// Deterministic, bounded bootstrap and resampling analysis.
-#[cfg(feature = "full")]
 pub mod bootstrap;
 
 /// Regression and statistical model fitting.
-#[cfg(feature = "full")]
 pub mod regression;
 
 /// Hypothesis tests and explicit statistical decisions.

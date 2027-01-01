@@ -275,50 +275,45 @@ impl fmt::Display for FrontierError {
             }
 
             Self::InvalidWidth { index } => {
-                write!(formatter, "volumetric measurement {} has width zero", index)
+                write!(formatter, "volumetric measurement {index} has width zero")
             }
 
             Self::InvalidDepth { index } => {
-                write!(formatter, "volumetric measurement {} has depth zero", index)
+                write!(formatter, "volumetric measurement {index} has depth zero")
             }
 
             Self::NonFiniteQuality { index, value } => {
                 write!(
                     formatter,
-                    "volumetric measurement {} has non-finite quality {}",
-                    index, value
+                    "volumetric measurement {index} has non-finite quality {value}"
                 )
             }
 
             Self::NonFiniteThreshold { value } => {
                 write!(
                     formatter,
-                    "volumetric frontier threshold must be finite, got {}",
-                    value
+                    "volumetric frontier threshold must be finite, got {value}"
                 )
             }
 
             Self::InvalidUnitIntervalThreshold { value } => {
                 write!(
                     formatter,
-                    "volumetric frontier threshold must be in [0, 1], got {}",
-                    value
+                    "volumetric frontier threshold must be in [0, 1], got {value}"
                 )
             }
 
             Self::DuplicateCoordinate { width, depth } => {
                 write!(
                     formatter,
-                    "duplicate volumetric measurement coordinate ({}, {})",
-                    width, depth
+                    "duplicate volumetric measurement coordinate ({width}, {depth})"
                 )
             }
 
             Self::InvalidMeasurement { index } => {
                 write!(
                     formatter,
-                    "volumetric measurement {} is invalid for the selected frontier objective",
-                    index
+                    "volumetric measurement {index} is invalid for the selected frontier objective"
                 )
             }
         }
@@ -350,6 +345,7 @@ pub enum FrontierObjective {
 impl FrontierObjective {
     /// Returns whether a measured value satisfies the supplied threshold.
     #[inline]
+    #[must_use]
     pub fn passes(self, value: f64, threshold: f64) -> bool {
         match self {
             Self::HigherIsBetter => value >= threshold,
@@ -359,6 +355,7 @@ impl FrontierObjective {
 
     /// Returns whether `candidate` is better than `current`.
     #[inline]
+    #[must_use]
     pub fn is_better(self, candidate: f64, current: f64) -> bool {
         match self {
             Self::HigherIsBetter => candidate > current,
@@ -367,6 +364,7 @@ impl FrontierObjective {
     }
 
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HigherIsBetter => "higher_is_better",
@@ -404,6 +402,10 @@ pub struct VolumetricMeasurement {
 
 impl VolumetricMeasurement {
     /// Creates a validated measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontierError`] when `validate` fails.
     pub fn new(width: usize, depth: usize, quality: f64) -> Result<Self, FrontierError> {
         let measurement = Self {
             width,
@@ -417,7 +419,11 @@ impl VolumetricMeasurement {
     }
 
     /// Validates the measurement.
-    pub fn validate(&self, index: usize) -> Result<(), FrontierError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontierError`] in these cases: width is zero; depth is zero; quality is NaN or infinite.
+    pub const fn validate(&self, index: usize) -> Result<(), FrontierError> {
         if self.width == 0 {
             return Err(FrontierError::InvalidWidth { index });
         }
@@ -438,6 +444,7 @@ impl VolumetricMeasurement {
 
     /// Returns the coordinate `(width, depth)`.
     #[inline]
+    #[must_use]
     pub const fn coordinate(&self) -> (usize, usize) {
         (self.width, self.depth)
     }
@@ -473,36 +480,61 @@ impl FrontierPolicy {
     /// ```
     ///
     /// The threshold is validated as a probability in [0, 1].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontierError`] when `validate` fails.
     pub fn quality(required_quality: f64) -> Result<Self, FrontierError> {
-        Self {
+        let policy = Self {
             objective: FrontierObjective::HigherIsBetter,
             required_quality,
             unit_interval: true,
-        }
-        .validate()
+        };
+
+        policy.validate()?;
+
+        Ok(policy)
     }
 
     /// Creates a generic higher-is-better policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontierError`] when `validate` fails.
     pub fn higher_is_better(required_quality: f64) -> Result<Self, FrontierError> {
-        Self {
+        let policy = Self {
             objective: FrontierObjective::HigherIsBetter,
             required_quality,
             unit_interval: false,
-        }
-        .validate()
+        };
+
+        policy.validate()?;
+
+        Ok(policy)
     }
 
     /// Creates a generic lower-is-better policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontierError`] when `validate` fails.
     pub fn lower_is_better(required_quality: f64) -> Result<Self, FrontierError> {
-        Self {
+        let policy = Self {
             objective: FrontierObjective::LowerIsBetter,
             required_quality,
             unit_interval: false,
-        }
-        .validate()
+        };
+
+        policy.validate()?;
+
+        Ok(policy)
     }
 
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontierError`] in these cases: the required quality threshold is NaN or infinite; A unit-interval quality threshold was outside [0, 1].
     pub fn validate(&self) -> Result<(), FrontierError> {
         if !self.required_quality.is_finite() {
             return Err(FrontierError::NonFiniteThreshold {
@@ -524,6 +556,7 @@ impl FrontierPolicy {
 
     /// Returns whether a measurement passes the required quality criterion.
     #[inline]
+    #[must_use]
     pub fn passes(&self, quality: f64) -> bool {
         self.objective.passes(quality, self.required_quality)
     }
@@ -549,6 +582,7 @@ pub struct FrontierPoint {
 impl FrontierPoint {
     /// Returns the coordinate.
     #[inline]
+    #[must_use]
     pub const fn coordinate(&self) -> (usize, usize) {
         (self.width, self.depth)
     }
@@ -618,17 +652,20 @@ pub struct FrontierResult {
 impl FrontierResult {
     /// Returns true when at least one measurement satisfies the policy.
     #[inline]
+    #[must_use]
     pub const fn has_passing_point(&self) -> bool {
         self.passing_measurement_count != 0
     }
 
     /// Returns the number of points on the Pareto frontier.
     #[inline]
-    pub fn pareto_point_count(&self) -> usize {
+    #[must_use]
+    pub const fn pareto_point_count(&self) -> usize {
         self.pareto_frontier.len()
     }
 
     /// Returns the deepest passing point for a specific width.
+    #[must_use]
     pub fn deepest_passing_at_width(&self, width: usize) -> Option<FrontierPoint> {
         self.width_frontier
             .binary_search_by_key(&width, |point| point.width)
@@ -637,6 +674,7 @@ impl FrontierResult {
     }
 
     /// Returns the deepest passing point among all widths.
+    #[must_use]
     pub fn deepest_passing_point(&self) -> Option<FrontierPoint> {
         self.width_frontier
             .iter()
@@ -645,6 +683,7 @@ impl FrontierResult {
     }
 
     /// Returns the widest passing point, breaking ties by depth.
+    #[must_use]
     pub fn widest_passing_point(&self) -> Option<FrontierPoint> {
         self.width_frontier
             .iter()
@@ -661,7 +700,8 @@ impl FrontierResult {
     /// ```
     ///
     /// over passing points.
-    pub fn maximum_square_dimension(&self) -> Option<usize> {
+    #[must_use]
+    pub const fn maximum_square_dimension(&self) -> Option<usize> {
         self.maximum_passing_square_dimension
     }
 }
@@ -692,7 +732,7 @@ impl FrontierResult {
 /// # Example
 ///
 /// ```
-/// use zamani::quantum::benchmarking::volumetric::frontier::{
+/// use zamani_compiler::quantum::benchmarking::volumetric::frontier::{
 ///     compute_frontier,
 ///     FrontierPolicy,
 ///     VolumetricMeasurement,
@@ -771,11 +811,11 @@ pub fn compute_frontier(
     let mut width_frontier = Vec::with_capacity(by_width.len());
     let mut passing_measurement_count = 0usize;
 
-    let mut maximum_passing_width = None;
-    let mut maximum_passing_depth = None;
-    let mut maximum_passing_square_dimension = None;
+    let mut maximum_passing_width: Option<usize> = None;
+    let mut maximum_passing_depth: Option<usize> = None;
+    let mut maximum_passing_square_dimension: Option<usize> = None;
 
-    for (width, mut width_measurements) in by_width {
+    for mut width_measurements in by_width.into_values() {
         width_measurements.sort_by(|left, right| {
             left.depth
                 .cmp(&right.depth)
@@ -794,15 +834,13 @@ pub fn compute_frontier(
                     quality: measurement.quality,
                 };
 
-                let should_replace = deepest_passing
-                    .map(|current| {
-                        candidate.depth > current.depth
-                            || (candidate.depth == current.depth
-                                && policy
-                                    .objective
-                                    .is_better(candidate.quality, current.quality))
-                    })
-                    .unwrap_or(true);
+                let should_replace = deepest_passing.is_none_or(|current| {
+                    candidate.depth > current.depth
+                        || (candidate.depth == current.depth
+                            && policy
+                                .objective
+                                .is_better(candidate.quality, current.quality))
+                });
 
                 if should_replace {
                     deepest_passing = Some(candidate);
@@ -1001,7 +1039,7 @@ mod tests {
 
         match compute_frontier(&[measurement], FrontierPolicy::quality(0.95).unwrap()) {
             Err(FrontierError::NonFiniteQuality { index: 0, .. }) => {}
-            other => panic!("unexpected result: {:?}", other),
+            other => panic!("unexpected result: {other:?}"),
         }
     }
 
@@ -1015,7 +1053,7 @@ mod tests {
 
         match compute_frontier(&[measurement], FrontierPolicy::quality(0.95).unwrap()) {
             Err(FrontierError::NonFiniteQuality { index: 0, .. }) => {}
-            other => panic!("unexpected result: {:?}", other),
+            other => panic!("unexpected result: {other:?}"),
         }
     }
 
@@ -1025,7 +1063,7 @@ mod tests {
 
         match result {
             Err(FrontierError::NonFiniteThreshold { .. }) => {}
-            other => panic!("unexpected result: {:?}", other),
+            other => panic!("unexpected result: {other:?}"),
         }
     }
 
@@ -1356,7 +1394,7 @@ mod tests {
         let coordinates: Vec<(usize, usize)> = result
             .pareto_frontier
             .iter()
-            .map(|point| point.coordinate())
+            .map(super::FrontierPoint::coordinate)
             .collect();
 
         assert_eq!(coordinates, vec![(2, 8), (4, 6), (6, 4), (8, 2)]);

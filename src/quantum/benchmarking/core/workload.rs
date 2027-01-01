@@ -397,6 +397,15 @@ impl fmt::Display for WorkloadError {
 
 impl std::error::Error for WorkloadError {}
 
+impl From<WorkloadError> for super::errors::BenchmarkError {
+    fn from(error: WorkloadError) -> Self {
+        Self::InvalidWorkload {
+            workload: String::new(),
+            reason: error.to_string(),
+        }
+    }
+}
+
 // =============================================================================
 // Workload identity
 // =============================================================================
@@ -426,6 +435,10 @@ impl WorkloadId {
     /// Identifiers use:
     ///
     /// `[a-z][a-z0-9_]*`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] when `validate_identifier` fails.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, WorkloadError> {
         let value = value.into();
 
@@ -512,7 +525,7 @@ pub enum WorkloadKind {
 impl WorkloadKind {
     /// Returns the stable machine identifier.
     #[must_use]
-    pub fn id(&self) -> &str {
+    pub const fn id(&self) -> &str {
         match self {
             Self::Circuit => "circuit",
             Self::DeterministicCircuit => "deterministic_circuit",
@@ -531,11 +544,15 @@ impl WorkloadKind {
 
     /// Returns whether this kind represents a custom workload.
     #[must_use]
-    pub fn is_custom(&self) -> bool {
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 
     /// Creates a validated custom workload kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] when `validate_identifier` fails.
     pub fn custom<S: Into<String>>(value: S) -> Result<Self, WorkloadError> {
         let value = value.into();
 
@@ -554,7 +571,7 @@ impl WorkloadKind {
     /// application, hybrid, error-correction, logical and state-preparation
     /// workloads that may carry Quantum IR.
     #[must_use]
-    pub fn may_contain_circuit(&self) -> bool {
+    pub const fn may_contain_circuit(&self) -> bool {
         matches!(
             self,
             Self::Circuit
@@ -656,6 +673,10 @@ pub struct CircuitWorkload {
 
 impl CircuitWorkload {
     /// Creates a circuit workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required identifier was empty.
     pub fn new(
         circuit: Arc<QuantumCircuit>,
         instance_id: WorkloadId,
@@ -673,6 +694,10 @@ impl CircuitWorkload {
     }
 
     /// Creates a circuit workload from an owned Quantum IR circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] when the input is invalid.
     pub fn from_circuit(
         circuit: QuantumCircuit,
         instance_id: WorkloadId,
@@ -688,13 +713,13 @@ impl CircuitWorkload {
 
     /// Returns a shared reference to the canonical circuit.
     #[must_use]
-    pub fn circuit_arc(&self) -> &Arc<QuantumCircuit> {
+    pub const fn circuit_arc(&self) -> &Arc<QuantumCircuit> {
         &self.circuit
     }
 
     /// Returns the workload instance identity.
     #[must_use]
-    pub fn instance_id(&self) -> &WorkloadId {
+    pub const fn instance_id(&self) -> &WorkloadId {
         &self.instance_id
     }
 
@@ -724,6 +749,10 @@ pub struct ApplicationParameter {
 
 impl ApplicationParameter {
     /// Creates a validated application parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: an application parameter value is too large; or when `validate_identifier` fails.
     pub fn new<N: Into<String>, V: Into<String>>(name: N, value: V) -> Result<Self, WorkloadError> {
         let name = name.into();
         let value = value.into();
@@ -766,7 +795,7 @@ impl ApplicationParameter {
 /// - Shor;
 /// - VQE;
 /// - QAOA;
-/// - MaxCut;
+/// - `MaxCut`;
 /// - Hamiltonian simulation;
 /// - amplitude estimation;
 /// - quantum Monte Carlo;
@@ -794,6 +823,10 @@ impl ApplicationWorkload {
     /// - analog applications;
     /// - workloads whose circuit is generated later;
     /// - workloads represented by a non-circuit execution model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero; or when `validate_identifier` fails.
     pub fn new<A: Into<String>>(
         application_id: A,
         instance_id: WorkloadId,
@@ -819,6 +852,25 @@ impl ApplicationWorkload {
     }
 
     /// Attaches a generated Quantum IR circuit.
+    /// Validates the application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] when the problem size is zero.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn validate(&self) -> Result<(), WorkloadError> {
+        if self.problem_size() == 0 {
+            return Err(WorkloadError::ZeroValue {
+                field: "application problem_size",
+            });
+        }
+
+        Ok(())
+    }
+
     #[must_use]
     pub fn with_circuit(mut self, circuit: CircuitWorkload) -> Self {
         self.circuit = Some(circuit);
@@ -826,6 +878,10 @@ impl ApplicationWorkload {
     }
 
     /// Adds an application parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: too many application parameters were supplied.
     pub fn add_parameter(&mut self, parameter: ApplicationParameter) -> Result<(), WorkloadError> {
         if self.parameters.len() >= MAX_APPLICATION_PARAMETERS {
             return Err(WorkloadError::TooManyApplicationParameters {
@@ -846,13 +902,13 @@ impl ApplicationWorkload {
 
     /// Returns the application instance identity.
     #[must_use]
-    pub fn instance_id(&self) -> &WorkloadId {
+    pub const fn instance_id(&self) -> &WorkloadId {
         &self.instance_id
     }
 
     /// Returns the problem size.
     #[must_use]
-    pub fn problem_size(&self) -> usize {
+    pub const fn problem_size(&self) -> usize {
         self.problem_size
     }
 
@@ -864,7 +920,7 @@ impl ApplicationWorkload {
 
     /// Returns the generated circuit, if one has already been attached.
     #[must_use]
-    pub fn circuit(&self) -> Option<&CircuitWorkload> {
+    pub const fn circuit(&self) -> Option<&CircuitWorkload> {
         self.circuit.as_ref()
     }
 }
@@ -886,7 +942,14 @@ pub struct HybridExecutionProfile {
 
 impl HybridExecutionProfile {
     /// Creates a validated hybrid execution profile.
-    pub fn new(max_iterations: usize, convergence_required: bool) -> Result<Self, WorkloadError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero.
+    pub const fn new(
+        max_iterations: usize,
+        convergence_required: bool,
+    ) -> Result<Self, WorkloadError> {
         if max_iterations == 0 {
             return Err(WorkloadError::ZeroValue {
                 field: "hybrid max_iterations",
@@ -912,7 +975,8 @@ pub struct HybridWorkload {
 
 impl HybridWorkload {
     /// Creates a hybrid workload.
-    pub fn new(application: ApplicationWorkload, profile: HybridExecutionProfile) -> Self {
+    #[must_use]
+    pub const fn new(application: ApplicationWorkload, profile: HybridExecutionProfile) -> Self {
         Self {
             application,
             profile,
@@ -921,13 +985,13 @@ impl HybridWorkload {
 
     /// Returns the application component.
     #[must_use]
-    pub fn application(&self) -> &ApplicationWorkload {
+    pub const fn application(&self) -> &ApplicationWorkload {
         &self.application
     }
 
     /// Returns the classical execution profile.
     #[must_use]
-    pub fn profile(&self) -> HybridExecutionProfile {
+    pub const fn profile(&self) -> HybridExecutionProfile {
         self.profile
     }
 }
@@ -955,6 +1019,10 @@ impl ErrorCorrectionWorkload {
     ///
     /// `physical_qubits` is explicit rather than inferred because different
     /// codes and implementations can have different resource geometries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero; the workload contains incompatible configuration; or when `validate_identifier` fails.
     pub fn new<C: Into<String>>(
         code_id: C,
         instance_id: WorkloadId,
@@ -1015,36 +1083,40 @@ impl ErrorCorrectionWorkload {
 
     /// Returns the workload instance identifier.
     #[must_use]
-    pub fn instance_id(&self) -> &WorkloadId {
+    pub const fn instance_id(&self) -> &WorkloadId {
         &self.instance_id
     }
 
     /// Returns code distance.
     #[must_use]
-    pub fn distance(&self) -> usize {
+    pub const fn distance(&self) -> usize {
         self.distance
     }
 
     /// Returns syndrome-extraction rounds.
     #[must_use]
-    pub fn rounds(&self) -> usize {
+    pub const fn rounds(&self) -> usize {
         self.rounds
     }
 
     /// Returns logical-qubit count.
     #[must_use]
-    pub fn logical_qubits(&self) -> usize {
+    pub const fn logical_qubits(&self) -> usize {
         self.logical_qubits
     }
 
     /// Returns physical-qubit count.
     #[must_use]
-    pub fn physical_qubits(&self) -> usize {
+    pub const fn physical_qubits(&self) -> usize {
         self.physical_qubits
     }
 
     /// Returns the total number of logical-round observations expected from
     /// this workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A checked arithmetic operation overflowed.
     pub fn logical_rounds(&self) -> Result<usize, WorkloadError> {
         self.logical_qubits
             .checked_mul(self.rounds)
@@ -1069,6 +1141,10 @@ pub struct LogicalWorkload {
 
 impl LogicalWorkload {
     /// Creates a logical workload descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero; the workload contains incompatible configuration.
     pub fn new(
         instance_id: WorkloadId,
         logical_qubits: usize,
@@ -1109,23 +1185,31 @@ impl LogicalWorkload {
 
     /// Returns logical-qubit count.
     #[must_use]
-    pub fn logical_qubits(&self) -> usize {
+    pub const fn logical_qubits(&self) -> usize {
         self.logical_qubits
     }
 
     /// Returns logical depth.
     #[must_use]
-    pub fn logical_depth(&self) -> usize {
+    pub const fn logical_depth(&self) -> usize {
         self.logical_depth
     }
 
     /// Returns physical-qubit allocation.
     #[must_use]
-    pub fn physical_qubits(&self) -> usize {
+    pub const fn physical_qubits(&self) -> usize {
         self.physical_qubits
     }
 
     /// Returns the logical-to-physical qubit overhead.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn qubit_overhead(&self) -> Result<f64, WorkloadError> {
         if self.logical_qubits == 0 {
             return Err(WorkloadError::ZeroValue {
@@ -1157,6 +1241,10 @@ pub struct AnalogWorkload {
 
 impl AnalogWorkload {
     /// Creates an analog workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero; A numerical value was outside the allowed range; or when `validate_identifier` fails.
     pub fn new<M: Into<String>>(
         model_id: M,
         instance_id: WorkloadId,
@@ -1203,19 +1291,19 @@ impl AnalogWorkload {
 
     /// Returns system size.
     #[must_use]
-    pub fn system_size(&self) -> usize {
+    pub const fn system_size(&self) -> usize {
         self.system_size
     }
 
     /// Returns evolution time.
     #[must_use]
-    pub fn evolution_time(&self) -> f64 {
+    pub const fn evolution_time(&self) -> f64 {
         self.evolution_time
     }
 
     /// Returns repetition count.
     #[must_use]
-    pub fn repetitions(&self) -> usize {
+    pub const fn repetitions(&self) -> usize {
         self.repetitions
     }
 }
@@ -1236,6 +1324,10 @@ pub struct AnnealingWorkload {
 
 impl AnnealingWorkload {
     /// Creates an annealing workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero; A numerical value was outside the allowed range; or when `validate_identifier` fails.
     pub fn new<M: Into<String>>(
         model_id: M,
         instance_id: WorkloadId,
@@ -1286,19 +1378,19 @@ impl AnnealingWorkload {
 
     /// Returns the problem-variable count.
     #[must_use]
-    pub fn variables(&self) -> usize {
+    pub const fn variables(&self) -> usize {
         self.variables
     }
 
     /// Returns anneal time.
     #[must_use]
-    pub fn anneal_time(&self) -> f64 {
+    pub const fn anneal_time(&self) -> f64 {
         self.anneal_time
     }
 
     /// Returns repetition count.
     #[must_use]
-    pub fn repetitions(&self) -> usize {
+    pub const fn repetitions(&self) -> usize {
         self.repetitions
     }
 }
@@ -1321,6 +1413,10 @@ pub struct SamplingWorkload {
 
 impl SamplingWorkload {
     /// Creates a sampling workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero; or when `validate_identifier` fails.
     pub fn new<M: Into<String>>(
         model_id: M,
         instance_id: WorkloadId,
@@ -1359,13 +1455,13 @@ impl SamplingWorkload {
 
     /// Returns sample width.
     #[must_use]
-    pub fn sample_width(&self) -> usize {
+    pub const fn sample_width(&self) -> usize {
         self.sample_width
     }
 
     /// Returns requested sample count.
     #[must_use]
-    pub fn samples(&self) -> usize {
+    pub const fn samples(&self) -> usize {
         self.samples
     }
 }
@@ -1387,6 +1483,10 @@ pub struct StatePreparationWorkload {
 
 impl StatePreparationWorkload {
     /// Creates a state-preparation workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required numerical quantity was zero.
     pub fn new(
         instance_id: WorkloadId,
         state_dimension: usize,
@@ -1413,13 +1513,13 @@ impl StatePreparationWorkload {
 
     /// Returns state dimension.
     #[must_use]
-    pub fn state_dimension(&self) -> usize {
+    pub const fn state_dimension(&self) -> usize {
         self.state_dimension
     }
 
     /// Returns repetitions.
     #[must_use]
-    pub fn repetitions(&self) -> usize {
+    pub const fn repetitions(&self) -> usize {
         self.repetitions
     }
 }
@@ -1440,6 +1540,10 @@ pub struct WorkloadDimension {
 
 impl WorkloadDimension {
     /// Creates a validated workload dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A numerical value was not finite; or when `validate_identifier` fails.
     pub fn new<N: Into<String>>(name: N, value: f64) -> Result<Self, WorkloadError> {
         let name = name.into();
 
@@ -1466,7 +1570,7 @@ impl WorkloadDimension {
 
     /// Returns dimension value.
     #[must_use]
-    pub fn value(&self) -> f64 {
+    pub const fn value(&self) -> f64 {
         self.value
     }
 }
@@ -1485,6 +1589,10 @@ pub struct CustomWorkload {
 
 impl CustomWorkload {
     /// Creates a custom workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: the workload contains incompatible configuration.
     pub fn new(kind: WorkloadKind, instance_id: WorkloadId) -> Result<Self, WorkloadError> {
         if !kind.is_custom() {
             return Err(WorkloadError::InvalidCombination {
@@ -1500,6 +1608,10 @@ impl CustomWorkload {
     }
 
     /// Adds a custom dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: too many workload dimensions were supplied.
     pub fn add_dimension(&mut self, dimension: WorkloadDimension) -> Result<(), WorkloadError> {
         if self.dimensions.len() >= MAX_WORKLOAD_DIMENSIONS {
             return Err(WorkloadError::TooManyDimensions {
@@ -1514,13 +1626,13 @@ impl CustomWorkload {
 
     /// Returns the custom workload kind.
     #[must_use]
-    pub fn kind(&self) -> &WorkloadKind {
+    pub const fn kind(&self) -> &WorkloadKind {
         &self.kind
     }
 
     /// Returns the instance identity.
     #[must_use]
-    pub fn instance_id(&self) -> &WorkloadId {
+    pub const fn instance_id(&self) -> &WorkloadId {
         &self.instance_id
     }
 
@@ -1610,6 +1722,10 @@ impl Workload {
 
     /// Returns the stable workload kind identifier.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn kind_id(&self) -> &str {
         match self {
             Self::Circuit(_) => "circuit",
@@ -1631,6 +1747,10 @@ impl Workload {
     ///
     /// Backend-specific capability negotiation can refine this later.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn execution_model(&self) -> ExecutionModel {
         match self {
             Self::Circuit(_) | Self::DeterministicCircuit(_) | Self::RandomCircuit(_) => {
@@ -1663,6 +1783,10 @@ impl Workload {
 
     /// Returns the primary workload instance identity.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn instance_id(&self) -> &WorkloadId {
         match self {
             Self::Circuit(value)
@@ -1691,6 +1815,10 @@ impl Workload {
 
     /// Returns whether the workload carries a canonical Quantum IR circuit.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn has_circuit(&self) -> bool {
         matches!(
             self,
@@ -1712,6 +1840,10 @@ impl Workload {
     ///
     /// No circuit is synthesized here. Generators own circuit construction.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn circuit(&self) -> Option<&QuantumCircuit> {
         match self {
             Self::Circuit(value)
@@ -1770,7 +1902,7 @@ impl Workload {
 
             Self::Logical(value) => Some(value.logical_qubits()),
 
-            Self::Application(value) => value.circuit().and_then(|_| None),
+            Self::Application(value) => value.circuit().and(None),
 
             Self::Circuit(_)
             | Self::DeterministicCircuit(_)
@@ -1786,6 +1918,10 @@ impl Workload {
 
     /// Returns the physical-qubit allocation if intrinsically known.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn physical_qubits(&self) -> Option<usize> {
         match self {
             Self::ErrorCorrection(value) => Some(value.physical_qubits()),
@@ -1809,6 +1945,10 @@ impl Workload {
     ///
     /// This does not replace Quantum IR validation, backend capability
     /// validation, or benchmark configuration validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required identifier was empty; A required numerical quantity was zero; A numerical value was outside the allowed range; the workload contains incompatible configuration; or when `validate` fails.
     pub fn validate(&self) -> Result<(), WorkloadError> {
         match self {
             Self::Circuit(value)
@@ -1822,11 +1962,7 @@ impl Workload {
             }
 
             Self::Application(value) => {
-                if value.problem_size() == 0 {
-                    return Err(WorkloadError::ZeroValue {
-                        field: "application problem_size",
-                    });
-                }
+                value.validate()?;
             }
 
             Self::Hybrid(value) => {
@@ -1914,7 +2050,8 @@ pub struct WorkloadBuilder {
 
 impl WorkloadBuilder {
     /// Creates a workload builder.
-    pub fn new(id: WorkloadId, kind: WorkloadKind) -> Self {
+    #[must_use]
+    pub const fn new(id: WorkloadId, kind: WorkloadKind) -> Self {
         Self {
             id,
             kind,
@@ -1926,6 +2063,10 @@ impl WorkloadBuilder {
     }
 
     /// Sets a human-readable workload name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: A required identifier was empty; an identifier exceeded its bounded size.
     pub fn name<S: Into<String>>(mut self, name: S) -> Result<Self, WorkloadError> {
         let name = name.into();
 
@@ -1948,6 +2089,10 @@ impl WorkloadBuilder {
     }
 
     /// Sets a bounded workload description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: an identifier exceeded its bounded size.
     pub fn description<S: Into<String>>(mut self, description: S) -> Result<Self, WorkloadError> {
         let description = description.into();
 
@@ -1964,6 +2109,10 @@ impl WorkloadBuilder {
     }
 
     /// Adds a bounded workload tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: too many tags were supplied; A required identifier was empty; A tag is too long.
     pub fn tag<S: Into<String>>(mut self, tag: S) -> Result<Self, WorkloadError> {
         if self.tags.len() >= MAX_WORKLOAD_TAGS {
             return Err(WorkloadError::TooManyTags {
@@ -1992,6 +2141,10 @@ impl WorkloadBuilder {
     }
 
     /// Adds a workload dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: too many workload dimensions were supplied.
     pub fn dimension(mut self, dimension: WorkloadDimension) -> Result<Self, WorkloadError> {
         if self.dimensions.len() >= MAX_WORKLOAD_DIMENSIONS {
             return Err(WorkloadError::TooManyDimensions {
@@ -2006,13 +2159,13 @@ impl WorkloadBuilder {
 
     /// Returns the stable workload identity.
     #[must_use]
-    pub fn id(&self) -> &WorkloadId {
+    pub const fn id(&self) -> &WorkloadId {
         &self.id
     }
 
     /// Returns the workload kind.
     #[must_use]
-    pub fn kind(&self) -> &WorkloadKind {
+    pub const fn kind(&self) -> &WorkloadKind {
         &self.kind
     }
 
@@ -2062,7 +2215,8 @@ pub struct WorkloadMetadata {
 
 impl WorkloadMetadata {
     /// Creates metadata directly.
-    pub fn new(id: WorkloadId, kind: WorkloadKind) -> Self {
+    #[must_use]
+    pub const fn new(id: WorkloadId, kind: WorkloadKind) -> Self {
         Self {
             id,
             kind,
@@ -2088,18 +2242,22 @@ impl WorkloadMetadata {
 
     /// Returns workload identity.
     #[must_use]
-    pub fn id(&self) -> &WorkloadId {
+    pub const fn id(&self) -> &WorkloadId {
         &self.id
     }
 
     /// Returns workload kind.
     #[must_use]
-    pub fn kind(&self) -> &WorkloadKind {
+    pub const fn kind(&self) -> &WorkloadKind {
         &self.kind
     }
 
     /// Returns stable kind identifier.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn kind_id(&self) -> &str {
         self.kind.id()
     }
@@ -2147,6 +2305,10 @@ pub struct WorkloadDescriptor {
 
 impl WorkloadDescriptor {
     /// Creates and validates a workload descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WorkloadError`] in these cases: the workload contains incompatible configuration; or when `validate` fails.
     pub fn new(metadata: WorkloadMetadata, workload: Workload) -> Result<Self, WorkloadError> {
         if metadata.id().as_str() != workload.instance_id().as_str() {
             return Err(WorkloadError::InvalidCombination {
@@ -2167,24 +2329,32 @@ impl WorkloadDescriptor {
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &WorkloadMetadata {
+    pub const fn metadata(&self) -> &WorkloadMetadata {
         &self.metadata
     }
 
     /// Returns the semantic workload payload.
     #[must_use]
-    pub fn workload(&self) -> &Workload {
+    pub const fn workload(&self) -> &Workload {
         &self.workload
     }
 
     /// Returns the workload kind.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn kind(&self) -> &WorkloadKind {
         self.metadata.kind()
     }
 
     /// Returns the stable workload identifier.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn id(&self) -> &WorkloadId {
         self.metadata.id()
     }
@@ -2259,6 +2429,10 @@ fn validate_identifier(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

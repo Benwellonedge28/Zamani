@@ -365,6 +365,10 @@ pub struct LayerSubsystemId(String);
 
 impl LayerSubsystemId {
     /// Creates a validated identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] in these cases: A subsystem identifier is empty; A subsystem identifier is too long; A subsystem identifier contains unsupported characters.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, LayerFidelityError> {
         let value = value.into();
 
@@ -417,6 +421,10 @@ pub struct QubitSet {
 
 impl QubitSet {
     /// Creates a validated qubit set for the supplied subsystem kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] in these cases: A subsystem contains the wrong number of qubits; A qubit occurs twice in a subsystem.
     pub fn new(kind: LayerSubsystemKind, qubits: Vec<usize>) -> Result<Self, LayerFidelityError> {
         if qubits.len() != kind.qubit_count() {
             return Err(LayerFidelityError::WrongQubitCount {
@@ -470,6 +478,10 @@ pub struct LayerSubsystem {
 
 impl LayerSubsystem {
     /// Creates a validated layer subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] when the arguments are invalid.
     pub fn new(
         id: LayerSubsystemId,
         kind: LayerSubsystemKind,
@@ -499,6 +511,10 @@ pub struct LayerSpec {
 
 impl LayerSpec {
     /// Creates a validated layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] in these cases: A layer contains no subsystem; or when `validate_layer_subsystems` fails.
     pub fn new(index: usize, subsystems: Vec<LayerSubsystem>) -> Result<Self, LayerFidelityError> {
         if subsystems.is_empty() {
             return Err(LayerFidelityError::EmptyLayer { index });
@@ -520,7 +536,7 @@ impl LayerSpec {
 
     /// Returns the total number of constituent subsystems.
     #[must_use]
-    pub fn subsystem_count(&self) -> usize {
+    pub const fn subsystem_count(&self) -> usize {
         self.subsystems.len()
     }
 }
@@ -549,6 +565,10 @@ pub struct LayerRbObservation {
 
 impl LayerRbObservation {
     /// Creates an observation from successful and total shot counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] when the arguments are invalid.
     pub fn new(
         sequence_length: u64,
         successes: u64,
@@ -558,6 +578,10 @@ impl LayerRbObservation {
     }
 
     /// Creates an observation with an optional regression weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] in these cases: A shot count is zero; successful shots exceed total shots; regression weight is invalid.
     pub fn with_weight(
         sequence_length: u64,
         successes: u64,
@@ -587,6 +611,14 @@ impl LayerRbObservation {
     }
 
     /// Returns the observed survival probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] when `validate_unit_interval` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn survival_probability(&self) -> Result<f64, LayerFidelityError> {
         let probability = self.successes as f64 / self.shots as f64;
 
@@ -596,6 +628,14 @@ impl LayerRbObservation {
     }
 
     /// Converts the observation to Zamani's canonical regression format.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] when `survival_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn as_regression_observation(&self) -> Result<RegressionObservation, LayerFidelityError> {
         Ok(RegressionObservation {
             x: self.sequence_length as f64,
@@ -621,6 +661,10 @@ pub struct LayerSubsystemExperiment {
 
 impl LayerSubsystemExperiment {
     /// Creates a subsystem experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] when `validate_subsystem_observations` fails.
     pub fn new(
         subsystem: LayerSubsystem,
         observations: Vec<LayerRbObservation>,
@@ -635,7 +679,7 @@ impl LayerSubsystemExperiment {
 
     /// Returns the number of observations.
     #[must_use]
-    pub fn observation_count(&self) -> usize {
+    pub const fn observation_count(&self) -> usize {
         self.observations.len()
     }
 }
@@ -645,7 +689,7 @@ impl LayerSubsystemExperiment {
 // ============================================================================
 
 /// Configuration controlling Layer Fidelity analysis.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayerFidelityConfig {
     /// Maximum accepted layer count.
     pub max_layers: usize,
@@ -685,7 +729,11 @@ impl Default for LayerFidelityConfig {
 
 impl LayerFidelityConfig {
     /// Validates configuration.
-    pub fn validate(&self) -> Result<(), LayerFidelityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] in these cases: configuration is invalid.
+    pub const fn validate(&self) -> Result<(), LayerFidelityError> {
         if self.max_layers == 0 {
             return Err(LayerFidelityError::InvalidConfiguration {
                 reason: "max_layers must be greater than zero",
@@ -760,8 +808,8 @@ impl SubsystemFidelityResult {
     /// depolarizing interpretation.
     #[must_use]
     pub fn average_gate_fidelity(&self) -> f64 {
-        let dimension = self.subsystem.kind.dimension() as f64;
-
+        // rb_error_rate = (d - 1) / d * (1 - alpha) is already the average
+        // gate infidelity, so F_avg = alpha + (1 - alpha) / d = 1 - r.
         1.0 - self.rb_error_rate
     }
 
@@ -865,13 +913,13 @@ pub struct LayerFidelityResult {
 impl LayerFidelityResult {
     /// Returns the process-form EPLG.
     #[must_use]
-    pub fn eplg(&self) -> Option<f64> {
+    pub const fn eplg(&self) -> Option<f64> {
         self.eplg_process
     }
 
     /// Returns whether this result contains two-qubit EPLG.
     #[must_use]
-    pub fn has_eplg(&self) -> bool {
+    pub const fn has_eplg(&self) -> bool {
         self.eplg_process.is_some()
     }
 }
@@ -928,7 +976,7 @@ impl LayerFidelityWarning {
 // ============================================================================
 
 /// Errors produced by Layer Fidelity analysis.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum LayerFidelityError {
     /// Configuration is invalid.
     InvalidConfiguration { reason: &'static str },
@@ -1022,6 +1070,10 @@ pub enum LayerFidelityError {
 }
 
 impl fmt::Display for LayerFidelityError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration { reason } => {
@@ -1234,11 +1286,19 @@ pub struct LayerFidelityAnalyzer {
 
 impl LayerFidelityAnalyzer {
     /// Creates an analyzer with production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] when the input violates this function's preconditions.
     pub fn production() -> Result<Self, LayerFidelityError> {
         Self::new(LayerFidelityConfig::default())
     }
 
     /// Creates an analyzer with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] when `validate` fails.
     pub fn new(config: LayerFidelityConfig) -> Result<Self, LayerFidelityError> {
         config.validate()?;
 
@@ -1255,6 +1315,10 @@ impl LayerFidelityAnalyzer {
     ///
     /// This function is deterministic for a fixed set of observations and
     /// regression configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayerFidelityError`] in these cases: configuration is invalid; or when `validate_experiment`, `find_experiment`, `analyze_subsystem` or `product_fidelity` fails.
     pub fn analyze(
         &self,
         layers: &[LayerSpec],
@@ -1372,6 +1436,10 @@ impl LayerFidelityAnalyzer {
     }
 
     /// Analyze one direct-RB subsystem.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn analyze_subsystem(
         &self,
         experiment: &LayerSubsystemExperiment,
@@ -1409,7 +1477,7 @@ impl LayerFidelityAnalyzer {
 
         let alpha = alpha.clamp(0.0, 1.0);
 
-        let dimension = experiment.subsystem.kind.dimension() as f64;
+        let dimension = f64::from(experiment.subsystem.kind.dimension());
 
         let rb_error_rate = ((dimension - 1.0) / dimension) * (1.0 - alpha);
 
@@ -1551,6 +1619,10 @@ impl LayerFidelityAnalyzer {
 ///
 /// Since process fidelity is monotonically increasing in alpha, the bounds
 /// transform directly.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn process_fidelity_bounds(
     regression: &RegressionFit,
     dimension: f64,
@@ -1613,6 +1685,10 @@ fn product_layer_fidelity(layers: &[LayerResult]) -> Result<f64, LayerFidelityEr
 /// ```text
 /// EPLG = 1 - LF^(1/N_2Q)
 /// ```
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_eplg(
     layer_fidelity: f64,
     two_qubit_count: usize,
@@ -1640,7 +1716,9 @@ fn calculate_eplg(
 
 /// Validates a unit-interval value.
 fn validate_unit_interval(value: f64, field: &'static str) -> Result<(), LayerFidelityError> {
-    if !value.is_finite() || value < -UNIT_INTERVAL_EPSILON || value > 1.0 + UNIT_INTERVAL_EPSILON {
+    if !value.is_finite()
+        || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value)
+    {
         return Err(LayerFidelityError::InvalidProbability { field, value });
     }
 
@@ -1713,6 +1791,10 @@ fn find_experiment<'a>(
 // ============================================================================
 
 /// Analyzes Layer Fidelity using production configuration.
+///
+/// # Errors
+///
+/// Returns a [`LayerFidelityError`] when `production` fails.
 pub fn analyze_layer_fidelity(
     layers: &[LayerSpec],
     experiments: &[LayerSubsystemExperiment],
@@ -1725,6 +1807,10 @@ pub fn analyze_layer_fidelity(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1732,9 +1818,25 @@ mod tests {
         LayerSubsystem::new(LayerSubsystemId::new(id).unwrap(), kind, qubits).unwrap()
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn synthetic_observations(alpha: f64) -> Vec<LayerRbObservation> {
-        let amplitude = 0.45;
-        let offset = 0.50;
+        let amplitude = 0.45_f64;
+        let offset = 0.50_f64;
 
         [1_u64, 2, 4, 8, 16, 32]
             .iter()
@@ -1801,9 +1903,13 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn two_qubit_process_fidelity_formula_is_correct() {
-        let alpha = 0.98;
-        let dimension = 4.0;
+        let alpha = 0.98_f64;
+        let dimension = 4.0_f64;
 
         let fidelity =
             1.0 - ((dimension * dimension - 1.0) / (dimension * dimension)) * (1.0 - alpha);
@@ -1814,6 +1920,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn analyzer_recovers_synthetic_two_qubit_fidelity() {
         let subsystem = subsystem("q0_q1", LayerSubsystemKind::TwoQubit, vec![0, 1]);
 
@@ -1862,8 +1972,12 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn eplg_matches_definition() {
-        let lf = 0.81;
+        let lf = 0.81_f64;
         let n = 9;
 
         let expected = 1.0 - lf.powf(1.0 / n as f64);
@@ -1895,7 +2009,10 @@ mod tests {
         .unwrap();
 
         let first = analyzer
-            .analyze(&[layer.clone()], &[experiment.clone()])
+            .analyze(
+                std::slice::from_ref(&layer),
+                std::slice::from_ref(&experiment),
+            )
             .unwrap();
 
         let second = analyzer.analyze(&[layer], &[experiment]).unwrap();

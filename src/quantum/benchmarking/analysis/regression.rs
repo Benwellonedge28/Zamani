@@ -325,11 +325,11 @@
 //! -----------------------------------------------------------------------------
 //!
 //! ```rust
-//! use crate::quantum::benchmarking::analysis::baseline::{
+//! use zamani_compiler::quantum::benchmarking::analysis::baseline::{
 //!     Baseline,
 //!     BaselineMetric,
 //! };
-//! use crate::quantum::benchmarking::analysis::regression::{
+//! use zamani_compiler::quantum::benchmarking::analysis::regression::{
 //!     evaluate_baseline,
 //!     RegressionPolicy,
 //! };
@@ -404,9 +404,10 @@ pub const DEFAULT_MAX_REGRESSION_METRICS: usize = 100_000;
 
 /// Default absolute degradation threshold.
 ///
-/// This value is deliberately zero because the default regression policy
-/// should not silently ignore a real regression merely because its numerical
-/// magnitude is small.
+/// Zero switches the absolute gate off, so the relative threshold alone
+/// decides. This keeps the default independent of each metric's unit: a
+/// single absolute number cannot mean the same thing for seconds and for
+/// quantum volume.
 ///
 /// The relative threshold provides the practical noise gate.
 pub const DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD: f64 = 0.0;
@@ -474,6 +475,7 @@ pub enum RegressionSeverity {
 
 impl RegressionSeverity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -483,6 +485,7 @@ impl RegressionSeverity {
     }
 
     /// Returns whether this severity fails a CI gate.
+    #[must_use]
     pub const fn fails_gate(self) -> bool {
         matches!(self, Self::Error)
     }
@@ -531,6 +534,7 @@ pub enum RegressionDecision {
 
 impl RegressionDecision {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Improvement => "improvement",
@@ -545,16 +549,19 @@ impl RegressionDecision {
     }
 
     /// Returns whether this decision is an actual regression.
+    #[must_use]
     pub const fn is_regression(self) -> bool {
         matches!(self, Self::Regression)
     }
 
     /// Returns whether this decision should be treated as unresolved.
+    #[must_use]
     pub const fn is_unresolved(self) -> bool {
         matches!(self, Self::StatisticallyUnresolved)
     }
 
     /// Returns whether this decision represents an improvement.
+    #[must_use]
     pub const fn is_improvement(self) -> bool {
         matches!(self, Self::Improvement)
     }
@@ -583,11 +590,15 @@ impl fmt::Display for RegressionDecision {
 /// 0.10 = 10%
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RegressionPolicy {
     /// Absolute degradation threshold in the metric's native unit.
     ///
     /// This is compared against the direction-normalized degradation
-    /// magnitude.
+    /// magnitude. Zero switches the absolute gate off.
     pub absolute_degradation_threshold: f64,
 
     /// Relative degradation threshold.
@@ -691,11 +702,21 @@ impl RegressionPolicy {
     }
 
     /// Validates this policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegressionError`] in these cases: regression policy is invalid; maximum metric count is zero; or when `validate_threshold` fails.
     pub fn validate(&self) -> Result<(), RegressionError> {
-        validate_threshold(
-            self.absolute_degradation_threshold,
-            "absolute_degradation_threshold",
-        )?;
+        // Absolute thresholds are in the metric's own unit, so only the
+        // relative threshold is bounded by `MAX_REGRESSION_THRESHOLD`.
+        if !self.absolute_degradation_threshold.is_finite()
+            || self.absolute_degradation_threshold < 0.0
+        {
+            return Err(RegressionError::InvalidThreshold {
+                field: "absolute_degradation_threshold",
+                value: self.absolute_degradation_threshold,
+            });
+        }
 
         validate_threshold(
             self.relative_degradation_threshold,
@@ -892,7 +913,7 @@ impl RegressionReport {
 
     /// Returns whether all compared metrics improved.
     #[must_use]
-    pub fn all_improved(&self) -> bool {
+    pub const fn all_improved(&self) -> bool {
         self.compared_metric_count > 0
             && self.regression_count == 0
             && self.below_threshold_count == 0
@@ -987,62 +1008,52 @@ impl fmt::Display for RegressionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidThreshold { field, value } => {
-                write!(
-                    formatter,
-                    "invalid regression threshold `{}`: {}",
-                    field, value
-                )
+                write!(formatter, "invalid regression threshold `{field}`: {value}")
             }
 
             Self::InvalidMetricLimit { maximum } => {
                 write!(
                     formatter,
-                    "regression metric limit must be greater than zero; got {}",
-                    maximum
+                    "regression metric limit must be greater than zero; got {maximum}"
                 )
             }
 
             Self::TooManyMetrics { count, maximum } => {
                 write!(
                     formatter,
-                    "regression analysis received {} metrics; maximum is {}",
-                    count, maximum
+                    "regression analysis received {count} metrics; maximum is {maximum}"
                 )
             }
 
             Self::IncompleteBaseline { count } => {
                 write!(
                     formatter,
-                    "candidate contains {} metric scope(s) absent from the baseline",
-                    count
+                    "candidate contains {count} metric scope(s) absent from the baseline"
                 )
             }
 
             Self::IncompleteCandidate { count } => {
                 write!(
                     formatter,
-                    "candidate is missing {} baseline metric scope(s)",
-                    count
+                    "candidate is missing {count} baseline metric scope(s)"
                 )
             }
 
             Self::Baseline { source } => {
-                write!(formatter, "baseline comparison failed: {}", source)
+                write!(formatter, "baseline comparison failed: {source}")
             }
 
             Self::NonFiniteDegradation { identity, value } => {
                 write!(
                     formatter,
-                    "metric `{}` produced non-finite degradation {}",
-                    identity, value
+                    "metric `{identity}` produced non-finite degradation {value}"
                 )
             }
 
             Self::NonFiniteRelativeDegradation { identity, value } => {
                 write!(
                     formatter,
-                    "metric `{}` produced non-finite relative degradation {}",
-                    identity, value
+                    "metric `{identity}` produced non-finite relative degradation {value}"
                 )
             }
         }
@@ -1132,7 +1143,7 @@ pub fn evaluate_baseline(
 
     let comparison = baseline
         .compare_metrics(candidates, &baseline_policy)
-        .map_err(RegressionError::Baseline)?;
+        .map_err(|source| RegressionError::Baseline { source })?;
 
     evaluate_baseline_comparison(&comparison, policy)
 }
@@ -1154,6 +1165,14 @@ pub fn evaluate_baseline(
 /// - benchmark dashboards;
 /// - registry analysis;
 /// - CI pipelines that persist comparison artifacts.
+///
+/// # Errors
+///
+/// Returns a [`RegressionError`] in these cases: too many candidate metrics were supplied; the baseline contains no matching candidate metric where completeness was required; candidate is missing baseline entries where completeness was required; or when `validate` or `evaluate_metric_comparison` fails.
+#[allow(
+    clippy::useless_let_if_seq,
+    reason = "the flag is set across several later statements"
+)]
 pub fn evaluate_baseline_comparison(
     comparison: &BaselineSetComparison,
     policy: &RegressionPolicy,
@@ -1268,6 +1287,14 @@ pub fn evaluate_baseline_comparison(
 /// Evaluates one authoritative `BaselineComparison`.
 ///
 /// No comparison mathematics are duplicated here.
+///
+/// # Errors
+///
+/// Returns a [`RegressionError`] in these cases: A comparison object contains an invalid degradation value; A relative degradation is non-finite; or when `validate` fails.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn evaluate_metric_comparison(
     comparison: &BaselineComparison,
     policy: &RegressionPolicy,
@@ -1296,8 +1323,13 @@ pub fn evaluate_metric_comparison(
         }
     }
 
+    // An absolute threshold of zero means the absolute gate is off and the
+    // relative threshold alone decides (see
+    // `DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD`).
+    let absolute_gate_enabled = policy.absolute_degradation_threshold > 0.0;
+
     let exceeded_absolute_threshold =
-        degradation >= policy.absolute_degradation_threshold && degradation > 0.0;
+        absolute_gate_enabled && degradation >= policy.absolute_degradation_threshold;
 
     let exceeded_relative_threshold = match relative_degradation {
         Some(value) => value >= policy.relative_degradation_threshold && value > 0.0,
@@ -1308,7 +1340,7 @@ pub fn evaluate_metric_comparison(
     let threshold_exceeded = if policy.threshold_is_either {
         exceeded_absolute_threshold || exceeded_relative_threshold
     } else {
-        exceeded_absolute_threshold && exceeded_relative_threshold
+        (exceeded_absolute_threshold || !absolute_gate_enabled) && exceeded_relative_threshold
     };
 
     let (decision, severity) = match metric.conclusion {
@@ -1403,6 +1435,10 @@ fn direction_normalized_degradation(comparison: &MetricComparison) -> f64 {
 /// - lower-is-better preserves the sign.
 ///
 /// Positive values always mean degradation.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn direction_normalized_relative_degradation(
     comparison: &MetricComparison,
     degradation: f64,
@@ -1436,7 +1472,7 @@ fn direction_normalized_relative_degradation(
 
 /// Validates one policy threshold.
 fn validate_threshold(value: f64, field: &'static str) -> Result<(), RegressionError> {
-    if !value.is_finite() || value < 0.0 || value > MAX_REGRESSION_THRESHOLD {
+    if !value.is_finite() || !(0.0..=MAX_REGRESSION_THRESHOLD).contains(&value) {
         return Err(RegressionError::InvalidThreshold { field, value });
     }
 
@@ -1456,7 +1492,17 @@ mod tests {
     use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricUnit};
 
     fn metric(kind: MetricKind, value: f64) -> Metric {
-        Metric::new(kind, MetricUnit::Dimensionless, value).expect("test metric must be valid")
+        let unit = match kind {
+            MetricKind::ExecutionTime => MetricUnit::Seconds,
+            _ => MetricUnit::Dimensionless,
+        };
+
+        // A tiny reported uncertainty lets the comparison layer reach a
+        // directional conclusion; without one every difference is
+        // deliberately classified as statistically unresolved.
+        Metric::new(kind, unit, value)
+            .and_then(|metric| metric.with_uncertainty(1.0e-9))
+            .expect("test metric must be valid")
     }
 
     fn baseline_with_metric(metric: Metric) -> Baseline {

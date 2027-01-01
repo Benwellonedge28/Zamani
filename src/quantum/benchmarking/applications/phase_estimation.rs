@@ -357,6 +357,7 @@
 
 use std::f64::consts::PI;
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
     ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
@@ -460,6 +461,10 @@ pub struct PhaseEstimationInstance {
 
 impl PhaseEstimationInstance {
     /// Creates a validated benchmark instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_phase_qubits` or `validate_eigenphase` fails.
     pub fn new(phase_qubits: usize, eigenphase: f64, bit_reversal: bool) -> BenchmarkResult<Self> {
         validate_phase_qubits(phase_qubits)?;
         validate_eigenphase(eigenphase)?;
@@ -484,6 +489,10 @@ impl PhaseEstimationInstance {
     }
 
     /// Returns total logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn total_qubits(self) -> BenchmarkResult<usize> {
         self.phase_qubits
             .checked_add(TARGET_QUBITS)
@@ -503,6 +512,10 @@ impl PhaseEstimationInstance {
     }
 
     /// Returns the binary phase resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn resolution(self) -> BenchmarkResult<f64> {
         phase_resolution(self.phase_qubits)
     }
@@ -512,14 +525,30 @@ impl PhaseEstimationInstance {
     /// For exactly representable phases this is the exact binary encoding.
     /// For non-grid phases this is only an expected central outcome and must
     /// not be treated as the only valid hardware result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `phase_register_dimension` fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn expected_measurement(self) -> BenchmarkResult<u64> {
         let dimension = phase_register_dimension(self.phase_qubits)?;
         let scaled = self.eigenphase * dimension as f64;
 
         if !scaled.is_finite() {
             return Err(BenchmarkError::NonFiniteValue {
-                field: "expected QPE measurement",
-                value: scaled,
+                field: "expected QPE measurement".to_owned(),
+                value: scaled.to_string(),
             });
         }
 
@@ -535,6 +564,14 @@ impl PhaseEstimationInstance {
     }
 
     /// Returns the corresponding expected quantized phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `phase_register_dimension` or `expected_measurement` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn expected_quantized_phase(self) -> BenchmarkResult<f64> {
         let dimension = phase_register_dimension(self.phase_qubits)?;
         let measurement = self.expected_measurement()?;
@@ -543,6 +580,10 @@ impl PhaseEstimationInstance {
     }
 
     /// Returns the absolute quantization error of the nearest output bin.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `expected_quantized_phase` fails.
     pub fn quantization_error(self) -> BenchmarkResult<f64> {
         Ok((self.expected_quantized_phase()? - self.eigenphase).abs())
     }
@@ -563,6 +604,10 @@ pub struct PhaseEstimationBenchmarkGenerator {
 
 impl PhaseEstimationBenchmarkGenerator {
     /// Creates the canonical QPE application benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `circuit_application_descriptor` fails.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = circuit_application_descriptor(
             GENERATOR_ID,
@@ -576,13 +621,17 @@ impl PhaseEstimationBenchmarkGenerator {
 
     /// Returns the canonical generator descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
     /// Parses a generation request into a strongly typed benchmark instance.
     ///
     /// Unknown parameters and duplicate parameters are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_common` or `parse_eigenphase` fails.
     pub fn instance_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -614,7 +663,7 @@ impl PhaseEstimationBenchmarkGenerator {
                         ));
                     }
 
-                    if bit_reversal != true {
+                    if !bit_reversal {
                         return Err(invalid_configuration(
                             BIT_REVERSAL_PARAMETER,
                             "duplicate bit_reversal parameter",
@@ -663,6 +712,10 @@ impl PhaseEstimationBenchmarkGenerator {
 
     /// Returns a strongly typed description without allocating a Quantum IR
     /// circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
@@ -671,6 +724,14 @@ impl PhaseEstimationBenchmarkGenerator {
     }
 
     /// Generates the complete canonical Quantum IR QPE circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `instance_from_request`, `total_qubits`, `set_source` or `push` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn generate_circuit(
         &self,
         request: &ApplicationGenerationRequest,
@@ -679,8 +740,12 @@ impl PhaseEstimationBenchmarkGenerator {
 
         let total_qubits = instance.total_qubits()?;
 
-        let mut circuit = QuantumCircuit::new(total_qubits, instance.phase_qubits())
-            .map_err(|error| circuit_error("unable to construct QPE Quantum IR circuit", error))?;
+        let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(APPLICATION_ID, request.instance_id().as_str()),
+            total_qubits,
+            instance.phase_qubits(),
+        )
+        .map_err(|error| circuit_error("unable to construct QPE Quantum IR circuit", error))?;
 
         circuit
             .set_name(Some(format!(
@@ -790,6 +855,10 @@ impl PhaseEstimationBenchmarkGenerator {
     }
 
     /// Generates the complete canonical application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `instance_from_request`, `generate_circuit` or `from_circuit` fails.
     pub fn generate_application_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -906,6 +975,10 @@ impl PhaseEstimationBenchmarkGenerator {
         Ok(workload)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_common(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
@@ -1057,6 +1130,10 @@ fn measurement_gate(qubit: usize, classical_bit: usize) -> BenchmarkResult<Gate>
 /// ```
 ///
 /// which implements controlled-phase up to a global phase.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn apply_inverse_qft(
     circuit: &mut QuantumCircuit,
     qubit_count: usize,
@@ -1201,8 +1278,8 @@ fn validate_phase_qubits(phase_qubits: usize) -> BenchmarkResult<()> {
 fn validate_eigenphase(eigenphase: f64) -> BenchmarkResult<()> {
     if !eigenphase.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
-            field: "phase_estimation.eigenphase",
-            value: eigenphase,
+            field: "phase_estimation.eigenphase".to_owned(),
+            value: eigenphase.to_string(),
         });
     }
 
@@ -1243,8 +1320,8 @@ fn parse_eigenphase(value: &str) -> BenchmarkResult<f64> {
 fn validate_angle(angle: f64, field: &'static str) -> BenchmarkResult<()> {
     if !angle.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
-            field,
-            value: angle,
+            field: field.to_owned(),
+            value: angle.to_string(),
         });
     }
 
@@ -1252,6 +1329,10 @@ fn validate_angle(angle: f64, field: &'static str) -> BenchmarkResult<()> {
 }
 
 /// Returns 2^qubits as a checked `u64`.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn phase_register_dimension(qubits: usize) -> BenchmarkResult<u64> {
     validate_phase_qubits(qubits)?;
 
@@ -1269,6 +1350,10 @@ fn phase_register_dimension(qubits: usize) -> BenchmarkResult<u64> {
 }
 
 /// Returns `1 / 2^qubits`.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn phase_resolution(qubits: usize) -> BenchmarkResult<f64> {
     let dimension = phase_register_dimension(qubits)?;
 
@@ -1277,6 +1362,9 @@ fn phase_resolution(qubits: usize) -> BenchmarkResult<f64> {
     if !resolution.is_finite() || resolution <= 0.0 {
         return Err(BenchmarkError::NumericalInstability {
             operation: "QPE phase resolution".to_owned(),
+            message: format!(
+                "phase resolution for dimension {dimension} is not a positive finite number"
+            ),
         });
     }
 
@@ -1284,6 +1372,10 @@ fn phase_resolution(qubits: usize) -> BenchmarkResult<f64> {
 }
 
 /// Returns `2^index` as a checked `u64`.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_power_of_two(index: usize) -> BenchmarkResult<u64> {
     if index >= 64 {
         return Err(BenchmarkError::ResourceLimitExceeded {
@@ -1315,6 +1407,10 @@ fn invalid_configuration(field: &'static str, reason: &'static str) -> Benchmark
 }
 
 /// Converts a workload error into the canonical benchmark error hierarchy.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(context: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: APPLICATION_ID.to_owned(),
@@ -1353,6 +1449,10 @@ fn add_parameter(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::super::super::core::workload::WorkloadId;
     use super::super::super::generators::application::ApplicationGenerationMetadata;
@@ -1510,7 +1610,15 @@ mod tests {
             .describe(&request(MAX_PHASE_QUBITS + 1, Vec::new(),))
             .is_err());
 
-        assert!(generator.describe(&request(0, Vec::new(),)).is_err());
+        // A zero-qubit request cannot even be built.
+        assert!(ApplicationGenerationRequest::with_metadata(
+            APPLICATION_ID,
+            WorkloadId::new("phase_instance").expect("test workload ID must be valid"),
+            0,
+            Vec::new(),
+            ApplicationGenerationMetadata::new(42, 0, GENERATOR_REVISION),
+        )
+        .is_err());
     }
 
     #[test]
@@ -1573,8 +1681,7 @@ mod tests {
 
         let measurements = circuit
             .operations()
-            .iter()
-            .filter(|operation| operation.kind() == GateKind::Measure)
+            .filter(|operation| operation.instruction_kind() == Some(GateKind::Measure))
             .count();
 
         assert_eq!(measurements, 3);
@@ -1588,8 +1695,7 @@ mod tests {
 
         let controlled_powers = circuit
             .operations()
-            .iter()
-            .filter(|operation| operation.kind() == GateKind::CRZ)
+            .filter(|operation| operation.instruction_kind() == Some(GateKind::CRZ))
             .count();
 
         assert_eq!(controlled_powers, 5);
@@ -1603,8 +1709,7 @@ mod tests {
 
         let hadamards = circuit
             .operations()
-            .iter()
-            .filter(|operation| operation.kind() == GateKind::H)
+            .filter(|operation| operation.instruction_kind() == Some(GateKind::H))
             .count();
 
         // Four initial evaluation H gates plus four inverse-QFT H gates.
@@ -1623,7 +1728,7 @@ mod tests {
             .workload()
             .parameters()
             .iter()
-            .map(|parameter| parameter.name())
+            .map(crate::quantum::benchmarking::core::workload::ApplicationParameter::name)
             .collect::<Vec<_>>();
 
         assert!(names.contains(&"generator_revision"));

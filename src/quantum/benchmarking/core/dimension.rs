@@ -53,8 +53,9 @@ pub const MAX_CUSTOM_DIMENSION_ID_BYTES: usize = 128;
 /// may contain `Depth` as an axis and later associate values such as 10, 20,
 /// and 40 with that axis. Units and uncertainty belong to the metric/value
 /// layer.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum BenchmarkDimension {
     /// Total logical or physical qubit count represented by the workload.
     Qubits,

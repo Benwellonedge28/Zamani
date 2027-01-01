@@ -535,6 +535,10 @@ pub struct VqeBenchmarkConfig {
 
 impl VqeBenchmarkConfig {
     /// Creates a validated VQE benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         hamiltonian_id: impl Into<String>,
         ansatz_id: impl Into<String>,
@@ -563,6 +567,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Sets the optimizer iteration limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_max_iterations(mut self, max_iterations: usize) -> BenchmarkResult<Self> {
         self.max_iterations = max_iterations;
         self.validate()?;
@@ -570,6 +578,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Sets the energy convergence tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_energy_tolerance(mut self, tolerance: f64) -> BenchmarkResult<Self> {
         self.energy_tolerance = tolerance;
         self.validate()?;
@@ -577,6 +589,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Sets the parameter convergence tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_parameter_tolerance(mut self, tolerance: f64) -> BenchmarkResult<Self> {
         self.parameter_tolerance = tolerance;
         self.validate()?;
@@ -584,6 +600,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Supplies a reference ground-state energy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_reference_energy(mut self, energy: f64) -> BenchmarkResult<Self> {
         self.reference_energy = Some(energy);
         self.validate()?;
@@ -591,6 +611,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Selects the scientific success criterion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_success_criterion(
         mut self,
         criterion: VqeSuccessCriterion,
@@ -601,6 +625,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Sets the maximum acceptable absolute energy error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_maximum_energy_error(mut self, error: f64) -> BenchmarkResult<Self> {
         self.maximum_energy_error = Some(error);
         self.validate()?;
@@ -608,6 +636,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Replaces the requested metric set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `canonicalize_metrics` or `validate` fails.
     pub fn with_metrics(mut self, metrics: Vec<VqeMetric>) -> BenchmarkResult<Self> {
         self.metrics = canonicalize_metrics(metrics)?;
         self.validate()?;
@@ -615,6 +647,10 @@ impl VqeBenchmarkConfig {
     }
 
     /// Validates all VQE-specific semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_positive_finite` or `canonicalize_metrics` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         validate_identifier(
             "hamiltonian_id",
@@ -722,7 +758,7 @@ impl VqeBenchmarkConfig {
 
     /// Returns whether a reference energy is available.
     #[must_use]
-    pub fn has_reference_energy(&self) -> bool {
+    pub const fn has_reference_energy(&self) -> bool {
         self.reference_energy.is_some()
     }
 
@@ -794,6 +830,10 @@ pub struct VqeWorkloadDescriptor {
 
 impl VqeWorkloadDescriptor {
     /// Creates a workload descriptor from validated VQE configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn from_config(config: &VqeBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
@@ -835,6 +875,10 @@ pub trait VqeCircuitBuilder: Send + Sync {
     /// - avoid routing;
     /// - avoid scheduling;
     /// - avoid measurement execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the built value is invalid.
     fn build(&self, parameters: &[f64]) -> BenchmarkResult<crate::quantum::ir::QuantumCircuit>;
 
     /// Returns the logical qubit count.
@@ -867,6 +911,10 @@ impl Default for VqeBenchmarkGenerator {
 
 impl VqeBenchmarkGenerator {
     /// Creates the canonical VQE benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             VQE_BENCHMARK_ID,
@@ -890,7 +938,7 @@ impl VqeBenchmarkGenerator {
 
     /// Returns the canonical generator descriptor.
     #[must_use]
-    pub fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -899,6 +947,10 @@ impl VqeBenchmarkGenerator {
     /// The returned request contains only generation semantics. Execution
     /// parameters such as shots, backend, timeout, compiler, routing and
     /// scheduling are intentionally absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `with_parameters` fails.
     pub fn request(
         config: &VqeBenchmarkConfig,
         instance_id: WorkloadId,
@@ -921,6 +973,10 @@ impl VqeBenchmarkGenerator {
 
     /// Generates a single VQE application workload from the supplied
     /// configuration and instance identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `request` fails.
     pub fn generate_from_config(
         &self,
         config: &VqeBenchmarkConfig,
@@ -937,6 +993,10 @@ impl VqeBenchmarkGenerator {
     ///
     /// The circuit builder is deliberately supplied by the caller so this
     /// benchmark module does not own a second VQE ansatz abstraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `generate_from_config` or `build` fails.
     pub fn generate_with_circuit_builder(
         &self,
         config: &VqeBenchmarkConfig,
@@ -968,10 +1028,13 @@ impl VqeBenchmarkGenerator {
 
         let circuit = builder.build(&config.initial_parameters)?;
 
-        let circuit_workload = super::super::core::workload::CircuitWorkload::new(
-            format!("vqe_{}_initial", workload.instance_id()),
-            circuit,
-        )
+        let circuit_workload = super::super::core::workload::WorkloadId::new(format!(
+            "vqe_{}_initial",
+            workload.instance_id()
+        ))
+        .and_then(|id| {
+            super::super::core::workload::CircuitWorkload::new(std::sync::Arc::new(circuit), id)
+        })
         .map_err(|error| BenchmarkError::InvalidWorkload {
             workload: workload.instance_id().to_string(),
             reason: error.to_string(),
@@ -990,6 +1053,10 @@ impl VqeBenchmarkGenerator {
 
     /// Returns whether a VQE configuration is scientifically valid for the
     /// selected success criterion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate_success_criterion(config: &VqeBenchmarkConfig) -> BenchmarkResult<()> {
         config.validate()
     }
@@ -1365,6 +1432,10 @@ fn format_finite_float(value: f64) -> BenchmarkResult<String> {
     Ok(value.to_string())
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(error: super::super::core::workload::WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: VQE_APPLICATION_ID.to_owned(),

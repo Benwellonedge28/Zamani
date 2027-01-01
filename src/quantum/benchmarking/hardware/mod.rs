@@ -81,10 +81,8 @@ pub use crate::quantum::hardware::backend::{
 };
 
 /// Calibration primitives owned by `quantum::hardware`.
-#[cfg(feature = "full")]
 pub use crate::quantum::hardware::calibration::{
-    CalibrationSnapshot, CalibrationTimestamp, GateCalibration, QubitCalibration,
-    ReadoutCalibration,
+    CalibrationSnapshot, CalibrationTimestamp, QubitCalibration, ReadoutCalibration,
 };
 
 /// Topology primitives owned by `quantum::hardware`.
@@ -144,6 +142,7 @@ pub enum QuantumTechnology {
 
 impl QuantumTechnology {
     /// Returns whether the technology normally exposes a circuit/gate model.
+    #[must_use]
     pub const fn is_gate_model(self) -> bool {
         matches!(
             self,
@@ -161,6 +160,7 @@ impl QuantumTechnology {
 
     /// Returns whether the technology represents physical hardware rather
     /// than software-only simulation/emulation.
+    #[must_use]
     pub const fn is_physical(self) -> bool {
         !matches!(self, Self::Simulator | Self::Emulator)
     }
@@ -194,6 +194,7 @@ pub enum QuantumExecutionModel {
 
 impl QuantumExecutionModel {
     /// Returns whether a canonical circuit is required.
+    #[must_use]
     pub const fn requires_circuit(self) -> bool {
         matches!(self, Self::GateModel | Self::Logical)
     }
@@ -242,6 +243,7 @@ pub enum HardwareCapability {
 
 impl HardwareCapability {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateExecution => "gate_execution",
@@ -282,11 +284,16 @@ pub struct CapabilitySet {
 
 impl CapabilitySet {
     /// Creates an empty capability set.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a capability set from an iterator.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(capabilities: I) -> Self
     where
         I: IntoIterator<Item = HardwareCapability>,
@@ -302,22 +309,26 @@ impl CapabilitySet {
     }
 
     /// Builder-style capability insertion.
+    #[must_use]
     pub fn with(mut self, capability: HardwareCapability) -> Self {
         self.insert(capability);
         self
     }
 
     /// Returns whether a capability exists.
+    #[must_use]
     pub fn contains(&self, capability: HardwareCapability) -> bool {
         self.capabilities.contains(&capability)
     }
 
     /// Returns the number of capabilities.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.capabilities.len()
     }
 
     /// Returns whether the set is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.capabilities.is_empty()
     }
@@ -328,6 +339,7 @@ impl CapabilitySet {
     }
 
     /// Returns capabilities as a deterministic vector.
+    #[must_use]
     pub fn to_vec(&self) -> Vec<HardwareCapability> {
         self.iter().collect()
     }
@@ -396,59 +408,69 @@ impl Default for HardwareRequirements {
 
 impl HardwareRequirements {
     /// Creates unconstrained requirements.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Requires an execution model.
-    pub fn with_execution_model(mut self, model: QuantumExecutionModel) -> Self {
+    #[must_use]
+    pub const fn with_execution_model(mut self, model: QuantumExecutionModel) -> Self {
         self.execution_model = Some(model);
         self
     }
 
     /// Requires a technology.
-    pub fn with_technology(mut self, technology: QuantumTechnology) -> Self {
+    #[must_use]
+    pub const fn with_technology(mut self, technology: QuantumTechnology) -> Self {
         self.technology = Some(technology);
         self
     }
 
     /// Requires one capability.
+    #[must_use]
     pub fn require_capability(mut self, capability: HardwareCapability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Requires minimum physical capacity.
-    pub fn with_min_physical_qubits(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_min_physical_qubits(mut self, value: usize) -> Self {
         self.min_physical_qubits = Some(value);
         self
     }
 
     /// Requires minimum logical capacity.
-    pub fn with_min_logical_qubits(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_min_logical_qubits(mut self, value: usize) -> Self {
         self.min_logical_qubits = Some(value);
         self
     }
 
     /// Declares the maximum circuit depth needed by the workload.
-    pub fn with_max_circuit_depth(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_circuit_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = Some(value);
         self
     }
 
     /// Declares the maximum operation count needed.
-    pub fn with_max_operations(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = Some(value);
         self
     }
 
     /// Declares the maximum shots needed per request.
-    pub fn with_max_shots(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = Some(value);
         self
     }
 
     /// Requires a native gate.
+    #[must_use]
     pub fn require_gate(mut self, gate: impl Into<String>) -> Self {
         self.required_gates
             .insert(normalize_gate_name(&gate.into()));
@@ -456,6 +478,7 @@ impl HardwareRequirements {
     }
 
     /// Requires a connection.
+    #[must_use]
     pub fn require_connection(mut self, source: usize, target: usize) -> Self {
         self.required_connections
             .insert(canonical_edge(source, target));
@@ -619,7 +642,8 @@ pub struct HardwareValidation {
 
 impl HardwareValidation {
     /// Creates a successful validation result.
-    pub fn supported() -> Self {
+    #[must_use]
+    pub const fn supported() -> Self {
         Self {
             supported: true,
             gaps: Vec::new(),
@@ -627,7 +651,8 @@ impl HardwareValidation {
     }
 
     /// Creates a validation result from gaps.
-    pub fn unsupported(gaps: Vec<CapabilityGap>) -> Self {
+    #[must_use]
+    pub const fn unsupported(gaps: Vec<CapabilityGap>) -> Self {
         Self {
             supported: gaps.is_empty(),
             gaps,
@@ -635,7 +660,8 @@ impl HardwareValidation {
     }
 
     /// Returns whether the requirements are fully satisfied.
-    pub fn is_supported(&self) -> bool {
+    #[must_use]
+    pub const fn is_supported(&self) -> bool {
         self.supported && self.gaps.is_empty()
     }
 }
@@ -747,6 +773,14 @@ pub struct BenchmarkHardwareProfile {
 
 impl BenchmarkHardwareProfile {
     /// Creates a profile with explicit metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareProfileError`] when the arguments are invalid.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         backend_id: impl Into<String>,
         backend_name: impl Into<String>,
@@ -794,6 +828,10 @@ impl BenchmarkHardwareProfile {
     ///
     /// Technology and execution model are supplied explicitly because the
     /// generic backend abstraction intentionally does not guess them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareProfileError`] when the input is invalid.
     pub fn from_backend(
         backend: &QuantumBackend,
         technology: QuantumTechnology,
@@ -888,18 +926,21 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Adds one capability.
+    #[must_use]
     pub fn with_capability(mut self, capability: HardwareCapability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Adds one native gate.
+    #[must_use]
     pub fn with_native_gate(mut self, gate: impl Into<String>) -> Self {
         self.native_gates.insert(normalize_gate_name(&gate.into()));
         self
     }
 
     /// Adds multiple native gates.
+    #[must_use]
     pub fn with_native_gates<I, S>(mut self, gates: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -917,6 +958,7 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Sets logical qubit capacity.
+    #[must_use]
     pub fn with_logical_qubits(mut self, value: usize) -> Self {
         self.logical_qubits = value;
 
@@ -928,30 +970,35 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Sets maximum circuit depth.
-    pub fn with_max_circuit_depth(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_circuit_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = Some(value);
         self
     }
 
     /// Sets maximum operation capacity.
-    pub fn with_max_operations(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = Some(value);
         self
     }
 
     /// Sets maximum shots per request.
-    pub fn with_max_shots(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = Some(value);
         self
     }
 
     /// Sets topology fingerprint.
+    #[must_use]
     pub fn with_topology_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
         self.topology_fingerprint = Some(fingerprint.into());
         self
     }
 
     /// Attaches calibration provenance.
+    #[must_use]
     pub fn with_calibration(
         mut self,
         fingerprint: impl Into<String>,
@@ -967,12 +1014,14 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Sets backend status.
-    pub fn with_status(mut self, status: BackendStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: BackendStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds immutable metadata.
+    #[must_use]
     pub fn with_property(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.properties.push((key.into(), value.into()));
         self.properties.sort();
@@ -983,6 +1032,7 @@ impl BenchmarkHardwareProfile {
     ///
     /// Topology edge validation is intentionally separate because
     /// `HardwareTopology` remains the single source of truth.
+    #[must_use]
     pub fn check(&self, requirements: &HardwareRequirements) -> HardwareValidation {
         let mut gaps = Vec::new();
 
@@ -1079,6 +1129,10 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Performs capability validation and returns a typed error on failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareCompatibilityError`] when the input violates this function's preconditions.
     pub fn require(
         &self,
         requirements: &HardwareRequirements,
@@ -1096,6 +1150,7 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Returns native gates in deterministic order.
+    #[must_use]
     pub fn native_gate_list(&self) -> Vec<String> {
         self.native_gates.iter().cloned().collect()
     }
@@ -1140,6 +1195,7 @@ impl std::error::Error for HardwareProfileError {}
 /// `HardwareTopology`.
 ///
 /// No topology state is copied into `BenchmarkHardwareProfile`.
+#[must_use]
 pub fn validate_required_connections(
     topology: &HardwareTopology,
     requirements: &HardwareRequirements,
@@ -1162,6 +1218,7 @@ pub fn validate_required_connections(
 }
 
 /// Performs both profile and topology validation.
+#[must_use]
 pub fn validate_hardware_requirements(
     profile: &BenchmarkHardwareProfile,
     topology: &HardwareTopology,
@@ -1177,6 +1234,10 @@ pub fn validate_hardware_requirements(
 }
 
 /// Performs validation and returns a typed error if incompatible.
+///
+/// # Errors
+///
+/// Returns a [`HardwareCompatibilityError`] when the input violates this function's preconditions.
 pub fn require_hardware_requirements(
     profile: &BenchmarkHardwareProfile,
     topology: &HardwareTopology,
@@ -1222,7 +1283,7 @@ fn normalize_gate_name(gate: &str) -> String {
     gate.trim().to_ascii_uppercase()
 }
 
-fn canonical_edge(source: usize, target: usize) -> (usize, usize) {
+const fn canonical_edge(source: usize, target: usize) -> (usize, usize) {
     if source <= target {
         (source, target)
     } else {
@@ -1230,8 +1291,8 @@ fn canonical_edge(source: usize, target: usize) -> (usize, usize) {
     }
 }
 
-fn sort_capability_gaps(gaps: &mut Vec<CapabilityGap>) {
-    gaps.sort_by(|a, b| capability_gap_key(a).cmp(&capability_gap_key(b)));
+fn sort_capability_gaps(gaps: &mut [CapabilityGap]) {
+    gaps.sort_by_key(capability_gap_key);
 }
 
 fn capability_gap_key(gap: &CapabilityGap) -> String {
@@ -1311,7 +1372,6 @@ pub mod capabilities;
 pub mod metadata;
 
 /// Backend timing representation and normalization for the quantum benchmarking subsystem.
-#[cfg(feature = "full")]
 pub mod timing;
 
 /// Backend-independent topology representation and topology analysis for the quantum

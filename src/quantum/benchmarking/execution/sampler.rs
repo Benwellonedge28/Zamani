@@ -221,7 +221,7 @@ pub const MAX_PROBABILITY: f64 = 1.0;
 /// Explicit reproducibility seed for sampling.
 ///
 /// A seed is optional at the public sampler level. If no seed is supplied,
-/// entropy from the operating system is used by `StdRng::from_os_rng()` where
+/// entropy from the operating system is used by `StdRng::from_entropy()` where
 /// supported by the installed `rand` version.
 ///
 /// Zamani benchmark infrastructure should normally supply an explicit seed
@@ -231,11 +231,13 @@ pub struct SamplingSeed(u64);
 
 impl SamplingSeed {
     /// Creates an explicit sampling seed.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the raw seed value.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -317,11 +319,23 @@ pub struct ProbabilityDistribution {
 
 impl ProbabilityDistribution {
     /// Constructs a distribution using the default validation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] when the arguments are invalid.
     pub fn new(entries: Vec<DistributionEntry>) -> Result<Self, SamplerError> {
         Self::with_limits(entries, DEFAULT_SUM_TOLERANCE, DEFAULT_MAX_OUTCOMES)
     }
 
     /// Constructs a distribution with explicit validation parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: maximum outcome count is zero; no outcomes were supplied; distribution contains more outcomes than permitted; an outcome identifier is empty or whitespace-only; probability is NaN or infinite; or when `validate_tolerance` fails.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn with_limits(
         entries: Vec<DistributionEntry>,
         tolerance: f64,
@@ -394,6 +408,10 @@ impl ProbabilityDistribution {
     ///
     /// `BTreeMap` gives deterministic iteration order, which is useful for
     /// reproducibility and stable fingerprints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] when the input is invalid.
     pub fn from_map(probabilities: BTreeMap<String, f64>) -> Result<Self, SamplerError> {
         let entries = probabilities
             .into_iter()
@@ -410,6 +428,10 @@ impl ProbabilityDistribution {
     /// The caller is therefore making an explicit semantic decision that the
     /// supplied values represent relative weights rather than an already
     /// normalized probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: no outcomes were supplied; an outcome identifier is empty or whitespace-only; probability is NaN or infinite; probability is below zero; floating-point accumulation became non-finite.
     pub fn from_weights(entries: Vec<DistributionEntry>) -> Result<Self, SamplerError> {
         if entries.is_empty() {
             return Err(SamplerError::EmptyDistribution);
@@ -456,28 +478,33 @@ impl ProbabilityDistribution {
     }
 
     /// Returns the number of outcomes.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns whether the distribution contains no outcomes.
     ///
     /// This is always false for a successfully constructed distribution.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Returns the original validated probability sum.
-    pub fn sum(&self) -> f64 {
+    #[must_use]
+    pub const fn sum(&self) -> f64 {
         self.sum
     }
 
     /// Returns the validation tolerance.
-    pub fn tolerance(&self) -> f64 {
+    #[must_use]
+    pub const fn tolerance(&self) -> f64 {
         self.tolerance
     }
 
     /// Returns the distribution entries.
+    #[must_use]
     pub fn entries(&self) -> &[DistributionEntry] {
         &self.entries
     }
@@ -488,6 +515,7 @@ impl ProbabilityDistribution {
     }
 
     /// Returns the probability of a named outcome.
+    #[must_use]
     pub fn probability_of(&self, outcome: &str) -> Option<f64> {
         self.entries
             .iter()
@@ -532,6 +560,7 @@ impl Default for SamplerConfig {
 
 impl SamplerConfig {
     /// Creates the default production configuration.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             max_shots: DEFAULT_MAX_SHOTS,
@@ -542,30 +571,38 @@ impl SamplerConfig {
     }
 
     /// Sets the maximum number of shots.
+    #[must_use]
     pub const fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = value;
         self
     }
 
     /// Sets the maximum number of outcomes.
+    #[must_use]
     pub const fn with_max_outcomes(mut self, value: usize) -> Self {
         self.max_outcomes = value;
         self
     }
 
     /// Sets probability validation tolerance.
+    #[must_use]
     pub const fn with_probability_tolerance(mut self, value: f64) -> Self {
         self.probability_tolerance = value;
         self
     }
 
     /// Enables retention of the ordered shot sequence.
+    #[must_use]
     pub const fn with_sequence(mut self, enabled: bool) -> Self {
         self.retain_sequence = enabled;
         self
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: maximum shot count is zero; maximum outcome count is zero; or when `validate_tolerance` fails.
     pub fn validate(&self) -> Result<(), SamplerError> {
         if self.max_shots == 0 {
             return Err(SamplerError::InvalidMaximumShots);
@@ -600,6 +637,10 @@ pub struct SampleCounts {
 }
 
 impl SampleCounts {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn new(shots: usize, distribution: &ProbabilityDistribution) -> Result<Self, SamplerError> {
         let mut counts = BTreeMap::new();
 
@@ -611,28 +652,33 @@ impl SampleCounts {
     }
 
     /// Returns the exact requested shot count.
-    pub fn shots(&self) -> usize {
+    #[must_use]
+    pub const fn shots(&self) -> usize {
         self.shots
     }
 
     /// Returns the number of distinct outcomes in the result.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.counts.len()
     }
 
     /// Returns whether the result contains no outcomes.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.counts.is_empty()
     }
 
     /// Returns all counts.
-    pub fn as_map(&self) -> &BTreeMap<String, usize> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, usize> {
         &self.counts
     }
 
     /// Returns the count for an outcome.
     ///
     /// Returns zero for a valid outcome that was never sampled.
+    #[must_use]
     pub fn count(&self, outcome: &str) -> usize {
         self.counts.get(outcome).copied().unwrap_or(0)
     }
@@ -643,6 +689,14 @@ impl SampleCounts {
     }
 
     /// Returns the empirical probability of an outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: requested shot count is zero.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn empirical_probability(&self, outcome: &str) -> Result<f64, SamplerError> {
         if self.shots == 0 {
             return Err(SamplerError::InvalidShotCount);
@@ -652,6 +706,14 @@ impl SampleCounts {
     }
 
     /// Returns empirical probabilities for every outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: requested shot count is zero.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn empirical_distribution(&self) -> Result<BTreeMap<String, f64>, SamplerError> {
         if self.shots == 0 {
             return Err(SamplerError::InvalidShotCount);
@@ -717,6 +779,10 @@ pub struct SampleSequence {
 }
 
 impl SampleSequence {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn with_capacity(capacity: usize) -> Result<Self, SamplerError> {
         Ok(Self {
             shots: Vec::with_capacity(capacity),
@@ -728,21 +794,25 @@ impl SampleSequence {
     }
 
     /// Returns the number of retained shots.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.shots.len()
     }
 
     /// Returns whether no shots were retained.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.shots.is_empty()
     }
 
     /// Returns the ordered sampled outcomes.
+    #[must_use]
     pub fn as_slice(&self) -> &[String] {
         &self.shots
     }
 
     /// Consumes the sequence and returns the underlying vector.
+    #[must_use]
     pub fn into_vec(self) -> Vec<String> {
         self.shots
     }
@@ -773,21 +843,31 @@ pub struct SamplingResult {
 
 impl SamplingResult {
     /// Returns the empirical distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] when the input violates this function's preconditions.
     pub fn empirical_distribution(&self) -> Result<BTreeMap<String, f64>, SamplerError> {
         self.counts.empirical_distribution()
     }
 
     /// Returns the number of shots.
-    pub fn shots(&self) -> usize {
+    #[must_use]
+    pub const fn shots(&self) -> usize {
         self.shots
     }
 
     /// Returns whether ordered samples were retained.
-    pub fn has_sequence(&self) -> bool {
+    #[must_use]
+    pub const fn has_sequence(&self) -> bool {
         self.sequence.is_some()
     }
 
     /// Validates the result invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: requested shot count is zero; final count total does not equal requested shots; retained sequence length does not equal requested shots; or when `validate_total` fails.
     pub fn validate(&self) -> Result<(), SamplerError> {
         if self.shots == 0 {
             return Err(SamplerError::InvalidShotCount);
@@ -845,6 +925,7 @@ pub struct Sampler {
 
 impl Sampler {
     /// Creates a sampler with production defaults.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             config: SamplerConfig::default(),
@@ -852,6 +933,10 @@ impl Sampler {
     }
 
     /// Creates a sampler with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] when `validate` fails.
     pub fn with_config(config: SamplerConfig) -> Result<Self, SamplerError> {
         config.validate()?;
 
@@ -859,7 +944,8 @@ impl Sampler {
     }
 
     /// Returns the sampler configuration.
-    pub fn config(&self) -> SamplerConfig {
+    #[must_use]
+    pub const fn config(&self) -> SamplerConfig {
         self.config
     }
 
@@ -869,6 +955,10 @@ impl Sampler {
     /// reproducibility is not required.
     ///
     /// Benchmark infrastructure should normally prefer `sample_seeded`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] when `validate_request` fails.
     pub fn sample(
         &self,
         distribution: &ProbabilityDistribution,
@@ -876,7 +966,7 @@ impl Sampler {
     ) -> Result<SamplingResult, SamplerError> {
         self.validate_request(distribution, shots)?;
 
-        let mut rng = StdRng::from_os_rng();
+        let mut rng = StdRng::from_entropy();
 
         self.sample_with_rng(distribution, shots, None, &mut rng)
     }
@@ -892,6 +982,10 @@ impl Sampler {
     /// - seed;
     ///
     /// the generated sequence is reproducible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] when `validate_request` fails.
     pub fn sample_seeded(
         &self,
         distribution: &ProbabilityDistribution,
@@ -911,6 +1005,10 @@ impl Sampler {
     /// independent sampling streams derived from one controlled RNG.
     ///
     /// The sampler does not store or mutate any global RNG.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: retained sequence length does not equal requested shots; or when `validate_request`, `build_cumulative_distribution`, `with_capacity` or `select_outcome` fails.
     pub fn sample_with_rng<R>(
         &self,
         distribution: &ProbabilityDistribution,
@@ -973,6 +1071,10 @@ impl Sampler {
     ///
     /// This is useful for algorithms such as random-circuit sampling where a
     /// caller wants a stream-like interface.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] when `validate_distribution` or `build_cumulative_distribution` fails.
     pub fn sample_one(
         &self,
         distribution: &ProbabilityDistribution,
@@ -990,6 +1092,10 @@ impl Sampler {
     }
 
     /// Validates a complete sampling request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: requested shot count is zero; requested shot count exceeds the sampler safety limit; or when `validate` fails.
     pub fn validate_request(
         &self,
         distribution: &ProbabilityDistribution,
@@ -1012,6 +1118,10 @@ impl Sampler {
     }
 
     /// Validates a distribution against the sampler's limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplerError`] in these cases: no outcomes were supplied; distribution contains more outcomes than permitted; probability values do not sum to one within the configured tolerance; an outcome identifier is empty or whitespace-only; probability is NaN or infinite.
     pub fn validate_distribution(
         &self,
         distribution: &ProbabilityDistribution,
@@ -1109,10 +1219,7 @@ fn build_cumulative_distribution(
 // Outcome selection
 // =============================================================================
 
-fn select_outcome<'a>(
-    cumulative: &'a [CumulativeEntry],
-    random_value: f64,
-) -> Result<&'a str, SamplerError> {
+fn select_outcome(cumulative: &[CumulativeEntry], random_value: f64) -> Result<&str, SamplerError> {
     if !random_value.is_finite() || !(0.0..1.0).contains(&random_value) {
         return Err(SamplerError::InvalidRandomValue {
             value: random_value,
@@ -1229,6 +1336,10 @@ pub enum SamplerError {
 }
 
 impl fmt::Display for SamplerError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyDistribution => {
@@ -1242,8 +1353,7 @@ impl fmt::Display for SamplerError {
             Self::DuplicateOutcome { outcome } => {
                 write!(
                     f,
-                    "sampling distribution contains duplicate outcome '{}'",
-                    outcome
+                    "sampling distribution contains duplicate outcome '{outcome}'"
                 )
             }
 
@@ -1253,8 +1363,7 @@ impl fmt::Display for SamplerError {
             } => {
                 write!(
                     f,
-                    "probability for outcome '{}' is non-finite: {}",
-                    outcome, probability
+                    "probability for outcome '{outcome}' is non-finite: {probability}"
                 )
             }
 
@@ -1264,8 +1373,7 @@ impl fmt::Display for SamplerError {
             } => {
                 write!(
                     f,
-                    "probability for outcome '{}' is negative: {}",
-                    outcome, probability
+                    "probability for outcome '{outcome}' is negative: {probability}"
                 )
             }
 
@@ -1275,16 +1383,14 @@ impl fmt::Display for SamplerError {
             } => {
                 write!(
                     f,
-                    "probability for outcome '{}' is outside [0, 1]: {}",
-                    outcome, probability
+                    "probability for outcome '{outcome}' is outside [0, 1]: {probability}"
                 )
             }
 
             Self::ProbabilitySumInvalid { sum, tolerance } => {
                 write!(
                     f,
-                    "probability sum {} is not within tolerance {} of 1",
-                    sum, tolerance
+                    "probability sum {sum} is not within tolerance {tolerance} of 1"
                 )
             }
 
@@ -1299,8 +1405,7 @@ impl fmt::Display for SamplerError {
             Self::InvalidTolerance { tolerance } => {
                 write!(
                     f,
-                    "probability tolerance must be finite and non-negative: {}",
-                    tolerance
+                    "probability tolerance must be finite and non-negative: {tolerance}"
                 )
             }
 
@@ -1315,8 +1420,7 @@ impl fmt::Display for SamplerError {
             Self::TooManyOutcomes { requested, maximum } => {
                 write!(
                     f,
-                    "sampling distribution contains {} outcomes; maximum is {}",
-                    requested, maximum
+                    "sampling distribution contains {requested} outcomes; maximum is {maximum}"
                 )
             }
 
@@ -1327,8 +1431,7 @@ impl fmt::Display for SamplerError {
             Self::ShotLimitExceeded { requested, maximum } => {
                 write!(
                     f,
-                    "requested {} shots exceeds sampler limit of {}",
-                    requested, maximum
+                    "requested {requested} shots exceeds sampler limit of {maximum}"
                 )
             }
 
@@ -1339,28 +1442,25 @@ impl fmt::Display for SamplerError {
             Self::CountTotalMismatch { expected, actual } => {
                 write!(
                     f,
-                    "sample count total mismatch: expected {}, got {}",
-                    expected, actual
+                    "sample count total mismatch: expected {expected}, got {actual}"
                 )
             }
 
             Self::SequenceLengthMismatch { expected, actual } => {
                 write!(
                     f,
-                    "sample sequence length mismatch: expected {}, got {}",
-                    expected, actual
+                    "sample sequence length mismatch: expected {expected}, got {actual}"
                 )
             }
 
             Self::UnknownSampleOutcome { outcome } => {
-                write!(f, "sampler produced an unknown outcome '{}'", outcome)
+                write!(f, "sampler produced an unknown outcome '{outcome}'")
             }
 
             Self::InvalidRandomValue { value } => {
                 write!(
                     f,
-                    "random sampling value must be finite and in [0, 1): {}",
-                    value
+                    "random sampling value must be finite and in [0, 1): {value}"
                 )
             }
 
@@ -1381,6 +1481,10 @@ impl std::error::Error for SamplerError {}
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1741,11 +1845,20 @@ mod tests {
 // Compatibility helpers used by integration tests
 // =============================================================================
 
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 impl SamplingResult {
     /// Returns the underlying counts map.
     ///
     /// This method is intentionally named `counts()` so future execution
     /// response adapters can map it directly into their observation model.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn counts(&self) -> &BTreeMap<String, usize> {
         self.counts.as_map()
     }

@@ -254,6 +254,12 @@ pub enum MetricKind {
     /// Classical operation count.
     ClassicalOperationCount,
 
+    /// Number of executed shots.
+    ShotCount,
+
+    /// Number of executed circuits or instances.
+    CircuitCount,
+
     /// Memory consumption.
     Memory,
 
@@ -370,6 +376,8 @@ impl MetricKind {
             Self::MeasurementCount => "measurement_count".into(),
             Self::TGateCount => "t_gate_count".into(),
             Self::ClassicalOperationCount => "classical_operation_count".into(),
+            Self::ShotCount => "shot_count".into(),
+            Self::CircuitCount => "circuit_count".into(),
             Self::Memory => "memory".into(),
             Self::Energy => "energy".into(),
             Self::TimeToSolution => "time_to_solution".into(),
@@ -911,6 +919,17 @@ impl Metric {
         Ok(metric)
     }
 
+    /// Creates a metric derived from other metrics by an exact conversion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] when the input violates this function's preconditions.
+    pub fn derived(kind: MetricKind, unit: MetricUnit, value: f64) -> MetricResult<Self> {
+        let mut metric = Self::new(kind, unit, value)?;
+        metric.quality = MetricQuality::Derived;
+        Ok(metric)
+    }
+
     /// Creates an estimated metric.
     ///
     /// # Errors
@@ -1209,11 +1228,22 @@ impl Metric {
             | MetricKind::TwoQubitGateCount
             | MetricKind::MeasurementCount
             | MetricKind::ClassicalOperationCount => {
-                matches!(self.unit, MetricUnit::Gates | MetricUnit::Operations)
+                matches!(
+                    self.unit,
+                    MetricUnit::Gates | MetricUnit::TwoQubitGates | MetricUnit::Operations
+                )
             }
 
             MetricKind::TGateCount => {
                 matches!(self.unit, MetricUnit::TGates)
+            }
+
+            MetricKind::ShotCount => {
+                matches!(self.unit, MetricUnit::Shots | MetricUnit::Dimensionless)
+            }
+
+            MetricKind::CircuitCount => {
+                matches!(self.unit, MetricUnit::Circuits | MetricUnit::Dimensionless)
             }
 
             MetricKind::Runtime
@@ -1415,7 +1445,11 @@ impl fmt::Display for MetricError {
 
 impl std::error::Error for MetricError {}
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1521,7 +1555,7 @@ mod tests {
     fn sample_count_must_be_positive() {
         let metric = Metric::new(MetricKind::Fidelity, MetricUnit::Probability, 0.99).unwrap();
 
-        assert!(metric.with_sample_count(0).is_err());
+        assert!(metric.clone().with_sample_count(0).is_err());
         assert!(metric.with_sample_count(100).is_ok());
     }
 
@@ -1529,7 +1563,7 @@ mod tests {
     fn shot_count_must_be_positive() {
         let metric = Metric::new(MetricKind::Probability, MetricUnit::Probability, 0.5).unwrap();
 
-        assert!(metric.with_shot_count(0).is_err());
+        assert!(metric.clone().with_shot_count(0).is_err());
         assert!(metric.with_shot_count(1_000).is_ok());
     }
 
@@ -1538,7 +1572,7 @@ mod tests {
         let metric =
             Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0).unwrap();
 
-        assert!(metric.with_circuit_count(0).is_err());
+        assert!(metric.clone().with_circuit_count(0).is_err());
         assert!(metric.with_circuit_count(100).is_ok());
     }
 

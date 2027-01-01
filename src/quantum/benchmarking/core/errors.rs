@@ -116,6 +116,11 @@ pub enum BenchmarkError {
         reason: String,
     },
 
+    InvalidCircuit {
+        circuit: String,
+        reason: String,
+    },
+
     UnsupportedCapability {
         capability: String,
         backend: Option<String>,
@@ -200,6 +205,11 @@ pub enum BenchmarkError {
         value: String,
     },
 
+    NumericalInstability {
+        operation: String,
+        message: String,
+    },
+
     UnsupportedOperation {
         operation: String,
         reason: String,
@@ -273,7 +283,9 @@ impl BenchmarkError {
 
             Self::InvalidExperiment { .. } => BenchmarkErrorKind::Experiment,
 
-            Self::InvalidWorkload { .. } => BenchmarkErrorKind::Workload,
+            Self::InvalidWorkload { .. } | Self::InvalidCircuit { .. } => {
+                BenchmarkErrorKind::Workload
+            }
 
             Self::UnsupportedCapability { .. } => BenchmarkErrorKind::Capability,
 
@@ -293,9 +305,9 @@ impl BenchmarkError {
             | Self::StatisticalFitFailed { .. }
             | Self::InvalidStatisticalModel { .. } => BenchmarkErrorKind::Statistics,
 
-            Self::NumericalOverflow { .. } | Self::NonFiniteValue { .. } => {
-                BenchmarkErrorKind::Numerical
-            }
+            Self::NumericalOverflow { .. }
+            | Self::NonFiniteValue { .. }
+            | Self::NumericalInstability { .. } => BenchmarkErrorKind::Numerical,
 
             Self::ResourceLimitExceeded { .. } => BenchmarkErrorKind::ResourceLimit,
 
@@ -336,6 +348,7 @@ impl BenchmarkError {
             Self::InconsistentConfiguration { .. } => "QBENCH-CONFIG-005",
 
             Self::InvalidWorkload { .. } => "QBENCH-WORKLOAD-001",
+            Self::InvalidCircuit { .. } => "QBENCH-WORKLOAD-002",
 
             Self::UnsupportedCapability { .. } => "QBENCH-CAPABILITY-001",
 
@@ -359,6 +372,7 @@ impl BenchmarkError {
 
             Self::NumericalOverflow { .. } => "QBENCH-NUM-001",
             Self::NonFiniteValue { .. } => "QBENCH-NUM-002",
+            Self::NumericalInstability { .. } => "QBENCH-NUM-003",
 
             Self::UnsupportedOperation { .. } => "QBENCH-UNSUPPORTED-001",
 
@@ -465,10 +479,14 @@ impl fmt::Display for BenchmarkError {
                 experiment_id,
                 reason,
             } => {
-                write!(
-                    f,
-                    "invalid benchmark experiment '{experiment_id}': {reason}"
-                )
+                if experiment_id.is_empty() {
+                    write!(f, "invalid benchmark experiment: {reason}")
+                } else {
+                    write!(
+                        f,
+                        "invalid benchmark experiment '{experiment_id}': {reason}"
+                    )
+                }
             }
 
             Self::InvalidIdentifier { field, value } => {
@@ -516,10 +534,14 @@ impl fmt::Display for BenchmarkError {
             }
 
             Self::InvalidWorkload { workload, reason } => {
-                write!(
-                    f,
-                    "invalid quantum benchmark workload '{workload}': {reason}"
-                )
+                if workload.is_empty() {
+                    write!(f, "invalid quantum benchmark workload: {reason}")
+                } else {
+                    write!(
+                        f,
+                        "invalid quantum benchmark workload '{workload}': {reason}"
+                    )
+                }
             }
 
             Self::UnsupportedCapability {
@@ -640,6 +662,14 @@ impl fmt::Display for BenchmarkError {
 
             Self::InvalidStatisticalModel { model, reason } => {
                 write!(f, "invalid statistical model '{model}': {reason}")
+            }
+
+            Self::InvalidCircuit { circuit, reason } => {
+                write!(f, "invalid benchmark circuit '{circuit}': {reason}")
+            }
+
+            Self::NumericalInstability { operation, message } => {
+                write!(f, "numerical instability during '{operation}': {message}")
             }
 
             Self::NumericalOverflow { operation, value } => {

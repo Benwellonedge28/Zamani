@@ -440,6 +440,10 @@ pub struct ObservationId(String);
 
 impl ObservationId {
     /// Creates a validated observation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when `validate_identifier` fails.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, ObservationError> {
         let value = value.into();
 
@@ -514,7 +518,7 @@ pub enum ObservationKind {
 impl ObservationKind {
     /// Returns a stable machine-readable name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Counts => "counts",
             Self::Probabilities => "probabilities",
@@ -571,7 +575,11 @@ pub struct Complex64 {
 
 impl Complex64 {
     /// Creates a complex value after validating both components.
-    pub fn new(re: f64, im: f64) -> Result<Self, ObservationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A numeric value was not finite.
+    pub const fn new(re: f64, im: f64) -> Result<Self, ObservationError> {
         if !re.is_finite() {
             return Err(ObservationError::NonFiniteValue {
                 field: "complex.re",
@@ -613,6 +621,10 @@ pub struct BitString {
 
 impl BitString {
     /// Creates a bitstring from validated binary values.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A bitstring is too large for the observation representation; A syndrome record contains an invalid bit.
     pub fn new(bits: Vec<u8>) -> Result<Self, ObservationError> {
         if bits.len() > MAX_BITSTRING_BITS {
             return Err(ObservationError::BitstringTooLarge { bits: bits.len() });
@@ -626,6 +638,10 @@ impl BitString {
     }
 
     /// Creates a bitstring from a binary string such as `"0101"`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A syndrome record contains an invalid bit.
     pub fn from_binary_string(value: &str) -> Result<Self, ObservationError> {
         let mut bits = Vec::with_capacity(value.len());
 
@@ -642,13 +658,13 @@ impl BitString {
 
     /// Returns the number of bits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     /// Returns whether the bitstring contains no bits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 
@@ -700,7 +716,8 @@ pub struct OutcomeCount {
 
 impl OutcomeCount {
     /// Creates an outcome-count record.
-    pub fn new(outcome: BitString, count: u64) -> Self {
+    #[must_use]
+    pub const fn new(outcome: BitString, count: u64) -> Self {
         Self { outcome, count }
     }
 }
@@ -730,11 +747,23 @@ impl CountsObservation {
     /// - outcomes contain only binary values;
     /// - total counts do not overflow;
     /// - total counts equal `shots`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(shots: u64, outcomes: Vec<OutcomeCount>) -> Result<Self, ObservationError> {
         Self::with_limits(shots, outcomes, &BenchmarkLimits::default())
     }
 
     /// Creates counts under an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A resource calculation overflowed; an observation was internally inconsistent; A count is zero or otherwise invalid; or when `check_shots` or `check_observations` fails.
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub fn with_limits(
         shots: u64,
         outcomes: Vec<OutcomeCount>,
@@ -773,7 +802,7 @@ impl CountsObservation {
 
             let key = entry.outcome.to_binary_string();
 
-            let existing = counts.get(&key).copied().unwrap_or(0);
+            let existing = counts.get(&key).copied().unwrap_or(0_u64);
 
             let merged =
                 existing
@@ -807,7 +836,8 @@ impl CountsObservation {
     /// Creates an empty zero-shot observation.
     ///
     /// This is useful for explicit partial/cancelled execution results.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             shots: 0,
             counts: BTreeMap::new(),
@@ -829,7 +859,7 @@ impl CountsObservation {
 
     /// Returns the ordered count map.
     #[must_use]
-    pub fn counts(&self) -> &BTreeMap<String, u64> {
+    pub const fn counts(&self) -> &BTreeMap<String, u64> {
         &self.counts
     }
 
@@ -848,6 +878,14 @@ impl CountsObservation {
     /// Converts counts to normalized probabilities.
     ///
     /// This performs no metric interpretation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probabilities(&self) -> Result<ProbabilityDistribution, ObservationError> {
         if self.shots == 0 {
             return Err(ObservationError::InvalidCount { field: "shots" });
@@ -880,6 +918,10 @@ pub struct ProbabilityDistribution {
 
 impl ProbabilityDistribution {
     /// Creates a distribution without an associated sample count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(
         probabilities: BTreeMap<String, f64>,
         sample_count: u64,
@@ -888,6 +930,14 @@ impl ProbabilityDistribution {
     }
 
     /// Creates a distribution with an optional sample count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A probability distribution was invalid; A numeric value was not finite; A count is zero or otherwise invalid; or when `validate_probability` or `from_binary_string` fails.
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     pub fn new_optional_samples(
         probabilities: BTreeMap<String, f64>,
         sample_count: Option<u64>,
@@ -946,7 +996,7 @@ impl ProbabilityDistribution {
 
     /// Returns the ordered distribution.
     #[must_use]
-    pub fn probabilities(&self) -> &BTreeMap<String, f64> {
+    pub const fn probabilities(&self) -> &BTreeMap<String, f64> {
         &self.probabilities
     }
 
@@ -991,11 +1041,19 @@ pub struct ExpectationValue {
 
 impl ExpectationValue {
     /// Creates an expectation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new<S: Into<String>>(observable: S, value: f64) -> Result<Self, ObservationError> {
         Self::with_statistics(observable, value, None, None)
     }
 
     /// Creates an expectation value with optional uncertainty/sample count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A numeric value was not finite; an expectation value was outside its declared range; A count is zero or otherwise invalid; or when `validate_identifier` fails.
     pub fn with_statistics<S: Into<String>>(
         observable: S,
         value: f64,
@@ -1049,6 +1107,10 @@ pub struct ExpectationValuesObservation {
 
 impl ExpectationValuesObservation {
     /// Creates expectation values.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A requested observation payload exceeds a configured resource limit.
     pub fn new(values: Vec<ExpectationValue>) -> Result<Self, ObservationError> {
         if values.is_empty() {
             return Err(ObservationError::InvalidCount {
@@ -1089,11 +1151,19 @@ impl StateVectorObservation {
     /// Creates a state-vector observation.
     ///
     /// The vector length must equal `2^qubits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(qubits: usize, amplitudes: Vec<Complex64>) -> Result<Self, ObservationError> {
         Self::with_limits(qubits, amplitudes, &BenchmarkLimits::default())
     }
 
     /// Creates a state vector under explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A state-vector length is not a valid power of two; A resource calculation overflowed; or when `check_qubits`, `checked_power_of_two` or `check_observations` fails.
     pub fn with_limits(
         qubits: usize,
         amplitudes: Vec<Complex64>,
@@ -1133,13 +1203,13 @@ impl StateVectorObservation {
 
     /// Returns the number of amplitudes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.amplitudes.len()
     }
 
     /// Returns whether the vector is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.amplitudes.is_empty()
     }
 }
@@ -1160,11 +1230,19 @@ impl DensityMatrixObservation {
     /// Creates a density matrix.
     ///
     /// The matrix must be square with dimension `2^qubits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(qubits: usize, entries: Vec<Complex64>) -> Result<Self, ObservationError> {
         Self::with_limits(qubits, entries, &BenchmarkLimits::default())
     }
 
     /// Creates a density matrix under explicit limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A density-matrix shape is invalid; A resource calculation overflowed; A requested observation payload exceeds a configured resource limit; or when `check_qubits`, `checked_power_of_two`, `checked_mul_usize` or `check_observations` fails.
     pub fn with_limits(
         qubits: usize,
         entries: Vec<Complex64>,
@@ -1179,11 +1257,7 @@ impl DensityMatrixObservation {
         if entries.len() != elements {
             return Err(ObservationError::InvalidDensityMatrix {
                 rows: dimension,
-                columns: if dimension == 0 {
-                    0
-                } else {
-                    entries.len() / dimension
-                },
+                columns: entries.len().checked_div(dimension).unwrap_or(0),
             });
         }
 
@@ -1254,11 +1328,19 @@ pub struct AnalogSample {
 
 impl AnalogSample {
     /// Creates an analog sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(channels: Vec<f64>) -> Result<Self, ObservationError> {
         Self::with_timestamp(channels, None)
     }
 
     /// Creates an analog sample with an optional timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A numeric value was not finite.
     pub fn with_timestamp(
         channels: Vec<f64>,
         timestamp: Option<Duration>,
@@ -1291,11 +1373,19 @@ pub struct AnalogObservation {
 
 impl AnalogObservation {
     /// Creates an analog observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(samples: Vec<AnalogSample>) -> Result<Self, ObservationError> {
         Self::with_sample_rate(samples, None)
     }
 
     /// Creates an analog observation with an optional sample rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A requested observation payload exceeds a configured resource limit; A numeric value was not finite.
     pub fn with_sample_rate(
         samples: Vec<AnalogSample>,
         sample_rate_hz: Option<f64>,
@@ -1360,6 +1450,10 @@ pub struct AnnealingSample {
 
 impl AnnealingSample {
     /// Creates an annealing sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A numeric value was not finite; an observation was internally inconsistent.
     pub fn new(state: Vec<i8>, energy: f64, occurrences: u64) -> Result<Self, ObservationError> {
         if state.is_empty() {
             return Err(ObservationError::InvalidCount {
@@ -1405,6 +1499,10 @@ pub struct AnnealingSamplesObservation {
 
 impl AnnealingSamplesObservation {
     /// Creates annealing observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A requested observation payload exceeds a configured resource limit; A resource calculation overflowed.
     pub fn new(samples: Vec<AnnealingSample>, reads: u64) -> Result<Self, ObservationError> {
         if reads == 0 {
             return Err(ObservationError::InvalidCount {
@@ -1477,11 +1575,19 @@ pub struct SyndromeRecord {
 
 impl SyndromeRecord {
     /// Creates a syndrome record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(bits: Vec<u8>) -> Result<Self, ObservationError> {
         Self::with_metadata(bits, None, None)
     }
 
     /// Creates a syndrome record with metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A bitstring is too large for the observation representation; A syndrome record contains an invalid bit.
     pub fn with_metadata(
         bits: Vec<u8>,
         round: Option<u64>,
@@ -1518,6 +1624,10 @@ pub struct SyndromeObservation {
 
 impl SyndromeObservation {
     /// Creates syndrome observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A requested observation payload exceeds a configured resource limit.
     pub fn new(records: Vec<SyndromeRecord>, rounds: u64) -> Result<Self, ObservationError> {
         if rounds == 0 {
             return Err(ObservationError::InvalidCount {
@@ -1571,7 +1681,8 @@ pub struct TimingComponent {
 
 impl TimingComponent {
     /// Creates a timing component.
-    pub fn new(name: TimingKind, duration: Duration) -> Self {
+    #[must_use]
+    pub const fn new(name: TimingKind, duration: Duration) -> Self {
         Self { name, duration }
     }
 }
@@ -1630,6 +1741,10 @@ pub struct TimingObservation {
 
 impl TimingObservation {
     /// Creates a timing observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A requested observation payload exceeds a configured resource limit.
     pub fn new(components: Vec<TimingComponent>) -> Result<Self, ObservationError> {
         if components.is_empty() {
             return Err(ObservationError::InvalidCount {
@@ -1669,6 +1784,7 @@ impl TimingObservation {
     ///
     /// This is descriptive only. It must not be interpreted as an end-to-end
     /// time unless the caller knows the components are non-overlapping.
+    #[must_use]
     pub fn total_component_duration(&self) -> Option<Duration> {
         self.components
             .iter()
@@ -1700,6 +1816,10 @@ pub enum CalibrationValue {
 
 impl CalibrationValue {
     /// Validates a calibration value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A calibration value is invalid.
     pub fn validate(&self, field: &str) -> Result<(), ObservationError> {
         match self {
             Self::Scalar(value) => {
@@ -1733,6 +1853,10 @@ pub struct CalibrationObservation {
 
 impl CalibrationObservation {
     /// Creates a calibration snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A requested observation payload exceeds a configured resource limit; or when `validate_identifier` or `validate` fails.
     pub fn new(fields: BTreeMap<String, CalibrationValue>) -> Result<Self, ObservationError> {
         if fields.len() > MAX_CALIBRATION_FIELDS {
             return Err(ObservationError::LimitExceeded {
@@ -1753,7 +1877,7 @@ impl CalibrationObservation {
 
     /// Returns calibration fields.
     #[must_use]
-    pub fn fields(&self) -> &BTreeMap<String, CalibrationValue> {
+    pub const fn fields(&self) -> &BTreeMap<String, CalibrationValue> {
         &self.fields
     }
 
@@ -1789,6 +1913,10 @@ pub enum MetadataValue {
 
 impl MetadataValue {
     /// Validates a metadata value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A numeric value was not finite.
     pub fn validate(&self, field: &str) -> Result<(), ObservationError> {
         if let Self::Float(value) = self {
             if !value.is_finite() {
@@ -1810,6 +1938,10 @@ pub struct BackendMetadataObservation {
 
 impl BackendMetadataObservation {
     /// Creates backend metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A requested observation payload exceeds a configured resource limit; or when `validate_identifier` or `validate` fails.
     pub fn new(fields: BTreeMap<String, MetadataValue>) -> Result<Self, ObservationError> {
         if fields.len() > MAX_METADATA_FIELDS {
             return Err(ObservationError::LimitExceeded {
@@ -1830,7 +1962,7 @@ impl BackendMetadataObservation {
 
     /// Returns metadata.
     #[must_use]
-    pub fn fields(&self) -> &BTreeMap<String, MetadataValue> {
+    pub const fn fields(&self) -> &BTreeMap<String, MetadataValue> {
         &self.fields
     }
 
@@ -1867,14 +1999,18 @@ pub enum CustomValue {
     String(String),
 
     /// Ordered values.
-    Array(Vec<CustomValue>),
+    Array(Vec<Self>),
 
     /// Deterministically ordered object fields.
-    Object(BTreeMap<String, CustomValue>),
+    Object(BTreeMap<String, Self>),
 }
 
 impl CustomValue {
     /// Validates this custom value recursively.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A numeric value was not finite; A requested observation payload exceeds a configured resource limit; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), ObservationError> {
         match self {
             Self::Null | Self::Boolean(_) | Self::Integer(_) | Self::String(_) => Ok(()),
@@ -1941,6 +2077,10 @@ pub struct CustomObservation {
 
 impl CustomObservation {
     /// Creates a custom observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when `validate_identifier` or `validate` fails.
     pub fn new<S: Into<String>>(
         type_id: S,
         version: u16,
@@ -2122,6 +2262,10 @@ pub struct ObservationDiagnostic {
 
 impl ObservationDiagnostic {
     /// Creates a diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: an observation identifier was empty; or when `validate_identifier` fails.
     pub fn new<C, M>(
         severity: ObservationDiagnosticSeverity,
         code: C,
@@ -2191,6 +2335,10 @@ pub struct Observation {
 
 impl Observation {
     /// Creates a complete observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(id: ObservationId, payload: ObservationPayload) -> Result<Self, ObservationError> {
         Self::with_metadata(
             id,
@@ -2203,6 +2351,10 @@ impl Observation {
     }
 
     /// Creates an observation with execution metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A count is zero or otherwise invalid; A requested observation payload exceeds a configured resource limit; or when `validate` fails.
     pub fn with_metadata(
         id: ObservationId,
         payload: ObservationPayload,
@@ -2249,19 +2401,19 @@ impl Observation {
 
     /// Returns the stable observation identifier.
     #[must_use]
-    pub fn id(&self) -> &ObservationId {
+    pub const fn id(&self) -> &ObservationId {
         &self.id
     }
 
     /// Returns the observation kind.
     #[must_use]
-    pub fn kind(&self) -> &ObservationKind {
+    pub const fn kind(&self) -> &ObservationKind {
         &self.kind
     }
 
     /// Returns the raw payload.
     #[must_use]
-    pub fn payload(&self) -> &ObservationPayload {
+    pub const fn payload(&self) -> &ObservationPayload {
         &self.payload
     }
 
@@ -2311,6 +2463,10 @@ impl Observation {
     ///
     /// This MUST be called after deserializing observations from an untrusted
     /// or external source before they are passed into benchmark analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: an observation was internally inconsistent; A count is zero or otherwise invalid; A requested observation payload exceeds a configured resource limit; or when `validate_identifier` or `validate_payload` fails.
     pub fn validate(&self) -> Result<(), ObservationError> {
         if self.schema_version == 0 {
             return Err(ObservationError::Inconsistent {
@@ -2348,7 +2504,7 @@ impl Observation {
     /// Returns the computational-basis counts, if this is a counts
     /// observation.
     #[must_use]
-    pub fn counts(&self) -> Option<&CountsObservation> {
+    pub const fn counts(&self) -> Option<&CountsObservation> {
         match &self.payload {
             ObservationPayload::Counts(value) => Some(value),
             _ => None,
@@ -2357,7 +2513,7 @@ impl Observation {
 
     /// Returns the probability distribution, if available.
     #[must_use]
-    pub fn probabilities(&self) -> Option<&ProbabilityDistribution> {
+    pub const fn probabilities(&self) -> Option<&ProbabilityDistribution> {
         match &self.payload {
             ObservationPayload::Probabilities(value) => Some(value),
             _ => None,
@@ -2366,7 +2522,7 @@ impl Observation {
 
     /// Returns expectation values, if available.
     #[must_use]
-    pub fn expectation_values(&self) -> Option<&ExpectationValuesObservation> {
+    pub const fn expectation_values(&self) -> Option<&ExpectationValuesObservation> {
         match &self.payload {
             ObservationPayload::ExpectationValues(value) => Some(value),
             _ => None,
@@ -2375,7 +2531,7 @@ impl Observation {
 
     /// Returns state-vector data, if available.
     #[must_use]
-    pub fn state_vector(&self) -> Option<&StateVectorObservation> {
+    pub const fn state_vector(&self) -> Option<&StateVectorObservation> {
         match &self.payload {
             ObservationPayload::StateVector(value) => Some(value),
             _ => None,
@@ -2384,7 +2540,7 @@ impl Observation {
 
     /// Returns density-matrix data, if available.
     #[must_use]
-    pub fn density_matrix(&self) -> Option<&DensityMatrixObservation> {
+    pub const fn density_matrix(&self) -> Option<&DensityMatrixObservation> {
         match &self.payload {
             ObservationPayload::DensityMatrix(value) => Some(value),
             _ => None,
@@ -2393,7 +2549,7 @@ impl Observation {
 
     /// Returns timing data, if available.
     #[must_use]
-    pub fn timing(&self) -> Option<&TimingObservation> {
+    pub const fn timing(&self) -> Option<&TimingObservation> {
         match &self.payload {
             ObservationPayload::Timing(value) => Some(value),
             _ => None,
@@ -2405,6 +2561,10 @@ impl Observation {
     /// This method is deliberately placed here as a convenience for the
     /// reporting/interchange boundary. It does not define the canonical
     /// benchmark-result schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when the input violates this function's preconditions.
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(self)
     }
@@ -2413,6 +2573,10 @@ impl Observation {
     ///
     /// Callers handling untrusted benchmark result data should use this
     /// instead of `serde_json::from_str::<Observation>`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationJsonError`] in these cases: serialization/deserialization failed; serialization succeeded but semantic validation failed; or when `from_str` or `validate` fails.
     pub fn from_json(value: &str) -> Result<Self, ObservationJsonError> {
         let observation: Self =
             serde_json::from_str(value).map_err(ObservationJsonError::Deserialize)?;
@@ -2474,7 +2638,8 @@ pub struct ObservationSet {
 
 impl ObservationSet {
     /// Creates an empty complete set.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             schema_version: OBSERVATION_SCHEMA_VERSION,
             observations: Vec::new(),
@@ -2483,11 +2648,19 @@ impl ObservationSet {
     }
 
     /// Creates a set from observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] when the arguments are invalid.
     pub fn new(observations: Vec<Observation>, complete: bool) -> Result<Self, ObservationError> {
         Self::with_limits(observations, complete, &BenchmarkLimits::default())
     }
 
     /// Creates an observation set under an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A resource calculation overflowed; or when `check_observations` or `validate` fails.
     pub fn with_limits(
         observations: Vec<Observation>,
         complete: bool,
@@ -2524,13 +2697,13 @@ impl ObservationSet {
 
     /// Returns the number of observations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.observations.len()
     }
 
     /// Returns whether there are no observations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.observations.is_empty()
     }
 
@@ -2541,6 +2714,10 @@ impl ObservationSet {
     }
 
     /// Adds an observation while enforcing the supplied limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObservationError`] in these cases: A resource calculation overflowed; or when `validate` or `check_observations` fails.
     pub fn push(
         &mut self,
         observation: Observation,
@@ -2568,7 +2745,7 @@ impl ObservationSet {
     }
 
     /// Marks the set as partial/incomplete.
-    pub fn mark_incomplete(&mut self) {
+    pub const fn mark_incomplete(&mut self) {
         self.complete = false;
     }
 
@@ -2586,6 +2763,10 @@ impl ObservationSet {
 // Validation helpers
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn validate_payload(payload: &ObservationPayload) -> Result<(), ObservationError> {
     match payload {
         ObservationPayload::Counts(value) => {
@@ -2767,6 +2948,10 @@ fn validate_identifier(field: &'static str, value: &str) -> Result<(), Observati
     Ok(())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_power_of_two(
     exponent: usize,
     resource: &'static str,

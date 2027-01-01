@@ -536,7 +536,7 @@ pub enum MonteCarloDistribution {
 impl MonteCarloDistribution {
     /// Stable machine-readable identifier.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Uniform => "uniform",
             Self::Bernoulli => "bernoulli",
@@ -548,6 +548,10 @@ impl MonteCarloDistribution {
     }
 
     /// Validates a distribution identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate(&self) -> BenchmarkResult<()> {
         match self {
             Self::Custom(value) => {
@@ -590,7 +594,7 @@ pub enum MonteCarloPayoff {
 impl MonteCarloPayoff {
     /// Stable machine-readable identifier.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Identity => "identity",
             Self::Indicator => "indicator",
@@ -601,6 +605,10 @@ impl MonteCarloPayoff {
     }
 
     /// Validates the payoff identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate(&self) -> BenchmarkResult<()> {
         match self {
             Self::Custom(value) => {
@@ -875,6 +883,10 @@ pub struct MonteCarloBenchmarkConfig {
 
 impl MonteCarloBenchmarkConfig {
     /// Creates a standard quantum Monte Carlo configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         distribution: MonteCarloDistribution,
         payoff: MonteCarloPayoff,
@@ -892,7 +904,10 @@ impl MonteCarloBenchmarkConfig {
             amplitude_offset: 0.0,
             reference_value: None,
             reference_kind: ReferenceKind::Unavailable,
-            success_criterion: MonteCarloSuccessCriterion::AbsoluteError,
+            // A quantitative criterion needs a reference value, so a new
+            // configuration starts with none; `with_reference` enables the
+            // default absolute-error criterion.
+            success_criterion: MonteCarloSuccessCriterion::None,
             classical_samples: None,
             metrics: default_metrics(),
         };
@@ -903,12 +918,17 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Sets the quantum/classical estimation method.
-    pub fn with_estimation_method(mut self, method: MonteCarloEstimationMethod) -> Self {
+    #[must_use]
+    pub const fn with_estimation_method(mut self, method: MonteCarloEstimationMethod) -> Self {
         self.estimation_method = method;
         self
     }
 
     /// Sets the target amplitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_target_amplitude(mut self, amplitude: f64) -> BenchmarkResult<Self> {
         self.target_amplitude = Some(amplitude);
         self.validate()?;
@@ -916,6 +936,10 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Sets the affine amplitude-to-application scaling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_scaling(mut self, offset: f64, scale: f64) -> BenchmarkResult<Self> {
         self.amplitude_offset = offset;
         self.amplitude_scale = scale;
@@ -924,27 +948,43 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Sets a reference value and its scientific provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_reference(mut self, value: f64, kind: ReferenceKind) -> BenchmarkResult<Self> {
         self.reference_value = Some(value);
         self.reference_kind = kind;
+
+        if self.success_criterion == MonteCarloSuccessCriterion::None {
+            self.success_criterion = MonteCarloSuccessCriterion::AbsoluteError;
+        }
+
         self.validate()?;
         Ok(self)
     }
 
     /// Removes the reference value.
-    pub fn without_reference(mut self) -> Self {
+    #[must_use]
+    pub const fn without_reference(mut self) -> Self {
         self.reference_value = None;
         self.reference_kind = ReferenceKind::Unavailable;
+        self.success_criterion = MonteCarloSuccessCriterion::None;
         self
     }
 
     /// Sets the success criterion.
-    pub fn with_success_criterion(mut self, criterion: MonteCarloSuccessCriterion) -> Self {
+    #[must_use]
+    pub const fn with_success_criterion(mut self, criterion: MonteCarloSuccessCriterion) -> Self {
         self.success_criterion = criterion;
         self
     }
 
     /// Sets the classical baseline sample count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_classical_samples(mut self, samples: usize) -> BenchmarkResult<Self> {
         if samples == 0 {
             return Err(BenchmarkError::InvalidRange {
@@ -961,6 +1001,10 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Replaces the requested metric list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_metric_count` fails.
     pub fn with_metrics(mut self, metrics: Vec<MonteCarloMetric>) -> BenchmarkResult<Self> {
         validate_metric_count(metrics.len())?;
         self.metrics = deduplicate_metrics(metrics);
@@ -968,6 +1012,10 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Adds one metric if it is not already present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_metric_count` fails.
     pub fn with_metric(mut self, metric: MonteCarloMetric) -> BenchmarkResult<Self> {
         if !self.metrics.contains(&metric) {
             validate_metric_count(
@@ -984,6 +1032,10 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Validates the complete benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `validate_precision`, `validate_finite_bounded` or `validate_probability` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         self.distribution.validate()?;
         self.payoff.validate()?;
@@ -1047,10 +1099,9 @@ impl MonteCarloBenchmarkConfig {
 
         if let Some(reference) = self.reference_value {
             if !reference.is_finite() {
-                return Err(BenchmarkError::InvalidValue {
+                return Err(BenchmarkError::NonFiniteValue {
                     field: "reference_value".to_owned(),
                     value: reference.to_string(),
-                    reason: "reference value must be finite".to_owned(),
                 });
             }
         }
@@ -1081,6 +1132,18 @@ impl MonteCarloBenchmarkConfig {
     ///
     /// This is an estimate only. The concrete algorithm implementation owns
     /// the final circuit construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn estimated_evaluation_qubits(&self) -> BenchmarkResult<usize> {
         let precision = self.target_precision;
 
@@ -1110,6 +1173,10 @@ impl MonteCarloBenchmarkConfig {
     /// canonical phase-estimation-style QAE.
     ///
     /// The estimate is intentionally conservative and checked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `estimated_evaluation_qubits` or `checked_shl` fails.
     pub fn estimated_oracle_applications(&self) -> BenchmarkResult<u128> {
         match self.estimation_method {
             MonteCarloEstimationMethod::ClassicalMonteCarlo => Ok(0),
@@ -1153,6 +1220,10 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Returns the application-space value represented by a known amplitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` fails.
     pub fn application_value_from_amplitude(&self, amplitude: f64) -> BenchmarkResult<f64> {
         validate_probability("amplitude", amplitude)?;
 
@@ -1171,12 +1242,15 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Returns the amplitude corresponding to a known application-space value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` fails.
     pub fn amplitude_from_application_value(&self, application_value: f64) -> BenchmarkResult<f64> {
         if !application_value.is_finite() {
-            return Err(BenchmarkError::InvalidValue {
+            return Err(BenchmarkError::NonFiniteValue {
                 field: "application_value".to_owned(),
                 value: application_value.to_string(),
-                reason: "application value must be finite".to_owned(),
             });
         }
 
@@ -1223,6 +1297,10 @@ pub struct MonteCarloWorkloadDescription {
 
 impl MonteCarloWorkloadDescription {
     /// Creates a validated workload description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         configuration: MonteCarloBenchmarkConfig,
         instance_id: WorkloadId,
@@ -1243,6 +1321,14 @@ impl MonteCarloWorkloadDescription {
     /// `ApplicationWorkload`.
     ///
     /// No backend-specific state is introduced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `add_parameter` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn into_application_workload(&self) -> BenchmarkResult<ApplicationWorkload> {
         self.configuration.validate()?;
 
@@ -1324,8 +1410,7 @@ impl MonteCarloWorkloadDescription {
             "reference_value",
             self.configuration
                 .reference_value
-                .map(format_float)
-                .unwrap_or_else(|| "unavailable".to_owned()),
+                .map_or_else(|| "unavailable".to_owned(), format_float),
         )?;
 
         add_parameter(
@@ -1333,8 +1418,7 @@ impl MonteCarloWorkloadDescription {
             "target_amplitude",
             self.configuration
                 .target_amplitude
-                .map(format_float)
-                .unwrap_or_else(|| "derived_or_unknown".to_owned()),
+                .map_or_else(|| "derived_or_unknown".to_owned(), format_float),
         )?;
 
         add_parameter(&mut workload, "seed", self.seed.to_string())?;
@@ -1397,6 +1481,10 @@ pub struct MonteCarloBenchmarkGenerator {
 
 impl MonteCarloBenchmarkGenerator {
     /// Creates the canonical Monte Carlo generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             MONTE_CARLO_BENCHMARK_ID,
@@ -1421,6 +1509,10 @@ impl MonteCarloBenchmarkGenerator {
     ///
     /// This helper is useful for registry code when construction cannot fail
     /// because the constants are compile-time validated literals.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn canonical_descriptor() -> BenchmarkResult<ApplicationGeneratorDescriptor> {
         ApplicationGeneratorDescriptor::new(
             MONTE_CARLO_BENCHMARK_ID,
@@ -1445,6 +1537,14 @@ impl MonteCarloBenchmarkGenerator {
     /// typed Monte Carlo configuration.
     ///
     /// The request must use the parameter names defined by this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `parse_distribution`, `parse_payoff` or `parse_estimation_method` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn configuration_from_request(
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<MonteCarloBenchmarkConfig> {
@@ -1472,7 +1572,7 @@ impl MonteCarloBenchmarkGenerator {
         let mut reference_value = None;
         let mut reference_kind = ReferenceKind::Unavailable;
 
-        let mut success_criterion = MonteCarloSuccessCriterion::AbsoluteError;
+        let mut success_criterion = None;
 
         let mut classical_samples = None;
 
@@ -1534,7 +1634,7 @@ impl MonteCarloBenchmarkGenerator {
                 }
 
                 "success_criterion" => {
-                    success_criterion = parse_success_criterion(value)?;
+                    success_criterion = Some(parse_success_criterion(value)?);
                 }
 
                 "classical_samples" => {
@@ -1565,6 +1665,16 @@ impl MonteCarloBenchmarkGenerator {
                 }
             }
         }
+
+        // Without an explicit criterion, score against the reference value
+        // when one was given and report the estimate alone otherwise.
+        let success_criterion = success_criterion.unwrap_or_else(|| {
+            if reference_value.is_some() {
+                MonteCarloSuccessCriterion::AbsoluteError
+            } else {
+                MonteCarloSuccessCriterion::None
+            }
+        });
 
         let configuration = MonteCarloBenchmarkConfig {
             distribution,
@@ -1600,7 +1710,10 @@ impl ApplicationBenchmarkGenerator for MonteCarloBenchmarkGenerator {
     }
 
     fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
-        ApplicationBenchmarkGenerator::validate(self, request)?;
+        crate::quantum::benchmarking::generators::application::validate_generation_request(
+            self.descriptor(),
+            request,
+        )?;
 
         let configuration = Self::configuration_from_request(request)?;
 
@@ -1678,7 +1791,7 @@ fn validate_metric_count(count: usize) -> BenchmarkResult<()> {
     Ok(())
 }
 
-fn metric_parameter_name(metric: MonteCarloMetric) -> &'static str {
+const fn metric_parameter_name(metric: MonteCarloMetric) -> &'static str {
     match metric {
         MonteCarloMetric::Estimate => "metric_estimate",
         MonteCarloMetric::ReferenceValue => "metric_reference_value",
@@ -1714,7 +1827,7 @@ struct ParameterSet<'a> {
 }
 
 impl<'a> ParameterSet<'a> {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self { values: Vec::new() }
     }
 
@@ -1899,8 +2012,7 @@ fn parse_usize_parameter(field: &str, value: &str) -> BenchmarkResult<usize> {
 fn validate_precision(value: f64) -> BenchmarkResult<()> {
     if !value.is_finite()
         || value <= 0.0
-        || value > MAX_MONTE_CARLO_PRECISION
-        || value < MIN_MONTE_CARLO_PRECISION
+        || !(MIN_MONTE_CARLO_PRECISION..=MAX_MONTE_CARLO_PRECISION).contains(&value)
     {
         return Err(BenchmarkError::InvalidRange {
             field: "target_precision".to_owned(),
@@ -2149,7 +2261,22 @@ mod tests {
         )
         .expect("valid configuration");
 
-        assert!(configuration.validate().is_err());
+        // A new configuration reports the estimate alone.
+        assert_eq!(
+            configuration.success_criterion,
+            MonteCarloSuccessCriterion::None
+        );
+
+        let quantitative =
+            configuration.with_success_criterion(MonteCarloSuccessCriterion::AbsoluteError);
+
+        assert!(quantitative.validate().is_err());
+
+        let referenced = quantitative
+            .with_reference(0.5, ReferenceKind::Analytic)
+            .expect("a reference value satisfies the criterion");
+
+        assert!(referenced.validate().is_ok());
     }
 
     #[test]

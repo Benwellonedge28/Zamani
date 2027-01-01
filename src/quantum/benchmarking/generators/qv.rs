@@ -201,15 +201,17 @@ impl fmt::Display for QuantumVolumeGenerationError {
 impl std::error::Error for QuantumVolumeGenerationError {}
 
 /// The random-unitary ensemble used by this generator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum QuantumVolumeEnsemble {
     /// Versioned portable ensemble based on the current canonical IR's
     /// `U3` and `CX` gates.
+    #[default]
     PortableU3CxV1,
 }
 
 impl QuantumVolumeEnsemble {
     /// Stable identifier used in provenance and reports.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::PortableU3CxV1 => "portable-u3-cx.v1",
@@ -217,14 +219,9 @@ impl QuantumVolumeEnsemble {
     }
 
     /// Stable generator implementation identifier.
+    #[must_use]
     pub const fn generator_id(self) -> &'static str {
         GENERATOR_ID
-    }
-}
-
-impl Default for QuantumVolumeEnsemble {
-    fn default() -> Self {
-        Self::PortableU3CxV1
     }
 }
 
@@ -257,7 +254,11 @@ impl Default for QuantumVolumeGeneratorLimits {
 
 impl QuantumVolumeGeneratorLimits {
     /// Validates the limit configuration itself.
-    pub fn validate(self) -> Result<(), QuantumVolumeGenerationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when validation finds a violated invariant.
+    pub const fn validate(self) -> Result<(), QuantumVolumeGenerationError> {
         if self.max_qubits == 0 {
             return Err(QuantumVolumeGenerationError::QubitLimitExceeded {
                 requested: 1,
@@ -329,16 +330,22 @@ pub struct QuantumVolumeCircuit {
 
 impl QuantumVolumeCircuit {
     /// Returns the stable ensemble identifier.
+    #[must_use]
     pub const fn ensemble_id(&self) -> &'static str {
         self.ensemble.id()
     }
 
     /// Returns the logical circuit identity.
+    #[must_use]
     pub const fn circuit_id(&self) -> CircuitId {
         self.circuit.id()
     }
 
     /// Validates the generated circuit against canonical Quantum IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), QuantumVolumeGenerationError> {
         self.circuit
             .validate()
@@ -364,6 +371,7 @@ impl Default for QuantumVolumeGenerator {
 
 impl QuantumVolumeGenerator {
     /// Creates the production generator with conservative resource limits.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             limits: QuantumVolumeGeneratorLimits {
@@ -378,6 +386,10 @@ impl QuantumVolumeGenerator {
     }
 
     /// Creates a generator with explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when `validate` fails.
     pub fn with_limits(
         limits: QuantumVolumeGeneratorLimits,
     ) -> Result<Self, QuantumVolumeGenerationError> {
@@ -390,6 +402,10 @@ impl QuantumVolumeGenerator {
     }
 
     /// Creates a generator with explicit limits and ensemble.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when `validate` fails.
     pub fn with_limits_and_ensemble(
         limits: QuantumVolumeGeneratorLimits,
         ensemble: QuantumVolumeEnsemble,
@@ -400,16 +416,22 @@ impl QuantumVolumeGenerator {
     }
 
     /// Returns configured resource limits.
+    #[must_use]
     pub const fn limits(&self) -> QuantumVolumeGeneratorLimits {
         self.limits
     }
 
     /// Returns the configured ensemble.
+    #[must_use]
     pub const fn ensemble(&self) -> QuantumVolumeEnsemble {
         self.ensemble
     }
 
     /// Validates a QV experiment before circuit allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when `validate` or `estimate_operations` fails.
     pub fn validate_experiment(
         &self,
         width: usize,
@@ -483,6 +505,10 @@ impl QuantumVolumeGenerator {
     /// Therefore:
     ///
     /// `operations = depth * (2 * width + floor(width / 2))`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when the input violates this function's preconditions.
     pub fn estimate_operations(
         width: usize,
         depth: usize,
@@ -518,6 +544,10 @@ impl QuantumVolumeGenerator {
     }
 
     /// Generates one deterministic QV circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when `validate_experiment`, `estimate_operations`, `append_random_u3` or `append_cx` fails.
     pub fn generate(
         &self,
         width: usize,
@@ -539,9 +569,13 @@ impl QuantumVolumeGenerator {
 
         let circuit_id = derive_circuit_id(seed, circuit_index, width, depth);
 
-        let mut circuit =
-            QuantumCircuit::with_identity(circuit_id, width, 0, QuantumIrLimits::production())
-                .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
+        let mut circuit = QuantumCircuit::try_new_with_limits(
+            circuit_id,
+            width,
+            0,
+            QuantumIrLimits::production(),
+        )
+        .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
         circuit
             .set_name(Some(format!("zamani-qv-{width}x{depth}-{circuit_index}")))
@@ -619,6 +653,10 @@ impl QuantumVolumeGenerator {
     /// The complete request is validated before the output vector is
     /// allocated. Each circuit is generated independently from the same
     /// experiment seed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumVolumeGenerationError`] when `validate_experiment` or `generate` fails.
     pub fn generate_all(
         &self,
         width: usize,
@@ -661,7 +699,7 @@ fn derive_circuit_id(seed: u64, index: usize, width: usize, depth: usize) -> Cir
         ^ (index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (width as u64).rotate_left(17)
         ^ (depth as u64).rotate_left(31)
-        ^ (GENERATOR_VERSION as u64).rotate_left(47);
+        ^ u64::from(GENERATOR_VERSION).rotate_left(47);
 
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
@@ -739,6 +777,7 @@ fn append_gate(
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))
 }
 
@@ -856,14 +895,12 @@ mod tests {
         assert!(generated
             .circuit
             .operations()
-            .iter()
-            .any(|gate| { gate.kind() == GateKind::CX }));
+            .any(|gate| { gate.instruction_kind() == Some(GateKind::CX) }));
 
         assert!(generated
             .circuit
             .operations()
-            .iter()
-            .all(|gate| { matches!(gate.kind(), GateKind::U3 | GateKind::CX) }));
+            .all(|gate| matches!(gate.instruction_kind(), Some(GateKind::U3 | GateKind::CX))));
     }
 
     #[test]

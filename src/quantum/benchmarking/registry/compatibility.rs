@@ -104,9 +104,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::quantum::hardware::backend::{
-    BackendCapabilities, BackendKind, BackendStatus, QuantumBackend,
-};
+use crate::quantum::hardware::backend::{BackendCapabilities, BackendKind, QuantumBackend};
 
 // =============================================================================
 // Public constants
@@ -179,6 +177,7 @@ impl QuantumTechnology {
     ///
     /// `Any` is universally compatible.
     #[inline]
+    #[must_use]
     pub fn matches(self, backend: Self) -> bool {
         self == Self::Any || backend == Self::Any || self == backend
     }
@@ -458,65 +457,75 @@ impl Default for ResourceRequirements {
 
 impl ResourceRequirements {
     /// Create conservative one-qubit requirements.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Set minimum qubit requirement.
-    pub fn with_min_qubits(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_min_qubits(mut self, value: usize) -> Self {
         self.min_qubits = value;
         self
     }
 
     /// Set requested qubit count.
-    pub fn with_requested_qubits(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_requested_qubits(mut self, value: usize) -> Self {
         self.requested_qubits = value;
         self
     }
 
     /// Set requested shots.
-    pub fn with_requested_shots(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_requested_shots(mut self, value: usize) -> Self {
         self.requested_shots = value;
         self
     }
 
     /// Set requested depth.
-    pub fn with_requested_depth(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_requested_depth(mut self, value: usize) -> Self {
         self.requested_depth = value;
         self
     }
 
     /// Set requested operation count.
-    pub fn with_requested_operations(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_requested_operations(mut self, value: usize) -> Self {
         self.requested_operations = value;
         self
     }
 
     /// Set maximum supported benchmark width.
-    pub fn with_max_qubits(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_qubits(mut self, value: usize) -> Self {
         self.max_qubits = value;
         self
     }
 
     /// Set maximum circuit depth.
-    pub fn with_max_depth(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = value;
         self
     }
 
     /// Set maximum operations.
-    pub fn with_max_operations(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = value;
         self
     }
 
     /// Set maximum shots.
-    pub fn with_max_shots(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = value;
         self
     }
 
-    fn validate(&self) -> Result<(), CompatibilityError> {
+    const fn validate(&self) -> Result<(), CompatibilityError> {
         if self.min_qubits == 0 {
             return Err(CompatibilityError::InvalidRequirements {
                 reason: "minimum qubit requirement must be greater than zero",
@@ -552,26 +561,20 @@ impl ResourceRequirements {
 /// Required native gates.
 ///
 /// Gate names are normalized once at construction time.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GateRequirements {
     gates: BTreeSet<String>,
 }
 
-impl Default for GateRequirements {
-    fn default() -> Self {
-        Self {
-            gates: BTreeSet::new(),
-        }
-    }
-}
-
 impl GateRequirements {
     /// Create an empty gate requirement set.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Add one required gate.
+    #[must_use]
     pub fn with_gate(mut self, gate: impl Into<String>) -> Self {
         let gate = normalize_gate_name(&gate.into());
 
@@ -583,6 +586,7 @@ impl GateRequirements {
     }
 
     /// Add several required gates.
+    #[must_use]
     pub fn with_gates<I, S>(mut self, gates: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -605,11 +609,13 @@ impl GateRequirements {
     }
 
     /// Return the number of required gates.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.gates.len()
     }
 
     /// Whether there are no required gates.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.gates.is_empty()
     }
@@ -620,7 +626,7 @@ impl GateRequirements {
 // =============================================================================
 
 /// Topology constraints for a benchmark.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TopologyRequirements {
     /// Whether the backend must expose topology information.
     pub required: bool,
@@ -639,19 +645,9 @@ pub struct TopologyRequirements {
     pub requires_connected_topology: bool,
 }
 
-impl Default for TopologyRequirements {
-    fn default() -> Self {
-        Self {
-            required: false,
-            requires_direct_connectivity: false,
-            required_edges: Vec::new(),
-            requires_connected_topology: false,
-        }
-    }
-}
-
 impl TopologyRequirements {
     /// Require topology metadata.
+    #[must_use]
     pub fn required() -> Self {
         Self {
             required: true,
@@ -660,20 +656,23 @@ impl TopologyRequirements {
     }
 
     /// Require direct connectivity.
-    pub fn direct(mut self) -> Self {
+    #[must_use]
+    pub const fn direct(mut self) -> Self {
         self.required = true;
         self.requires_direct_connectivity = true;
         self
     }
 
     /// Require a connected topology.
-    pub fn connected(mut self) -> Self {
+    #[must_use]
+    pub const fn connected(mut self) -> Self {
         self.required = true;
         self.requires_connected_topology = true;
         self
     }
 
     /// Add a required physical edge.
+    #[must_use]
     pub fn with_edge(mut self, source: usize, target: usize) -> Self {
         self.required = true;
         self.required_edges.push((source, target));
@@ -689,6 +688,10 @@ impl TopologyRequirements {
 ///
 /// This is the primary type consumed by `registry.rs`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BenchmarkRequirements {
     /// Stable benchmark identifier.
     pub benchmark_id: String,
@@ -735,6 +738,10 @@ pub struct BenchmarkRequirements {
 
 impl BenchmarkRequirements {
     /// Create a new technology-neutral benchmark requirement set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: benchmark requirements are malformed.
     pub fn new(
         benchmark_id: impl Into<String>,
         family: BenchmarkFamily,
@@ -767,24 +774,28 @@ impl BenchmarkRequirements {
     }
 
     /// Require a backend capability.
+    #[must_use]
     pub fn require_capability(mut self, capability: CapabilityRequirement) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Require a technology.
-    pub fn require_technology(mut self, technology: QuantumTechnology) -> Self {
+    #[must_use]
+    pub const fn require_technology(mut self, technology: QuantumTechnology) -> Self {
         self.technology = technology;
         self
     }
 
     /// Restrict execution to a backend kind.
+    #[must_use]
     pub fn allow_backend_kind(mut self, kind: BackendKind) -> Self {
         self.allowed_backend_kinds.insert(kind);
         self
     }
 
     /// Require a physical QPU.
+    #[must_use]
     pub fn require_qpu(mut self) -> Self {
         self.qpu_required = true;
         self.simulator_allowed = false;
@@ -795,42 +806,52 @@ impl BenchmarkRequirements {
     }
 
     /// Require a logical backend.
-    pub fn require_logical_backend(mut self) -> Self {
+    #[must_use]
+    pub const fn require_logical_backend(mut self) -> Self {
         self.logical_backend_required = true;
         self
     }
 
     /// Disallow simulator execution.
-    pub fn disallow_simulator(mut self) -> Self {
+    #[must_use]
+    pub const fn disallow_simulator(mut self) -> Self {
         self.simulator_allowed = false;
         self
     }
 
     /// Disallow emulator execution.
-    pub fn disallow_emulator(mut self) -> Self {
+    #[must_use]
+    pub const fn disallow_emulator(mut self) -> Self {
         self.emulator_allowed = false;
         self
     }
 
     /// Replace resource requirements.
-    pub fn with_resources(mut self, resources: ResourceRequirements) -> Self {
+    #[must_use]
+    pub const fn with_resources(mut self, resources: ResourceRequirements) -> Self {
         self.resources = resources;
         self
     }
 
     /// Replace native gate requirements.
+    #[must_use]
     pub fn with_gates(mut self, gates: GateRequirements) -> Self {
         self.gates = gates;
         self
     }
 
     /// Replace topology requirements.
+    #[must_use]
     pub fn with_topology(mut self, topology: TopologyRequirements) -> Self {
         self.topology = topology;
         self
     }
 
     /// Validate the requirement object itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: benchmark requirements are malformed; benchmark API version is not understood; or when `validate` fails.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         if self.benchmark_id.is_empty() {
             return Err(CompatibilityError::InvalidRequirements {
@@ -1001,7 +1022,7 @@ impl CompatibilityFinding {
         }
     }
 
-    fn with_capability(mut self, capability: CapabilityRequirement) -> Self {
+    const fn with_capability(mut self, capability: CapabilityRequirement) -> Self {
         self.capability = Some(capability);
         self
     }
@@ -1032,13 +1053,15 @@ pub enum CompatibilityStatus {
 impl CompatibilityStatus {
     /// Whether the benchmark can be executed.
     #[inline]
-    pub fn is_compatible(self) -> bool {
+    #[must_use]
+    pub const fn is_compatible(self) -> bool {
         matches!(self, Self::Compatible | Self::CompatibleWithWarnings)
     }
 
     /// Whether execution is permitted without warnings.
     #[inline]
-    pub fn is_strictly_compatible(self) -> bool {
+    #[must_use]
+    pub const fn is_strictly_compatible(self) -> bool {
         matches!(self, Self::Compatible)
     }
 }
@@ -1090,12 +1113,18 @@ pub struct CompatibilityReport {
 impl CompatibilityReport {
     /// Whether this report permits execution.
     #[inline]
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_compatible(&self) -> bool {
         self.status.is_compatible()
     }
 
     /// Whether this report contains errors.
     #[inline]
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.findings
             .iter()
@@ -1104,6 +1133,7 @@ impl CompatibilityReport {
 
     /// Whether this report contains warnings.
     #[inline]
+    #[must_use]
     pub fn has_warnings(&self) -> bool {
         self.findings
             .iter()
@@ -1111,6 +1141,7 @@ impl CompatibilityReport {
     }
 
     /// Number of errors.
+    #[must_use]
     pub fn error_count(&self) -> usize {
         self.findings
             .iter()
@@ -1119,6 +1150,7 @@ impl CompatibilityReport {
     }
 
     /// Number of warnings.
+    #[must_use]
     pub fn warning_count(&self) -> usize {
         self.findings
             .iter()
@@ -1172,8 +1204,7 @@ impl fmt::Display for CompatibilityError {
                 maximum,
             } => write!(
                 f,
-                "unsupported benchmark API version {}; supported range is {}..={}",
-                requested, minimum, maximum
+                "unsupported benchmark API version {requested}; supported range is {minimum}..={maximum}"
             ),
         }
     }
@@ -1191,6 +1222,10 @@ impl std::error::Error for CompatibilityError {}
 ///
 /// The function is pure with respect to the backend: it does not mutate
 /// backend state or perform execution.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] when `validate` fails.
 pub fn check_compatibility(
     requirements: &BenchmarkRequirements,
     backend: &QuantumBackend,
@@ -1230,6 +1265,10 @@ pub fn check_compatibility(
 ///
 /// This is useful for CI and hardware submission paths where warnings should
 /// block execution rather than being accepted implicitly.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: benchmark requirements are malformed; or when `check_compatibility` fails.
 pub fn require_strict_compatibility(
     requirements: &BenchmarkRequirements,
     backend: &QuantumBackend,
@@ -1253,10 +1292,9 @@ pub fn require_strict_compatibility(
 ///
 /// This never returns an error because malformed requirements are treated as
 /// incompatible for discovery purposes.
+#[must_use]
 pub fn is_compatible(requirements: &BenchmarkRequirements, backend: &QuantumBackend) -> bool {
-    check_compatibility(requirements, backend)
-        .map(|report| report.is_compatible())
-        .unwrap_or(false)
+    check_compatibility(requirements, backend).is_ok_and(|report| report.is_compatible())
 }
 
 // =============================================================================
@@ -1505,6 +1543,10 @@ fn check_backend_kind_policy(
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn check_resources(
     requirements: &BenchmarkRequirements,
     backend: &QuantumBackend,
@@ -1678,8 +1720,7 @@ fn check_topology(
             findings.push(CompatibilityFinding::error(
                 CompatibilityReason::MissingDirectConnection,
                 format!(
-                    "required topology edge {} -> {} references a qubit outside the backend topology",
-                    source, target
+                    "required topology edge {source} -> {target} references a qubit outside the backend topology"
                 ),
             ));
 
@@ -1694,16 +1735,14 @@ fn check_topology(
                     findings.push(CompatibilityFinding::error(
                         CompatibilityReason::MissingDirectConnection,
                         format!(
-                            "backend does not provide required direct connection {} -> {}",
-                            source, target
+                            "backend does not provide required direct connection {source} -> {target}"
                         ),
                     ));
                 } else {
                     findings.push(CompatibilityFinding::warning(
                         CompatibilityReason::MissingDirectConnection,
                         format!(
-                            "backend does not directly connect {} -> {}; routing may be required",
-                            source, target
+                            "backend does not directly connect {source} -> {target}; routing may be required"
                         ),
                     ));
                 }
@@ -1713,8 +1752,7 @@ fn check_topology(
                 findings.push(CompatibilityFinding::error(
                     CompatibilityReason::MissingDirectConnection,
                     format!(
-                        "backend topology could not validate required connection {} -> {}",
-                        source, target
+                        "backend topology could not validate required connection {source} -> {target}"
                     ),
                 ));
             }
@@ -1726,6 +1764,10 @@ fn check_topology(
 // Capability mapping
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn capability_supported(
     capabilities: &BackendCapabilities,
     requirement: CapabilityRequirement,
@@ -1908,7 +1950,9 @@ mod tests {
         let mut metadata =
             BackendMetadata::new("test.qpu", "Test QPU", "Zamani", "1.0.0", BackendKind::Qpu);
 
-        metadata.insert_property("technology", "superconducting");
+        metadata
+            .insert_property("technology", "superconducting")
+            .expect("valid property");
 
         let capabilities =
             BackendCapabilities::new().with_gates(["x", "y", "z", "h", "sx", "cx", "measure"]);

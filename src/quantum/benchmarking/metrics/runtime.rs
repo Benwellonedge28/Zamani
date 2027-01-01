@@ -257,6 +257,12 @@ pub const MICROS_PER_SECOND: u128 = 1_000_000;
 /// Number of milliseconds in one second.
 pub const MILLIS_PER_SECOND: u128 = 1_000;
 
+/// Nanoseconds per millisecond.
+pub const NANOS_PER_MILLISECOND: u128 = 1_000_000;
+
+/// Nanoseconds per microsecond.
+pub const NANOS_PER_MICROSECOND: u128 = 1_000;
+
 /// Maximum number of metadata bytes accepted for a runtime observation.
 pub const MAX_RUNTIME_METADATA_BYTES: usize = 4096;
 
@@ -538,7 +544,7 @@ impl StageDuration {
         reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
     )]
     pub fn as_milliseconds_f64(self) -> Result<f64, RuntimeError> {
-        let milliseconds = self.nanoseconds as f64 / MILLIS_PER_SECOND as f64;
+        let milliseconds = self.nanoseconds as f64 / NANOS_PER_MILLISECOND as f64;
 
         if !milliseconds.is_finite() {
             return Err(RuntimeError::NonFiniteDerivedValue {
@@ -559,7 +565,7 @@ impl StageDuration {
         reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
     )]
     pub fn as_microseconds_f64(self) -> Result<f64, RuntimeError> {
-        let microseconds = self.nanoseconds as f64 / MICROS_PER_SECOND as f64;
+        let microseconds = self.nanoseconds as f64 / NANOS_PER_MICROSECOND as f64;
 
         if !microseconds.is_finite() {
             return Err(RuntimeError::NonFiniteDerivedValue {
@@ -1514,9 +1520,14 @@ impl std::error::Error for RuntimeError {}
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn zero_duration_is_valid() {
@@ -1604,14 +1615,14 @@ mod tests {
             MetricKind::Custom(id) => {
                 assert_eq!(id, "transpilation_time");
             }
-            other => panic!("unexpected metric kind: {:?}", other),
+            other => panic!("unexpected metric kind: {other:?}"),
         }
 
         match RuntimeStage::Routing.metric_kind() {
             MetricKind::Custom(id) => {
                 assert_eq!(id, "routing_time");
             }
-            other => panic!("unexpected metric kind: {:?}", other),
+            other => panic!("unexpected metric kind: {other:?}"),
         }
     }
 
@@ -1648,7 +1659,8 @@ mod tests {
             RuntimeStage::TotalWall,
         ];
 
-        let duration = StageDuration::from_millis(1);
+        let duration =
+            StageDuration::from_duration(Duration::from_millis(1), TimingSource::MonotonicClock);
 
         breakdown.set_compilation(duration);
         breakdown.set_transpilation(duration);

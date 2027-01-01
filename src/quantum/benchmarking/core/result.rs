@@ -263,6 +263,10 @@ pub struct BenchmarkResultId(String);
 
 impl BenchmarkResultId {
     /// Creates a validated result identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ResultError> {
         let value = value.into();
 
@@ -316,6 +320,10 @@ pub struct ResultBenchmarkIdentity {
 
 impl ResultBenchmarkIdentity {
     /// Creates a validated benchmark identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn new(
         benchmark_id: impl Into<String>,
         benchmark_version: impl Into<String>,
@@ -331,6 +339,10 @@ impl ResultBenchmarkIdentity {
     }
 
     /// Validates the identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), ResultError> {
         validate_identifier("benchmark_id", &self.benchmark_id, MAX_BENCHMARK_ID_LENGTH)?;
 
@@ -351,8 +363,10 @@ impl ResultBenchmarkIdentity {
 /// This describes execution completeness, not scientific benchmark success.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ResultExecutionStatus {
     /// No execution was attempted.
+    #[default]
     NotExecuted,
 
     /// Execution is represented by a partial/intermediate artifact.
@@ -407,12 +421,6 @@ impl ResultExecutionStatus {
     }
 }
 
-impl Default for ResultExecutionStatus {
-    fn default() -> Self {
-        Self::NotExecuted
-    }
-}
-
 // =============================================================================
 // Benchmark scientific status
 // =============================================================================
@@ -422,8 +430,10 @@ impl Default for ResultExecutionStatus {
 /// This is deliberately separate from [`ResultExecutionStatus`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum BenchmarkStatus {
     /// No scientific decision has been made.
+    #[default]
     Inconclusive,
 
     /// The benchmark acceptance criterion was satisfied.
@@ -444,12 +454,6 @@ impl BenchmarkStatus {
     }
 }
 
-impl Default for BenchmarkStatus {
-    fn default() -> Self {
-        Self::Inconclusive
-    }
-}
-
 // =============================================================================
 // Validation state
 // =============================================================================
@@ -460,8 +464,10 @@ impl Default for BenchmarkStatus {
 /// validator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ResultValidationState {
     /// Result has not yet been validated.
+    #[default]
     Unvalidated,
 
     /// Result passed structural and domain validation.
@@ -469,12 +475,6 @@ pub enum ResultValidationState {
 
     /// Result failed validation.
     Invalid,
-}
-
-impl Default for ResultValidationState {
-    fn default() -> Self {
-        Self::Unvalidated
-    }
 }
 
 // =============================================================================
@@ -517,6 +517,10 @@ pub struct ResultMessage {
 
 impl ResultMessage {
     /// Creates a validated message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn new(
         severity: ResultMessageSeverity,
         code: impl Into<String>,
@@ -535,6 +539,10 @@ impl ResultMessage {
     }
 
     /// Associates the message with a workload/circuit scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: A result message is invalid; or when `validate` fails.
     pub fn with_scope(mut self, scope: impl Into<String>) -> Result<Self, ResultError> {
         let scope = scope.into();
 
@@ -552,6 +560,10 @@ impl ResultMessage {
     }
 
     /// Validates the message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_identifier` or `validate_non_empty_bounded` fails.
     pub fn validate(&self) -> Result<(), ResultError> {
         validate_identifier("message.code", &self.code, MAX_RESULT_MESSAGE_LENGTH)?;
 
@@ -573,7 +585,7 @@ impl ResultMessage {
 ///
 /// This records what actually happened without duplicating backend execution
 /// objects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ResultExecutionSummary {
     /// Number of workload items requested.
     pub requested_workloads: u64,
@@ -609,25 +621,12 @@ pub struct ResultExecutionSummary {
     pub total_wall_time: Option<Duration>,
 }
 
-impl Default for ResultExecutionSummary {
-    fn default() -> Self {
-        Self {
-            requested_workloads: 0,
-            completed_workloads: 0,
-            failed_workloads: 0,
-            cancelled_workloads: 0,
-            requested_circuits: 0,
-            executed_circuits: 0,
-            requested_shots: 0,
-            executed_shots: 0,
-            execution_time: None,
-            total_wall_time: None,
-        }
-    }
-}
-
 impl ResultExecutionSummary {
     /// Validates execution accounting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: execution accounting is internally inconsistent; or when `validate_duration` fails.
     pub fn validate(&self) -> Result<(), ResultError> {
         if self
             .completed_workloads
@@ -668,7 +667,7 @@ impl ResultExecutionSummary {
 ///
 /// Protocol-specific fitting remains outside this structure. This is only the
 /// common result envelope for statistical validity metadata.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ResultStatistics {
     /// Number of observations/samples used in the principal analysis.
     pub sample_count: u64,
@@ -693,21 +692,12 @@ pub struct ResultStatistics {
     pub analysis_valid: bool,
 }
 
-impl Default for ResultStatistics {
-    fn default() -> Self {
-        Self {
-            sample_count: 0,
-            confidence_level: None,
-            interval_method: None,
-            goodness_of_fit: None,
-            p_value: None,
-            analysis_valid: false,
-        }
-    }
-}
-
 impl ResultStatistics {
     /// Validates statistical metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_unit_interval_open`, `validate_finite`, `validate_unit_interval_closed` or `validate_non_empty_bounded` fails.
     pub fn validate(&self) -> Result<(), ResultError> {
         if let Some(confidence) = self.confidence_level {
             validate_unit_interval_open("statistics.confidence_level", confidence)?;
@@ -751,6 +741,10 @@ impl ResultFingerprint {
     /// Hexadecimal SHA-256 is the preferred representation, but the result
     /// layer deliberately permits another explicitly versioned fingerprint
     /// format for future algorithms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate_non_empty_bounded` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ResultError> {
         let value = value.into();
 
@@ -868,6 +862,7 @@ impl BenchmarkResult {
     /// The returned object is deliberately `Unvalidated` and
     /// `NotExecuted`. Callers must populate metrics/observations/provenance
     /// and call `validate()` before treating it as a production result.
+    #[must_use]
     pub fn new(
         result_id: BenchmarkResultId,
         benchmark: ResultBenchmarkIdentity,
@@ -895,6 +890,10 @@ impl BenchmarkResult {
     /// Adds a metric after validating it.
     ///
     /// The metric itself remains authoritative for metric-domain validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: A collection exceeded its production limit; two metrics have the same result identity; or when `validate_metric` fails.
     pub fn add_metric(&mut self, metric: Metric) -> Result<(), ResultError> {
         if self.metrics.len() >= MAX_RESULT_METRICS {
             return Err(ResultError::LimitExceeded {
@@ -917,6 +916,10 @@ impl BenchmarkResult {
     }
 
     /// Adds an observation after validating it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: A collection exceeded its production limit; two observations have the same result identity; or when `validate_observation` fails.
     pub fn add_observation(&mut self, observation: Observation) -> Result<(), ResultError> {
         if self.observations.len() >= MAX_RESULT_OBSERVATIONS {
             return Err(ResultError::LimitExceeded {
@@ -943,6 +946,10 @@ impl BenchmarkResult {
     }
 
     /// Adds a structured message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: A collection exceeded its production limit; or when `validate` fails.
     pub fn add_message(&mut self, message: ResultMessage) -> Result<(), ResultError> {
         message.validate()?;
 
@@ -975,6 +982,10 @@ impl BenchmarkResult {
     }
 
     /// Adds a bounded tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: A collection exceeded its production limit; two tags are identical; or when `validate_non_empty_bounded` fails.
     pub fn add_tag(&mut self, tag: impl Into<String>) -> Result<(), ResultError> {
         if self.tags.len() >= MAX_RESULT_TAGS {
             return Err(ResultError::LimitExceeded {
@@ -999,18 +1010,22 @@ impl BenchmarkResult {
     }
 
     /// Sets the scientific benchmark status.
-    pub fn set_benchmark_status(&mut self, status: BenchmarkStatus) {
+    pub const fn set_benchmark_status(&mut self, status: BenchmarkStatus) {
         self.benchmark_status = status;
         self.validation_state = ResultValidationState::Unvalidated;
     }
 
     /// Sets execution status.
-    pub fn set_execution_status(&mut self, status: ResultExecutionStatus) {
+    pub const fn set_execution_status(&mut self, status: ResultExecutionStatus) {
         self.execution_status = status;
         self.validation_state = ResultValidationState::Unvalidated;
     }
 
     /// Sets execution accounting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn set_execution_summary(
         &mut self,
         execution: ResultExecutionSummary,
@@ -1024,6 +1039,10 @@ impl BenchmarkResult {
     }
 
     /// Sets statistical metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn set_statistics(&mut self, statistics: ResultStatistics) -> Result<(), ResultError> {
         statistics.validate()?;
 
@@ -1034,6 +1053,10 @@ impl BenchmarkResult {
     }
 
     /// Sets the result fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when the new value is rejected.
     pub fn set_fingerprint(&mut self, fingerprint: ResultFingerprint) -> Result<(), ResultError> {
         self.fingerprint = Some(fingerprint);
         self.validation_state = ResultValidationState::Unvalidated;
@@ -1044,13 +1067,21 @@ impl BenchmarkResult {
     /// Validates the complete result.
     ///
     /// This method is the authoritative trust boundary after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: provenance failed validation; or when `validate_schema`, `result_id_validate`, `validate` or `validate_execution_semantics` fails.
     pub fn validate(&self) -> Result<(), ResultError> {
         self.validate_schema()?;
         self.result_id_validate()?;
         self.benchmark.validate()?;
         self.execution.validate()?;
         self.statistics.validate()?;
-        self.provenance.validate()?;
+        self.provenance
+            .validate()
+            .map_err(|error| ResultError::InvalidProvenance {
+                reason: error.to_string(),
+            })?;
 
         self.validate_execution_semantics()?;
         self.validate_metrics()?;
@@ -1066,6 +1097,10 @@ impl BenchmarkResult {
     ///
     /// This is useful when callers need a proof-like validation step before
     /// passing the result to reporting or analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn validated(&self) -> Result<ValidatedBenchmarkResult<'_>, ResultError> {
         self.validate()?;
 
@@ -1074,19 +1109,19 @@ impl BenchmarkResult {
 
     /// Returns the number of metrics.
     #[must_use]
-    pub fn metric_count(&self) -> usize {
+    pub const fn metric_count(&self) -> usize {
         self.metrics.len()
     }
 
     /// Returns the number of observations.
     #[must_use]
-    pub fn observation_count(&self) -> usize {
+    pub const fn observation_count(&self) -> usize {
         self.observations.len()
     }
 
     /// Returns whether execution completed completely.
     #[must_use]
-    pub fn is_execution_complete(&self) -> bool {
+    pub const fn is_execution_complete(&self) -> bool {
         self.execution_status.is_complete()
     }
 
@@ -1104,13 +1139,14 @@ impl BenchmarkResult {
 
     /// Returns whether execution was partial.
     #[must_use]
-    pub fn is_partial(&self) -> bool {
+    pub const fn is_partial(&self) -> bool {
         self.execution_status.is_partial()
     }
 
     /// Returns a metric by equality with its canonical metric identity.
     ///
     /// Metric identity semantics remain owned by `core::metric`.
+    #[must_use]
     pub fn find_metric(&self, metric: &Metric) -> Option<&Metric> {
         self.metrics.iter().find(|candidate| *candidate == metric)
     }
@@ -1380,7 +1416,11 @@ impl BenchmarkResult {
         Ok(())
     }
 
-    fn validate_result_content(&self) -> Result<(), ResultError> {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    const fn validate_result_content(&self) -> Result<(), ResultError> {
         let has_metrics = !self.metrics.is_empty();
         let has_observations = !self.observations.is_empty();
 
@@ -1427,25 +1467,25 @@ pub struct ValidatedBenchmarkResult<'a> {
 impl<'a> ValidatedBenchmarkResult<'a> {
     /// Returns the underlying validated result.
     #[must_use]
-    pub fn get(self) -> &'a BenchmarkResult {
+    pub const fn get(self) -> &'a BenchmarkResult {
         self.result
     }
 
     /// Returns the benchmark identity.
     #[must_use]
-    pub fn benchmark(&self) -> &ResultBenchmarkIdentity {
+    pub const fn benchmark(&self) -> &ResultBenchmarkIdentity {
         &self.result.benchmark
     }
 
     /// Returns the execution status.
     #[must_use]
-    pub fn execution_status(&self) -> ResultExecutionStatus {
+    pub const fn execution_status(&self) -> ResultExecutionStatus {
         self.result.execution_status
     }
 
     /// Returns the scientific benchmark status.
     #[must_use]
-    pub fn benchmark_status(&self) -> BenchmarkStatus {
+    pub const fn benchmark_status(&self) -> BenchmarkStatus {
         self.result.benchmark_status
     }
 
@@ -1463,7 +1503,7 @@ impl<'a> ValidatedBenchmarkResult<'a> {
 
     /// Returns provenance.
     #[must_use]
-    pub fn provenance(&self) -> &BenchmarkProvenance {
+    pub const fn provenance(&self) -> &BenchmarkProvenance {
         &self.result.provenance
     }
 }
@@ -1547,6 +1587,10 @@ pub enum ResultError {
 }
 
 impl fmt::Display for ResultError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedSchemaVersion { found, supported } => write!(
@@ -1669,7 +1713,7 @@ fn validate_metric(metric: &Metric) -> Result<(), ResultError> {
 /// The result layer deliberately does not reinterpret the metric value:
 /// identity is based on the semantic metric identity exposed by `Metric`.
 fn metric_identity(metric: &Metric) -> String {
-    metric.id().to_owned()
+    metric.kind_id()
 }
 
 // =============================================================================
@@ -1698,6 +1742,10 @@ fn observation_identity(observation: &Observation) -> String {
 // =============================================================================
 
 /// Validates provenance through its authoritative validation API.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn validate_provenance(provenance: &BenchmarkProvenance) -> Result<(), ResultError> {
     provenance
         .validate()
@@ -1754,7 +1802,7 @@ fn validate_non_empty_bounded(
     Ok(())
 }
 
-fn validate_finite(field: &'static str, value: f64) -> Result<(), ResultError> {
+const fn validate_finite(field: &'static str, value: f64) -> Result<(), ResultError> {
     if !value.is_finite() {
         return Err(ResultError::NonFiniteValue { field });
     }
@@ -1797,7 +1845,7 @@ fn validate_duration(field: &'static str, duration: Option<Duration>) -> Result<
 impl ResultExecutionSummary {
     /// Returns the number of workload items that produced an execution result.
     #[must_use]
-    pub fn executed_workload_count(&self) -> u64 {
+    pub const fn executed_workload_count(&self) -> u64 {
         self.completed_workloads
             .saturating_add(self.failed_workloads)
             .saturating_add(self.cancelled_workloads)
@@ -1816,7 +1864,7 @@ mod tests {
         BenchmarkResultId::new("test-result-001").expect("test result ID must be valid")
     }
 
-    fn test_benchmark() -> ResultBenchmarkIdentity {
+    fn test_benchmark() -> Result<ResultBenchmarkIdentity, ResultError> {
         ResultBenchmarkIdentity::new("test_benchmark", "1.0")
     }
 
@@ -1843,13 +1891,13 @@ mod tests {
 
     #[test]
     fn execution_status_distinguishes_execution_from_scientific_result() {
-        assert_eq!(ResultExecutionStatus::Completed.is_complete(), true);
+        assert!(ResultExecutionStatus::Completed.is_complete());
 
-        assert_eq!(ResultExecutionStatus::Failed.is_failure(), true);
+        assert!(ResultExecutionStatus::Failed.is_failure());
 
-        assert_eq!(BenchmarkStatus::Passed.is_decisive(), true);
+        assert!(BenchmarkStatus::Passed.is_decisive());
 
-        assert_eq!(BenchmarkStatus::Inconclusive.is_decisive(), false);
+        assert!(!BenchmarkStatus::Inconclusive.is_decisive());
     }
 
     #[test]
@@ -1966,6 +2014,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::useless_let_if_seq,
+        reason = "the flag is set across several later statements"
+    )]
     fn completed_execution_requires_matching_workloads() {
         let summary = ResultExecutionSummary {
             requested_workloads: 5,

@@ -1428,7 +1428,7 @@ mod tests {
 
     #[test]
     fn epc_to_epg_is_inverse_of_epg_to_epc() {
-        let epg = 0.001;
+        let epg = 0.001_f64;
         let gates = 5;
 
         let epc = error_per_clifford_from_error_per_gate(epg, gates).expect("valid EPG");
@@ -1471,7 +1471,7 @@ mod tests {
 
     #[test]
     fn rb_decay_conversion_is_invertible() {
-        let original_decay = 0.98;
+        let original_decay = 0.98_f64;
 
         let epc = error_per_clifford_from_rb_decay(original_decay, 2).expect("valid decay");
 
@@ -1631,7 +1631,7 @@ mod tests {
 
     #[test]
     fn process_infidelity_from_entanglement_fidelity_matches_complement() {
-        let entanglement = 0.98;
+        let entanglement = 0.98_f64;
 
         let average = average_gate_fidelity_from_entanglement_fidelity(entanglement, 4)
             .expect("valid fidelity");

@@ -100,7 +100,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::quantum::error_correction::surface_code::{
-    Boundary, StabilizerKind, SurfaceCode, SurfaceCodeError,
+    StabilizerKind, SurfaceCode, SurfaceCodeError,
 };
 
 /// Stable benchmark identifier.
@@ -127,11 +127,19 @@ pub struct SurfaceCodeBenchmarkConfig {
 
 impl SurfaceCodeBenchmarkConfig {
     /// Creates a configuration using the default benchmark policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] when the arguments are invalid.
     pub fn new(distance: usize) -> Result<Self, SurfaceCodeBenchmarkError> {
         Self::with_max_distance(distance, DEFAULT_MAX_DISTANCE)
     }
 
     /// Creates a configuration with an explicit maximum distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] in these cases: requested distance exceeds benchmark policy; or when `validate_distance` or `validate_max_distance` fails.
     pub fn with_max_distance(
         distance: usize,
         max_distance: usize,
@@ -221,6 +229,10 @@ impl StabilizerWeightDistribution {
 /// This is intentionally not a logical-error-rate result. A logical error
 /// rate requires noisy execution, syndrome observations, and decoder output.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SurfaceCodeBenchmarkResult {
     schema_version: u32,
     benchmark_id: &'static str,
@@ -321,7 +333,7 @@ impl SurfaceCodeBenchmarkResult {
 
     /// Returns the stabilizer-weight distribution.
     #[must_use]
-    pub fn weight_distribution(&self) -> &StabilizerWeightDistribution {
+    pub const fn weight_distribution(&self) -> &StabilizerWeightDistribution {
         &self.weight_distribution
     }
 
@@ -457,6 +469,16 @@ impl From<SurfaceCodeError> for SurfaceCodeBenchmarkError {
     }
 }
 
+impl From<crate::quantum::error_correction::stabilizer::StabilizerError>
+    for SurfaceCodeBenchmarkError
+{
+    fn from(error: crate::quantum::error_correction::stabilizer::StabilizerError) -> Self {
+        Self::CanonicalQec {
+            message: error.to_string(),
+        }
+    }
+}
+
 /// Deterministic structural surface-code benchmark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SurfaceCodeBenchmark {
@@ -465,6 +487,10 @@ pub struct SurfaceCodeBenchmark {
 
 impl SurfaceCodeBenchmark {
     /// Creates a validated benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] in these cases: requested distance exceeds benchmark policy; or when `validate_distance` or `validate_max_distance` fails.
     pub fn new(config: SurfaceCodeBenchmarkConfig) -> Result<Self, SurfaceCodeBenchmarkError> {
         validate_distance(config.distance)?;
         validate_max_distance(config.max_distance)?;
@@ -488,6 +514,14 @@ impl SurfaceCodeBenchmark {
     /// Executes the structural benchmark.
     ///
     /// No hardware, simulator, RNG, filesystem, network, or clock is used.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] in these cases: canonical QEC model violated the benchmark contract; deterministic fingerprint construction failed; or when `validate_logical_operators`, `validate`, `checked_square` or `stabilizers_commute` fails.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     pub fn run(self) -> Result<SurfaceCodeBenchmarkResult, SurfaceCodeBenchmarkError> {
         let code = SurfaceCode::new(self.config.distance)?;
 
@@ -516,13 +550,8 @@ impl SurfaceCodeBenchmark {
         if !resource_formula_valid {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
                 message: format!(
-                    "expected d²={} data qubits, d²-1={} stabilizers, \
-                     and 1 logical qubit; observed {}, {}, {}",
-                    expected_qubits,
-                    expected_stabilizers,
-                    physical_data_qubits,
-                    stabilizers,
-                    logical_qubits
+                    "expected d²={expected_qubits} data qubits, d²-1={expected_stabilizers} stabilizers, \
+                     and 1 logical qubit; observed {physical_data_qubits}, {stabilizers}, {logical_qubits}"
                 ),
             });
         }
@@ -628,16 +657,16 @@ impl SurfaceCodeBenchmark {
     }
 }
 
-fn validate_distance(distance: usize) -> Result<(), SurfaceCodeBenchmarkError> {
-    if distance < MIN_DISTANCE || distance % 2 == 0 {
+const fn validate_distance(distance: usize) -> Result<(), SurfaceCodeBenchmarkError> {
+    if distance < MIN_DISTANCE || distance.is_multiple_of(2) {
         return Err(SurfaceCodeBenchmarkError::InvalidDistance { distance });
     }
 
     Ok(())
 }
 
-fn validate_max_distance(maximum: usize) -> Result<(), SurfaceCodeBenchmarkError> {
-    if maximum < MIN_DISTANCE || maximum % 2 == 0 {
+const fn validate_max_distance(maximum: usize) -> Result<(), SurfaceCodeBenchmarkError> {
+    if maximum < MIN_DISTANCE || maximum.is_multiple_of(2) {
         return Err(SurfaceCodeBenchmarkError::InvalidMaximumDistance { maximum });
     }
 
@@ -683,6 +712,10 @@ fn classify_stabilizers(code: &SurfaceCode) -> (usize, usize, usize, usize) {
     )
 }
 
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 fn stabilizers_commute(code: &SurfaceCode) -> Result<bool, SurfaceCodeBenchmarkError> {
     let stabilizers = code.stabilizers();
 
@@ -738,19 +771,31 @@ fn validate_logical_pair(code: &SurfaceCode) -> Result<bool, SurfaceCodeBenchmar
 /// The result is suitable for benchmark identity/grouping, but NOT for
 /// authenticity, signatures, or security-sensitive integrity verification.
 fn fingerprint(code: &SurfaceCode, max_distance: usize) -> Option<String> {
-    let mut hash = 0xcbf29ce484222325u64;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn feed(hash: &mut u64, byte: u8) {
         *hash ^= u64::from(byte);
-        *hash = hash.wrapping_mul(0x100000001b3);
+        *hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
 
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn feed_usize(hash: &mut u64, value: usize) {
         for byte in value.to_le_bytes() {
             feed(hash, byte);
         }
     }
 
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn feed_str(hash: &mut u64, value: &str) {
         for byte in value.as_bytes() {
             feed(hash, *byte);
@@ -809,6 +854,7 @@ fn fingerprint(code: &SurfaceCode, max_distance: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::error_correction::surface_code::Boundary;
 
     #[test]
     fn rejects_even_distance() {
@@ -978,7 +1024,7 @@ mod tests {
 
         assert_eq!(DEFAULT_MAX_DISTANCE % 2, 1);
 
-        assert!(DEFAULT_MAX_DISTANCE >= MIN_DISTANCE);
+        const { assert!(DEFAULT_MAX_DISTANCE >= MIN_DISTANCE) };
     }
 
     #[test]

@@ -311,6 +311,10 @@ pub const DEFAULT_MIN_SHOTS_PER_SEQUENCE: usize = 100;
 const UNIT_INTERVAL_EPSILON: f64 = 1.0e-12;
 
 /// Numerical tolerance for normalized sequence lengths.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const INTEGER_TOLERANCE: f64 = 1.0e-12;
 
 // =============================================================================
@@ -318,7 +322,7 @@ const INTEGER_TOLERANCE: f64 = 1.0e-12;
 // =============================================================================
 
 /// Errors produced by the Purity RB protocol.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PurityRbError {
     /// No qubits were supplied.
     InvalidQubitCount,
@@ -404,6 +408,10 @@ pub enum PurityRbError {
 }
 
 impl fmt::Display for PurityRbError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidQubitCount => {
@@ -596,7 +604,7 @@ pub type PurityRbResult<T> = Result<T, PurityRbError>;
 // =============================================================================
 
 /// Defines which exponent is supplied to the decay model.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DecayExponentConvention {
     /// Fit:
     ///
@@ -613,18 +621,21 @@ pub enum DecayExponentConvention {
     ///
     /// This is the default for compatibility with the conventional unitarity
     /// RB formulation.
+    #[default]
     SequenceLengthMinusOne,
-}
-
-impl Default for DecayExponentConvention {
-    fn default() -> Self {
-        Self::SequenceLengthMinusOne
-    }
 }
 
 impl DecayExponentConvention {
     /// Converts a sequence length into the regression exponent.
-    pub fn exponent(self, length: usize) -> PurityRbResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A decay exponent is invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub const fn exponent(self, length: usize) -> PurityRbResult<f64> {
         match self {
             Self::SequenceLength => {
                 if length == 0 {
@@ -650,11 +661,12 @@ impl DecayExponentConvention {
 // =============================================================================
 
 /// Purity measurement strategy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum PurityMeasurementMode {
     /// Purity reconstructed from all non-identity Pauli expectation values.
     ///
     /// This is the most direct single-copy implementation.
+    #[default]
     CompletePauli,
 
     /// Purity reconstructed from a declared subset of non-identity Pauli
@@ -668,12 +680,6 @@ pub enum PurityMeasurementMode {
     /// Purity supplied directly by a two-copy or equivalent measurement
     /// protocol.
     DirectPurity,
-}
-
-impl Default for PurityMeasurementMode {
-    fn default() -> Self {
-        Self::CompletePauli
-    }
 }
 
 // =============================================================================
@@ -733,11 +739,16 @@ impl Default for PurityRbConfig {
 
 impl PurityRbConfig {
     /// Creates a production one-qubit configuration.
+    #[must_use]
     pub fn production() -> Self {
         Self::default()
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: no qubits were supplied; too few distinct sequence lengths were supplied; zero sequences were requested; too many sequences were requested for one length; zero shots were requested; or when `checked_dimension` or `validate` fails.
     pub fn validate(&self) -> PurityRbResult<()> {
         if self.qubit_count == 0 {
             return Err(PurityRbError::InvalidQubitCount);
@@ -830,11 +841,19 @@ impl PurityRbConfig {
     }
 
     /// Returns the Hilbert-space dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] when the input violates this function's preconditions.
     pub fn dimension(&self) -> PurityRbResult<usize> {
         checked_dimension(self.qubit_count)
     }
 
     /// Returns the total number of random sequences.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: arithmetic overflow occurred while calculating total workload.
     pub fn total_sequences(&self) -> PurityRbResult<usize> {
         self.sequence_lengths
             .len()
@@ -843,6 +862,10 @@ impl PurityRbConfig {
     }
 
     /// Returns the total number of requested shots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: arithmetic overflow occurred while calculating total workload; or when `total_sequences` fails.
     pub fn total_shots(&self) -> PurityRbResult<usize> {
         self.total_sequences()?
             .checked_mul(self.shots_per_sequence)
@@ -850,6 +873,14 @@ impl PurityRbConfig {
     }
 
     /// Returns the exponent used by the regression model for a length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn regression_exponent(&self, sequence_length: usize) -> PurityRbResult<f64> {
         self.decay_exponent_convention.exponent(sequence_length)
     }
@@ -878,6 +909,10 @@ impl PurityRbSequencePlan {
     /// The identifier intentionally contains only benchmark-local semantic
     /// fields. A higher-level provenance layer should combine it with the
     /// benchmark seed and generator version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence length was zero.
     pub fn new(sequence_length: usize, sequence_index: usize) -> PurityRbResult<Self> {
         if sequence_length == 0 {
             return Err(PurityRbError::InvalidSequenceLength {
@@ -899,6 +934,10 @@ impl PurityRbSequencePlan {
 ///
 /// This function does not generate Clifford operations. The Clifford
 /// generator remains the owner of that responsibility.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] when `validate` or `total_sequences` fails.
 pub fn build_experiment_plan(config: &PurityRbConfig) -> PurityRbResult<Vec<PurityRbSequencePlan>> {
     config.validate()?;
 
@@ -937,6 +976,7 @@ pub struct PauliPurityEstimate {
 
 impl PauliPurityEstimate {
     /// Returns whether the estimate has uncertainty information.
+    #[must_use]
     pub const fn has_uncertainty(self) -> bool {
         self.standard_error.is_some()
     }
@@ -960,6 +1000,18 @@ impl PauliPurityEstimate {
 ///
 /// This method does not require construction of a density matrix and is
 /// therefore suitable for experimental observations.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: no Pauli observables were supplied; an internal numerical calculation failed; arithmetic overflow occurred while calculating total workload; or when `checked_dimension`, `validate_pauli_expectation` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn shifted_purity_from_pauli_expectations(
     qubit_count: usize,
     expectations: &[f64],
@@ -984,9 +1036,10 @@ pub fn shifted_purity_from_pauli_expectations(
         }
     }
 
+    // shifted = (d Tr(ρ²) - 1) / (d - 1) and d Tr(ρ²) - 1 = Σ <P>², so the
+    // normaliser is d - 1 (a pure state has Σ <P>² = d - 1).
     let pauli_dimension = dimension
-        .checked_mul(dimension)
-        .and_then(|value| value.checked_sub(1))
+        .checked_sub(1)
         .ok_or(PurityRbError::WorkloadOverflow)?;
 
     let raw_purity = (1.0 + sum_squares) / dimension as f64;
@@ -1012,6 +1065,18 @@ pub fn shifted_purity_from_pauli_expectations(
 /// independent. Experimental systems with correlated measurement errors should
 /// provide a sequence-level uncertainty obtained from bootstrap or another
 /// covariance-aware analysis instead.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: no Pauli observables were supplied; an internal numerical calculation failed; A Pauli expectation variance is invalid; or when `checked_dimension`, `validate_pauli_expectation` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn shifted_purity_from_pauli_expectations_with_uncertainty(
     qubit_count: usize,
     expectations: &[f64],
@@ -1049,12 +1114,12 @@ pub fn shifted_purity_from_pauli_expectations_with_uncertainty(
 
         // Delta method:
         //
-        // q = Σ e_i² / N
+        // q = Σ e_i² / (d - 1)
         //
-        // dq/de_i = 2 e_i / N
+        // dq/de_i = 2 e_i / (d - 1)
         //
-        // Var(q) ≈ Σ (2 e_i / N)² Var(e_i)
-        let pauli_dimension = (dimension as f64) * (dimension as f64) - 1.0;
+        // Var(q) ≈ Σ (2 e_i / (d - 1))² Var(e_i)
+        let pauli_dimension = dimension as f64 - 1.0;
 
         let derivative = 2.0 * expectation / pauli_dimension;
 
@@ -1069,7 +1134,7 @@ pub fn shifted_purity_from_pauli_expectations_with_uncertainty(
 
     let raw_purity = (1.0 + sum_squares) / dimension as f64;
 
-    let pauli_dimension = (dimension as f64) * (dimension as f64) - 1.0;
+    let pauli_dimension = dimension as f64 - 1.0;
 
     let shifted_purity = sum_squares / pauli_dimension;
 
@@ -1102,6 +1167,18 @@ pub fn shifted_purity_from_pauli_expectations_with_uncertainty(
 /// ```
 ///
 /// where `P = Tr(ρ²)`.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: the requested qubit dimension could not be represented safely; or when `checked_dimension` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn shifted_purity_from_raw_purity(qubit_count: usize, raw_purity: f64) -> PurityRbResult<f64> {
     let dimension = checked_dimension(qubit_count)?;
 
@@ -1125,6 +1202,18 @@ pub fn shifted_purity_from_raw_purity(qubit_count: usize, raw_purity: f64) -> Pu
 /// ```text
 /// P = (1 + (d - 1) q) / d
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] when `checked_dimension` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn raw_purity_from_shifted_purity(
     qubit_count: usize,
     shifted_purity: f64,
@@ -1168,6 +1257,10 @@ pub struct PuritySequenceObservation {
 
 impl PuritySequenceObservation {
     /// Creates an observation with no externally supplied uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence observation has invalid identity information; A sequence length was zero; zero shots were requested; or when `validate_probability_like` fails.
     pub fn new(
         sequence_id: impl Into<String>,
         sequence_length: usize,
@@ -1203,6 +1296,10 @@ impl PuritySequenceObservation {
     }
 
     /// Adds an externally calculated standard error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: an internal numerical calculation failed.
     pub fn with_standard_error(mut self, standard_error: f64) -> PurityRbResult<Self> {
         if !standard_error.is_finite() || standard_error < 0.0 {
             return Err(PurityRbError::NumericalFailure {
@@ -1215,6 +1312,10 @@ impl PuritySequenceObservation {
     }
 
     /// Adds the number of Pauli observables used.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: no Pauli observables were supplied.
     pub fn with_observable_count(mut self, count: usize) -> PurityRbResult<Self> {
         if count == 0 {
             return Err(PurityRbError::EmptyPauliExpectations);
@@ -1256,6 +1357,14 @@ pub struct PurityLengthObservation {
 }
 
 /// Aggregates individual sequence observations at one sequence length.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: A sequence observation has no purity measurements; an internal numerical calculation failed; or when `regression_exponent` or `validate_probability_like` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn aggregate_length(
     config: &PurityRbConfig,
     observations: &[PuritySequenceObservation],
@@ -1351,6 +1460,10 @@ pub struct PurityRbData {
 
 impl PurityRbData {
     /// Creates a validated data set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence observation has no purity measurements; zero shots were requested; or when `validate` or `validate_probability_like` fails.
     pub fn new(
         config: PurityRbConfig,
         sequences: Vec<PuritySequenceObservation>,
@@ -1373,6 +1486,10 @@ impl PurityRbData {
     }
 
     /// Groups all sequence observations by configured sequence length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence observation has no purity measurements; or when `aggregate_length` fails.
     pub fn aggregate(&self) -> PurityRbResult<Vec<PurityLengthObservation>> {
         let mut aggregated = Vec::new();
 
@@ -1512,6 +1629,7 @@ pub struct PurityRbReport {
 
 impl PurityRbReport {
     /// Returns whether the fit is numerically usable.
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         self.unitarity.is_finite()
             && self.unitarity >= 0.0
@@ -1520,6 +1638,7 @@ impl PurityRbReport {
     }
 
     /// Returns the fitted unitarity.
+    #[must_use]
     pub const fn unitarity(&self) -> f64 {
         self.unitarity
     }
@@ -1534,11 +1653,13 @@ impl PurityRbReport {
     ///
     /// It is a coherence/noise-dynamics indicator and is NOT an average
     /// gate infidelity.
+    #[must_use]
     pub fn unitarity_deficit(&self) -> f64 {
         1.0 - self.unitarity
     }
 
     /// Returns the square-root unitarity.
+    #[must_use]
     pub fn sqrt_unitarity(&self) -> f64 {
         self.unitarity.sqrt()
     }
@@ -1557,6 +1678,10 @@ pub struct PurityRbAnalyzer {
 
 impl PurityRbAnalyzer {
     /// Creates a production analyzer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: regression failed; or when `validate` fails.
     pub fn new(config: PurityRbConfig) -> PurityRbResult<Self> {
         config.validate()?;
 
@@ -1570,16 +1695,22 @@ impl PurityRbAnalyzer {
     }
 
     /// Returns the immutable analyzer configuration.
-    pub fn config(&self) -> &PurityRbConfig {
+    #[must_use]
+    pub const fn config(&self) -> &PurityRbConfig {
         &self.config
     }
 
     /// Returns the configured regression engine.
-    pub fn regression_engine(&self) -> &RegressionEngine {
+    #[must_use]
+    pub const fn regression_engine(&self) -> &RegressionEngine {
         &self.regression_engine
     }
 
     /// Analyzes complete Purity RB observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: the supplied regression configuration is invalid; the fitted unitarity is outside the physical interval; arithmetic overflow occurred while calculating total workload; or when `aggregate`, `fit`, `purity_error_per_clifford` or `try_fold` fails.
     pub fn analyze(&self, data: &PurityRbData) -> PurityRbResult<PurityRbReport> {
         if data.config != self.config {
             return Err(PurityRbError::InvalidRegressionConfiguration);
@@ -1607,8 +1738,7 @@ impl PurityRbAnalyzer {
         let unitarity = regression.decay_parameter.value;
 
         if !unitarity.is_finite()
-            || unitarity < -UNIT_INTERVAL_EPSILON
-            || unitarity > 1.0 + UNIT_INTERVAL_EPSILON
+            || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&unitarity)
         {
             return Err(PurityRbError::InvalidFittedUnitarity { value: unitarity });
         }
@@ -1650,8 +1780,7 @@ impl PurityRbAnalyzer {
         if regression
             .diagnostics
             .conditioning_reciprocal
-            .map(|value| value < 1.0e-10)
-            .unwrap_or(true)
+            .is_none_or(|value| value < 1.0e-10)
         {
             warnings.push(PurityRbWarning::PoorConditioning);
         }
@@ -1659,8 +1788,7 @@ impl PurityRbAnalyzer {
         if regression
             .diagnostics
             .r_squared
-            .map(|value| value < 0.90)
-            .unwrap_or(true)
+            .is_none_or(|value| value < 0.90)
         {
             warnings.push(PurityRbWarning::PoorFitQuality);
         }
@@ -1698,7 +1826,7 @@ impl PurityRbAnalyzer {
             unitarity_standard_error: regression.decay_parameter.standard_error,
             unitarity_lower: regression.decay_parameter.lower,
             unitarity_upper: regression.decay_parameter.upper,
-            purity_error_per_clifford,
+            purity_error_per_clifford: Some(purity_error_per_clifford),
             regression,
             total_sequences,
             total_shots,
@@ -1727,6 +1855,14 @@ impl PurityRbAnalyzer {
 ///
 /// The relationship follows the fact that for depolarizing noise the purity
 /// decay parameter is the square of the ordinary RB decay parameter.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: an internal numerical calculation failed; or when `checked_dimension` or `validate_probability_like` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn purity_error_per_clifford(qubit_count: usize, unitarity: f64) -> PurityRbResult<f64> {
     let dimension = checked_dimension(qubit_count)?;
 
@@ -1735,8 +1871,7 @@ pub fn purity_error_per_clifford(qubit_count: usize, unitarity: f64) -> PurityRb
     let result = (dimension as f64 - 1.0) / dimension as f64 * (1.0 - unitarity.sqrt());
 
     if !result.is_finite()
-        || result < -UNIT_INTERVAL_EPSILON
-        || result > 1.0 + UNIT_INTERVAL_EPSILON
+        || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&result)
     {
         return Err(PurityRbError::NumericalFailure {
             operation: "Purity RB error-per-Clifford transformation",
@@ -1751,6 +1886,10 @@ pub fn purity_error_per_clifford(qubit_count: usize, unitarity: f64) -> PurityRb
 // =============================================================================
 
 /// Safe `2^qubits` calculation.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_dimension(qubits: usize) -> PurityRbResult<usize> {
     if qubits == 0 {
         return Err(PurityRbError::InvalidQubitCount);
@@ -1773,7 +1912,7 @@ fn validate_pauli_expectation(index: usize, value: f64) -> PurityRbResult<()> {
         return Err(PurityRbError::NonFinitePauliExpectation { index, value });
     }
 
-    if value < -1.0 - UNIT_INTERVAL_EPSILON || value > 1.0 + UNIT_INTERVAL_EPSILON {
+    if !(-1.0 - UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value) {
         return Err(PurityRbError::InvalidPauliExpectation { index, value });
     }
 
@@ -1815,7 +1954,7 @@ fn validate_probability_like(
 
 /// Clamps only tiny floating-point excursions around `[0, 1]`.
 fn clamp_unit_interval(value: f64) -> f64 {
-    if value < 0.0 && value >= -UNIT_INTERVAL_EPSILON {
+    if (-UNIT_INTERVAL_EPSILON..0.0).contains(&value) {
         0.0
     } else if value > 1.0 && value <= 1.0 + UNIT_INTERVAL_EPSILON {
         1.0
@@ -1829,6 +1968,10 @@ fn clamp_unit_interval(value: f64) -> f64 {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1843,7 +1986,7 @@ mod tests {
 
     #[test]
     fn raw_and_shifted_purity_are_inverse_transformations() {
-        let raw = 0.75;
+        let raw = 0.75_f64;
 
         let shifted = shifted_purity_from_raw_purity(2, raw).unwrap();
 

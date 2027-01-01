@@ -1084,6 +1084,23 @@ impl QuantumCircuit {
         self.append_with_new_id(crate::quantum::ir::operation::OperationBody::Gate(gate))
     }
 
+    /// Appends one gate-level instruction under a newly allocated identity.
+    ///
+    /// A measurement gate is stored as a canonical measurement operation, so
+    /// `push(Gate::measure_to(q, c))` and `append_measurement` produce the same
+    /// circuit. Every other gate is stored as a gate operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the instruction is invalid, references
+    /// a qubit or classical bit outside the namespace, or exceeds a limit.
+    pub fn push(&mut self, gate: crate::quantum::ir::gate::Gate) -> CircuitResult<OperationId> {
+        match gate.measurement() {
+            Some(measurement) => self.append_measurement(measurement.clone()),
+            None => self.append_gate(gate),
+        }
+    }
+
     /// Appends a measurement under a newly allocated identity.
     ///
     /// # Errors

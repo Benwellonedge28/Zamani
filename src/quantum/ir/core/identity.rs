@@ -447,8 +447,11 @@ macro_rules! define_identity {
             Eq,
             Hash,
             PartialOrd,
-            Ord
+            Ord,
+            serde::Serialize,
+            serde::Deserialize
         )]
+        #[serde(transparent)]
         pub struct $name(u64);
 
         impl $name {

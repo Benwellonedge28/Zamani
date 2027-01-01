@@ -261,7 +261,7 @@
 
 use core::fmt;
 
-use crate::quantum::error_correction::syndrome::{DetectionEvent, MeasurementConfidence, Syndrome};
+use crate::quantum::error_correction::syndrome::{DetectionEvent, Syndrome};
 
 // ============================================================================
 // Public identifiers and schema
@@ -461,6 +461,7 @@ pub struct SyndromeBenchmarkLimits {
 
 impl SyndromeBenchmarkLimits {
     /// Creates explicit limits.
+    #[must_use]
     pub const fn new(
         max_rounds: usize,
         max_measurements_per_round: usize,
@@ -478,6 +479,10 @@ impl SyndromeBenchmarkLimits {
     }
 
     /// Validates the benchmark-specific policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] in these cases: A configured limit is invalid.
     pub fn validate(self) -> SyndromeBenchmarkResult<Self> {
         if self.max_rounds == 0 {
             return Err(SyndromeBenchmarkError::InvalidLimit {
@@ -510,7 +515,7 @@ impl SyndromeBenchmarkLimits {
         if self.max_estimated_memory_bytes == 0 {
             return Err(SyndromeBenchmarkError::InvalidLimit {
                 name: "max_estimated_memory_bytes",
-                value: self.max_estimated_memory_bytes,
+                value: usize::try_from(self.max_estimated_memory_bytes).unwrap_or(usize::MAX),
             });
         }
 
@@ -554,6 +559,10 @@ pub struct SyndromeBenchmarkConfig {
 
 impl SyndromeBenchmarkConfig {
     /// Creates the production default configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] when the arguments are invalid.
     pub fn new() -> SyndromeBenchmarkResult<Self> {
         Self {
             limits: SyndromeBenchmarkLimits::default(),
@@ -564,6 +573,10 @@ impl SyndromeBenchmarkConfig {
     }
 
     /// Creates a configuration with explicit benchmark limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] when the value is rejected.
     pub fn with_limits(limits: SyndromeBenchmarkLimits) -> SyndromeBenchmarkResult<Self> {
         Self {
             limits,
@@ -574,6 +587,10 @@ impl SyndromeBenchmarkConfig {
     }
 
     /// Validates configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] in these cases: A configured limit is invalid; or when `validate` fails.
     pub fn validate(self) -> SyndromeBenchmarkResult<Self> {
         self.limits.validate()?;
 
@@ -617,6 +634,7 @@ pub enum SyndromeBenchmarkWarning {
 
 impl SyndromeBenchmarkWarning {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::LowMeasurementConfidence => "low_measurement_confidence",
@@ -641,6 +659,7 @@ pub enum SyndromeBenchmarkValidity {
 
 impl SyndromeBenchmarkValidity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Valid => "valid",
@@ -691,6 +710,18 @@ pub struct SyndromeRoundObservation {
 
 impl SyndromeRoundObservation {
     /// Constructs an observation from a canonical syndrome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] in these cases: A single syndrome exceeds the benchmark measurement limit; A canonical QEC operation rejected the supplied stream; estimated benchmark memory exceeds the benchmark policy; checked integer arithmetic overflowed; A floating-point metric could not be represented as a finite value; or when `estimated_memory_bytes` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_syndrome(
         syndrome: &Syndrome,
         limits: SyndromeBenchmarkLimits,
@@ -859,6 +890,14 @@ pub struct DetectionEventObservation {
 impl DetectionEventObservation {
     /// Constructs a detection-event observation from the canonical QEC event
     /// list and the compared syndrome width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] in these cases: the derived detection-event count exceeds the benchmark limit; A density could not be computed because the denominator was zero; checked integer arithmetic overflowed; A floating-point metric could not be represented as a finite value.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_events(
         previous: &Syndrome,
         current: &Syndrome,
@@ -1006,7 +1045,7 @@ pub struct SyndromeBenchmarkReport {
 impl SyndromeBenchmarkReport {
     /// Returns true when the benchmark contains at least one warning.
     #[must_use]
-    pub fn has_warnings(&self) -> bool {
+    pub const fn has_warnings(&self) -> bool {
         !self.warnings.is_empty()
     }
 
@@ -1038,11 +1077,19 @@ pub struct SyndromeBenchmarkAnalyzer {
 
 impl SyndromeBenchmarkAnalyzer {
     /// Creates an analyzer using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] when the arguments are invalid.
     pub fn new() -> SyndromeBenchmarkResult<Self> {
         Self::with_config(SyndromeBenchmarkConfig::new()?)
     }
 
     /// Creates an analyzer using explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] when `validate` fails.
     pub fn with_config(config: SyndromeBenchmarkConfig) -> SyndromeBenchmarkResult<Self> {
         Ok(Self {
             config: config.validate()?,
@@ -1060,6 +1107,22 @@ impl SyndromeBenchmarkAnalyzer {
     /// The input order is authoritative. The analyzer does not sort the
     /// caller's slice because silently reordering hardware/replay data could
     /// hide an upstream temporal integrity failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeBenchmarkError`] in these cases: checked integer arithmetic overflowed; A canonical QEC operation rejected the supplied stream; the supplied stream contains more total measurements than permitted; estimated benchmark memory exceeds the benchmark policy; A floating-point metric could not be represented as a finite value; or when `validate_stream_admission`, `from_syndrome`, `detection_events_against` or `from_events` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn analyze(
         &self,
         syndromes: &[Syndrome],
@@ -1340,7 +1403,10 @@ impl SyndromeBenchmarkAnalyzer {
         })
     }
 
-    fn validate_stream_admission(&self, syndromes: &[Syndrome]) -> SyndromeBenchmarkResult<()> {
+    const fn validate_stream_admission(
+        &self,
+        syndromes: &[Syndrome],
+    ) -> SyndromeBenchmarkResult<()> {
         if syndromes.is_empty() {
             return Err(SyndromeBenchmarkError::EmptyBenchmark);
         }

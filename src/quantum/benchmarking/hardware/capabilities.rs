@@ -180,6 +180,7 @@ pub enum BackendTechnology {
 
 impl BackendTechnology {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CpuSimulator => "cpu_simulator",
@@ -249,6 +250,7 @@ pub enum ExecutionModel {
 
 impl ExecutionModel {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -302,6 +304,7 @@ pub enum StateAccess {
 }
 
 impl StateAccess {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SamplesOnly => "samples_only",
@@ -349,6 +352,7 @@ pub enum MeasurementMode {
 }
 
 impl MeasurementMode {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ComputationalBasis => "computational_basis",
@@ -533,8 +537,9 @@ pub enum Capability {
 
 impl Capability {
     /// Stable machine-readable capability identifier.
+    #[must_use]
     pub fn as_str(&self) -> String {
-        match self {
+        let id = match self {
             Self::GateExecution => "gate_execution",
             Self::ParallelGateExecution => "parallel_gate_execution",
             Self::ParameterizedCircuits => "parameterized_circuits",
@@ -578,8 +583,10 @@ impl Capability {
             Self::FermionicModes => "fermionic_modes",
             Self::QubitEncoding => "qubit_encoding",
             Self::QuditEncoding => "qudit_encoding",
-            Self::Custom(value) => format!("custom:{value}"),
-        }
+            Self::Custom(value) => return format!("custom:{value}"),
+        };
+
+        id.to_owned()
     }
 }
 
@@ -628,6 +635,7 @@ pub struct ResourceLimits {
 
 impl ResourceLimits {
     /// Creates an unconstrained resource envelope.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_qubits: None,
@@ -643,7 +651,7 @@ impl ResourceLimits {
     }
 
     /// Tests an optional maximum.
-    fn allows(limit: Option<u64>, requested: u64) -> bool {
+    const fn allows(limit: Option<u64>, requested: u64) -> bool {
         match limit {
             Some(maximum) => requested <= maximum,
             None => true,
@@ -668,6 +676,10 @@ impl Default for ResourceLimits {
 ///
 /// The structure deliberately contains no execution implementation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BenchmarkRequirements {
     /// Required execution models.
     pub execution_models: BTreeSet<ExecutionModel>,
@@ -738,90 +750,105 @@ impl BenchmarkRequirements {
     }
 
     /// Requires an execution model.
+    #[must_use]
     pub fn require_execution_model(mut self, model: ExecutionModel) -> Self {
         self.execution_models.insert(model);
         self
     }
 
     /// Adds an accepted technology.
+    #[must_use]
     pub fn accept_technology(mut self, technology: BackendTechnology) -> Self {
         self.technologies.insert(technology);
         self
     }
 
     /// Requires an atomic capability.
+    #[must_use]
     pub fn require_capability(mut self, capability: Capability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Requires a measurement mode.
+    #[must_use]
     pub fn require_measurement(mut self, mode: MeasurementMode) -> Self {
         self.measurement_modes.insert(mode);
         self
     }
 
     /// Requires a state-access mode.
+    #[must_use]
     pub fn require_state_access(mut self, access: StateAccess) -> Self {
         self.state_access.insert(access);
         self
     }
 
     /// Requires at least this many qubits.
-    pub fn with_min_qubits(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_qubits(mut self, count: u64) -> Self {
         self.min_qubits = Some(count);
         self
     }
 
     /// Requires at least this many logical qubits.
-    pub fn with_min_logical_qubits(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_logical_qubits(mut self, count: u64) -> Self {
         self.min_logical_qubits = Some(count);
         self
     }
 
     /// Requires the target to support at least this circuit depth.
-    pub fn with_required_max_depth(mut self, depth: u64) -> Self {
+    #[must_use]
+    pub const fn with_required_max_depth(mut self, depth: u64) -> Self {
         self.required_max_depth = Some(depth);
         self
     }
 
     /// Requires at least this number of shots.
-    pub fn with_min_shots(mut self, shots: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_shots(mut self, shots: u64) -> Self {
         self.min_shots = Some(shots);
         self
     }
 
     /// Requires at least this batch size.
-    pub fn with_min_batch_size(mut self, size: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_batch_size(mut self, size: u64) -> Self {
         self.min_batch_size = Some(size);
         self
     }
 
     /// Requires topology metadata.
-    pub fn requiring_topology(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_topology(mut self) -> Self {
         self.requires_topology = true;
         self
     }
 
     /// Requires calibration metadata.
-    pub fn requiring_calibration(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_calibration(mut self) -> Self {
         self.requires_calibration = true;
         self
     }
 
     /// Requires deterministic seed support.
-    pub fn requiring_deterministic_seed(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_deterministic_seed(mut self) -> Self {
         self.requires_deterministic_seed = true;
         self
     }
 
     /// Requires timing information.
-    pub fn requiring_timing(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_timing(mut self) -> Self {
         self.requires_timing = true;
         self
     }
 
     /// Returns true when no technology restriction was specified.
+    #[must_use]
     pub fn is_technology_neutral(&self) -> bool {
         self.technologies.is_empty()
     }
@@ -929,18 +956,21 @@ impl CapabilityProfile {
     }
 
     /// Adds an execution model.
+    #[must_use]
     pub fn with_execution_model(mut self, model: ExecutionModel) -> Self {
         self.execution_models.insert(model);
         self
     }
 
     /// Adds a capability.
+    #[must_use]
     pub fn with_capability(mut self, capability: Capability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Adds multiple capabilities.
+    #[must_use]
     pub fn with_capabilities<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
@@ -950,54 +980,63 @@ impl CapabilityProfile {
     }
 
     /// Adds a measurement mode.
+    #[must_use]
     pub fn with_measurement_mode(mut self, mode: MeasurementMode) -> Self {
         self.measurement_modes.insert(mode);
         self
     }
 
     /// Adds a state-access mode.
+    #[must_use]
     pub fn with_state_access(mut self, access: StateAccess) -> Self {
         self.state_access.insert(access);
         self
     }
 
     /// Sets resource limits.
-    pub fn with_limits(mut self, limits: ResourceLimits) -> Self {
+    #[must_use]
+    pub const fn with_limits(mut self, limits: ResourceLimits) -> Self {
         self.limits = limits;
         self
     }
 
     /// Sets physical qubit count.
-    pub fn with_qubit_count(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn with_qubit_count(mut self, count: u64) -> Self {
         self.qubit_count = Some(count);
         self
     }
 
     /// Sets logical qubit count.
-    pub fn with_logical_qubit_count(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn with_logical_qubit_count(mut self, count: u64) -> Self {
         self.logical_qubit_count = Some(count);
         self
     }
 
     /// Marks topology metadata as available.
-    pub fn with_topology(mut self, available: bool) -> Self {
+    #[must_use]
+    pub const fn with_topology(mut self, available: bool) -> Self {
         self.has_topology = available;
         self
     }
 
     /// Marks calibration metadata as available.
-    pub fn with_calibration(mut self, available: bool) -> Self {
+    #[must_use]
+    pub const fn with_calibration(mut self, available: bool) -> Self {
         self.has_calibration = available;
         self
     }
 
     /// Marks timing information as available.
-    pub fn with_timing(mut self, available: bool) -> Self {
+    #[must_use]
+    pub const fn with_timing(mut self, available: bool) -> Self {
         self.has_timing = available;
         self
     }
 
     /// Adds a native gate.
+    #[must_use]
     pub fn with_native_gate(mut self, gate: impl Into<String>) -> Self {
         let normalized = normalize_gate_name(&gate.into());
 
@@ -1009,6 +1048,7 @@ impl CapabilityProfile {
     }
 
     /// Adds a custom tag.
+    #[must_use]
     pub fn with_custom_tag(mut self, tag: impl Into<String>) -> Self {
         let tag = tag.into();
 
@@ -1020,31 +1060,37 @@ impl CapabilityProfile {
     }
 
     /// Tests a single atomic capability.
+    #[must_use]
     pub fn supports(&self, capability: &Capability) -> bool {
         self.capabilities.contains(capability)
     }
 
     /// Tests an execution model.
+    #[must_use]
     pub fn supports_execution_model(&self, model: ExecutionModel) -> bool {
         self.execution_models.contains(&model)
     }
 
     /// Tests a measurement mode.
+    #[must_use]
     pub fn supports_measurement(&self, mode: MeasurementMode) -> bool {
         self.measurement_modes.contains(&mode)
     }
 
     /// Tests a state-access mode.
+    #[must_use]
     pub fn supports_state_access(&self, access: StateAccess) -> bool {
         self.state_access.contains(&access)
     }
 
     /// Tests native gate support.
+    #[must_use]
     pub fn supports_native_gate(&self, gate: &str) -> bool {
         self.native_gates.contains(&normalize_gate_name(gate))
     }
 
     /// Returns all missing capabilities for a benchmark.
+    #[must_use]
     pub fn missing_capabilities(&self, requirements: &BenchmarkRequirements) -> Vec<Capability> {
         requirements
             .capabilities
@@ -1055,6 +1101,7 @@ impl CapabilityProfile {
     }
 
     /// Returns all missing execution models.
+    #[must_use]
     pub fn missing_execution_models(
         &self,
         requirements: &BenchmarkRequirements,
@@ -1068,6 +1115,7 @@ impl CapabilityProfile {
     }
 
     /// Returns all missing measurement modes.
+    #[must_use]
     pub fn missing_measurement_modes(
         &self,
         requirements: &BenchmarkRequirements,
@@ -1081,6 +1129,7 @@ impl CapabilityProfile {
     }
 
     /// Returns all missing state-access modes.
+    #[must_use]
     pub fn missing_state_access(&self, requirements: &BenchmarkRequirements) -> Vec<StateAccess> {
         requirements
             .state_access
@@ -1093,6 +1142,14 @@ impl CapabilityProfile {
     /// Performs complete benchmark compatibility validation.
     ///
     /// No execution is attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when `validate_profile` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(
         &self,
         requirements: &BenchmarkRequirements,
@@ -1281,6 +1338,7 @@ pub enum ResourceKind {
 }
 
 impl ResourceKind {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::PhysicalQubits => "physical_qubits",
@@ -1362,7 +1420,8 @@ pub enum CompatibilityFailure {
 
 impl CompatibilityFailure {
     /// Stable machine-readable identifier.
-    pub fn code(&self) -> &'static str {
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::MissingExecutionModel { .. } => "missing_execution_model",
 
@@ -1398,6 +1457,10 @@ impl CompatibilityFailure {
 }
 
 impl fmt::Display for CompatibilityFailure {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingExecutionModel { required } => {
@@ -1459,8 +1522,7 @@ impl fmt::Display for CompatibilityFailure {
             } => {
                 write!(
                     formatter,
-                    "benchmark requires {} physical qubits but only {} are available",
-                    required, available
+                    "benchmark requires {required} physical qubits but only {available} are available"
                 )
             }
 
@@ -1470,8 +1532,7 @@ impl fmt::Display for CompatibilityFailure {
             } => {
                 write!(
                     formatter,
-                    "benchmark requires {} logical qubits but only {} are available",
-                    required, available
+                    "benchmark requires {required} logical qubits but only {available} are available"
                 )
             }
 
@@ -1486,24 +1547,21 @@ impl fmt::Display for CompatibilityFailure {
             Self::CircuitDepthLimitExceeded { required, maximum } => {
                 write!(
                     formatter,
-                    "benchmark requires circuit depth {} but backend advertises maximum depth {}",
-                    required, maximum
+                    "benchmark requires circuit depth {required} but backend advertises maximum depth {maximum}"
                 )
             }
 
             Self::ShotLimitTooSmall { required, maximum } => {
                 write!(
                     formatter,
-                    "benchmark requires {} shots but backend advertises maximum {} shots",
-                    required, maximum
+                    "benchmark requires {required} shots but backend advertises maximum {maximum} shots"
                 )
             }
 
             Self::BatchLimitTooSmall { required, maximum } => {
                 write!(
                     formatter,
-                    "benchmark requires batch size {} but backend advertises maximum {} circuits",
-                    required, maximum
+                    "benchmark requires batch size {required} but backend advertises maximum {maximum} circuits"
                 )
             }
 
@@ -1520,7 +1578,7 @@ impl fmt::Display for CompatibilityFailure {
             }
 
             Self::InvalidProfile { reason } => {
-                write!(formatter, "invalid capability profile: {}", reason)
+                write!(formatter, "invalid capability profile: {reason}")
             }
         }
     }
@@ -1554,12 +1612,14 @@ impl CompatibilityReport {
     }
 
     /// Returns true when no incompatibility was found.
-    pub fn is_compatible(&self) -> bool {
+    #[must_use]
+    pub const fn is_compatible(&self) -> bool {
         self.compatible
     }
 
     /// Returns the number of compatibility failures.
-    pub fn failure_count(&self) -> usize {
+    #[must_use]
+    pub const fn failure_count(&self) -> usize {
         self.failures.len()
     }
 
@@ -1572,7 +1632,11 @@ impl CompatibilityReport {
     }
 
     /// Converts the report into a hard error when incompatible.
-    pub fn into_result(self) -> Result<Self, CapabilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the input violates this function's preconditions.
+    pub const fn into_result(self) -> Result<Self, CapabilityError> {
         if self.compatible {
             Ok(self)
         } else {
@@ -1609,7 +1673,7 @@ impl fmt::Display for CapabilityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidProfile { reason } => {
-                write!(formatter, "invalid capability profile: {}", reason)
+                write!(formatter, "invalid capability profile: {reason}")
             }
 
             Self::EmptyBackendId => {
@@ -1625,11 +1689,7 @@ impl fmt::Display for CapabilityError {
             }
 
             Self::UnsupportedSchemaVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported capability schema version {}",
-                    version
-                )
+                write!(formatter, "unsupported capability schema version {version}")
             }
 
             Self::Incompatible { report } => {
@@ -1654,6 +1714,10 @@ impl std::error::Error for CapabilityError {}
 /// This is deliberately separate from benchmark compatibility validation:
 /// a malformed backend description is different from a valid backend that
 /// simply cannot run a particular benchmark.
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when validation finds a violated invariant.
 pub fn validate_profile(profile: &CapabilityProfile) -> Result<(), CapabilityError> {
     if profile.schema_version != CAPABILITY_SCHEMA_VERSION {
         return Err(CapabilityError::UnsupportedSchemaVersion {
@@ -1756,56 +1820,67 @@ impl CapabilityProfileBuilder {
         }
     }
 
+    #[must_use]
     pub fn execution_model(mut self, model: ExecutionModel) -> Self {
         self.profile.execution_models.insert(model);
         self
     }
 
+    #[must_use]
     pub fn capability(mut self, capability: Capability) -> Self {
         self.profile.capabilities.insert(capability);
         self
     }
 
+    #[must_use]
     pub fn measurement_mode(mut self, mode: MeasurementMode) -> Self {
         self.profile.measurement_modes.insert(mode);
         self
     }
 
+    #[must_use]
     pub fn state_access(mut self, access: StateAccess) -> Self {
         self.profile.state_access.insert(access);
         self
     }
 
-    pub fn limits(mut self, limits: ResourceLimits) -> Self {
+    #[must_use]
+    pub const fn limits(mut self, limits: ResourceLimits) -> Self {
         self.profile.limits = limits;
         self
     }
 
-    pub fn qubit_count(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn qubit_count(mut self, count: u64) -> Self {
         self.profile.qubit_count = Some(count);
         self
     }
 
-    pub fn logical_qubit_count(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn logical_qubit_count(mut self, count: u64) -> Self {
         self.profile.logical_qubit_count = Some(count);
         self
     }
 
-    pub fn topology(mut self, available: bool) -> Self {
+    #[must_use]
+    pub const fn topology(mut self, available: bool) -> Self {
         self.profile.has_topology = available;
         self
     }
 
-    pub fn calibration(mut self, available: bool) -> Self {
+    #[must_use]
+    pub const fn calibration(mut self, available: bool) -> Self {
         self.profile.has_calibration = available;
         self
     }
 
-    pub fn timing(mut self, available: bool) -> Self {
+    #[must_use]
+    pub const fn timing(mut self, available: bool) -> Self {
         self.profile.has_timing = available;
         self
     }
 
+    #[must_use]
     pub fn native_gate(mut self, gate: impl Into<String>) -> Self {
         let normalized = normalize_gate_name(&gate.into());
 
@@ -1816,6 +1891,7 @@ impl CapabilityProfileBuilder {
         self
     }
 
+    #[must_use]
     pub fn custom_tag(mut self, tag: impl Into<String>) -> Self {
         let tag = tag.into();
 
@@ -1827,6 +1903,10 @@ impl CapabilityProfileBuilder {
     }
 
     /// Validates and returns the finished profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when `validate_profile` fails.
     pub fn build(self) -> Result<CapabilityProfile, CapabilityError> {
         validate_profile(&self.profile)?;
 
@@ -1839,6 +1919,10 @@ impl CapabilityProfileBuilder {
 // =============================================================================
 
 /// Creates a conservative generic state-vector simulator profile.
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when the input violates this function's preconditions.
 pub fn state_vector_simulator_profile(
     backend_id: impl Into<String>,
     backend_name: impl Into<String>,
@@ -1885,6 +1969,10 @@ pub fn state_vector_simulator_profile(
 }
 
 /// Creates a conservative generic density-matrix simulator profile.
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when the input violates this function's preconditions.
 pub fn density_matrix_simulator_profile(
     backend_id: impl Into<String>,
     backend_name: impl Into<String>,
@@ -1937,6 +2025,7 @@ pub fn density_matrix_simulator_profile(
 ///
 /// Gate aliases/decomposition semantics belong to the compiler/IR layer,
 /// not this capability layer.
+#[must_use]
 pub fn normalize_gate_name(gate: &str) -> String {
     gate.trim().to_ascii_lowercase()
 }
@@ -2313,8 +2402,6 @@ mod tests {
             vec!["gate_execution".to_string(), "sampling".to_string(),]
         );
 
-        let gates: Vec<&String> = profile.native_gates.iter().collect();
-
-        assert_eq!(gates.len(), 3);
+        assert_eq!(profile.native_gates.len(), 3);
     }
 }

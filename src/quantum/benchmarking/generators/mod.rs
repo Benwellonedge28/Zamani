@@ -753,7 +753,6 @@ pub mod random;
 /// Deterministic circuit/workload generation for fixtures and reproducibility.
 ///
 /// This module must remain independent from randomized benchmark generation.
-#[cfg(feature = "full")]
 pub mod deterministic;
 
 // -----------------------------------------------------------------------------
@@ -764,7 +763,6 @@ pub mod deterministic;
 ///
 /// Used primarily by randomized-benchmarking protocols and reusable by other
 /// Clifford-based experiments.
-#[cfg(feature = "full")]
 pub mod clifford;
 
 /// Pauli generation and Pauli-related circuit primitives.
@@ -782,7 +780,6 @@ pub mod pauli;
 /// This is the common random-circuit construction layer for XEB, random
 /// circuit sampling, volumetric experiments, simulator stress workloads, and
 /// other protocols requiring randomized circuits.
-#[cfg(feature = "full")]
 pub mod random_circuits;
 
 // -----------------------------------------------------------------------------
@@ -793,14 +790,12 @@ pub mod random_circuits;
 ///
 /// This module constructs QV workloads only; QV execution and statistical
 /// scoring remain outside this module.
-#[cfg(feature = "full")]
 pub mod qv;
 
 /// Mirror-circuit generation.
 ///
 /// Construction belongs here; execution and mirror-circuit fidelity analysis
 /// belong to the protocol/analysis layers.
-#[cfg(feature = "full")]
 pub mod mirror_circuits;
 
 // -----------------------------------------------------------------------------
@@ -811,7 +806,6 @@ pub mod mirror_circuits;
 ///
 /// This provides reusable generation contracts and primitives for application
 /// benchmarks such as Grover, QFT, VQE, QAOA, and user-defined workloads.
-#[cfg(feature = "full")]
 pub mod application;
 
 // =============================================================================
@@ -832,19 +826,13 @@ pub mod application;
 /// For long-lived public APIs, explicit module paths remain preferable because
 /// they make the generator family visible at the call site.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::application;
-    #[cfg(feature = "full")]
     pub use super::clifford;
-    #[cfg(feature = "full")]
     pub use super::deterministic;
-    #[cfg(feature = "full")]
     pub use super::mirror_circuits;
     pub use super::pauli;
-    #[cfg(feature = "full")]
     pub use super::qv;
     pub use super::random;
-    #[cfg(feature = "full")]
     pub use super::random_circuits;
 }
 
@@ -908,7 +896,7 @@ pub const fn module_ids() -> &'static [&'static str] {
 // Integration tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -960,27 +948,39 @@ mod tests {
     fn public_generator_boundaries_are_reachable() {
         // These references intentionally validate module wiring only. They do
         // not instantiate generator implementations or require a backend.
-        let _ = application::module_path!();
-        let _ = clifford::module_path!();
-        let _ = deterministic::module_path!();
-        let _ = mirror_circuits::module_path!();
-        let _ = pauli::module_path!();
-        let _ = qv::module_path!();
-        let _ = random::module_path!();
-        let _ = random_circuits::module_path!();
+        let names = [
+            std::any::type_name::<application::ApplicationGeneratorCapability>(),
+            std::any::type_name::<clifford::Pauli>(),
+            std::any::type_name::<deterministic::DeterministicSingleQubitGate>(),
+            std::any::type_name::<mirror_circuits::MirrorOperation>(),
+            std::any::type_name::<pauli::PauliError>(),
+            std::any::type_name::<qv::QuantumVolumeGenerationError>(),
+            std::any::type_name::<random::RandomError>(),
+            std::any::type_name::<random_circuits::RandomCircuitGeneratorError>(),
+        ];
+
+        assert!(names
+            .iter()
+            .all(|name| name.contains("benchmarking::generators")));
     }
 
     #[test]
     fn prelude_exposes_all_generator_boundaries() {
         use super::prelude::*;
 
-        let _ = application::module_path!();
-        let _ = clifford::module_path!();
-        let _ = deterministic::module_path!();
-        let _ = mirror_circuits::module_path!();
-        let _ = pauli::module_path!();
-        let _ = qv::module_path!();
-        let _ = random::module_path!();
-        let _ = random_circuits::module_path!();
+        let names = [
+            std::any::type_name::<application::ApplicationGeneratorCapability>(),
+            std::any::type_name::<clifford::Pauli>(),
+            std::any::type_name::<deterministic::DeterministicSingleQubitGate>(),
+            std::any::type_name::<mirror_circuits::MirrorOperation>(),
+            std::any::type_name::<pauli::PauliError>(),
+            std::any::type_name::<qv::QuantumVolumeGenerationError>(),
+            std::any::type_name::<random::RandomError>(),
+            std::any::type_name::<random_circuits::RandomCircuitGeneratorError>(),
+        ];
+
+        assert!(names
+            .iter()
+            .all(|name| name.contains("benchmarking::generators")));
     }
 }

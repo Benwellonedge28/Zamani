@@ -466,6 +466,21 @@ impl QualityDirection {
         }
     }
 
+    /// Returns whether `candidate` is at least as good as `other`.
+    #[must_use]
+    pub fn is_at_least_as_good(self, candidate: f64, other: f64) -> bool {
+        self.meets_threshold(candidate, other)
+    }
+
+    /// Returns whether `candidate` is strictly better than `other`.
+    #[must_use]
+    pub fn is_better(self, candidate: f64, other: f64) -> bool {
+        match self {
+            Self::HigherIsBetter => candidate > other,
+            Self::LowerIsBetter => candidate < other,
+        }
+    }
+
     /// Determines whether a value meets or exceeds a threshold according to
     /// this metric's direction.
     #[must_use]

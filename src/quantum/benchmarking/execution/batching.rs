@@ -194,6 +194,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -338,8 +339,7 @@ impl BatchGroupingKey {
             execution_mode_name(self.execution_mode),
             priority_name(self.priority),
             self.timeout_ms
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "none".to_owned()),
+                .map_or_else(|| "none".to_owned(), |value| value.to_string()),
         )
     }
 }
@@ -391,6 +391,7 @@ impl Default for BatchingConfig {
 
 impl BatchingConfig {
     /// Returns the production batching policy.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_batch_circuits: DEFAULT_MAX_BATCH_CIRCUITS,
@@ -406,6 +407,7 @@ impl BatchingConfig {
     ///
     /// This is useful for providers that do not support multi-circuit
     /// submissions.
+    #[must_use]
     pub const fn single_request() -> Self {
         Self {
             max_batch_circuits: 1,
@@ -418,6 +420,14 @@ impl BatchingConfig {
     }
 
     /// Validates the batching policy against global benchmark limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: A resource limit was violated; the batching configuration is invalid; or when `validate` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn validate_against(&self, limits: &BenchmarkLimits) -> Result<(), BatchingError> {
         limits.validate().map_err(BatchingError::Limit)?;
 
@@ -601,6 +611,10 @@ impl ExecutionBatch {
     /// Creates a batch from validated requests.
     ///
     /// Requests are cloned and deterministically sorted by request ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: no requests were supplied where a batch was required; A batch would exceed its circuit-count limit; an execution request failed validation; two requests cannot share a batch; arithmetic overflow occurred; or when `validate_against`, `validate_request_id_length`, `ensure_unique_request_ids` or `from_requests` fails.
     pub fn new(
         mut requests: Vec<BenchmarkExecutionRequest>,
         limits: &BenchmarkLimits,
@@ -692,46 +706,55 @@ impl ExecutionBatch {
     }
 
     /// Returns the stable batch ID.
+    #[must_use]
     pub fn batch_id(&self) -> &str {
         &self.batch_id
     }
 
     /// Returns all requests in deterministic order.
+    #[must_use]
     pub fn requests(&self) -> &[BenchmarkExecutionRequest] {
         &self.requests
     }
 
     /// Returns batch statistics.
+    #[must_use]
     pub const fn statistics(&self) -> BatchStatistics {
         self.statistics
     }
 
     /// Returns retry-safety classification.
+    #[must_use]
     pub const fn retry_safety(&self) -> BatchRetrySafety {
         self.retry_safety
     }
 
     /// Returns the canonical grouping key.
+    #[must_use]
     pub fn grouping_key(&self) -> &str {
         &self.grouping_key
     }
 
     /// Returns the deterministic batch fingerprint.
+    #[must_use]
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
     }
 
     /// Returns whether this batch contains exactly one request.
+    #[must_use]
     pub const fn is_single_request(&self) -> bool {
         self.statistics.circuit_count == 1
     }
 
     /// Returns whether this batch contains multiple requests.
+    #[must_use]
     pub const fn is_multi_request(&self) -> bool {
         self.statistics.circuit_count > 1
     }
 
     /// Returns all request IDs in deterministic order.
+    #[must_use]
     pub fn request_ids(&self) -> Vec<String> {
         self.requests
             .iter()
@@ -740,6 +763,7 @@ impl ExecutionBatch {
     }
 
     /// Finds a request by stable request ID.
+    #[must_use]
     pub fn find_request(&self, request_id: &str) -> Option<&BenchmarkExecutionRequest> {
         self.requests
             .binary_search_by(|request| request.request_id().as_str().cmp(request_id))
@@ -748,6 +772,7 @@ impl ExecutionBatch {
     }
 
     /// Returns whether a request belongs to this batch.
+    #[must_use]
     pub fn contains_request(&self, request_id: &str) -> bool {
         self.find_request(request_id).is_some()
     }
@@ -756,6 +781,7 @@ impl ExecutionBatch {
     ///
     /// This representation is used for fingerprinting and auditing. It is
     /// deliberately independent from Rust's `Debug` implementation.
+    #[must_use]
     pub fn canonical_form(&self) -> String {
         let mut output = String::new();
 
@@ -783,6 +809,10 @@ impl ExecutionBatch {
     }
 
     /// Recalculates and verifies the stored fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: stored/generated fingerprint does not match canonical data; or when `calculate_batch_fingerprint` fails.
     pub fn verify_fingerprint(&self) -> Result<(), BatchingError> {
         let calculated =
             calculate_batch_fingerprint(&self.requests, &self.grouping_key, self.retry_safety)?;
@@ -800,6 +830,10 @@ impl ExecutionBatch {
     ///
     /// This method is intended to be called after deserialization before a
     /// persisted batch is trusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: unsupported serialized schema version; invalid serialized schema; stored/generated fingerprint does not match canonical data.
     pub fn validate(
         &self,
         limits: &BenchmarkLimits,
@@ -938,26 +972,31 @@ impl BatchPlan {
     }
 
     /// Returns all batches.
+    #[must_use]
     pub fn batches(&self) -> &[ExecutionBatch] {
         &self.batches
     }
 
     /// Returns the number of batches.
-    pub fn batch_count(&self) -> usize {
+    #[must_use]
+    pub const fn batch_count(&self) -> usize {
         self.batches.len()
     }
 
     /// Returns whether no execution is required.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.batches.is_empty()
     }
 
     /// Returns the plan fingerprint.
+    #[must_use]
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
     }
 
     /// Finds a batch containing a request.
+    #[must_use]
     pub fn find_batch_for_request(&self, request_id: &str) -> Option<&ExecutionBatch> {
         self.batches
             .iter()
@@ -965,14 +1004,19 @@ impl BatchPlan {
     }
 
     /// Returns every request ID represented by the plan.
+    #[must_use]
     pub fn request_ids(&self) -> Vec<String> {
         self.batches
             .iter()
-            .flat_map(|batch| batch.request_ids())
+            .flat_map(ExecutionBatch::request_ids)
             .collect()
     }
 
     /// Validates all batches and the complete plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: unsupported serialized schema version; invalid serialized schema; the complete plan exceeds the maximum number of batches; duplicate request identifiers were supplied; stored plan structure is inconsistent; or when `validate` fails.
     pub fn validate(
         &self,
         limits: &BenchmarkLimits,
@@ -1051,6 +1095,10 @@ pub struct BatchPlanner {
 impl BatchPlanner {
     /// Creates a planner using the supplied resource limits and batching
     /// configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] when `validate_against` fails.
     pub fn new(limits: BenchmarkLimits, config: BatchingConfig) -> Result<Self, BatchingError> {
         config.validate_against(&limits)?;
 
@@ -1059,16 +1107,22 @@ impl BatchPlanner {
 
     /// Creates a planner using production limits and production batching
     /// defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] when the input violates this function's preconditions.
     pub fn production() -> Result<Self, BatchingError> {
         Self::new(BenchmarkLimits::production(), BatchingConfig::production())
     }
 
     /// Returns the global benchmark limits used by this planner.
+    #[must_use]
     pub const fn limits(&self) -> BenchmarkLimits {
         self.limits
     }
 
     /// Returns the batching configuration.
+    #[must_use]
     pub const fn config(&self) -> BatchingConfig {
         self.config
     }
@@ -1076,6 +1130,10 @@ impl BatchPlanner {
     /// Plans execution batches deterministically.
     ///
     /// The supplied requests are never mutated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: the complete plan exceeds the maximum number of input requests; the complete plan exceeds the maximum number of batches; or when `validate_against`, `validate_all_requests`, `ensure_unique_request_ids` or `plan_group` fails.
     pub fn plan(&self, requests: &[BenchmarkExecutionRequest]) -> Result<BatchPlan, BatchingError> {
         self.config.validate_against(&self.limits)?;
 
@@ -1491,8 +1549,9 @@ impl std::error::Error for BatchingError {}
 
 impl From<BatchingError> for BenchmarkError {
     fn from(error: BatchingError) -> Self {
-        BenchmarkError::InvalidExecutionRequest {
-            message: error.to_string(),
+        Self::InvalidConfiguration {
+            field: "execution_batch".to_owned(),
+            reason: error.to_string(),
         }
     }
 }
@@ -1607,7 +1666,7 @@ fn estimate_request_metadata_bytes(
     };
 
     add_len(&mut bytes, request.request_id().as_str())?;
-    add_len(&mut bytes, &request.experiment_id().to_string())?;
+    add_len(&mut bytes, request.experiment_id().as_ref())?;
     add_len(&mut bytes, &request.circuit_id().to_string())?;
 
     for tag in request.tags() {
@@ -1678,6 +1737,10 @@ fn canonical_backend(backend: &BackendSelection) -> String {
     }
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn calculate_batch_fingerprint(
     requests: &[BenchmarkExecutionRequest],
     grouping_key: &str,
@@ -1708,6 +1771,10 @@ fn calculate_batch_fingerprint(
     Ok(sha256_hex(canonical.as_bytes()))
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn calculate_plan_fingerprint(batches: &[ExecutionBatch]) -> Result<String, BatchingError> {
     let mut canonical = String::new();
 
@@ -1732,7 +1799,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
     let mut output = String::with_capacity(64);
 
     for byte in digest {
-        output.push_str(&format!("{byte:02x}"));
+        let _ = write!(output, "{byte:02x}");
     }
 
     output
@@ -1768,7 +1835,7 @@ fn validate_batch_id(batch_id: &str) -> Result<(), BatchingError> {
     Ok(())
 }
 
-fn execution_mode_name(mode: ExecutionMode) -> &'static str {
+const fn execution_mode_name(mode: ExecutionMode) -> &'static str {
     match mode {
         ExecutionMode::Simulator => "simulator",
         ExecutionMode::Emulator => "emulator",
@@ -1777,7 +1844,7 @@ fn execution_mode_name(mode: ExecutionMode) -> &'static str {
     }
 }
 
-fn priority_name(priority: ExecutionPriority) -> &'static str {
+const fn priority_name(priority: ExecutionPriority) -> &'static str {
     match priority {
         ExecutionPriority::Background => "background",
         ExecutionPriority::Normal => "normal",
@@ -1786,7 +1853,7 @@ fn priority_name(priority: ExecutionPriority) -> &'static str {
     }
 }
 
-fn retry_safety_name(safety: BatchRetrySafety) -> &'static str {
+const fn retry_safety_name(safety: BatchRetrySafety) -> &'static str {
     match safety {
         BatchRetrySafety::NoRetryRequired => "no_retry_required",
         BatchRetrySafety::Idempotent => "idempotent",
@@ -1813,7 +1880,7 @@ mod tests {
         BenchmarkExecutionRequest::new(
             request_id,
             ExperimentId::new("experiment-test").expect("test experiment ID must be valid"),
-            CircuitId::new("circuit-test").expect("test circuit ID must be valid"),
+            CircuitId::new(1),
             shots,
         )
         .expect("test request must be valid")

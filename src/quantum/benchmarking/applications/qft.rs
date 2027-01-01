@@ -290,6 +290,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
     ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
@@ -343,7 +344,7 @@ pub const MAX_QFT_QUBITS: usize = 64;
 /// Maximum approximation degree.
 ///
 /// There can be at most n(n-1)/2 controlled-phase operations and n is bounded
-/// by MAX_QFT_QUBITS.
+/// by `MAX_QFT_QUBITS`.
 pub const MAX_APPROXIMATION_DEGREE: usize = (MAX_QFT_QUBITS * (MAX_QFT_QUBITS - 1)) / 2;
 
 /// Maximum textual length of an application parameter value.
@@ -374,6 +375,10 @@ pub struct QftConfiguration {
 
 impl QftConfiguration {
     /// Creates the exact conventional forward QFT configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(qubits: usize) -> BenchmarkResult<Self> {
         let configuration = Self {
             qubits,
@@ -389,6 +394,14 @@ impl QftConfiguration {
     }
 
     /// Validates the complete QFT configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `exact_controlled_phase_count` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn validate(&self) -> BenchmarkResult<()> {
         if self.qubits == 0 {
             return Err(invalid_configuration(
@@ -438,12 +451,20 @@ impl QftConfiguration {
 
     /// Returns the exact number of controlled-phase instances before
     /// approximation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn exact_controlled_phase_count(&self) -> BenchmarkResult<usize> {
         exact_controlled_phase_count(self.qubits)
     }
 
     /// Returns the number of controlled-phase instances retained after
     /// approximation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `exact_controlled_phase_count` fails.
     pub fn retained_controlled_phase_count(&self) -> BenchmarkResult<usize> {
         self.exact_controlled_phase_count()?
             .checked_sub(self.approximation_degree)
@@ -458,7 +479,7 @@ impl QftConfiguration {
 
     /// Returns the number of input-preparation X gates.
     #[must_use]
-    pub fn input_preparation_x_count(&self) -> usize {
+    pub const fn input_preparation_x_count(&self) -> usize {
         self.input_basis.count_ones() as usize
     }
 
@@ -473,6 +494,10 @@ impl QftConfiguration {
     }
 
     /// Returns the logical operation count of the generated benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `retained_controlled_phase_count` fails.
     pub fn logical_operation_count(&self) -> BenchmarkResult<usize> {
         let hadamards = self.qubits;
 
@@ -494,6 +519,10 @@ impl QftConfiguration {
     }
 
     /// Returns the number of logical two-qubit gates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `retained_controlled_phase_count` fails.
     pub fn logical_two_qubit_gate_count(&self) -> BenchmarkResult<usize> {
         let controlled_phases = self
             .retained_controlled_phase_count()?
@@ -508,6 +537,14 @@ impl QftConfiguration {
     /// Returns the maximum basis value representable by the configuration.
     ///
     /// For 64 qubits the maximum value is `u64::MAX`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn basis_dimension(&self) -> BenchmarkResult<u64> {
         if self.qubits == 64 {
             Ok(u64::MAX)
@@ -586,6 +623,10 @@ pub struct QftWorkloadDescription {
 
 impl QftWorkloadDescription {
     /// Creates a validated description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `exact_controlled_phase_count`, `retained_controlled_phase_count` or `logical_operation_count` fails.
     pub fn from_configuration(configuration: QftConfiguration) -> BenchmarkResult<Self> {
         configuration.validate()?;
 
@@ -635,6 +676,10 @@ pub struct QftBenchmarkGenerator {
 
 impl QftBenchmarkGenerator {
     /// Creates the canonical QFT benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             QFT_BENCHMARK_ID,
@@ -659,7 +704,7 @@ impl QftBenchmarkGenerator {
 
     /// Returns the generator descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -667,6 +712,10 @@ impl QftBenchmarkGenerator {
     /// configuration.
     ///
     /// Unknown and duplicate application parameters are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `parse_bool` or `parse` fails.
     pub fn configuration_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -785,6 +834,10 @@ impl QftBenchmarkGenerator {
 
     /// Returns a strongly typed resource description without constructing
     /// Quantum IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `configuration_from_request` fails.
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
@@ -804,6 +857,10 @@ impl QftBenchmarkGenerator {
     /// - exact or approximate QFT;
     /// - optional final reversal;
     /// - computational-basis measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `configuration_from_request`, `from_configuration`, `set_source` or `append_input_basis_preparation` fails.
     pub fn generate_circuit(
         &self,
         request: &ApplicationGenerationRequest,
@@ -812,8 +869,12 @@ impl QftBenchmarkGenerator {
 
         let description = QftWorkloadDescription::from_configuration(configuration)?;
 
-        let mut circuit = QuantumCircuit::new(configuration.qubits, configuration.qubits)
-            .map_err(|error| circuit_error("unable to construct QFT Quantum IR circuit", error))?;
+        let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(QFT_APPLICATION_ID, request.instance_id().as_str()),
+            configuration.qubits,
+            configuration.qubits,
+        )
+        .map_err(|error| circuit_error("unable to construct QFT Quantum IR circuit", error))?;
 
         circuit
             .set_name(Some(format!("qft_{}", request.instance_id().as_str())))
@@ -884,6 +945,14 @@ impl QftBenchmarkGenerator {
     }
 
     /// Generates the complete canonical application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `configuration_from_request`, `from_configuration`, `generate_circuit` or `from_circuit` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn generate_application_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1171,9 +1240,7 @@ fn append_inverse_qft(
                 .checked_sub(control)
                 .ok_or_else(|| numerical_overflow("inverse QFT controlled-phase qubit distance"))?;
 
-            let angle = phase_angle(distance)?
-                .checked_neg()
-                .ok_or_else(|| numerical_overflow("inverse QFT controlled-phase angle"))?;
+            let angle = -phase_angle(distance)?;
 
             append_controlled_phase(circuit, target, control, angle)?;
         }
@@ -1358,6 +1425,14 @@ fn exact_controlled_phase_count(qubits: usize) -> BenchmarkResult<usize> {
 /// ```text
 /// θ = π / 2^distance
 /// ```
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn phase_angle(distance: usize) -> BenchmarkResult<f64> {
     if distance == 0 {
         return Err(invalid_configuration(
@@ -1502,6 +1577,10 @@ fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> Benchmark
 }
 
 /// Converts a canonical workload-model error.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: QFT_APPLICATION_ID.to_owned(),
@@ -1678,9 +1757,15 @@ mod tests {
 
         assert_eq!(circuit.operations().len(), 2);
 
-        assert_eq!(circuit.operations()[0].kind(), GateKind::H);
+        assert_eq!(
+            circuit.operation(0).unwrap().instruction_kind(),
+            Some(GateKind::H)
+        );
 
-        assert_eq!(circuit.operations()[1].kind(), GateKind::Measure);
+        assert_eq!(
+            circuit.operation(1).unwrap().instruction_kind(),
+            Some(GateKind::Measure)
+        );
     }
 
     #[test]
@@ -1727,8 +1812,7 @@ mod tests {
 
         assert!(circuit
             .operations()
-            .iter()
-            .any(|operation| { operation.kind() == GateKind::RZ }));
+            .any(|operation| { operation.instruction_kind() == Some(GateKind::RZ) }));
     }
 
     #[test]
@@ -1764,9 +1848,11 @@ mod tests {
 
         assert_eq!(first, second);
 
-        assert!(first.contains(&(0, 3)));
+        // Pairs are (control, target) with the control on the higher qubit;
+        // the two widest separations go first.
+        assert!(first.contains(&(3, 0)));
 
-        assert!(first.contains(&(0, 2)));
+        assert!(first.contains(&(2, 0)));
     }
 
     #[test]
@@ -1794,7 +1880,7 @@ mod tests {
             .generate_circuit(&request)
             .expect("second circuit");
 
-        assert_eq!(first.operations(), second.operations());
+        assert_eq!(first.operation_slice(), second.operation_slice());
     }
 
     #[test]

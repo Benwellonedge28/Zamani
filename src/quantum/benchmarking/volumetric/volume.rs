@@ -283,16 +283,14 @@ impl fmt::Display for VolumeError {
             Self::WidthExceedsLimit { width, maximum } => {
                 write!(
                     formatter,
-                    "volumetric width {} exceeds maximum {}",
-                    width, maximum
+                    "volumetric width {width} exceeds maximum {maximum}"
                 )
             }
 
             Self::DepthExceedsLimit { depth, maximum } => {
                 write!(
                     formatter,
-                    "volumetric depth {} exceeds maximum {}",
-                    depth, maximum
+                    "volumetric depth {depth} exceeds maximum {maximum}"
                 )
             }
 
@@ -310,16 +308,14 @@ impl fmt::Display for VolumeError {
             Self::DuplicatePoint { width, depth } => {
                 write!(
                     formatter,
-                    "volumetric point ({}, {}) already exists",
-                    width, depth
+                    "volumetric point ({width}, {depth}) already exists"
                 )
             }
 
             Self::PointLimitExceeded { current, maximum } => {
                 write!(
                     formatter,
-                    "volumetric point limit exceeded: current={}, maximum={}",
-                    current, maximum
+                    "volumetric point limit exceeded: current={current}, maximum={maximum}"
                 )
             }
 
@@ -389,6 +385,7 @@ pub enum QualityDirection {
 
 impl QualityDirection {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HigherIsBetter => "higher_is_better",
@@ -452,6 +449,7 @@ pub enum QualityDomain {
 
 impl QualityDomain {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::UnitInterval => "unit_interval",
@@ -534,6 +532,10 @@ pub struct QualitySpec {
 
 impl QualitySpec {
     /// Construct a quality specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: the quality semantics are inconsistent; or when `validate_threshold` fails.
     pub fn new(
         metric_id: &'static str,
         direction: QualityDirection,
@@ -555,6 +557,10 @@ impl QualitySpec {
     }
 
     /// Standard fidelity specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the input violates this function's preconditions.
     pub fn fidelity(threshold: f64) -> Result<Self, VolumeError> {
         Self::new(
             "fidelity",
@@ -565,6 +571,10 @@ impl QualitySpec {
     }
 
     /// Standard success-probability specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the input violates this function's preconditions.
     pub fn success_probability(threshold: f64) -> Result<Self, VolumeError> {
         Self::new(
             "success_probability",
@@ -575,6 +585,10 @@ impl QualitySpec {
     }
 
     /// Standard error-rate specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the input violates this function's preconditions.
     pub fn error_rate(threshold: f64) -> Result<Self, VolumeError> {
         Self::new(
             "error_rate",
@@ -585,6 +599,10 @@ impl QualitySpec {
     }
 
     /// Standard runtime specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the input violates this function's preconditions.
     pub fn runtime(threshold: f64) -> Result<Self, VolumeError> {
         Self::new(
             "runtime",
@@ -595,6 +613,10 @@ impl QualitySpec {
     }
 
     /// Validate a quality value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when validation finds a violated invariant.
     pub fn validate_value(&self, value: f64) -> Result<(), VolumeError> {
         self.domain.validate(value)
     }
@@ -634,12 +656,24 @@ pub struct VolumeCoordinate {
 
 impl VolumeCoordinate {
     /// Creates a coordinate with the default safety limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the arguments are invalid.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new(width: usize, depth: usize) -> Result<Self, VolumeError> {
         Self::with_limits(width, depth, DEFAULT_MAX_WIDTH, DEFAULT_MAX_DEPTH)
     }
 
     /// Creates a coordinate with explicit limits.
-    pub fn with_limits(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: width is zero; depth is zero; width exceeds the configured maximum; depth exceeds the configured maximum.
+    pub const fn with_limits(
         width: usize,
         depth: usize,
         max_width: usize,
@@ -738,6 +772,10 @@ pub struct VolumePoint {
 
 impl VolumePoint {
     /// Create a point using a quality specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when `validate_value` fails.
     pub fn new(
         coordinate: VolumeCoordinate,
         quality: f64,
@@ -757,7 +795,11 @@ impl VolumePoint {
     /// This is useful when the higher-level statistical layer has already made
     /// the benchmark decision, for example when QV uses a confidence-bound
     /// decision rather than a raw probability threshold.
-    pub fn with_decision(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: quality is NaN or infinity.
+    pub const fn with_decision(
         coordinate: VolumeCoordinate,
         quality: f64,
         passed: bool,
@@ -829,7 +871,11 @@ impl Default for VolumeSurfaceConfig {
 
 impl VolumeSurfaceConfig {
     /// Validate the surface configuration.
-    pub fn validate(&self) -> Result<(), VolumeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: width exceeds the configured maximum; depth exceeds the configured maximum; A configured limit is invalid.
+    pub const fn validate(&self) -> Result<(), VolumeError> {
         if self.max_width == 0 {
             return Err(VolumeError::WidthExceedsLimit {
                 width: 0,
@@ -887,11 +933,19 @@ pub struct VolumeSurface {
 
 impl VolumeSurface {
     /// Creates an empty surface using default safety limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the arguments are invalid.
     pub fn new(quality_spec: QualitySpec) -> Result<Self, VolumeError> {
         Self::with_config(quality_spec, VolumeSurfaceConfig::default())
     }
 
     /// Creates an empty surface using explicit safety limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when `validate` fails.
     pub fn with_config(
         quality_spec: QualitySpec,
         config: VolumeSurfaceConfig,
@@ -932,6 +986,10 @@ impl VolumeSurface {
     /// Insert a measured point.
     ///
     /// The quality is revalidated against the surface's quality domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: the surface would exceed its configured point limit; the same `(width, depth)` coordinate was inserted twice; or when `with_limits` or `validate_value` fails.
     pub fn insert(&mut self, point: VolumePoint) -> Result<(), VolumeError> {
         VolumeCoordinate::with_limits(
             point.width(),
@@ -964,6 +1022,10 @@ impl VolumeSurface {
     }
 
     /// Insert a point directly from coordinate and quality.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when `with_limits` fails.
     pub fn insert_measurement(
         &mut self,
         width: usize,
@@ -986,6 +1048,10 @@ impl VolumeSurface {
     ///
     /// This is deliberately separate from `insert()` because accidental
     /// overwrites are dangerous in scientific benchmarking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: the surface would exceed its configured point limit; or when `with_limits` or `validate_value` fails.
     pub fn upsert(&mut self, point: VolumePoint) -> Result<(), VolumeError> {
         VolumeCoordinate::with_limits(
             point.width(),
@@ -1056,7 +1122,7 @@ impl VolumeSurface {
     pub fn max_observed_square_dimension(&self) -> Option<usize> {
         self.points
             .keys()
-            .map(VolumeCoordinate::square_dimension)
+            .map(|coordinate| coordinate.square_dimension())
             .max()
     }
 
@@ -1101,6 +1167,10 @@ impl VolumeSurface {
     /// Determine whether every coordinate in a rectangular range exists.
     ///
     /// The ranges are inclusive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: the surface would exceed its configured point limit; or when `validate_range` or `checked_rectangle_size` fails.
     pub fn is_complete_rectangle(
         &self,
         min_width: usize,
@@ -1134,6 +1204,10 @@ impl VolumeSurface {
     /// Return missing coordinates from an inclusive rectangular range.
     ///
     /// The result is deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: the surface would exceed its configured point limit; or when `validate_range` or `checked_rectangle_size` fails.
     pub fn missing_coordinates(
         &self,
         min_width: usize,
@@ -1269,7 +1343,7 @@ impl VolumeSurface {
             }
         }
 
-        frontier.sort_by(|left, right| left.coordinate.cmp(&right.coordinate));
+        frontier.sort_by_key(|left| left.coordinate);
 
         frontier
     }
@@ -1285,6 +1359,10 @@ impl VolumeSurface {
     }
 
     /// Count points in an inclusive rectangle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when `validate_range` fails.
     pub fn count_in_rectangle(
         &self,
         min_width: usize,
@@ -1309,6 +1387,14 @@ impl VolumeSurface {
 
     /// Calculate the fraction of expected points that are present in an
     /// inclusive rectangle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: A computed point count overflowed `usize`; or when `checked_rectangle_size` or `count_in_rectangle` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn coverage(
         &self,
         min_width: usize,
@@ -1419,6 +1505,10 @@ impl VolumeSurface {
     ///
     /// Duplicate coordinates are rejected according to the supplied
     /// configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when `with_config` or `insert` fails.
     pub fn from_points<I>(
         quality_spec: QualitySpec,
         config: VolumeSurfaceConfig,
@@ -1437,6 +1527,10 @@ impl VolumeSurface {
     }
 
     /// Construct a surface from `(width, depth, quality)` tuples.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when `with_config` or `insert_measurement` fails.
     pub fn from_measurements<I>(
         quality_spec: QualitySpec,
         config: VolumeSurfaceConfig,
@@ -1471,7 +1565,11 @@ pub struct CoordinateRange {
 
 impl CoordinateRange {
     /// Creates an inclusive coordinate range.
-    pub fn new(min: usize, max: usize) -> Result<Self, VolumeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: A coordinate range is invalid.
+    pub const fn new(min: usize, max: usize) -> Result<Self, VolumeError> {
         if min == 0 || max == 0 || min > max {
             return Err(VolumeError::InvalidRange);
         }
@@ -1480,6 +1578,10 @@ impl CoordinateRange {
     }
 
     /// Number of integer coordinates represented by this range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: A computed point count overflowed `usize`.
     pub fn len(&self) -> Result<usize, VolumeError> {
         self.max
             .checked_sub(self.min)
@@ -1523,6 +1625,10 @@ pub struct VolumeGrid {
 
 impl VolumeGrid {
     /// Create a grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] in these cases: A computed point count overflowed `usize`; or when `checked_rectangle_size` fails.
     pub fn new(width: CoordinateRange, depth: CoordinateRange) -> Result<Self, VolumeError> {
         let count = checked_rectangle_size(width.min, width.max, depth.min, depth.max)?;
 
@@ -1534,6 +1640,10 @@ impl VolumeGrid {
     }
 
     /// Number of coordinates in the grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the input violates this function's preconditions.
     pub fn len(&self) -> Result<usize, VolumeError> {
         checked_rectangle_size(
             self.width.min,
@@ -1543,6 +1653,15 @@ impl VolumeGrid {
         )
     }
 
+    /// Returns whether the grid has no coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VolumeError`] when the grid size cannot be computed.
+    pub fn is_empty(&self) -> Result<bool, VolumeError> {
+        Ok(self.len()? == 0)
+    }
+
     /// Returns whether the grid contains a coordinate.
     #[must_use]
     pub const fn contains(&self, coordinate: VolumeCoordinate) -> bool {
@@ -1550,6 +1669,7 @@ impl VolumeGrid {
     }
 
     /// Iterate over coordinates in deterministic order.
+    #[must_use]
     pub fn coordinates(&self) -> VolumeGridIter {
         VolumeGridIter {
             grid: self.clone(),
@@ -1684,7 +1804,7 @@ impl VolumeSurface {
 // Helper functions
 // ============================================================================
 
-fn validate_range(minimum: usize, maximum: usize) -> Result<(), VolumeError> {
+const fn validate_range(minimum: usize, maximum: usize) -> Result<(), VolumeError> {
     if minimum == 0 || maximum == 0 || minimum > maximum {
         return Err(VolumeError::InvalidRange);
     }
@@ -1755,9 +1875,9 @@ struct DeterministicHasher {
 }
 
 impl DeterministicHasher {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
-            state: 0xcbf29ce484222325,
+            state: 0xcbf2_9ce4_8422_2325,
         }
     }
 }
@@ -1771,13 +1891,13 @@ impl Hasher for DeterministicHasher {
         // FNV-1a style mixing with an additional avalanche step.
         for byte in bytes {
             self.state ^= u64::from(*byte);
-            self.state = self.state.wrapping_mul(0x100000001b3);
+            self.state = self.state.wrapping_mul(0x0100_0000_01b3);
         }
 
         self.state ^= self.state >> 33;
-        self.state = self.state.wrapping_mul(0xff51afd7ed558ccd);
+        self.state = self.state.wrapping_mul(0xff51_afd7_ed55_8ccd);
         self.state ^= self.state >> 33;
-        self.state = self.state.wrapping_mul(0xc4ceb9fe1a85ec53);
+        self.state = self.state.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
         self.state ^= self.state >> 33;
     }
 }
@@ -1787,6 +1907,10 @@ impl Hasher for DeterministicHasher {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2155,7 +2279,8 @@ mod tests {
 
         surface.insert_measurement(2, 2, 0.95).expect("point");
 
-        surface.insert_measurement(4, 4, 0.90).expect("point");
+        // (4, 8) is larger and better than (4, 4), so it dominates it.
+        surface.insert_measurement(4, 4, 0.84).expect("point");
 
         surface.insert_measurement(8, 8, 0.80).expect("point");
 

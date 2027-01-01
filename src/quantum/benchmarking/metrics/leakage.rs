@@ -1573,7 +1573,7 @@ mod tests {
 
     #[test]
     fn per_cycle_round_trip_is_consistent() {
-        let per_cycle = 0.02;
+        let per_cycle = 0.02_f64;
 
         let total = total_leakage_from_per_cycle_rate(per_cycle, 10).expect("valid total leakage");
 

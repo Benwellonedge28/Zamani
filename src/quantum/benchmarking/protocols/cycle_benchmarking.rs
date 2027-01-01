@@ -2838,14 +2838,14 @@ fn validate_fidelity(value: f64) -> CycleBenchmarkResult<()> {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     use crate::quantum::benchmarking::generators::random::{BenchmarkSeed, RandomStream};
 
     fn rng() -> RandomStream {
-        RandomStream::from_seed(BenchmarkSeed::from_u64(0xCB_2026_08_26))
+        RandomStream::from_seed(BenchmarkSeed::from_u64(0x00CB_2026_0826))
     }
 
     #[test]
@@ -2987,8 +2987,8 @@ mod tests {
     fn no_offset_fit_recovers_exact_decay() {
         let pauli = PauliFrame::new(vec![Pauli::X]).expect("Pauli should be valid");
 
-        let true_p = 0.92;
-        let true_a = 0.83;
+        let true_p = 0.92_f64;
+        let true_a = 0.83_f64;
 
         let points = vec![
             CycleDecayPoint {
@@ -3041,12 +3041,16 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn offset_fit_recovers_exact_decay() {
         let pauli = PauliFrame::new(vec![Pauli::Y]).expect("Pauli should be valid");
 
-        let true_p = 0.88;
-        let true_a = 0.71;
-        let true_b = 0.08;
+        let true_p = 0.88_f64;
+        let true_a = 0.71_f64;
+        let true_b = 0.08_f64;
 
         let points = vec![
             CycleDecayPoint {

@@ -255,12 +255,11 @@ use std::fmt;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{ApplicationParameter, ApplicationWorkload, WorkloadId};
 
+use super::super::generators::application::validate_version;
 use super::super::generators::application::{
-    circuit_application_descriptor, hybrid_application_descriptor, make_application_workload,
-    resource_estimation_descriptor, ApplicationBenchmarkGenerator, ApplicationGeneration,
+    make_application_workload, ApplicationBenchmarkGenerator, ApplicationGeneration,
     ApplicationGenerationRequest, ApplicationGeneratorCapability, ApplicationGeneratorDescriptor,
-    MAX_GENERATED_INSTANCES, MAX_GENERATION_PARAMETERS, MAX_GENERATION_TAGS, MAX_INSTANCE_ID_BYTES,
-    MAX_PROBLEM_SIZE,
+    MAX_GENERATION_PARAMETERS, MAX_PROBLEM_SIZE,
 };
 
 // =============================================================================
@@ -460,6 +459,10 @@ impl CustomApplicationTag {
     /// Accepted grammar:
     ///
     /// `[a-z][a-z0-9_-]*`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier` fails.
     pub fn new<S: Into<String>>(value: S) -> BenchmarkResult<Self> {
         let value = value.into();
 
@@ -529,6 +532,14 @@ pub struct CustomApplicationDefinition {
 
 impl CustomApplicationDefinition {
     /// Creates a custom application definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_bounded_text`, `validate_version` or `validate_problem_size` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new<A, N, V, D>(
         application_id: A,
         name: N,
@@ -569,7 +580,7 @@ impl CustomApplicationDefinition {
             });
         }
 
-        validate_identifier("application_version", &version, 64)?;
+        validate_version("application_version", &version, 64)?;
 
         validate_bounded_text(
             "custom_application_description",
@@ -579,19 +590,11 @@ impl CustomApplicationDefinition {
 
         validate_identifier("generator_id", &generator_id, 128)?;
 
-        validate_identifier("generator_version", &generator_version, 64)?;
+        validate_version("generator_version", &generator_version, 64)?;
 
         validate_problem_size(max_problem_size)?;
 
-        if verification == CustomApplicationVerification::None && verification_id.is_some() {
-            return Err(BenchmarkError::InconsistentConfiguration {
-                first: "verification".to_owned(),
-                second: "verification_id".to_owned(),
-                reason: "verification_id cannot be supplied when verification is none".to_owned(),
-            });
-        }
-
-        let mut definition = Self {
+        let definition = Self {
             application_id,
             name,
             version,
@@ -603,15 +606,19 @@ impl CustomApplicationDefinition {
             generator_id,
             generator_version,
             max_problem_size,
-            capabilities: Vec::new(),
+            // Circuit and hybrid models always generate a circuit, so they
+            // start out advertising it; callers add the rest.
+            capabilities: if execution_model.requires_circuit() {
+                vec![ApplicationGeneratorCapability::GeneratesCircuit]
+            } else {
+                Vec::new()
+            },
             tags: Vec::new(),
         };
 
-        if let Some(id) = verification_id {
-            definition = definition.with_verification_id(id)?;
-        }
-
-        definition.validate()?;
+        // The verification contract is attached with `with_verification_id`,
+        // so it is checked by `validate` once the definition is complete.
+        definition.validate_structure()?;
 
         Ok(definition)
     }
@@ -644,6 +651,10 @@ impl CustomApplicationDefinition {
     }
 
     /// Adds a custom tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the value is rejected.
     pub fn with_tag(mut self, tag: CustomApplicationTag) -> BenchmarkResult<Self> {
         if self.tags.len() >= MAX_CUSTOM_APPLICATION_TAGS {
             return Err(BenchmarkError::ResourceLimitExceeded {
@@ -662,6 +673,10 @@ impl CustomApplicationDefinition {
     }
 
     /// Adds multiple custom tags.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the value is rejected.
     pub fn with_tags<I>(mut self, tags: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = CustomApplicationTag>,
@@ -685,6 +700,10 @@ impl CustomApplicationDefinition {
     }
 
     /// Attaches a verification identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier` fails.
     pub fn with_verification_id<S: Into<String>>(
         mut self,
         verification_id: S,
@@ -794,7 +813,18 @@ impl CustomApplicationDefinition {
     }
 
     /// Validates the complete definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_structure` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
+        self.validate_structure()?;
+        self.validate_verification_contract()
+    }
+
+    /// Validates everything except the verification contract, which a
+    /// definition under construction supplies after `new`.
+    fn validate_structure(&self) -> BenchmarkResult<()> {
         validate_identifier("application_id", &self.application_id, 128)?;
 
         if self.name.trim().is_empty() {
@@ -810,7 +840,7 @@ impl CustomApplicationDefinition {
             MAX_CUSTOM_APPLICATION_NAME_BYTES,
         )?;
 
-        validate_identifier("application_version", &self.version, 64)?;
+        validate_version("application_version", &self.version, 64)?;
 
         validate_bounded_text(
             "custom_application_description",
@@ -820,7 +850,7 @@ impl CustomApplicationDefinition {
 
         validate_identifier("generator_id", &self.generator_id, 128)?;
 
-        validate_identifier("generator_version", &self.generator_version, 64)?;
+        validate_version("generator_version", &self.generator_version, 64)?;
 
         validate_problem_size(self.max_problem_size)?;
 
@@ -881,6 +911,11 @@ impl CustomApplicationDefinition {
             });
         }
 
+        Ok(())
+    }
+
+    /// Checks that a verifiable application names its verification contract.
+    fn validate_verification_contract(&self) -> BenchmarkResult<()> {
         if self.verification != CustomApplicationVerification::None
             && self.verification_id.is_none()
         {
@@ -926,11 +961,27 @@ where
     generator: F,
 }
 
+impl<F> std::fmt::Debug for CustomApplicationGenerator<F>
+where
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CustomApplicationGenerator")
+            .field("definition", &self.definition)
+            .field("descriptor", &self.descriptor)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<F> CustomApplicationGenerator<F>
 where
     F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
     /// Creates a production custom application generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `validate_descriptor_against_definition` fails.
     pub fn new(definition: CustomApplicationDefinition, generator: F) -> BenchmarkResult<Self> {
         definition.validate()?;
 
@@ -953,17 +1004,21 @@ where
 
     /// Returns the immutable custom application definition.
     #[must_use]
-    pub fn definition(&self) -> &CustomApplicationDefinition {
+    pub const fn definition(&self) -> &CustomApplicationDefinition {
         &self.definition
     }
 
     /// Returns the generator descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
     /// Generates one application benchmark instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn generate_custom(
         &self,
         request: &ApplicationGenerationRequest,
@@ -972,6 +1027,10 @@ where
     }
 
     /// Generates a bounded batch of application instances.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn generate_custom_batch(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1045,6 +1104,10 @@ where
 ///
 /// A circuit-producing application can subsequently attach its canonical
 /// `CircuitWorkload` through `ApplicationWorkload::with_circuit()`.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn make_custom_application_workload(
     request: &ApplicationGenerationRequest,
 ) -> BenchmarkResult<ApplicationWorkload> {
@@ -1055,6 +1118,10 @@ pub fn make_custom_application_workload(
 /// function.
 ///
 /// This is the simplest integration point for small Rust-defined applications.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn function_generator<F>(
     definition: CustomApplicationDefinition,
     generator: F,
@@ -1073,6 +1140,14 @@ where
 ///
 /// This helper establishes the required capability contract for circuit
 /// applications.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `with_verification_id` or `validate` fails.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub fn circuit_definition(
     application_id: impl Into<String>,
     name: impl Into<String>,
@@ -1118,6 +1193,14 @@ pub fn circuit_definition(
 /// This is suitable for applications such as user-defined VQE/QAOA-like
 /// workloads where the benchmark execution layer will perform repeated
 /// quantum/classical iterations.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `with_verification_id` or `validate` fails.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub fn hybrid_definition(
     application_id: impl Into<String>,
     name: impl Into<String>,
@@ -1162,6 +1245,14 @@ pub fn hybrid_definition(
 /// Creates a validated non-circuit custom application definition.
 ///
 /// Appropriate for resource-estimation and non-gate-model workloads.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `with_verification_id` or `validate` fails.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub fn non_circuit_definition(
     application_id: impl Into<String>,
     name: impl Into<String>,
@@ -1211,6 +1302,10 @@ pub fn non_circuit_definition(
 /// The application identifier is taken from the definition, preventing a
 /// caller from accidentally generating an instance for a different
 /// application.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate` fails.
 pub fn request(
     definition: &CustomApplicationDefinition,
     instance_id: WorkloadId,
@@ -1228,6 +1323,10 @@ pub fn request(
 }
 
 /// Creates a validated request with parameters.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate` fails.
 pub fn request_with_parameters(
     definition: &CustomApplicationDefinition,
     instance_id: WorkloadId,
@@ -1378,7 +1477,7 @@ fn validate_bounded_text(field: &'static str, value: &str, maximum: usize) -> Be
             field: field.to_owned(),
             value: value.len().to_string(),
             minimum: Some("0".to_owned()),
-            maximum: maximum.to_string(),
+            maximum: Some(maximum.to_string()),
         });
     }
 
@@ -1462,6 +1561,7 @@ fn validate_descriptor_against_definition(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::generators::application::MAX_GENERATED_INSTANCES;
 
     fn application_id() -> &'static str {
         "custom_application"
@@ -1576,9 +1676,17 @@ mod tests {
             "custom_generator",
             "1",
             16,
-        );
+        )
+        .expect("a definition under construction may still lack its verification id");
 
-        assert!(result.is_err());
+        // The complete definition is rejected until the contract is named.
+        assert!(result.validate().is_err());
+
+        assert!(result
+            .with_verification_id("custom_reference_v1")
+            .expect("verification id accepted")
+            .validate()
+            .is_ok());
     }
 
     #[test]

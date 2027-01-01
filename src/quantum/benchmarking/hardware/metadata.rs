@@ -212,11 +212,13 @@ pub struct MetadataTimestamp {
 
 impl MetadataTimestamp {
     /// Creates a timestamp from Unix nanoseconds.
+    #[must_use]
     pub const fn from_unix_nanos(unix_ns: u128) -> Self {
         Self { unix_ns }
     }
 
     /// Returns the timestamp as Unix nanoseconds.
+    #[must_use]
     pub const fn as_unix_nanos(self) -> u128 {
         self.unix_ns
     }
@@ -226,16 +228,17 @@ impl MetadataTimestamp {
     /// A clock failure produces zero rather than panicking. The resulting
     /// metadata remains structurally valid but callers can detect the zero
     /// timestamp through `is_epoch()`.
+    #[must_use]
     pub fn now() -> Self {
         let unix_ns = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or(0);
+            .map_or(0, |duration| duration.as_nanos());
 
         Self { unix_ns }
     }
 
     /// Returns whether the timestamp is exactly Unix epoch.
+    #[must_use]
     pub const fn is_epoch(self) -> bool {
         self.unix_ns == 0
     }
@@ -294,6 +297,7 @@ pub enum HardwareTechnology {
 
 impl HardwareTechnology {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -412,6 +416,10 @@ pub enum HardwareMetadataError {
 }
 
 impl fmt::Display for HardwareMetadataError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyField { field } => {
@@ -428,8 +436,7 @@ impl fmt::Display for HardwareMetadataError {
             } => {
                 write!(
                     formatter,
-                    "hardware metadata field `{field}` has length {}, maximum is {}",
-                    length, maximum
+                    "hardware metadata field `{field}` has length {length}, maximum is {maximum}"
                 )
             }
 
@@ -444,48 +451,42 @@ impl fmt::Display for HardwareMetadataError {
             } => {
                 write!(
                     formatter,
-                    "hardware metadata property `{key}` value has length {}, maximum is {}",
-                    length, maximum
+                    "hardware metadata property `{key}` value has length {length}, maximum is {maximum}"
                 )
             }
 
             Self::TooManyProperties { count, maximum } => {
                 write!(
                     formatter,
-                    "hardware metadata contains {} properties, maximum is {}",
-                    count, maximum
+                    "hardware metadata contains {count} properties, maximum is {maximum}"
                 )
             }
 
             Self::TooManyNativeGates { count, maximum } => {
                 write!(
                     formatter,
-                    "hardware metadata contains {} native gates, maximum is {}",
-                    count, maximum
+                    "hardware metadata contains {count} native gates, maximum is {maximum}"
                 )
             }
 
             Self::TopologyTooLarge { count, maximum } => {
                 write!(
                     formatter,
-                    "hardware topology contains {} couplings, maximum metadata limit is {}",
-                    count, maximum
+                    "hardware topology contains {count} couplings, maximum metadata limit is {maximum}"
                 )
             }
 
             Self::CalibrationTooLarge { qubits, maximum } => {
                 write!(
                     formatter,
-                    "calibration snapshot contains {} qubits, maximum metadata limit is {}",
-                    qubits, maximum
+                    "calibration snapshot contains {qubits} qubits, maximum metadata limit is {maximum}"
                 )
             }
 
             Self::CalibrationGatesTooLarge { gates, maximum } => {
                 write!(
                     formatter,
-                    "calibration snapshot contains {} gates, maximum metadata limit is {}",
-                    gates, maximum
+                    "calibration snapshot contains {gates} gates, maximum metadata limit is {maximum}"
                 )
             }
 
@@ -505,8 +506,7 @@ impl fmt::Display for HardwareMetadataError {
             } => {
                 write!(
                     formatter,
-                    "backend reports {} qubits but topology contains {}",
-                    backend_qubits, topology_qubits
+                    "backend reports {backend_qubits} qubits but topology contains {topology_qubits}"
                 )
             }
 
@@ -516,8 +516,7 @@ impl fmt::Display for HardwareMetadataError {
             } => {
                 write!(
                     formatter,
-                    "calibration references qubit {} outside topology containing {} qubits",
-                    qubit, topology_qubits
+                    "calibration references qubit {qubit} outside topology containing {topology_qubits} qubits"
                 )
             }
 
@@ -534,11 +533,7 @@ impl fmt::Display for HardwareMetadataError {
             }
 
             Self::InvalidCoupling { source, target } => {
-                write!(
-                    formatter,
-                    "invalid topology coupling {} -> {}",
-                    source, target
-                )
+                write!(formatter, "invalid topology coupling {source} -> {target}")
             }
 
             Self::BackendLimitBelowTopology {
@@ -547,16 +542,14 @@ impl fmt::Display for HardwareMetadataError {
             } => {
                 write!(
                     formatter,
-                    "backend maximum qubit limit {} is below topology size {}",
-                    maximum, topology_qubits
+                    "backend maximum qubit limit {maximum} is below topology size {topology_qubits}"
                 )
             }
 
             Self::InvalidBackendLimit { field, value } => {
                 write!(
                     formatter,
-                    "invalid backend limit `{field}` with value {}",
-                    value
+                    "invalid backend limit `{field}` with value {value}"
                 )
             }
 
@@ -596,6 +589,10 @@ pub struct TopologyMetadata {
 
 impl TopologyMetadata {
     /// Capture topology metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] in these cases: general consistency error; the topology contains more couplings than the metadata safety limit; or when `validate_coupling` fails.
     pub fn from_topology(topology: &HardwareTopology) -> Result<Self, HardwareMetadataError> {
         let qubit_count = topology.qubit_count();
         let coupling_count = topology.coupling_count();
@@ -633,26 +630,31 @@ impl TopologyMetadata {
     }
 
     /// Number of physical qubits.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Number of coupling edges.
+    #[must_use]
     pub const fn coupling_count(&self) -> usize {
         self.coupling_count
     }
 
     /// Returns the canonical coupling list.
+    #[must_use]
     pub fn couplings(&self) -> &[TopologyCouplingMetadata] {
         &self.couplings
     }
 
     /// Whether every pair of qubits is mutually reachable.
+    #[must_use]
     pub const fn is_fully_connected(&self) -> bool {
         self.fully_connected
     }
 
     /// Maximum graph degree.
+    #[must_use]
     pub const fn maximum_degree(&self) -> usize {
         self.maximum_degree
     }
@@ -672,7 +674,7 @@ pub struct TopologyCouplingMetadata {
 }
 
 impl TopologyCouplingMetadata {
-    fn from_coupling(coupling: Coupling) -> Self {
+    const fn from_coupling(coupling: Coupling) -> Self {
         Self {
             source: coupling.source,
             target: coupling.target,
@@ -687,6 +689,10 @@ impl TopologyCouplingMetadata {
 
 /// Benchmark-owned immutable representation of backend capabilities.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CapabilityMetadata {
     pub measurement: bool,
     pub reset: bool,
@@ -700,6 +706,10 @@ pub struct CapabilityMetadata {
 
 impl CapabilityMetadata {
     /// Captures capabilities from the canonical hardware backend abstraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] in these cases: too many native gates were supplied; or when `validate_text` fails.
     pub fn from_capabilities(
         capabilities: &BackendCapabilities,
     ) -> Result<Self, HardwareMetadataError> {
@@ -710,13 +720,16 @@ impl CapabilityMetadata {
             });
         }
 
+        // Gate names are recorded in one canonical (lowercase) spelling so
+        // metadata from differently spelled capability sets compares equal.
         let mut native_gates = capabilities
             .native_gates
             .iter()
-            .cloned()
+            .map(|gate| normalize_gate_name(gate))
             .collect::<Vec<_>>();
 
         native_gates.sort();
+        native_gates.dedup();
 
         for gate in &native_gates {
             validate_text("native_gate", gate, MAX_TEXT_LENGTH)?;
@@ -735,6 +748,7 @@ impl CapabilityMetadata {
     }
 
     /// Returns whether a capability is present.
+    #[must_use]
     pub fn supports_gate(&self, gate: &str) -> bool {
         self.native_gates
             .binary_search(&normalize_gate_name(gate))
@@ -786,6 +800,10 @@ pub struct CalibrationMetadata {
 
 impl CalibrationMetadata {
     /// Captures calibration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] in these cases: calibration data contains more qubits than allowed; calibration data contains more gate entries than allowed; general consistency error; or when `validate_text` or `validate` fails.
     pub fn from_snapshot(snapshot: &CalibrationSnapshot) -> Result<Self, HardwareMetadataError> {
         validate_text(
             "calibration.backend_id",
@@ -800,9 +818,9 @@ impl CalibrationMetadata {
             });
         }
 
-        if snapshot.gates.len() > MAX_CALIBRATION_GATES {
+        if snapshot.instructions.len() > MAX_CALIBRATION_GATES {
             return Err(HardwareMetadataError::CalibrationGatesTooLarge {
-                gates: snapshot.gates.len(),
+                gates: snapshot.instructions.len(),
                 maximum: MAX_CALIBRATION_GATES,
             });
         }
@@ -817,29 +835,33 @@ impl CalibrationMetadata {
 
         Ok(Self {
             backend_id: snapshot.backend_id.clone(),
-            timestamp_unix_ns: snapshot.timestamp.as_unix_nanos(),
+            timestamp_unix_ns: u128::from(snapshot.timestamp.as_unix_nanos()),
             qubit_count: snapshot.qubits.len(),
-            gate_count: snapshot.gates.len(),
+            gate_count: snapshot.instructions.len(),
             fingerprint,
         })
     }
 
     /// Backend ID associated with this calibration.
+    #[must_use]
     pub fn backend_id(&self) -> &str {
         &self.backend_id
     }
 
     /// Calibration timestamp.
+    #[must_use]
     pub const fn timestamp_unix_nanos(&self) -> u128 {
         self.timestamp_unix_ns
     }
 
     /// Number of calibrated qubits.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Number of calibrated gate entries.
+    #[must_use]
     pub const fn gate_count(&self) -> usize {
         self.gate_count
     }
@@ -847,6 +869,7 @@ impl CalibrationMetadata {
     /// Deterministic calibration fingerprint.
     ///
     /// This is a provenance fingerprint, not a cryptographic hash.
+    #[must_use]
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
     }
@@ -895,6 +918,10 @@ impl HardwareMetadata {
     ///
     /// This is the preferred constructor because it obtains all canonical
     /// backend-owned information from one source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] when the input is invalid.
     pub fn from_backend(backend: &QuantumBackend) -> Result<Self, HardwareMetadataError> {
         Self::from_backend_parts(
             &backend.metadata,
@@ -909,6 +936,10 @@ impl HardwareMetadata {
     /// Capture metadata from a backend and an explicit calibration snapshot.
     ///
     /// The calibration backend ID must match the backend ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] when the input is invalid.
     pub fn from_backend_with_calibration(
         backend: &QuantumBackend,
         calibration: &CalibrationSnapshot,
@@ -927,6 +958,10 @@ impl HardwareMetadata {
     ///
     /// This constructor exists so tests and future adapters can build metadata
     /// without constructing a live execution object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] in these cases: the backend limit is smaller than the physical topology; backend and calibration identifiers do not refer to the same target; calibration references a qubit not present in the topology; or when `validate_backend_metadata`, `from_topology`, `from_capabilities` or `from_snapshot` fails.
     pub fn from_backend_parts(
         backend: &BackendMetadata,
         capabilities: &BackendCapabilities,
@@ -1007,7 +1042,8 @@ impl HardwareMetadata {
     ///
     /// This is useful for provider adapters where technology is known from a
     /// trusted source but cannot be inferred from generic backend properties.
-    pub fn with_technology(mut self, technology: HardwareTechnology) -> Self {
+    #[must_use]
+    pub const fn with_technology(mut self, technology: HardwareTechnology) -> Self {
         self.technology = technology;
         self
     }
@@ -1017,11 +1053,13 @@ impl HardwareMetadata {
     // ------------------------------------------------------------------------
 
     /// Metadata schema identifier.
+    #[must_use]
     pub fn schema_id(&self) -> &str {
         &self.schema_id
     }
 
     /// Metadata schema version.
+    #[must_use]
     pub const fn schema_version(&self) -> u32 {
         self.schema_version
     }
@@ -1031,41 +1069,49 @@ impl HardwareMetadata {
     // ------------------------------------------------------------------------
 
     /// Stable backend identifier.
+    #[must_use]
     pub fn backend_id(&self) -> &str {
         &self.backend_id
     }
 
     /// Human-readable backend name.
+    #[must_use]
     pub fn backend_name(&self) -> &str {
         &self.backend_name
     }
 
     /// Backend/provider name.
+    #[must_use]
     pub fn provider(&self) -> &str {
         &self.provider
     }
 
     /// Backend implementation/version reported by the provider.
+    #[must_use]
     pub fn backend_version(&self) -> &str {
         &self.backend_version
     }
 
     /// Backend operational category.
+    #[must_use]
     pub const fn backend_kind(&self) -> BackendKind {
         self.backend_kind
     }
 
     /// Backend status at metadata capture time.
+    #[must_use]
     pub const fn backend_status(&self) -> BackendStatus {
         self.backend_status
     }
 
     /// Underlying technology classification.
+    #[must_use]
     pub const fn technology(&self) -> HardwareTechnology {
         self.technology
     }
 
     /// Physical qubit count.
+    #[must_use]
     pub const fn physical_qubits(&self) -> usize {
         self.physical_qubits
     }
@@ -1075,33 +1121,39 @@ impl HardwareMetadata {
     // ------------------------------------------------------------------------
 
     /// Backend capabilities.
+    #[must_use]
     pub const fn capabilities(&self) -> &CapabilityMetadata {
         &self.capabilities
     }
 
     /// Backend resource limits.
+    #[must_use]
     pub const fn limits(&self) -> LimitMetadata {
         self.limits
     }
 
     /// Topology metadata.
+    #[must_use]
     pub const fn topology(&self) -> &TopologyMetadata {
         &self.topology
     }
 
     /// Calibration metadata, when a calibration snapshot was supplied.
-    pub fn calibration(&self) -> Option<&CalibrationMetadata> {
+    #[must_use]
+    pub const fn calibration(&self) -> Option<&CalibrationMetadata> {
         self.calibration.as_ref()
     }
 
     /// Provider-specific metadata.
     ///
     /// Credentials and secrets must never be inserted here.
-    pub fn provider_properties(&self) -> &BTreeMap<String, String> {
+    #[must_use]
+    pub const fn provider_properties(&self) -> &BTreeMap<String, String> {
         &self.provider_properties
     }
 
     /// Metadata capture timestamp.
+    #[must_use]
     pub const fn captured_at(&self) -> MetadataTimestamp {
         self.captured_at
     }
@@ -1111,26 +1163,31 @@ impl HardwareMetadata {
     // ------------------------------------------------------------------------
 
     /// Whether measurement is supported.
+    #[must_use]
     pub const fn supports_measurement(&self) -> bool {
         self.capabilities.measurement
     }
 
     /// Whether reset is supported.
+    #[must_use]
     pub const fn supports_reset(&self) -> bool {
         self.capabilities.reset
     }
 
     /// Whether mid-circuit measurement is supported.
+    #[must_use]
     pub const fn supports_mid_circuit_measurement(&self) -> bool {
         self.capabilities.mid_circuit_measurement
     }
 
     /// Whether dynamic circuits are supported.
+    #[must_use]
     pub const fn supports_dynamic_circuits(&self) -> bool {
         self.capabilities.dynamic_circuits
     }
 
     /// Whether the backend reports a native gate.
+    #[must_use]
     pub fn supports_gate(&self, gate: &str) -> bool {
         self.capabilities.supports_gate(gate)
     }
@@ -1140,6 +1197,7 @@ impl HardwareMetadata {
     // ------------------------------------------------------------------------
 
     /// Returns whether calibration metadata was attached.
+    #[must_use]
     pub const fn has_calibration(&self) -> bool {
         self.calibration.is_some()
     }
@@ -1159,6 +1217,10 @@ impl HardwareMetadata {
     ///
     /// This should be called before placing metadata into a benchmark result
     /// or provenance record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] in these cases: general consistency error; backend and topology dimensions disagree; the backend limit is smaller than the physical topology; backend and calibration identifiers do not refer to the same target; or when `validate_text` or `validate_provider_properties` fails.
     pub fn validate(&self) -> Result<(), HardwareMetadataError> {
         if self.schema_id != HARDWARE_METADATA_SCHEMA_ID {
             return Err(HardwareMetadataError::InconsistentMetadata {
@@ -1238,6 +1300,10 @@ impl HardwareMetadata {
     ///
     /// This is a non-cryptographic fingerprint and MUST NOT be used as a
     /// security hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] when `validate` fails.
     pub fn fingerprint(&self) -> Result<String, HardwareMetadataError> {
         self.validate()?;
 
@@ -1252,6 +1318,10 @@ impl HardwareMetadata {
     /// This is useful when determining whether two metadata snapshots describe
     /// the same backend configuration even when they were captured at different
     /// times.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] when `validate` fails.
     pub fn configuration_fingerprint(&self) -> Result<String, HardwareMetadataError> {
         self.validate()?;
 
@@ -1275,6 +1345,10 @@ impl HardwareMetadata {
     }
 
     /// Canonical representation excluding volatile capture time.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn configuration_canonical_representation(&self) -> String {
         let mut value = String::new();
 
@@ -1500,6 +1574,7 @@ pub struct HardwareMetadataBuilder {
 
 impl HardwareMetadataBuilder {
     /// Creates a builder.
+    #[must_use]
     pub fn new(
         backend: BackendMetadata,
         capabilities: BackendCapabilities,
@@ -1518,24 +1593,31 @@ impl HardwareMetadataBuilder {
     }
 
     /// Attaches a calibration snapshot.
+    #[must_use]
     pub fn with_calibration(mut self, calibration: CalibrationSnapshot) -> Self {
         self.calibration = Some(calibration);
         self
     }
 
     /// Overrides automatic technology inference.
-    pub fn with_technology(mut self, technology: HardwareTechnology) -> Self {
+    #[must_use]
+    pub const fn with_technology(mut self, technology: HardwareTechnology) -> Self {
         self.technology = Some(technology);
         self
     }
 
     /// Uses an explicit capture timestamp.
-    pub fn with_capture_timestamp(mut self, timestamp: MetadataTimestamp) -> Self {
+    #[must_use]
+    pub const fn with_capture_timestamp(mut self, timestamp: MetadataTimestamp) -> Self {
         self.captured_at = timestamp;
         self
     }
 
     /// Builds validated metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareMetadataError`] when `from_backend_parts` or `validate` fails.
     pub fn build(self) -> Result<HardwareMetadata, HardwareMetadataError> {
         let mut metadata = HardwareMetadata::from_backend_parts(
             &self.backend,
@@ -1661,7 +1743,10 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_coupling(coupling: &Coupling, qubit_count: usize) -> Result<(), HardwareMetadataError> {
+const fn validate_coupling(
+    coupling: &Coupling,
+    qubit_count: usize,
+) -> Result<(), HardwareMetadataError> {
     if coupling.source >= qubit_count {
         return Err(HardwareMetadataError::TopologyQubitOutOfRange {
             qubit: coupling.source,
@@ -1719,11 +1804,7 @@ fn infer_technology(
 }
 
 fn parse_technology(value: &str) -> Option<HardwareTechnology> {
-    let normalized = value
-        .trim()
-        .to_ascii_lowercase()
-        .replace('-', "_")
-        .replace(' ', "_");
+    let normalized = value.trim().to_ascii_lowercase().replace(['-', ' '], "_");
 
     match normalized.as_str() {
         "simulator" | "classical_simulator" => Some(HardwareTechnology::ClassicalSimulator),
@@ -1772,7 +1853,7 @@ fn normalize_gate_name(gate: &str) -> String {
     gate.trim().to_ascii_lowercase()
 }
 
-fn backend_kind_name(kind: BackendKind) -> &'static str {
+const fn backend_kind_name(kind: BackendKind) -> &'static str {
     match kind {
         BackendKind::Simulator => "simulator",
         BackendKind::Emulator => "emulator",
@@ -1781,17 +1862,30 @@ fn backend_kind_name(kind: BackendKind) -> &'static str {
     }
 }
 
-fn backend_status_name(status: BackendStatus) -> &'static str {
+const fn backend_status_name(status: BackendStatus) -> &'static str {
     match status {
+        BackendStatus::Unknown => "unknown",
         BackendStatus::Available => "available",
         BackendStatus::Busy => "busy",
         BackendStatus::Maintenance => "maintenance",
+        BackendStatus::Degraded => "degraded",
         BackendStatus::Offline => "offline",
+        BackendStatus::Retired => "retired",
         BackendStatus::Unavailable => "unavailable",
     }
 }
 
-fn bool_name(value: bool) -> &'static str {
+/// Encodes an optional float exactly, so absent and present values differ.
+fn optional_bits(value: Option<f64>) -> String {
+    value.map_or_else(|| "none".to_owned(), |value| value.to_bits().to_string())
+}
+
+/// Encodes an optional count, so absent and present values differ.
+fn optional_count(value: Option<u64>) -> String {
+    value.map_or_else(|| "none".to_owned(), |value| value.to_string())
+}
+
+const fn bool_name(value: bool) -> &'static str {
     if value {
         "true"
     } else {
@@ -1834,52 +1928,56 @@ fn calibration_fingerprint(snapshot: &CalibrationSnapshot) -> String {
         push_field(
             &mut canonical,
             "qubit.t1_ns",
-            &calibration.t1_ns.to_bits().to_string(),
+            &optional_bits(calibration.t1_ns),
         );
 
         push_field(
             &mut canonical,
             "qubit.t2_ns",
-            &calibration.t2_ns.to_bits().to_string(),
+            &optional_bits(calibration.t2_ns),
         );
 
         push_field(
             &mut canonical,
             "qubit.reset_error",
-            &calibration.reset_error.to_bits().to_string(),
+            &optional_bits(calibration.reset_error),
         );
 
         push_field(
             &mut canonical,
             "qubit.frequency_hz",
-            &calibration.frequency_hz.to_bits().to_string(),
+            &optional_bits(calibration.frequency_hz),
         );
 
-        push_field(
-            &mut canonical,
-            "qubit.readout.p01",
-            &calibration.readout.p01.to_bits().to_string(),
-        );
+        match &calibration.readout {
+            Some(readout) => {
+                push_field(
+                    &mut canonical,
+                    "qubit.readout.p01",
+                    &readout.p01.to_bits().to_string(),
+                );
 
-        push_field(
-            &mut canonical,
-            "qubit.readout.p10",
-            &calibration.readout.p10.to_bits().to_string(),
-        );
+                push_field(
+                    &mut canonical,
+                    "qubit.readout.p10",
+                    &readout.p10.to_bits().to_string(),
+                );
 
-        push_field(
-            &mut canonical,
-            "qubit.readout.shots",
-            &calibration.readout.shots.to_string(),
-        );
+                push_field(
+                    &mut canonical,
+                    "qubit.readout.shots",
+                    &optional_count(readout.evidence.as_ref().map(|evidence| evidence.samples)),
+                );
+            }
+
+            None => push_field(&mut canonical, "qubit.readout", "none"),
+        }
     }
 
-    for (key, gate) in &snapshot.gates {
-        push_field(&mut canonical, "gate.key", key);
+    for instruction in snapshot.instructions.values() {
+        push_field(&mut canonical, "gate.name", &instruction.instruction);
 
-        push_field(&mut canonical, "gate.name", &gate.gate);
-
-        for (index, qubit) in gate.qubits.iter().enumerate() {
+        for (index, qubit) in instruction.qubits.iter().enumerate() {
             push_field(
                 &mut canonical,
                 &format!("gate.qubit.{index}"),
@@ -1890,21 +1988,30 @@ fn calibration_fingerprint(snapshot: &CalibrationSnapshot) -> String {
         push_field(
             &mut canonical,
             "gate.duration_ns",
-            &gate.duration_ns.to_string(),
+            &optional_count(instruction.duration_ns),
         );
 
         push_field(
             &mut canonical,
             "gate.error_rate",
-            &gate.error_rate.to_bits().to_string(),
+            &optional_bits(instruction.error_rate),
         );
 
-        push_field(&mut canonical, "gate.shots", &gate.shots.to_string());
+        push_field(
+            &mut canonical,
+            "gate.shots",
+            &optional_count(
+                instruction
+                    .evidence
+                    .as_ref()
+                    .map(|evidence| evidence.samples),
+            ),
+        );
 
         push_field(
             &mut canonical,
             "gate.operational",
-            bool_name(gate.operational),
+            bool_name(instruction.operational),
         );
     }
 
@@ -1933,14 +2040,14 @@ fn calibration_fingerprint(snapshot: &CalibrationSnapshot) -> String {
 ///
 /// A future cryptographic provenance layer must use a cryptographic digest.
 fn fnv1a_128_hex(bytes: &[u8]) -> String {
-    const OFFSET: u128 = 0x6c62272e07bb014262b821756295c58d;
+    const OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
 
-    const PRIME: u128 = 0x00000000010000000000000000000013;
+    const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_0013;
 
     let mut hash = OFFSET;
 
     for byte in bytes {
-        hash ^= *byte as u128;
+        hash ^= u128::from(*byte);
         hash = hash.wrapping_mul(PRIME);
     }
 
@@ -1960,7 +2067,7 @@ mod tests {
     };
 
     use crate::quantum::hardware::calibration::{
-        CalibrationSnapshot, GateCalibration, QubitCalibration,
+        CalibrationSnapshot, InstructionCalibration, MeasurementEvidence, QubitCalibration,
     };
 
     #[test]
@@ -2012,7 +2119,9 @@ mod tests {
             BackendKind::Qpu,
         );
 
-        backend.insert_property("technology", "superconducting");
+        backend
+            .insert_property("technology", "superconducting")
+            .expect("valid property");
 
         let topology = HardwareTopology::linear(5).unwrap();
 
@@ -2084,7 +2193,7 @@ mod tests {
 
         let topology = HardwareTopology::new(2).unwrap();
 
-        let calibration = CalibrationSnapshot::new("backend-b");
+        let calibration = CalibrationSnapshot::new("backend-b").unwrap();
 
         let result = HardwareMetadata::from_backend_parts(
             &backend,
@@ -2106,7 +2215,8 @@ mod tests {
         let mut calibration = CalibrationSnapshot::with_timestamp(
             "qpu",
             crate::quantum::hardware::calibration::CalibrationTimestamp::from_unix_nanos(42),
-        );
+        )
+        .unwrap();
 
         let qubit = QubitCalibration::new(0)
             .unwrap()
@@ -2115,17 +2225,18 @@ mod tests {
             .with_t2_ns(800.0)
             .unwrap();
 
-        calibration.insert_qubit(qubit);
+        calibration.insert_qubit(qubit).unwrap();
 
-        let gate = GateCalibration::new("cx", vec![0, 1])
+        let gate = InstructionCalibration::new("cx", vec![0, 1])
             .unwrap()
             .with_duration_ns(20)
             .unwrap()
             .with_error_rate(0.001)
             .unwrap()
-            .with_shots(1000);
+            .with_evidence(MeasurementEvidence::new(1000).unwrap())
+            .unwrap();
 
-        calibration.insert_gate(gate);
+        calibration.insert_gate(gate).unwrap();
 
         let metadata = CalibrationMetadata::from_snapshot(&calibration).unwrap();
 

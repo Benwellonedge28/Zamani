@@ -2412,7 +2412,7 @@ mod tests {
     fn beta_cdf_is_monotonic_for_representative_points() {
         let beta = Beta::new(2.5, 4.0).expect("valid beta");
 
-        let mut previous = 0.0;
+        let mut previous = 0.0_f64;
 
         for i in 0..=100 {
             let x = f64::from(i) / 100.0;

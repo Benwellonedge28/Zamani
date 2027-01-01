@@ -551,6 +551,10 @@ pub enum InterleavedRandomizedBenchmarkingError {
 }
 
 impl fmt::Display for InterleavedRandomizedBenchmarkingError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidQubitCount { requested } => write!(
@@ -745,6 +749,10 @@ pub struct TargetOperation {
 
 impl TargetOperation {
     /// Creates a target-operation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: configuration is internally inconsistent.
     pub fn new(
         id: impl Into<String>,
         family: impl Into<String>,
@@ -776,6 +784,7 @@ impl TargetOperation {
     }
 
     /// Adds an operation-provider version.
+    #[must_use]
     pub fn with_version(mut self, version: impl Into<String>) -> Self {
         self.version = Some(version.into());
         self
@@ -854,6 +863,10 @@ impl Default for InterleavedRandomizedBenchmarkingConfig {
 
 impl InterleavedRandomizedBenchmarkingConfig {
     /// Creates a configuration using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] when the arguments are invalid.
     pub fn new(
         num_qubits: usize,
         sequence_lengths: Vec<usize>,
@@ -872,6 +885,14 @@ impl InterleavedRandomizedBenchmarkingConfig {
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: zero or otherwise invalid number of qubits; no sequence lengths were provided; too many sequence lengths were supplied; A sequence length is zero; duplicate sequence length; or when `checked_mul_u128` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> InterleavedRandomizedBenchmarkingResult<Self> {
         if self.num_qubits == 0 {
             return Err(InterleavedRandomizedBenchmarkingError::InvalidQubitCount {
@@ -884,10 +905,12 @@ impl InterleavedRandomizedBenchmarkingConfig {
         }
 
         if self.sequence_lengths.len() > self.max_sequence_lengths {
-            return Err(InterleavedRandomBenchmarkingError::TooManySequenceLengths {
-                requested: self.sequence_lengths.len(),
-                maximum: self.max_sequence_lengths,
-            });
+            return Err(
+                InterleavedRandomizedBenchmarkingError::TooManySequenceLengths {
+                    requested: self.sequence_lengths.len(),
+                    maximum: self.max_sequence_lengths,
+                },
+            );
         }
 
         for &length in &self.sequence_lengths {
@@ -977,7 +1000,7 @@ impl InterleavedRandomizedBenchmarkingConfig {
             self.sequences_per_length as u128,
         )?;
 
-        let total_per_side = checked_mul_u128(total_per_side, self.shots_per_sequence as u128)?;
+        let total_per_side = checked_mul_u128(total_per_side, u128::from(self.shots_per_sequence))?;
 
         let total_both = checked_mul_u128(total_per_side, 2)?;
 
@@ -994,6 +1017,14 @@ impl InterleavedRandomizedBenchmarkingConfig {
     }
 
     /// Returns the Hilbert-space dimension `2^n`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: hilbert-space dimension is invalid; or when `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn dimension(&self) -> InterleavedRandomizedBenchmarkingResult<u128> {
         let shift = self.num_qubits;
 
@@ -1004,13 +1035,13 @@ impl InterleavedRandomizedBenchmarkingConfig {
         }
 
         let dimension = 1u128.checked_shl(shift as u32).ok_or(
-            InterleavedRandomBenchmarkingError::InvalidDimension {
+            InterleavedRandomizedBenchmarkingError::InvalidDimension {
                 dimension: u128::MAX,
             },
         )?;
 
         if dimension == 0 {
-            return Err(InterleavedRandomBenchmarkingError::InvalidDimension { dimension });
+            return Err(InterleavedRandomizedBenchmarkingError::InvalidDimension { dimension });
         }
 
         Ok(dimension)
@@ -1018,6 +1049,10 @@ impl InterleavedRandomizedBenchmarkingConfig {
 
     /// Returns the total number of shots across both reference and
     /// interleaved experiments.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] when `validate` or `checked_mul_u128` fails.
     pub fn total_shots(&self) -> InterleavedRandomizedBenchmarkingResult<u128> {
         self.validate()?;
 
@@ -1026,7 +1061,7 @@ impl InterleavedRandomizedBenchmarkingConfig {
             self.sequences_per_length as u128,
         )?;
 
-        let shots_per_side = checked_mul_u128(sequence_count, self.shots_per_sequence as u128)?;
+        let shots_per_side = checked_mul_u128(sequence_count, u128::from(self.shots_per_sequence))?;
 
         checked_mul_u128(shots_per_side, 2)
     }
@@ -1049,6 +1084,7 @@ pub enum ExperimentKind {
 
 impl ExperimentKind {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Reference => "reference",
@@ -1107,6 +1143,7 @@ pub struct InterleavedSequencePlan {
 
 impl InterleavedSequencePlan {
     /// Returns the number of target-operation applications required.
+    #[must_use]
     pub const fn target_operation_count(&self) -> usize {
         match self.experiment_kind {
             ExperimentKind::Reference => 0,
@@ -1115,11 +1152,13 @@ impl InterleavedSequencePlan {
     }
 
     /// Returns the logical number of reference Clifford operations.
+    #[must_use]
     pub const fn reference_operation_count(&self) -> usize {
         self.reference_length
     }
 
     /// Returns whether the sequence is interleaved.
+    #[must_use]
     pub const fn is_interleaved(&self) -> bool {
         matches!(self.experiment_kind, ExperimentKind::Interleaved)
     }
@@ -1152,6 +1191,10 @@ pub struct InterleavedExperimentPlan {
 
 impl InterleavedExperimentPlan {
     /// Creates a deterministic plan from a validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: too many repetitions were requested; or when `validate` or `checked_mul_usize` fails.
     pub fn from_config(
         config: &InterleavedRandomizedBenchmarkingConfig,
     ) -> InterleavedRandomizedBenchmarkingResult<Self> {
@@ -1219,6 +1262,7 @@ impl InterleavedExperimentPlan {
     }
 
     /// Returns all sequence plans in deterministic order.
+    #[must_use]
     pub fn all_sequences(&self) -> Vec<&InterleavedSequencePlan> {
         let mut sequences = Vec::with_capacity(self.reference.len() + self.interleaved.len());
 
@@ -1229,12 +1273,14 @@ impl InterleavedExperimentPlan {
     }
 
     /// Returns the number of reference sequences.
-    pub fn reference_sequence_count(&self) -> usize {
+    #[must_use]
+    pub const fn reference_sequence_count(&self) -> usize {
         self.reference.len()
     }
 
     /// Returns the number of interleaved sequences.
-    pub fn interleaved_sequence_count(&self) -> usize {
+    #[must_use]
+    pub const fn interleaved_sequence_count(&self) -> usize {
         self.interleaved.len()
     }
 }
@@ -1261,7 +1307,11 @@ pub struct SurvivalObservation {
 
 impl SurvivalObservation {
     /// Creates a validated observation.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: A sequence length is zero; observation contains an invalid count.
+    pub const fn new(
         sequence_length: usize,
         successes: u64,
         shots: u64,
@@ -1290,6 +1340,14 @@ impl SurvivalObservation {
     }
 
     /// Returns the empirical survival probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: observation probability is non-finite; observation probability is outside [0, 1].
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probability(self) -> InterleavedRandomizedBenchmarkingResult<f64> {
         let probability = self.successes as f64 / self.shots as f64;
 
@@ -1301,7 +1359,7 @@ impl SurvivalObservation {
             );
         }
 
-        if probability < -UNIT_INTERVAL_EPSILON || probability > 1.0 + UNIT_INTERVAL_EPSILON {
+        if !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&probability) {
             return Err(InterleavedRandomizedBenchmarkingError::InvalidProbability {
                 sequence_length: self.sequence_length,
                 probability,
@@ -1329,6 +1387,10 @@ pub struct AggregatedObservation {
 }
 
 impl AggregatedObservation {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn from_observations(
         observations: &[SurvivalObservation],
         sequence_length: usize,
@@ -1402,6 +1464,7 @@ pub enum FitQuality {
 
 impl FitQuality {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Good => "good",
@@ -1444,6 +1507,10 @@ pub struct DecayFit {
 
 impl DecayFit {
     /// Constructs a validated fit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: numerical calculation failed; A supplied decay parameter is invalid; insufficient distinct sequence lengths exist for exponential fitting.
     pub fn new(
         amplitude: f64,
         decay_parameter: f64,
@@ -1552,6 +1619,14 @@ impl TargetErrorEstimate {
     /// ```text
     /// r = (d - 1) / d * (1 - p_int / p_ref)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: hilbert-space dimension is invalid; the reference decay is too close to zero for a stable ratio; invalid confidence level; the target-error ratio cannot be interpreted physically; the target-error estimate is outside its physically interpretable interval; or when `validate_decay_parameter` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_decay_parameters(
         reference_decay: f64,
         interleaved_decay: f64,
@@ -1584,8 +1659,7 @@ impl TargetErrorEstimate {
         let ratio = interleaved_decay / reference_decay;
 
         if !ratio.is_finite()
-            || ratio < -PHYSICAL_RATIO_EPSILON
-            || ratio > 1.0 + PHYSICAL_RATIO_EPSILON
+            || !(-PHYSICAL_RATIO_EPSILON..=1.0 + PHYSICAL_RATIO_EPSILON).contains(&ratio)
         {
             return Err(InterleavedRandomizedBenchmarkingError::InvalidDecayRatio {
                 interleaved: interleaved_decay,
@@ -1600,8 +1674,7 @@ impl TargetErrorEstimate {
         let value = prefactor * (1.0 - ratio);
 
         if !value.is_finite()
-            || value < -PHYSICAL_RATIO_EPSILON
-            || value > 1.0 + PHYSICAL_RATIO_EPSILON
+            || !(-PHYSICAL_RATIO_EPSILON..=1.0 + PHYSICAL_RATIO_EPSILON).contains(&value)
         {
             return Err(
                 InterleavedRandomizedBenchmarkingError::InvalidTargetErrorEstimate { value },
@@ -1627,6 +1700,10 @@ impl TargetErrorEstimate {
     /// The caller supplies lower/upper uncertainty bounds for both decay
     /// parameters. The extrema are evaluated directly rather than relying on
     /// a first-order linear approximation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: uncertainty could not be calculated; or when `validate_decay_parameter` or `target_error_from_ratio` fails.
     pub fn with_decay_bounds(
         self,
         reference_lower: f64,
@@ -1676,12 +1753,14 @@ impl TargetErrorEstimate {
     }
 
     /// Returns the uncertainty half-width.
+    #[must_use]
     pub fn margin(self) -> f64 {
         (self.upper - self.lower) / 2.0
     }
 
     /// Returns whether zero target error is compatible with the reported
     /// interval.
+    #[must_use]
     pub fn includes_zero(self) -> bool {
         self.lower <= 0.0 && self.upper >= 0.0
     }
@@ -1802,6 +1881,7 @@ pub struct InterleavedRandomizedBenchmarkingReport {
 
 impl InterleavedRandomizedBenchmarkingReport {
     /// Returns true if the result has no diagnostics classified as poor fit.
+    #[must_use]
     pub fn scientifically_clean(&self) -> bool {
         !self.diagnostics.iter().any(|diagnostic| {
             matches!(
@@ -1812,12 +1892,14 @@ impl InterleavedRandomizedBenchmarkingReport {
     }
 
     /// Returns the point estimate of target error.
-    pub fn target_error_value(&self) -> f64 {
+    #[must_use]
+    pub const fn target_error_value(&self) -> f64 {
         self.target_error.value
     }
 
     /// Returns the confidence interval for target error.
-    pub fn target_error_interval(&self) -> (f64, f64) {
+    #[must_use]
+    pub const fn target_error_interval(&self) -> (f64, f64) {
         (self.target_error.lower, self.target_error.upper)
     }
 }
@@ -1830,7 +1912,7 @@ impl InterleavedRandomizedBenchmarkingReport {
 ///
 /// Keeping this separate from execution makes captured hardware data
 /// independently re-analyzable.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InterleavedAnalysisInput {
     /// Reference observations.
     pub reference: Vec<SurvivalObservation>,
@@ -1841,6 +1923,10 @@ pub struct InterleavedAnalysisInput {
 
 impl InterleavedAnalysisInput {
     /// Creates analysis input.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: no observations were supplied; or when `validate_observation_vector` or `ensure_matching_sequence_lengths` fails.
     pub fn new(
         reference: Vec<SurvivalObservation>,
         interleaved: Vec<SurvivalObservation>,
@@ -1873,6 +1959,7 @@ pub struct InterleavedRandomizedBenchmarkingAnalyzer;
 
 impl InterleavedRandomizedBenchmarkingAnalyzer {
     /// Creates the analyzer.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -1884,11 +1971,16 @@ impl InterleavedRandomizedBenchmarkingAnalyzer {
     /// may instead delegate the actual fit to
     /// `statistics::regression`; the resulting protocol semantics remain the
     /// same.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterleavedRandomizedBenchmarkingError`] in these cases: no observations were supplied; or when `validate`, `dimension`, `ensure_matching_sequence_lengths` or `aggregate_observations` fails.
     pub fn analyze(
         &self,
         config: &InterleavedRandomizedBenchmarkingConfig,
         input: &InterleavedAnalysisInput,
-    ) -> InterleavedRandomizedBenchmarkingReport {
+    ) -> Result<InterleavedRandomizedBenchmarkingReport, InterleavedRandomizedBenchmarkingError>
+    {
         config.validate()?;
 
         let dimension = config.dimension()?;
@@ -2012,6 +2104,18 @@ fn aggregate_observations(
 /// In the integrated benchmarking tree this mathematical work may be delegated
 /// to `statistics::regression`; this implementation remains available as the
 /// protocol's stable fallback and test oracle.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn fit_decay(
     observations: &[AggregatedObservation],
 ) -> InterleavedRandomizedBenchmarkingResult<DecayFit> {
@@ -2041,7 +2145,11 @@ fn fit_decay(
         // Avoid exactly zero because p^m becomes degenerate for large m.
         let p = 1.0e-6 + fraction * (1.0 - 1.0e-6);
 
-        let candidate = solve_amplitude_offset(observations, p)?;
+        // Near p = 0 and p = 1 every p^m is (numerically) the same, so the
+        // A/B system is singular there; such candidates are skipped.
+        let Ok(candidate) = solve_amplitude_offset(observations, p) else {
+            continue;
+        };
 
         if candidate.error < best_error {
             best_error = candidate.error;
@@ -2064,11 +2172,13 @@ fn fit_decay(
 
         let right = upper - (upper - lower) / 3.0;
 
-        let left_fit = solve_amplitude_offset(observations, left)?;
+        let left_error =
+            solve_amplitude_offset(observations, left).map_or(f64::INFINITY, |fit| fit.error);
 
-        let right_fit = solve_amplitude_offset(observations, right)?;
+        let right_error =
+            solve_amplitude_offset(observations, right).map_or(f64::INFINITY, |fit| fit.error);
 
-        if left_fit.error < right_fit.error {
+        if left_error < right_error {
             upper = right;
         } else {
             lower = left;
@@ -2079,20 +2189,24 @@ fn fit_decay(
         }
     }
 
-    let refined_p = (lower + upper) / 2.0;
+    let refined_p = f64::midpoint(lower, upper);
 
-    let refined = solve_amplitude_offset(observations, refined_p)?;
+    // Keep the refined point only when it is at least as good as the grid's
+    // best; a singular refined point falls back to the grid.
+    if let Ok(refined) = solve_amplitude_offset(observations, refined_p) {
+        if refined.error.is_finite() && refined.error <= best_error {
+            best_amplitude = refined.amplitude;
+            best_decay = refined_p;
+            best_offset = refined.offset;
+            best_error = refined.error;
+        }
+    }
 
-    if !refined.error.is_finite() {
+    if !best_error.is_finite() {
         return Err(InterleavedRandomizedBenchmarkingError::NumericalFailure {
             operation: "IRB exponential fit",
         });
     }
-
-    best_amplitude = refined.amplitude;
-    best_decay = refined_p;
-    best_offset = refined.offset;
-    best_error = refined.error;
 
     let mean = observations
         .iter()
@@ -2139,6 +2253,30 @@ struct FixedDecayFit {
 }
 
 /// Solves the linear A/B problem for a fixed decay p.
+#[allow(
+    clippy::suspicious_operation_groupings,
+    reason = "the formula is correct as written"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn solve_amplitude_offset(
     observations: &[AggregatedObservation],
     p: f64,
@@ -2410,6 +2548,10 @@ fn validate_decay_parameter(
     Ok(())
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn target_error_from_ratio(
     reference_decay: f64,
     interleaved_decay: f64,
@@ -2432,7 +2574,8 @@ fn target_error_from_ratio(
 
     let ratio = interleaved_decay / reference_decay;
 
-    if !ratio.is_finite() || ratio < -PHYSICAL_RATIO_EPSILON || ratio > 1.0 + PHYSICAL_RATIO_EPSILON
+    if !ratio.is_finite()
+        || !(-PHYSICAL_RATIO_EPSILON..=1.0 + PHYSICAL_RATIO_EPSILON).contains(&ratio)
     {
         return Err(InterleavedRandomizedBenchmarkingError::InvalidDecayRatio {
             interleaved: interleaved_decay,
@@ -2446,8 +2589,7 @@ fn target_error_from_ratio(
     let result = ((d - 1.0) / d) * (1.0 - ratio);
 
     if !result.is_finite()
-        || result < -PHYSICAL_RATIO_EPSILON
-        || result > 1.0 + PHYSICAL_RATIO_EPSILON
+        || !(-PHYSICAL_RATIO_EPSILON..=1.0 + PHYSICAL_RATIO_EPSILON).contains(&result)
     {
         return Err(
             InterleavedRandomizedBenchmarkingError::InvalidTargetErrorEstimate { value: result },
@@ -2468,6 +2610,10 @@ fn target_error_from_ratio(
 ///
 /// Security-sensitive identity hashing must use the provenance subsystem
 /// instead.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn derive_sequence_seed(seed: u64, sequence_length: usize, repetition: usize) -> u64 {
     let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
 
@@ -2481,12 +2627,16 @@ fn derive_sequence_seed(seed: u64, sequence_length: usize, repetition: usize) ->
 }
 
 /// Derives a separate stream for the interleaved experiment.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn derive_interleaved_seed(seed: u64) -> u64 {
     splitmix64(seed ^ 0xD1B5_4A32_D192_ED03)
 }
 
-/// Deterministic SplitMix64 step.
-fn splitmix64(mut value: u64) -> u64 {
+/// Deterministic `SplitMix64` step.
+const fn splitmix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
@@ -2540,6 +2690,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn dimension_for_two_qubits_is_four() {
         let mut configuration = InterleavedRandomizedBenchmarkingConfig::default();
 
@@ -2549,6 +2703,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn zero_qubits_are_rejected() {
         let mut configuration = InterleavedRandomizedBenchmarkingConfig::default();
 
@@ -2561,6 +2719,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn zero_sequence_length_is_rejected() {
         let mut configuration = InterleavedRandomizedBenchmarkingConfig::default();
 
@@ -2573,6 +2735,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn duplicate_sequence_length_is_rejected() {
         let mut configuration = InterleavedRandomizedBenchmarkingConfig::default();
 
@@ -2745,20 +2911,22 @@ mod tests {
             InterleavedRandomizedBenchmarkingConfig::new(1, vec![1, 2, 4, 8, 16], target(), 123)
                 .unwrap();
 
+        // Counts follow 0.5 * p^m + 0.5 with p = 0.98 for the reference and
+        // p = 0.96 for the interleaved sequences, rounded to whole shots.
         let reference = vec![
-            SurvivalObservation::new(1, 950, 1_000).unwrap(),
-            SurvivalObservation::new(2, 930, 1_000).unwrap(),
-            SurvivalObservation::new(4, 900, 1_000).unwrap(),
-            SurvivalObservation::new(8, 850, 1_000).unwrap(),
-            SurvivalObservation::new(16, 760, 1_000).unwrap(),
+            SurvivalObservation::new(1, 990, 1_000).unwrap(),
+            SurvivalObservation::new(2, 980, 1_000).unwrap(),
+            SurvivalObservation::new(4, 961, 1_000).unwrap(),
+            SurvivalObservation::new(8, 925, 1_000).unwrap(),
+            SurvivalObservation::new(16, 862, 1_000).unwrap(),
         ];
 
         let interleaved = vec![
-            SurvivalObservation::new(1, 940, 1_000).unwrap(),
-            SurvivalObservation::new(2, 910, 1_000).unwrap(),
-            SurvivalObservation::new(4, 860, 1_000).unwrap(),
-            SurvivalObservation::new(8, 760, 1_000).unwrap(),
-            SurvivalObservation::new(16, 600, 1_000).unwrap(),
+            SurvivalObservation::new(1, 980, 1_000).unwrap(),
+            SurvivalObservation::new(2, 961, 1_000).unwrap(),
+            SurvivalObservation::new(4, 925, 1_000).unwrap(),
+            SurvivalObservation::new(8, 861, 1_000).unwrap(),
+            SurvivalObservation::new(16, 760, 1_000).unwrap(),
         ];
 
         let input = InterleavedAnalysisInput::new(reference, interleaved).unwrap();

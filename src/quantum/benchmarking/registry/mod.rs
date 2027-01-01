@@ -286,13 +286,16 @@
 /// - registration validation.
 ///
 /// It does not know concrete benchmark protocol implementations.
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod registry;
 
 /// Built-in Zamani benchmark catalog and executable registrations.
 ///
 /// This is the only registry layer that is allowed to connect concrete
 /// benchmark implementations to the generic registry.
-#[cfg(feature = "full")]
 pub mod builtin;
 
 /// Backend compatibility negotiation.
@@ -417,7 +420,7 @@ pub const MAX_BUILTIN_BENCHMARKS: usize = BUILTIN_MAX_BENCHMARKS;
 /// Returns [`RegistryError`] if a built-in descriptor violates the generic
 /// registry invariants.
 pub fn builtin_registry() -> Result<BenchmarkRegistry, RegistryError> {
-    builtin::builtin_registry()
+    builtin::build_builtin_registry()
 }
 
 /// Construct a fresh registry with an explicit capacity.
@@ -431,6 +434,10 @@ pub fn builtin_registry() -> Result<BenchmarkRegistry, RegistryError> {
 ///
 /// This function never allocates more than the caller explicitly permits
 /// through the registry implementation.
+///
+/// # Errors
+///
+/// Returns a [`RegistryError`] when the input violates this function's preconditions.
 pub fn builtin_registry_with_capacity(capacity: usize) -> Result<BenchmarkRegistry, RegistryError> {
     builtin::builtin_registry_with_capacity(capacity)
 }
@@ -444,7 +451,7 @@ pub fn builtin_registry_with_capacity(capacity: usize) -> Result<BenchmarkRegist
 ///
 /// This is metadata only and does not construct benchmark implementations.
 #[must_use]
-pub fn builtin_catalog_len() -> usize {
+pub const fn builtin_catalog_len() -> usize {
     builtin_catalog().len()
 }
 
@@ -518,8 +525,7 @@ pub fn validate_builtin_catalog() -> Result<(), RegistryError> {
             return Err(RegistryError::InvalidBenchmarkId {
                 value: entry.id.to_owned(),
                 reason: format!(
-                    "built-in benchmark ID exceeds maximum length {}",
-                    MAX_IDENTIFIER_LENGTH
+                    "built-in benchmark ID exceeds maximum length {MAX_IDENTIFIER_LENGTH}"
                 ),
             });
         }
@@ -570,6 +576,10 @@ pub fn validate_builtin_catalog() -> Result<(), RegistryError> {
 /// - package integrity checks.
 ///
 /// It does NOT execute benchmark workloads.
+///
+/// # Errors
+///
+/// Returns a [`RegistryError`] when `validate_builtin_catalog` or `builtin_registry` fails.
 pub fn validate_builtin_registry() -> Result<(), RegistryError> {
     validate_builtin_catalog()?;
 
@@ -592,7 +602,7 @@ pub fn resolve<'a>(
     registry: &'a BenchmarkRegistry,
     identifier: &str,
 ) -> Option<&'a BenchmarkDescriptor> {
-    registry.get(identifier)
+    registry.get(identifier).ok()
 }
 
 /// Return whether an identifier resolves to an executable benchmark in the
@@ -606,7 +616,7 @@ pub fn resolve<'a>(
 ///   actually construct it.
 #[must_use]
 pub fn contains(registry: &BenchmarkRegistry, identifier: &str) -> bool {
-    registry.get(identifier).is_some()
+    registry.get(identifier).is_ok()
 }
 
 // =============================================================================
@@ -659,6 +669,10 @@ fn is_valid_catalog_identifier(identifier: &str) -> bool {
 /// ```text
 /// assert!(registry::smoke_test().is_ok());
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`RegistryError`] when the input violates this function's preconditions.
 pub fn smoke_test() -> Result<(), RegistryError> {
     validate_builtin_registry()
 }

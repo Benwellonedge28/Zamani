@@ -2699,11 +2699,11 @@ mod tests {
 
     #[test]
     fn fit_recovers_synthetic_leakage_model() {
-        let lambda = 0.995;
+        let lambda = 0.995_f64;
 
-        let amplitude = 0.20;
+        let amplitude = 0.20_f64;
 
-        let transient = 0.78;
+        let transient = 0.78_f64;
 
         let observations = synthetic_observations(lambda, amplitude, transient);
 

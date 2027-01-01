@@ -99,6 +99,9 @@ pub const DEFAULT_MAX_RESULT_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Default maximum size of one in-memory observation payload.
 pub const DEFAULT_MAX_OBSERVATION_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
+/// Default maximum metadata payload attached to one execution request.
+pub const DEFAULT_MAX_METADATA_BYTES: u64 = 1024 * 1024;
+
 /// Default maximum report size in bytes.
 pub const DEFAULT_MAX_REPORT_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -239,6 +242,9 @@ pub struct BenchmarkLimits {
     /// Maximum individual in-memory observation payload.
     pub max_observation_bytes: u64,
 
+    /// Maximum metadata payload attached to one execution request.
+    pub max_metadata_bytes: u64,
+
     /// Maximum generated report size.
     pub max_report_bytes: u64,
 
@@ -275,6 +281,7 @@ impl Default for BenchmarkLimits {
 
 impl BenchmarkLimits {
     /// Returns the deterministic production policy.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_qubits: DEFAULT_MAX_QUBITS,
@@ -288,6 +295,7 @@ impl BenchmarkLimits {
             max_observations: DEFAULT_MAX_OBSERVATIONS,
             max_result_bytes: DEFAULT_MAX_RESULT_BYTES,
             max_observation_bytes: DEFAULT_MAX_OBSERVATION_BYTES,
+            max_metadata_bytes: DEFAULT_MAX_METADATA_BYTES,
             max_report_bytes: DEFAULT_MAX_REPORT_BYTES,
             max_bootstrap_samples: DEFAULT_MAX_BOOTSTRAP_SAMPLES,
             max_statistical_iterations: DEFAULT_MAX_STATISTICAL_ITERATIONS,
@@ -301,6 +309,10 @@ impl BenchmarkLimits {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A timeout is outside the supported finite range; or when `require_positive` fails.
     pub fn validate(&self) -> Result<(), LimitError> {
         self.require_positive(self.max_qubits, "max_qubits")?;
         self.require_positive(self.max_circuit_depth, "max_circuit_depth")?;
@@ -313,6 +325,7 @@ impl BenchmarkLimits {
         self.require_positive(self.max_observations, "max_observations")?;
         self.require_positive(self.max_result_bytes, "max_result_bytes")?;
         self.require_positive(self.max_observation_bytes, "max_observation_bytes")?;
+        self.require_positive(self.max_metadata_bytes, "max_metadata_bytes")?;
         self.require_positive(self.max_report_bytes, "max_report_bytes")?;
         self.require_positive(self.max_bootstrap_samples, "max_bootstrap_samples")?;
         self.require_positive(
@@ -335,77 +348,193 @@ impl BenchmarkLimits {
     }
 
     /// Returns the maximum execution timeout as a `Duration`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check_timeout_ms` fails.
     pub fn timeout(&self) -> Result<Duration, LimitError> {
         self.check_timeout_ms(self.max_timeout_ms)?;
         Ok(Duration::from_millis(self.max_timeout_ms))
     }
 
     /// Validates a requested qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_qubits(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_qubits, "qubits")
     }
 
     /// Validates a requested circuit depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_circuit_depth(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_circuit_depth, "circuit_depth")
     }
 
     /// Validates a requested total gate count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_gate_count(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_gate_count, "gate_count")
     }
 
     /// Validates a requested two-qubit gate count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_two_qubit_gates(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_two_qubit_gates, "two_qubit_gates")
     }
 
     /// Validates a requested shot count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_shots(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_shots, "shots")
     }
 
     /// Validates a requested circuit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_circuits(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_circuits, "circuits")
     }
 
     /// Validates a requested experiment count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_experiments(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_experiments, "experiments")
     }
 
     /// Validates a requested random-seed count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_random_seeds(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_random_seeds, "random_seeds")
     }
 
     /// Validates a requested observation count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_observations(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_observations, "observations")
     }
 
     /// Validates a requested serialized/raw result size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_result_bytes(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_result_bytes, "result_bytes")
     }
 
     /// Validates a requested observation payload size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_observation_bytes(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_observation_bytes, "observation_bytes")
     }
 
     /// Validates a requested report size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_report_bytes(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_report_bytes, "report_bytes")
     }
 
     /// Validates bootstrap/resampling iterations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_bootstrap_samples(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_bootstrap_samples, "bootstrap_samples")
     }
 
     /// Validates statistical fitting/optimization iterations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_statistical_iterations(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(
             requested,
@@ -415,12 +544,24 @@ impl BenchmarkLimits {
     }
 
     /// Validates requested concurrency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_parallelism(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_parallelism, "parallelism")
     }
 
     /// Validates an execution timeout in milliseconds.
-    pub fn check_timeout_ms(&self, requested: u64) -> Result<(), LimitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A resource was requested with a zero value where positive work is required; A requested amount exceeds a configured policy ceiling; A timeout is outside the supported finite range.
+    pub const fn check_timeout_ms(&self, requested: u64) -> Result<(), LimitError> {
         if requested == 0 {
             return Err(LimitError::ZeroValue {
                 resource: "timeout_ms",
@@ -445,12 +586,16 @@ impl BenchmarkLimits {
     }
 
     /// Validates retry attempts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A requested amount exceeds a configured policy ceiling.
     pub fn check_retries(&self, requested: u32) -> Result<(), LimitError> {
         if requested > self.max_retries {
             return Err(LimitError::Exceeded {
                 resource: "retries",
-                requested: requested as u64,
-                maximum: self.max_retries as u64,
+                requested: u64::from(requested),
+                maximum: u64::from(self.max_retries),
             });
         }
 
@@ -458,21 +603,49 @@ impl BenchmarkLimits {
     }
 
     /// Validates the number of result dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_dimensions(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_dimensions, "dimensions")
     }
 
     /// Validates the number of metrics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_metrics(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_metrics, "metrics")
     }
 
     /// Validates the number of retained diagnostics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_diagnostics(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_diagnostics, "diagnostics")
     }
 
     /// Performs an overflow-safe multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A checked resource calculation overflowed `u128`.
     pub fn checked_product(
         &self,
         resource: &'static str,
@@ -485,6 +658,10 @@ impl BenchmarkLimits {
 
     /// Performs an overflow-safe multiplication and checks the result
     /// against an explicit maximum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A requested amount exceeds a configured policy ceiling; or when `checked_product` fails.
     pub fn check_product(
         &self,
         resource: &'static str,
@@ -506,6 +683,10 @@ impl BenchmarkLimits {
     }
 
     /// Validates and calculates the total number of shots in an experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check_circuits` or `check_shots` fails.
     pub fn check_total_shots(
         &self,
         circuits: u64,
@@ -518,6 +699,10 @@ impl BenchmarkLimits {
     }
 
     /// Validates the basic resource envelope of a circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A requested amount exceeds a configured policy ceiling; or when `check_qubits`, `check_circuit_depth`, `check_gate_count` or `check_two_qubit_gates` fails.
     pub fn check_circuit(
         &self,
         qubits: usize,
@@ -543,34 +728,49 @@ impl BenchmarkLimits {
 
     /// Returns whether a requested qubit count is allowed.
     #[inline]
-    pub fn allows_qubits(&self, requested: usize) -> bool {
+    #[must_use]
+    pub const fn allows_qubits(&self, requested: usize) -> bool {
         requested > 0 && requested <= self.max_qubits
     }
 
     /// Returns whether a requested shot count is allowed.
     #[inline]
-    pub fn allows_shots(&self, requested: u64) -> bool {
+    #[must_use]
+    pub const fn allows_shots(&self, requested: u64) -> bool {
         requested > 0 && requested <= self.max_shots
     }
 
     /// Returns whether a requested circuit count is allowed.
     #[inline]
-    pub fn allows_circuits(&self, requested: u64) -> bool {
+    #[must_use]
+    pub const fn allows_circuits(&self, requested: u64) -> bool {
         requested > 0 && requested <= self.max_circuits
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn require_positive<T>(&self, value: T, resource: &'static str) -> Result<(), LimitError>
     where
-        T: Into<u64> + Copy,
+        T: PartialEq + Default,
     {
-        if value.into() == 0 {
+        if value == T::default() {
             return Err(LimitError::ZeroValue { resource });
         }
 
         Ok(())
     }
 
-    fn check_usize(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn check_usize(
         &self,
         requested: usize,
         maximum: usize,
@@ -591,7 +791,11 @@ impl BenchmarkLimits {
         Ok(())
     }
 
-    fn check_u64(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn check_u64(
         &self,
         requested: u64,
         maximum: u64,
@@ -720,7 +924,7 @@ mod tests {
         let limits = BenchmarkLimits::production();
 
         assert_eq!(
-            limits.check_product("total_shots", 10, 20, 100).unwrap(),
+            limits.check_product("total_shots", 10, 10, 100).unwrap(),
             100
         );
 

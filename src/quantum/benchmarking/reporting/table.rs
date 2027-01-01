@@ -115,9 +115,7 @@
 
 #![deny(unsafe_code)]
 
-use std::fmt::Write as FmtWrite;
-
-use super::super::core::metric::{Metric, MetricDirection, MetricKind, MetricQuality, MetricUnit};
+use super::super::core::metric::{Metric, MetricDirection, MetricKind, MetricQuality};
 use super::super::core::result::{
     BenchmarkResult, BenchmarkStatus, ResultExecutionStatus, ResultMessageSeverity,
 };
@@ -161,9 +159,10 @@ pub const TABLE_SCHEMA_VERSION: u16 = 1;
 // =============================================================================
 
 /// Horizontal alignment of a table cell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Alignment {
     /// Left-align text.
+    #[default]
     Left,
 
     /// Center-align text.
@@ -173,30 +172,19 @@ pub enum Alignment {
     Right,
 }
 
-impl Default for Alignment {
-    fn default() -> Self {
-        Self::Left
-    }
-}
-
 // =============================================================================
 // Rendering format
 // =============================================================================
 
 /// Supported textual table formats.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TableFormat {
     /// Human-readable ASCII-style table.
+    #[default]
     Plain,
 
     /// GitHub/CommonMark-compatible Markdown table.
     Markdown,
-}
-
-impl Default for TableFormat {
-    fn default() -> Self {
-        Self::Plain
-    }
 }
 
 // =============================================================================
@@ -238,7 +226,7 @@ impl TableCell {
 
     /// Returns the alignment.
     #[must_use]
-    pub fn alignment(&self) -> Alignment {
+    pub const fn alignment(&self) -> Alignment {
         self.alignment
     }
 }
@@ -279,7 +267,7 @@ impl TableColumn {
 
     /// Returns the column alignment.
     #[must_use]
-    pub fn alignment(&self) -> Alignment {
+    pub const fn alignment(&self) -> Alignment {
         self.alignment
     }
 }
@@ -304,7 +292,8 @@ impl Table {
     /// Creates an empty table.
     ///
     /// The caller should normally use [`TableBuilder`] for construction.
-    pub fn new(columns: Vec<TableColumn>) -> Self {
+    #[must_use]
+    pub const fn new(columns: Vec<TableColumn>) -> Self {
         Self {
             title: None,
             columns,
@@ -314,6 +303,7 @@ impl Table {
     }
 
     /// Sets the optional title.
+    #[must_use]
     pub fn with_title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(sanitize_cell_text(&title.into()));
         self
@@ -322,6 +312,7 @@ impl Table {
     /// Sets the maximum number of UTF-8 bytes retained per cell.
     ///
     /// Values of zero are normalized to one.
+    #[must_use]
     pub fn with_max_cell_bytes(mut self, max_cell_bytes: usize) -> Self {
         self.max_cell_bytes = max_cell_bytes.max(1);
         self
@@ -371,19 +362,19 @@ impl Table {
 
     /// Returns the number of columns.
     #[must_use]
-    pub fn column_count(&self) -> usize {
+    pub const fn column_count(&self) -> usize {
         self.columns.len()
     }
 
     /// Returns the number of rows.
     #[must_use]
-    pub fn row_count(&self) -> usize {
+    pub const fn row_count(&self) -> usize {
         self.rows.len()
     }
 
     /// Returns true when there are no data rows.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 
@@ -466,7 +457,7 @@ impl Table {
             return output;
         }
 
-        if !output.ends_with('\n') {
+        if !output.ends_with('\n') && output.len() < max_output_bytes {
             output.push('\n');
         }
 
@@ -579,7 +570,8 @@ pub struct TableBuilder {
 
 impl TableBuilder {
     /// Creates a production-default builder.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             title: None,
             columns: Vec::new(),
@@ -591,24 +583,28 @@ impl TableBuilder {
     }
 
     /// Sets the title.
+    #[must_use]
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(sanitize_cell_text(&title.into()));
         self
     }
 
     /// Sets maximum rows.
-    pub fn max_rows(mut self, max_rows: usize) -> Self {
+    #[must_use]
+    pub const fn max_rows(mut self, max_rows: usize) -> Self {
         self.max_rows = max_rows;
         self
     }
 
     /// Sets maximum columns.
-    pub fn max_columns(mut self, max_columns: usize) -> Self {
+    #[must_use]
+    pub const fn max_columns(mut self, max_columns: usize) -> Self {
         self.max_columns = max_columns;
         self
     }
 
     /// Sets maximum bytes per cell.
+    #[must_use]
     pub fn max_cell_bytes(mut self, max_cell_bytes: usize) -> Self {
         self.max_cell_bytes = max_cell_bytes.max(1);
         self
@@ -815,10 +811,8 @@ pub fn metric_kind_table(result: &BenchmarkResult, kind: &MetricKind) -> Table {
     add_metric_columns(&mut builder);
 
     for metric in result.metrics() {
-        if metric.kind == *kind {
-            if !builder.row_count_reached() {
-                let _ = builder.row(metric_to_row(metric));
-            }
+        if metric.kind == *kind && !builder.row_count_reached() {
+            let _ = builder.row(metric_to_row(metric));
         }
     }
 
@@ -941,30 +935,26 @@ fn metric_to_row(metric: &Metric) -> Vec<TableCell> {
         TableCell::aligned(
             metric
                 .uncertainty
-                .map(|value| format_f64(value.get()))
-                .unwrap_or_else(|| "—".to_owned()),
+                .map_or_else(|| "—".to_owned(), |value| format_f64(value.get())),
             Alignment::Right,
         ),
         TableCell::new(format_confidence(metric)),
         TableCell::aligned(
             metric
                 .sample_count
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "—".to_owned()),
+                .map_or_else(|| "—".to_owned(), |value| value.to_string()),
             Alignment::Right,
         ),
         TableCell::aligned(
             metric
                 .shot_count
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "—".to_owned()),
+                .map_or_else(|| "—".to_owned(), |value| value.to_string()),
             Alignment::Right,
         ),
         TableCell::aligned(
             metric
                 .circuit_count
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "—".to_owned()),
+                .map_or_else(|| "—".to_owned(), |value| value.to_string()),
             Alignment::Right,
         ),
         TableCell::new(format_direction(metric.direction)),
@@ -974,15 +964,13 @@ fn metric_to_row(metric: &Metric) -> Vec<TableCell> {
 }
 
 fn format_metric_value(metric: &Metric) -> String {
-    let value = metric.value.get();
-
-    if metric.kind.requires_unit_interval() {
-        format_f64(value)
-    } else {
-        format_f64(value)
-    }
+    format_f64(metric.value.get())
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn format_confidence(metric: &Metric) -> String {
     match &metric.confidence {
         Some(confidence) => format!(
@@ -996,7 +984,9 @@ fn format_confidence(metric: &Metric) -> String {
     }
 }
 
-fn confidence_method_name(method: &super::super::core::metric::ConfidenceMethod) -> &'static str {
+const fn confidence_method_name(
+    method: &super::super::core::metric::ConfidenceMethod,
+) -> &'static str {
     use super::super::core::metric::ConfidenceMethod;
 
     match method {
@@ -1010,7 +1000,7 @@ fn confidence_method_name(method: &super::super::core::metric::ConfidenceMethod)
     }
 }
 
-fn format_direction(direction: MetricDirection) -> &'static str {
+const fn format_direction(direction: MetricDirection) -> &'static str {
     match direction {
         MetricDirection::HigherIsBetter => "higher",
         MetricDirection::LowerIsBetter => "lower",
@@ -1018,7 +1008,7 @@ fn format_direction(direction: MetricDirection) -> &'static str {
     }
 }
 
-fn format_quality(quality: MetricQuality) -> &'static str {
+const fn format_quality(quality: MetricQuality) -> &'static str {
     match quality {
         MetricQuality::Observed => "observed",
         MetricQuality::Derived => "derived",
@@ -1039,7 +1029,7 @@ fn format_f64(value: f64) -> String {
         return "0".to_owned();
     }
 
-    format!("{:.6}", value)
+    format!("{value:.6}")
 }
 
 fn format_percentage(value: f64) -> String {
@@ -1054,7 +1044,7 @@ fn format_percentage(value: f64) -> String {
 // Status formatting
 // =============================================================================
 
-fn benchmark_status_text(status: BenchmarkStatus) -> &'static str {
+const fn benchmark_status_text(status: BenchmarkStatus) -> &'static str {
     match status {
         BenchmarkStatus::Inconclusive => "inconclusive",
         BenchmarkStatus::Passed => "passed",
@@ -1063,7 +1053,7 @@ fn benchmark_status_text(status: BenchmarkStatus) -> &'static str {
     }
 }
 
-fn execution_status_text(status: ResultExecutionStatus) -> &'static str {
+const fn execution_status_text(status: ResultExecutionStatus) -> &'static str {
     match status {
         ResultExecutionStatus::NotExecuted => "not_executed",
         ResultExecutionStatus::Running => "running",
@@ -1128,7 +1118,7 @@ fn align_text(value: &str, width: usize, alignment: Alignment) -> String {
             let left = padding / 2;
             let right = padding - left;
 
-            format!("{}{}{}", " ".repeat(left), value, " ".repeat(right),)
+            format!("{}{}{}", " ".repeat(left), value, " ".repeat(right))
         }
     }
 }
@@ -1137,7 +1127,7 @@ fn align_text(value: &str, width: usize, alignment: Alignment) -> String {
 // Markdown formatting
 // =============================================================================
 
-fn markdown_alignment_marker(alignment: Alignment) -> &'static str {
+const fn markdown_alignment_marker(alignment: Alignment) -> &'static str {
     match alignment {
         Alignment::Left => ":---",
         Alignment::Center => ":---:",
@@ -1264,7 +1254,7 @@ fn push_bounded_line(output: &mut String, line: &str, max_bytes: usize) -> bool 
 // =============================================================================
 
 impl TableBuilder {
-    fn row_count_reached(&self) -> bool {
+    const fn row_count_reached(&self) -> bool {
         self.rows.len() >= self.max_rows
     }
 }

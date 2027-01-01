@@ -1527,11 +1527,26 @@ impl InstructionCalibration {
     }
 }
 
-/// Deterministic instruction lookup key.
+/// Deterministic instruction lookup key: the instruction name and the ordered
+/// qubits it acts on.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-struct InstructionKey {
+pub struct InstructionKey {
     instruction: String,
     qubits: Vec<usize>,
+}
+
+impl InstructionKey {
+    /// Returns the instruction name.
+    #[must_use]
+    pub fn instruction(&self) -> &str {
+        &self.instruction
+    }
+
+    /// Returns the ordered qubits.
+    #[must_use]
+    pub fn qubits(&self) -> &[usize] {
+        &self.qubits
+    }
 }
 
 // ============================================================================

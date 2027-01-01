@@ -539,6 +539,10 @@ pub struct ShorProblem {
 
 impl ShorProblem {
     /// Creates a validated Shor problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_modulus` fails.
     pub fn new(modulus: u64) -> BenchmarkResult<Self> {
         validate_modulus(modulus)?;
 
@@ -567,6 +571,10 @@ impl ShorProblem {
     ///
     /// The standard order-finding construction uses approximately `2n` phase
     /// bits for an `n`-bit modulus.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn recommended_phase_precision(self) -> BenchmarkResult<usize> {
         self.bit_length().checked_mul(2).ok_or_else(|| {
             invalid_configuration("phase_precision", "recommended phase precision overflowed")
@@ -575,6 +583,10 @@ impl ShorProblem {
 
     /// Returns whether a proposed base is valid for the quantum order-finding
     /// portion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate_base(self, base: u64) -> BenchmarkResult<()> {
         if base <= 1 {
             return Err(invalid_configuration(
@@ -634,6 +646,10 @@ pub struct ShorBenchmarkConfig {
 
 impl ShorBenchmarkConfig {
     /// Creates a validated Shor configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_base`, `recommended_phase_precision` or `validate` fails.
     pub fn new(modulus: u64, base: u64) -> BenchmarkResult<Self> {
         let problem = ShorProblem::new(modulus)?;
 
@@ -656,6 +672,10 @@ impl ShorBenchmarkConfig {
     }
 
     /// Sets phase-estimation precision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_phase_precision(mut self, phase_precision: usize) -> BenchmarkResult<Self> {
         self.phase_precision = phase_precision;
         self.validate()?;
@@ -663,6 +683,10 @@ impl ShorBenchmarkConfig {
     }
 
     /// Sets the retry limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_max_attempts(mut self, max_attempts: usize) -> BenchmarkResult<Self> {
         self.max_attempts = max_attempts;
         self.validate()?;
@@ -670,6 +694,10 @@ impl ShorBenchmarkConfig {
     }
 
     /// Sets the benchmark mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_mode(mut self, mode: ShorBenchmarkMode) -> BenchmarkResult<Self> {
         self.mode = mode;
         self.validate()?;
@@ -677,12 +705,17 @@ impl ShorBenchmarkConfig {
     }
 
     /// Enables or disables the classical reference check.
-    pub fn with_reference_verification(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn with_reference_verification(mut self, enabled: bool) -> Self {
         self.reference_verification = enabled;
         self
     }
 
     /// Validates the complete Shor configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_base` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         let problem = ShorProblem::new(self.modulus)?;
 
@@ -763,6 +796,10 @@ pub struct ShorResourceEstimate {
 
 impl ShorResourceEstimate {
     /// Creates a resource estimate from a validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn from_config(config: &ShorBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
@@ -817,7 +854,7 @@ impl ShorOrderResult {
     /// Returns whether the order is usable by the factor-extraction stage.
     #[must_use]
     pub const fn usable(self) -> bool {
-        self.valid && self.order > 0 && self.order % 2 == 0
+        self.valid && self.order > 0 && self.order.is_multiple_of(2)
     }
 }
 
@@ -840,6 +877,10 @@ pub struct ShorFactorResult {
 
 impl ShorFactorResult {
     /// Creates a validated factorization result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new(modulus: u64, factor_a: u64, factor_b: u64) -> BenchmarkResult<Self> {
         if factor_a <= 1 || factor_b <= 1 {
             return Err(invalid_configuration(
@@ -871,7 +912,7 @@ impl ShorFactorResult {
 
     /// Returns the factors in canonical ascending order.
     #[must_use]
-    pub fn ordered(self) -> (u64, u64) {
+    pub const fn ordered(self) -> (u64, u64) {
         if self.factor_a <= self.factor_b {
             (self.factor_a, self.factor_b)
         } else {
@@ -907,6 +948,10 @@ pub struct ShorAttemptResult {
 }
 
 impl ShorAttemptResult {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn direct_factor(modulus: u64, base: u64, factor: u64) -> BenchmarkResult<Self> {
         let pair = ShorFactorResult::new(modulus, factor, modulus / factor)?;
 
@@ -920,7 +965,7 @@ impl ShorAttemptResult {
         })
     }
 
-    fn retry(status: ShorAttemptStatus, modulus: u64, base: u64, order: Option<u64>) -> Self {
+    const fn retry(status: ShorAttemptStatus, modulus: u64, base: u64, order: Option<u64>) -> Self {
         Self {
             status,
             modulus,
@@ -961,7 +1006,7 @@ impl ShorAttemptResult {
 
     /// Returns validated factors when successful.
     #[must_use]
-    pub fn factors(self) -> Option<(u64, u64)> {
+    pub const fn factors(self) -> Option<(u64, u64)> {
         match (self.factor_a, self.factor_b) {
             (Some(a), Some(b)) => Some((a, b)),
             _ => None,
@@ -979,7 +1024,7 @@ impl ShorAttemptResult {
 /// `core::result::BenchmarkResult`. The analysis layer can later map these
 /// fields into universal metrics without changing the Shor mathematical
 /// contract.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ShorBenchmarkResult {
     /// Result schema version.
     pub schema_version: u16,
@@ -1029,6 +1074,18 @@ pub struct ShorBenchmarkResult {
 
 impl ShorBenchmarkResult {
     /// Creates an analyzed benchmark result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn new(
         modulus: u64,
         base: u64,
@@ -1106,6 +1163,10 @@ pub struct ShorBenchmarkGenerator {
 
 impl ShorBenchmarkGenerator {
     /// Creates the standard Shor benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             SHOR_BENCHMARK_ID,
@@ -1128,17 +1189,29 @@ impl ShorBenchmarkGenerator {
 
     /// Creates a generator with the standard descriptor.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn standard() -> Self {
         Self::new().expect("the built-in Shor benchmark descriptor is statically valid")
     }
 
     /// Returns the benchmark descriptor.
     #[must_use]
-    pub fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
     /// Creates a workload directly from a Shor configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `add_parameter` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn workload_from_config(
         &self,
         config: &ShorBenchmarkConfig,
@@ -1176,6 +1249,10 @@ impl ShorBenchmarkGenerator {
     }
 
     /// Builds a workload directly from a generation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn workload_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1195,8 +1272,15 @@ impl ApplicationBenchmarkGenerator for ShorBenchmarkGenerator {
         &self.descriptor
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
-        ApplicationBenchmarkGenerator::validate(self, request)?;
+        crate::quantum::benchmarking::generators::application::validate_generation_request(
+            self.descriptor(),
+            request,
+        )?;
 
         if request.application_id() != SHOR_APPLICATION_ID {
             return Err(invalid_configuration(
@@ -1270,6 +1354,10 @@ pub const fn gcd(mut a: u64, mut b: u64) -> u64 {
 /// Computes `(base^exponent) mod modulus` using binary exponentiation.
 ///
 /// This function never constructs `base^exponent` directly.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `mul_mod` fails.
 pub fn modular_pow(mut base: u64, mut exponent: u64, modulus: u64) -> BenchmarkResult<u64> {
     if modulus == 0 {
         return Err(invalid_configuration("modulus", "modulus must be non-zero"));
@@ -1302,6 +1390,10 @@ pub fn modular_pow(mut base: u64, mut exponent: u64, modulus: u64) -> BenchmarkR
 ///
 /// This uses repeated doubling rather than `a * b`, making it safe for the
 /// full `u64` reference domain without requiring a wider integer dependency.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `add_mod` fails.
 pub fn mul_mod(mut a: u64, mut b: u64, modulus: u64) -> BenchmarkResult<u64> {
     if modulus == 0 {
         return Err(invalid_configuration("modulus", "modulus must be non-zero"));
@@ -1328,6 +1420,10 @@ pub fn mul_mod(mut a: u64, mut b: u64, modulus: u64) -> BenchmarkResult<u64> {
 }
 
 /// Overflow-safe modular addition.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the item cannot be added, for example because it is already present.
 pub fn add_mod(a: u64, b: u64, modulus: u64) -> BenchmarkResult<u64> {
     if modulus == 0 {
         return Err(invalid_configuration("modulus", "modulus must be non-zero"));
@@ -1348,6 +1444,10 @@ pub fn add_mod(a: u64, b: u64, modulus: u64) -> BenchmarkResult<u64> {
 /// This is a classical reference implementation only. It is intentionally
 /// bounded and must never be interpreted as the quantum order-finding
 /// implementation.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `mul_mod` fails.
 pub fn multiplicative_order(base: u64, modulus: u64) -> BenchmarkResult<Option<u64>> {
     if modulus < 2 {
         return Err(invalid_configuration(
@@ -1395,6 +1495,10 @@ pub fn multiplicative_order(base: u64, modulus: u64) -> BenchmarkResult<Option<u
 }
 
 /// Performs the classical factor-extraction step after a candidate order.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_base` or `modular_pow` fails.
 pub fn extract_factors(
     problem: ShorProblem,
     base: u64,
@@ -1411,7 +1515,7 @@ pub fn extract_factors(
         ));
     }
 
-    if order % 2 != 0 {
+    if !order.is_multiple_of(2) {
         return Ok(ShorAttemptResult::retry(
             ShorAttemptStatus::OddOrder,
             problem.modulus(),
@@ -1480,6 +1584,10 @@ pub struct Rational {
 
 impl Rational {
     /// Creates a normalized rational number.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new(numerator: u64, denominator: u64) -> BenchmarkResult<Self> {
         if denominator == 0 {
             return Err(invalid_configuration(
@@ -1500,6 +1608,10 @@ impl Rational {
 /// Returns continued-fraction convergents of `numerator / denominator`.
 ///
 /// The returned vector is bounded by `MAX_ORDER_CANDIDATES`.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn continued_fraction_convergents(
     numerator: u64,
     denominator: u64,
@@ -1570,6 +1682,14 @@ pub fn continued_fraction_convergents(
 ///
 /// This validation is essential: a continued-fraction denominator is a
 /// *candidate*, not automatically the multiplicative order.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_base`, `checked_shl`, `continued_fraction_convergents` or `modular_pow` fails.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn recover_order_from_measurement(
     problem: ShorProblem,
     base: u64,
@@ -1642,6 +1762,10 @@ pub fn recover_order_from_measurement(
 /// - successful factorization count;
 /// - empirical probabilities;
 /// - first validated factorization, if one was observed.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_base`, `recover_order_from_measurement` or `extract_factors` fails.
 pub fn analyze_measurements<I>(
     problem: ShorProblem,
     base: u64,
@@ -1725,6 +1849,10 @@ where
 /// - validating the classical post-processing of quantum measurements.
 ///
 /// It must never be interpreted as a measurement of quantum performance.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_base` or `multiplicative_order` fails.
 pub fn classical_reference(problem: ShorProblem, base: u64) -> BenchmarkResult<ShorAttemptResult> {
     problem.validate_base(base)?;
 
@@ -1745,6 +1873,10 @@ pub fn classical_reference(problem: ShorProblem, base: u64) -> BenchmarkResult<S
 /// Finds a deterministic valid coprime base.
 ///
 /// This function is intentionally deterministic. It does not use an RNG.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_modulus` fails.
 pub fn smallest_coprime_base(modulus: u64) -> BenchmarkResult<u64> {
     validate_modulus(modulus)?;
 
@@ -1768,6 +1900,10 @@ pub fn smallest_coprime_base(modulus: u64) -> BenchmarkResult<u64> {
 // Validation helpers
 // =============================================================================
 
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
 fn validate_modulus(modulus: u64) -> BenchmarkResult<()> {
     if modulus < MIN_SHOR_MODULUS {
         return Err(invalid_configuration(
@@ -1783,7 +1919,7 @@ fn validate_modulus(modulus: u64) -> BenchmarkResult<()> {
         ));
     }
 
-    if modulus % 2 == 0 {
+    if modulus.is_multiple_of(2) {
         return Err(invalid_configuration(
             "modulus",
             "the general Shor benchmark requires an odd modulus; even inputs have an immediate classical factor",
@@ -1800,22 +1936,22 @@ fn validate_modulus(modulus: u64) -> BenchmarkResult<()> {
     Ok(())
 }
 
-fn is_nontrivial_factor(factor: u64, modulus: u64) -> bool {
-    factor > 1 && factor < modulus && modulus % factor == 0
+const fn is_nontrivial_factor(factor: u64, modulus: u64) -> bool {
+    factor > 1 && factor < modulus && modulus.is_multiple_of(factor)
 }
 
-fn bit_length(value: u64) -> usize {
-    if value == 0 {
-        0
-    } else {
-        (u64::BITS - value.leading_zeros()) as usize
-    }
+const fn bit_length(value: u64) -> usize {
+    (u64::BITS - value.leading_zeros()) as usize
 }
 
 /// Deterministic primality test suitable for the `u64` reference layer.
 ///
 /// This uses deterministic Miller-Rabin bases known to be sufficient for the
 /// complete `u64` domain.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn is_prime(value: u64) -> bool {
     if value < 2 {
         return false;
@@ -1828,7 +1964,7 @@ fn is_prime(value: u64) -> bool {
             return true;
         }
 
-        if value % prime == 0 {
+        if value.is_multiple_of(prime) {
             return false;
         }
     }
@@ -1836,7 +1972,7 @@ fn is_prime(value: u64) -> bool {
     let mut d = value - 1;
     let mut s = 0u32;
 
-    while d % 2 == 0 {
+    while d.is_multiple_of(2) {
         d /= 2;
         s += 1;
     }
@@ -1854,9 +1990,8 @@ fn is_prime(value: u64) -> bool {
             continue;
         }
 
-        let mut x = match modular_pow(base % value, d, value) {
-            Ok(value) => value,
-            Err(_) => return false,
+        let Ok(mut x) = modular_pow(base % value, d, value) else {
+            return false;
         };
 
         if x == 1 || x == value - 1 {
@@ -1866,12 +2001,11 @@ fn is_prime(value: u64) -> bool {
         let mut witness_found = true;
 
         for _ in 1..s {
-            x = match mul_mod(x, x, value) {
-                Ok(value) => value,
-                Err(_) => {
-                    witness_found = false;
-                    break;
-                }
+            x = if let Ok(value) = mul_mod(x, x, value) {
+                value
+            } else {
+                witness_found = false;
+                break;
             };
 
             if x == value - 1 {
@@ -2103,6 +2237,7 @@ mod tests {
             SHOR_APPLICATION_ID,
             WorkloadId::new("shor_n15").unwrap(),
             15,
+            7,
         )
         .unwrap();
 

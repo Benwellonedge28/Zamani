@@ -595,7 +595,6 @@ pub mod baseline;
 /// Explicit policy-based historical regression analysis.
 ///
 /// Regression consumes baseline/comparison results and applies policy.
-#[cfg(feature = "full")]
 pub mod regression;
 
 /// Evidence-aware association/contribution analysis.
@@ -636,7 +635,6 @@ pub mod prelude {
     pub use super::bottleneck;
     pub use super::compare;
     pub use super::diagnosis;
-    #[cfg(feature = "full")]
     pub use super::regression;
 }
 
@@ -644,7 +642,7 @@ pub mod prelude {
 // Architectural tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -272,7 +272,7 @@ pub const MAX_WARNINGS: usize = 64;
 // =============================================================================
 
 /// Errors produced by coherence characterization.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum CoherenceError {
     /// No qubit identifier was supplied.
     InvalidQubit,
@@ -374,6 +374,10 @@ pub enum CoherenceError {
 }
 
 impl fmt::Display for CoherenceError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidQubit => {
@@ -603,6 +607,7 @@ pub enum CoherenceExperiment {
 
 impl CoherenceExperiment {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::T1 => "t1",
@@ -685,6 +690,7 @@ impl Default for CoherenceConfig {
 
 impl CoherenceConfig {
     /// Returns production configuration.
+    #[must_use]
     pub fn production(qubit: usize) -> Self {
         Self {
             qubit,
@@ -693,6 +699,14 @@ impl CoherenceConfig {
     }
 
     /// Validates the configuration without executing anything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] in these cases: qubit identifier exceeds the configured benchmarking limits; search grid is invalid; too many observations were supplied; shot count exceeds the configured maximum; maximum delay is invalid; or when `validate`, `validate_confidence_level` or `validate_frequency` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn validate(&self, limits: &BenchmarkLimits) -> Result<(), CoherenceError> {
         limits.validate()?;
 
@@ -802,6 +816,7 @@ pub struct CoherenceObservation {
 
 impl CoherenceObservation {
     /// Creates an observation.
+    #[must_use]
     pub const fn new(delay_s: f64, signal: f64, shots: u64) -> Self {
         Self {
             delay_s,
@@ -829,6 +844,7 @@ pub struct RamseyObservation {
 
 impl RamseyObservation {
     /// Creates a Ramsey observation.
+    #[must_use]
     pub const fn new(delay_s: f64, signal: f64, shots: u64) -> Self {
         Self {
             delay_s,
@@ -862,6 +878,10 @@ pub struct CoherenceTimeEstimate {
 
 impl CoherenceTimeEstimate {
     /// Creates an estimate from a decay rate.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn from_decay_rate(
         decay_rate: f64,
         decay_rate_standard_error: Option<f64>,
@@ -1067,6 +1087,7 @@ pub struct CoherenceResult {
 
 impl CoherenceResult {
     /// Creates an empty result envelope.
+    #[must_use]
     pub fn new(qubit: usize) -> Self {
         Self {
             benchmark_id: COHERENCE_BENCHMARK_ID.to_string(),
@@ -1095,6 +1116,10 @@ pub struct CoherenceAnalyzer {
 
 impl CoherenceAnalyzer {
     /// Creates an analyzer with production resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] when `validate` fails.
     pub fn new(config: CoherenceConfig) -> Result<Self, CoherenceError> {
         let limits = BenchmarkLimits::production();
         config.validate(&limits)?;
@@ -1103,6 +1128,10 @@ impl CoherenceAnalyzer {
     }
 
     /// Creates an analyzer with an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] when `validate` fails.
     pub fn with_limits(
         config: CoherenceConfig,
         limits: BenchmarkLimits,
@@ -1112,16 +1141,26 @@ impl CoherenceAnalyzer {
     }
 
     /// Returns the analyzer configuration.
-    pub fn config(&self) -> &CoherenceConfig {
+    #[must_use]
+    pub const fn config(&self) -> &CoherenceConfig {
         &self.config
     }
 
     /// Returns the active resource limits.
-    pub fn limits(&self) -> &BenchmarkLimits {
+    #[must_use]
+    pub const fn limits(&self) -> &BenchmarkLimits {
         &self.limits
     }
 
     /// Validates generic probability-like coherence observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] in these cases: delays are not strictly increasing; delay values contain duplicates; or when `validate_observation_count`, `validate_delay`, `validate_unit_interval_signal` or `validate_shots` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn validate_observations(
         &self,
         observations: &[CoherenceObservation],
@@ -1162,6 +1201,14 @@ impl CoherenceAnalyzer {
     }
 
     /// Validates signed Ramsey observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] in these cases: signal is not finite; signal lies outside its physical normalized interval; delays are not strictly increasing; delay values contain duplicates; or when `validate_observation_count`, `validate_delay` or `validate_shots` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn validate_ramsey_observations(
         &self,
         observations: &[RamseyObservation],
@@ -1218,6 +1265,10 @@ impl CoherenceAnalyzer {
     /// Analyzes T1 observations.
     ///
     /// The signal is expected to represent the excited-state population.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] when `validate_observations`, `fit_exponential` or `from_decay_rate` fails.
     pub fn analyze_t1(
         &self,
         observations: &[CoherenceObservation],
@@ -1262,6 +1313,10 @@ impl CoherenceAnalyzer {
     ///
     /// The supplied signal should be a normalized transverse-coherence or
     /// survival observable that follows an approximately exponential decay.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] when `validate_observations`, `fit_exponential` or `from_decay_rate` fails.
     pub fn analyze_t2_hahn(
         &self,
         observations: &[CoherenceObservation],
@@ -1308,6 +1363,10 @@ impl CoherenceAnalyzer {
     /// ```
     ///
     /// and returns T2* = 1/k.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] in these cases: too few observations were supplied; workload calculation overflowed; or when `validate_ramsey_observations`, `try_fold`, `fit_ramsey` or `from_decay_rate` fails.
     pub fn analyze_t2_star(
         &self,
         observations: &[RamseyObservation],
@@ -1403,8 +1462,16 @@ impl CoherenceAnalyzer {
     /// gamma_phi = gamma_2 - gamma_1 / 2
     /// ```
     ///
-    /// A non-positive gamma_phi is not converted to infinity. The result
+    /// A non-positive `gamma_phi` is not converted to infinity. The result
     /// contains `time_s = None` and a diagnostic warning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] in these cases: tphi inputs are inconsistent; numerical operation produced a non-finite value; tphi cannot be inferred as a finite positive time.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn derive_tphi(
         &self,
         t1: &CoherenceTimeEstimate,
@@ -1488,6 +1555,10 @@ impl CoherenceAnalyzer {
     }
 
     /// Performs a combined T1/T2/Tphi characterization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] when `analyze_t1`, `analyze_t2_hahn`, `derive_tphi` or `validate_result` fails.
     pub fn analyze_t1_t2_tphi(
         &self,
         t1_observations: &[CoherenceObservation],
@@ -1510,6 +1581,10 @@ impl CoherenceAnalyzer {
 
     /// Performs T1/T2/T2*/Tphi analysis when all input datasets are
     /// available.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] when `analyze_t1`, `analyze_t2_hahn`, `analyze_t2_star` or `derive_tphi` fails.
     pub fn analyze_all(
         &self,
         t1_observations: &[CoherenceObservation],
@@ -1535,6 +1610,10 @@ impl CoherenceAnalyzer {
     }
 
     /// Validates a completed coherence result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoherenceError`] in these cases: no qubit identifier was supplied; numerical operation produced a non-finite value; tphi cannot be inferred as a finite positive time; or when `validate_coherence_time` or `validate_frequency` fails.
     pub fn validate_result(&self, result: &CoherenceResult) -> Result<(), CoherenceError> {
         if result.qubit != self.config.qubit {
             return Err(CoherenceError::InvalidQubit);
@@ -1577,6 +1656,10 @@ impl CoherenceAnalyzer {
     // Exponential analysis
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn fit_exponential(
         &self,
         observations: &[CoherenceObservation],
@@ -1621,6 +1704,10 @@ impl CoherenceAnalyzer {
         Ok(engine.fit(&regression_observations)?)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn append_exponential_warnings(
         &self,
         regression: &RegressionFit,
@@ -1637,7 +1724,11 @@ impl CoherenceAnalyzer {
             );
         }
 
-        if regression.diagnostics.r_squared.is_finite() && regression.diagnostics.r_squared < 0.8 {
+        if regression
+            .diagnostics
+            .r_squared
+            .is_some_and(|r_squared| r_squared.is_finite() && r_squared < 0.8)
+        {
             push_warning(
                 warnings,
                 &format!(
@@ -1659,6 +1750,14 @@ impl CoherenceAnalyzer {
     // Ramsey analysis
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn fit_ramsey(
         &self,
         observations: &[RamseyObservation],
@@ -1696,8 +1795,7 @@ impl CoherenceAnalyzer {
                 {
                     if best
                         .as_ref()
-                        .map(|current| candidate.sse < current.sse)
-                        .unwrap_or(true)
+                        .is_none_or(|current| candidate.sse < current.sse)
                     {
                         best = Some(candidate);
                     }
@@ -1769,9 +1867,7 @@ impl CoherenceAnalyzer {
             offset: candidate.offset,
             cosine_amplitude: candidate.cosine_amplitude,
             sine_amplitude: candidate.sine_amplitude,
-            fringe_amplitude: (candidate.cosine_amplitude * candidate.cosine_amplitude
-                + candidate.sine_amplitude * candidate.sine_amplitude)
-                .sqrt(),
+            fringe_amplitude: candidate.cosine_amplitude.hypot(candidate.sine_amplitude),
             residual_sum_squares: candidate.sse,
             rmse: (candidate.sse / observations.len() as f64).sqrt(),
             r_squared,
@@ -1780,6 +1876,14 @@ impl CoherenceAnalyzer {
         })
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn evaluate_ramsey_candidate(
         &self,
         observations: &[RamseyObservation],
@@ -1967,7 +2071,7 @@ struct RamseyInternalFit {
 // =============================================================================
 
 fn validate_confidence_level(value: f64) -> Result<(), CoherenceError> {
-    if !value.is_finite() || !(0.0 < value && value < 1.0) {
+    if !(value.is_finite() && 0.0 < value && value < 1.0) {
         return Err(CoherenceError::NumericalFailure {
             operation: "confidence level validation",
         });
@@ -1989,7 +2093,7 @@ fn validate_unit_interval_signal(index: usize, value: f64) -> Result<(), Coheren
         return Err(CoherenceError::NonFiniteSignal { index, value });
     }
 
-    if value < -UNIT_INTERVAL_EPSILON || value > 1.0 + UNIT_INTERVAL_EPSILON {
+    if !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value) {
         return Err(CoherenceError::InvalidSignal { index, value });
     }
 
@@ -2031,6 +2135,10 @@ fn total_shots(observations: &[CoherenceObservation]) -> u64 {
 }
 
 /// Linear grid including both endpoints when there is more than one point.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn grid_value(minimum: f64, maximum: f64, index: usize, points: usize) -> f64 {
     if points <= 1 {
         return minimum;
@@ -2040,6 +2148,10 @@ fn grid_value(minimum: f64, maximum: f64, index: usize, points: usize) -> f64 {
 }
 
 /// Logarithmic grid for strictly positive values.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn log_grid_value(minimum: f64, maximum: f64, index: usize, points: usize) -> f64 {
     if points <= 1 {
         return minimum;
@@ -2051,6 +2163,14 @@ fn log_grid_value(minimum: f64, maximum: f64, index: usize, points: usize) -> f6
     (log_min + (log_max - log_min) * index as f64 / (points - 1) as f64).exp()
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn determinant_3x3(
     a00: f64,
     a01: f64,
@@ -2065,6 +2185,10 @@ fn determinant_3x3(
     a00 * (a11 * a22 - a12 * a21) - a01 * (a10 * a22 - a12 * a20) + a02 * (a10 * a21 - a11 * a20)
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_r_squared<I>(values: I, residual_sum_squares: f64) -> Option<f64>
 where
     I: Iterator<Item = f64>,
@@ -2122,6 +2246,14 @@ fn normal_quantile(confidence_level: f64) -> f64 {
     inverse_standard_normal(p)
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn inverse_standard_normal(p: f64) -> f64 {
     if p <= 0.0 {
         return f64::NEG_INFINITY;
@@ -2132,30 +2264,30 @@ fn inverse_standard_normal(p: f64) -> f64 {
     }
 
     // Coefficients for the inverse normal CDF approximation.
-    const A1: f64 = -3.969683028665376e1;
-    const A2: f64 = 2.209460984245205e2;
-    const A3: f64 = -2.759285104469687e2;
-    const A4: f64 = 1.383577518672690e2;
-    const A5: f64 = -3.066479806614716e1;
-    const A6: f64 = 2.506628277459239e0;
+    const A1: f64 = -3.969_683_028_665_376e1;
+    const A2: f64 = 2.209_460_984_245_205e2;
+    const A3: f64 = -2.759_285_104_469_687e2;
+    const A4: f64 = 1.383_577_518_672_69e2;
+    const A5: f64 = -3.066_479_806_614_716e1;
+    const A6: f64 = 2.506_628_277_459_239;
 
-    const B1: f64 = -5.447609879822406e1;
-    const B2: f64 = 1.615858368580409e2;
-    const B3: f64 = -1.556989798598866e2;
-    const B4: f64 = 6.680131188771972e1;
-    const B5: f64 = -1.328068155288572e1;
+    const B1: f64 = -5.447_609_879_822_406e1;
+    const B2: f64 = 1.615_858_368_580_409e2;
+    const B3: f64 = -1.556_989_798_598_866e2;
+    const B4: f64 = 6.680_131_188_771_972e1;
+    const B5: f64 = -1.328_068_155_288_572e1;
 
-    const C1: f64 = -7.784894002430293e-3;
-    const C2: f64 = -3.223964580411365e-1;
-    const C3: f64 = -2.400758277161838e0;
-    const C4: f64 = -2.549732539343734e0;
-    const C5: f64 = 4.374664141464968e0;
-    const C6: f64 = 2.938163982698783e0;
+    const C1: f64 = -7.784_894_002_430_293e-3;
+    const C2: f64 = -3.223_964_580_411_365e-1;
+    const C3: f64 = -2.400_758_277_161_838;
+    const C4: f64 = -2.549_732_539_343_734;
+    const C5: f64 = 4.374_664_141_464_968;
+    const C6: f64 = 2.938_163_982_698_783;
 
-    const D1: f64 = 7.784695709041462e-3;
-    const D2: f64 = 3.224671290700398e-1;
-    const D3: f64 = 2.445134137142996e0;
-    const D4: f64 = 3.754408661907416e0;
+    const D1: f64 = 7.784_695_709_041_462e-3;
+    const D2: f64 = 3.224_671_290_700_398e-1;
+    const D3: f64 = 2.445_134_137_142_996;
+    const D4: f64 = 3.754_408_661_907_416;
 
     const P_LOW: f64 = 0.02425;
     const P_HIGH: f64 = 1.0 - P_LOW;
@@ -2186,6 +2318,10 @@ fn inverse_standard_normal(p: f64) -> f64 {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2362,13 +2498,13 @@ mod tests {
 
         let analyzer = CoherenceAnalyzer::new(config).expect("configuration must be valid");
 
-        let t2_star = 40.0e-6;
+        let t2_star = 40.0e-6_f64;
         let frequency = 250_000.0;
 
         let mut observations = Vec::new();
 
         for index in 0..40 {
-            let delay = index as f64 * 2.0e-6;
+            let delay = f64::from(index) * 2.0e-6;
 
             let signal =
                 (-delay / t2_star).exp() * (2.0 * std::f64::consts::PI * frequency * delay).cos();

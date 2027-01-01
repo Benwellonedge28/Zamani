@@ -755,6 +755,10 @@ pub struct HhlBenchmarkConfig {
 
 impl HhlBenchmarkConfig {
     /// Creates a validated HHL benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         matrix_id: impl Into<String>,
         system_dimension: usize,
@@ -786,13 +790,16 @@ impl HhlBenchmarkConfig {
             metrics: default_metrics(),
         };
 
-        let mut config = config;
         config.validate()?;
 
         Ok(config)
     }
 
     /// Changes the matrix class.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_matrix_class(mut self, matrix_class: HhlMatrixClass) -> BenchmarkResult<Self> {
         self.matrix_class = matrix_class;
         self.validate()?;
@@ -800,6 +807,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Sets the input-state representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_input_state(
         mut self,
         kind: HhlInputStateKind,
@@ -812,6 +823,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Selects the Hamiltonian-simulation model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_simulation_model(mut self, model: HhlSimulationModel) -> BenchmarkResult<Self> {
         self.simulation_model = model;
         self.validate()?;
@@ -819,6 +834,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Selects the phase-estimation model and register width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_phase_estimation(
         mut self,
         model: HhlPhaseEstimationModel,
@@ -831,6 +850,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Supplies an exact solution norm.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_exact_solution_norm(mut self, norm: f64) -> BenchmarkResult<Self> {
         self.exact_solution_norm = Some(norm);
         self.validate()?;
@@ -838,6 +861,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Supplies the controlled-rotation scale C.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_rotation_scale(mut self, scale: f64) -> BenchmarkResult<Self> {
         self.rotation_scale = Some(scale);
         self.validate()?;
@@ -845,6 +872,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Selects the scientific success criterion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_success_criterion(
         mut self,
         criterion: HhlSuccessCriterion,
@@ -855,6 +886,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Sets the minimum solution-state fidelity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_minimum_solution_fidelity(mut self, fidelity: f64) -> BenchmarkResult<Self> {
         self.minimum_solution_fidelity = Some(fidelity);
         self.validate()?;
@@ -862,6 +897,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Sets the maximum residual norm.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_maximum_residual_norm(mut self, residual: f64) -> BenchmarkResult<Self> {
         self.maximum_residual_norm = Some(residual);
         self.validate()?;
@@ -869,6 +908,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Sets the maximum observable error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_maximum_observable_error(mut self, error: f64) -> BenchmarkResult<Self> {
         self.maximum_observable_error = Some(error);
         self.validate()?;
@@ -876,6 +919,10 @@ impl HhlBenchmarkConfig {
     }
 
     /// Replaces the requested metric set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_metrics<I>(mut self, metrics: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = HhlMetric>,
@@ -910,6 +957,14 @@ impl HhlBenchmarkConfig {
     }
 
     /// Validates all HHL-specific semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_positive_finite`, `validate_non_negative_finite` or `canonicalize_metrics` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> BenchmarkResult<()> {
         validate_identifier("hhl.matrix_id", &self.matrix_id, MAX_HHL_MATRIX_ID_BYTES)?;
 
@@ -1060,39 +1115,40 @@ impl HhlBenchmarkConfig {
             validate_non_negative_finite("hhl.maximum_observable_error", error)?;
         }
 
-        match self.success_criterion {
-            HhlSuccessCriterion::SolutionStateFidelity
-            | HhlSuccessCriterion::FidelityAndResidual => {
-                if self.minimum_solution_fidelity.is_none() {
-                    return Err(BenchmarkError::InvalidConfiguration {
-                        field: "hhl.minimum_solution_fidelity".to_owned(),
-                        reason: "a fidelity success criterion requires a fidelity threshold"
-                            .to_owned(),
-                    });
-                }
-            }
+        let criterion = self.success_criterion;
 
-            HhlSuccessCriterion::ResidualNorm | HhlSuccessCriterion::FidelityAndResidual => {
-                if self.maximum_residual_norm.is_none() {
-                    return Err(BenchmarkError::InvalidConfiguration {
-                        field: "hhl.maximum_residual_norm".to_owned(),
-                        reason: "a residual success criterion requires a residual threshold"
-                            .to_owned(),
-                    });
-                }
-            }
+        // FidelityAndResidual needs both thresholds, so each requirement is
+        // checked on its own rather than in exclusive match arms.
+        if matches!(
+            criterion,
+            HhlSuccessCriterion::SolutionStateFidelity | HhlSuccessCriterion::FidelityAndResidual
+        ) && self.minimum_solution_fidelity.is_none()
+        {
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.minimum_solution_fidelity".to_owned(),
+                reason: "a fidelity success criterion requires a fidelity threshold".to_owned(),
+            });
+        }
 
-            HhlSuccessCriterion::ObservableError => {
-                if self.maximum_observable_error.is_none() {
-                    return Err(BenchmarkError::InvalidConfiguration {
-                        field: "hhl.maximum_observable_error".to_owned(),
-                        reason: "an observable-error success criterion requires an error threshold"
-                            .to_owned(),
-                    });
-                }
-            }
+        if matches!(
+            criterion,
+            HhlSuccessCriterion::ResidualNorm | HhlSuccessCriterion::FidelityAndResidual
+        ) && self.maximum_residual_norm.is_none()
+        {
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.maximum_residual_norm".to_owned(),
+                reason: "a residual success criterion requires a residual threshold".to_owned(),
+            });
+        }
 
-            HhlSuccessCriterion::PostSelection | HhlSuccessCriterion::None => {}
+        if criterion == HhlSuccessCriterion::ObservableError
+            && self.maximum_observable_error.is_none()
+        {
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.maximum_observable_error".to_owned(),
+                reason: "an observable-error success criterion requires an error threshold"
+                    .to_owned(),
+            });
         }
 
         canonicalize_metrics(self.metrics.clone())?;
@@ -1162,6 +1218,10 @@ pub struct HhlWorkloadDescriptor {
 
 impl HhlWorkloadDescriptor {
     /// Constructs a descriptor from validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `log2_exact_power_of_two` fails.
     pub fn from_config(config: &HhlBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
@@ -1247,6 +1307,26 @@ pub struct HhlResourceEstimate {
 
 impl HhlResourceEstimate {
     /// Builds a resource estimate from a validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `from_config` or `theoretical_post_selection_lower_bound` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn from_config(config: &HhlBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
@@ -1304,19 +1384,21 @@ impl HhlResourceEstimate {
 /// ```
 ///
 /// The function does not infer C or ||A⁻¹b|| from κ alone.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate` fails.
 pub fn ideal_post_selection_probability(
     config: &HhlBenchmarkConfig,
 ) -> BenchmarkResult<Option<f64>> {
     config.validate()?;
 
-    let scale = match config.rotation_scale {
-        Some(value) => value,
-        None => return Ok(None),
+    let Some(scale) = config.rotation_scale else {
+        return Ok(None);
     };
 
-    let norm = match config.exact_solution_norm {
-        Some(value) => value,
-        None => return Ok(None),
+    let Some(norm) = config.exact_solution_norm else {
+        return Ok(None);
     };
 
     let probability = scale * scale * norm * norm;
@@ -1350,6 +1432,10 @@ pub fn ideal_post_selection_probability(
 /// The exact constant depends on the implementation/scaling convention, so
 /// Zamani deliberately exposes this as a benchmark-model lower bound rather
 /// than a universal physical law.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate` fails.
 pub fn theoretical_post_selection_lower_bound(
     config: &HhlBenchmarkConfig,
 ) -> BenchmarkResult<Option<f64>> {
@@ -1389,8 +1475,12 @@ pub fn theoretical_post_selection_lower_bound(
 /// E[R] = 1 / p_success
 /// ```
 ///
-/// where p_success is either the exact supplied ideal probability or the
+/// where `p_success` is either the exact supplied ideal probability or the
 /// conservative theoretical lower bound.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate`, `ideal_post_selection_probability` or `theoretical_post_selection_lower_bound` fails.
 pub fn expected_post_selection_repetitions(
     config: &HhlBenchmarkConfig,
 ) -> BenchmarkResult<Option<f64>> {
@@ -1424,6 +1514,10 @@ pub fn expected_post_selection_repetitions(
 /// It must not communicate with hardware.
 pub trait HhlCircuitBuilder: Send + Sync {
     /// Builds the logical Quantum IR circuit for the configured HHL instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the built value is invalid.
     fn build(
         &self,
         config: &HhlBenchmarkConfig,
@@ -1459,6 +1553,10 @@ impl Default for HhlBenchmarkGenerator {
 
 impl HhlBenchmarkGenerator {
     /// Creates the canonical HHL benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             HHL_BENCHMARK_ID,
@@ -1483,7 +1581,7 @@ impl HhlBenchmarkGenerator {
 
     /// Returns the canonical generator descriptor.
     #[must_use]
-    pub fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -1491,6 +1589,10 @@ impl HhlBenchmarkGenerator {
     ///
     /// Execution properties such as shots, backend, timeout, compiler,
     /// routing and scheduling are intentionally absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `with_parameters` fails.
     pub fn request(
         config: &HhlBenchmarkConfig,
         instance_id: WorkloadId,
@@ -1512,6 +1614,10 @@ impl HhlBenchmarkGenerator {
     }
 
     /// Generates one canonical HHL application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `request` fails.
     pub fn generate_from_config(
         &self,
         config: &HhlBenchmarkConfig,
@@ -1525,6 +1631,10 @@ impl HhlBenchmarkGenerator {
 
     /// Generates one HHL workload and attaches an optional logical Quantum IR
     /// circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `from_config`, `generate_from_config` or `build` fails.
     pub fn generate_with_circuit_builder(
         &self,
         config: &HhlBenchmarkConfig,
@@ -1569,10 +1679,13 @@ impl HhlBenchmarkGenerator {
 
         let circuit = builder.build(config)?;
 
-        let circuit_workload = super::super::core::workload::CircuitWorkload::new(
-            format!("hhl_{}_logical", workload.instance_id()),
-            circuit,
-        )
+        let circuit_workload = super::super::core::workload::WorkloadId::new(format!(
+            "hhl_{}_logical",
+            workload.instance_id()
+        ))
+        .and_then(|id| {
+            super::super::core::workload::CircuitWorkload::new(std::sync::Arc::new(circuit), id)
+        })
         .map_err(|error| BenchmarkError::InvalidWorkload {
             workload: workload.instance_id().to_string(),
             reason: error.to_string(),
@@ -1590,6 +1703,10 @@ impl HhlBenchmarkGenerator {
     }
 
     /// Returns an HHL semantic resource estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn resource_estimate(config: &HhlBenchmarkConfig) -> BenchmarkResult<HhlResourceEstimate> {
         HhlResourceEstimate::from_config(config)
     }
@@ -1705,10 +1822,14 @@ impl ApplicationBenchmarkGenerator for HhlBenchmarkGenerator {
 // =============================================================================
 
 /// Encodes the semantic HHL configuration into the canonical bounded
-/// ApplicationParameter representation.
+/// `ApplicationParameter` representation.
 ///
 /// Text encoding is intentional: the canonical workload model should not
 /// become coupled to HHL-specific numerical types.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn encoded_parameters(config: &HhlBenchmarkConfig) -> BenchmarkResult<Vec<ApplicationParameter>> {
     config.validate()?;
 
@@ -2222,7 +2343,7 @@ mod tests {
             .expect("probability calculation")
             .expect("explicit probability inputs");
 
-        assert!((probability - 0.140625).abs() < 1.0e-15);
+        assert!((probability - 0.140_625).abs() < 1.0e-15);
     }
 
     #[test]

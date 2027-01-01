@@ -2165,7 +2165,7 @@ mod tests {
 
     #[test]
     fn incomplete_counts_are_allowed_when_marked_incomplete() {
-        let id = RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
         let observation = RcsCircuitObservation::new(
             id,
@@ -2186,7 +2186,7 @@ mod tests {
 
     #[test]
     fn complete_counts_must_match_shots() {
-        let id = RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
         let result = RcsCircuitObservation::new(
             id,
@@ -2223,7 +2223,7 @@ mod tests {
 
     #[test]
     fn aggregate_samples_produces_counts() {
-        let id = RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
         let samples = vec![
             RcsSample::new(id.clone(), bit("00")),
@@ -2274,7 +2274,7 @@ mod tests {
 
     #[test]
     fn deterministic_ordering_is_preserved() {
-        let id = RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
         let samples = vec![
             RcsSample::new(id.clone(), bit("11")),

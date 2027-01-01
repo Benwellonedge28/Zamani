@@ -331,6 +331,7 @@ pub enum BuiltinBenchmarkFamily {
 
 impl BuiltinBenchmarkFamily {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Device => "device",
@@ -382,6 +383,7 @@ pub struct BuiltinCatalogEntry {
 
 impl BuiltinCatalogEntry {
     /// Creates a catalog entry.
+    #[must_use]
     pub const fn new(
         id: &'static str,
         name: &'static str,
@@ -775,6 +777,10 @@ pub fn is_builtin(id: &str) -> bool {
 
 /// Returns true when a built-in benchmark has a universal executable adapter.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn is_builtin_executable(id: &str) -> bool {
     match catalog_entry(id) {
         Some(entry) => entry.executable,
@@ -790,6 +796,10 @@ pub fn is_builtin_executable(id: &str) -> bool {
 ///
 /// This helper is the only place built-in registration code should need to
 /// repeat the registry's metadata construction pattern.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 fn make_descriptor(
     id: &'static str,
     version: BenchmarkVersion,
@@ -845,11 +855,19 @@ fn make_descriptor(
 ///
 /// This prevents `builtin.rs` from creating fake executable implementations.
 #[derive(Debug)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct NotIntegratedBenchmark {
     metadata: BenchmarkMetadata,
 }
 
 impl NotIntegratedBenchmark {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn new(
         id: &'static str,
         name: &'static str,
@@ -884,7 +902,10 @@ impl Benchmark for NotIntegratedBenchmark {
         Err(
             super::super::core::errors::BenchmarkError::UnsupportedOperation {
                 operation: "benchmark execution".to_owned(),
-                benchmark: self.metadata.id.as_str().to_owned(),
+                reason: format!(
+                    "built-in benchmark '{}' is a catalog entry without an implementation",
+                    self.metadata.id.as_str()
+                ),
             },
         )
     }
@@ -893,13 +914,16 @@ impl Benchmark for NotIntegratedBenchmark {
         &self,
         _config: &super::super::core::config::BenchmarkConfig,
     ) -> Result<
-        super::super::core::experiment::BenchmarkExperiment,
+        super::super::core::experiment::Experiment,
         super::super::core::errors::BenchmarkError,
     > {
         Err(
             super::super::core::errors::BenchmarkError::UnsupportedOperation {
                 operation: "benchmark experiment generation".to_owned(),
-                benchmark: self.metadata.id.as_str().to_owned(),
+                reason: format!(
+                    "built-in benchmark '{}' is a catalog entry without an implementation",
+                    self.metadata.id.as_str()
+                ),
             },
         )
     }
@@ -907,8 +931,8 @@ impl Benchmark for NotIntegratedBenchmark {
     fn analyze(
         &self,
         _config: &super::super::core::config::BenchmarkConfig,
-        _experiment: &super::super::core::experiment::BenchmarkExperiment,
-        _observations: &super::super::core::observation::BenchmarkObservationSet,
+        _experiment: &super::super::core::experiment::Experiment,
+        _observations: &super::super::core::observation::ObservationSet,
     ) -> Result<
         super::super::core::result::BenchmarkResult,
         super::super::core::errors::BenchmarkError,
@@ -916,7 +940,10 @@ impl Benchmark for NotIntegratedBenchmark {
         Err(
             super::super::core::errors::BenchmarkError::UnsupportedOperation {
                 operation: "benchmark analysis".to_owned(),
-                benchmark: self.metadata.id.as_str().to_owned(),
+                reason: format!(
+                    "built-in benchmark '{}' is a catalog entry without an implementation",
+                    self.metadata.id.as_str()
+                ),
             },
         )
     }
@@ -926,6 +953,10 @@ impl Benchmark for NotIntegratedBenchmark {
 ///
 /// This is intentionally private and is not inserted into the executable
 /// registry.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn not_integrated_factory() -> Box<dyn Benchmark> {
     Box::new(NotIntegratedBenchmark::new(
         "builtin.not_integrated",
@@ -948,6 +979,14 @@ fn not_integrated_factory() -> Box<dyn Benchmark> {
 /// match the concrete implementation.
 ///
 /// The factory is never executed during registration.
+///
+/// # Errors
+///
+/// Returns a [`RegistryError`] in these cases: registry invariant violation; or when `catalog_entry` or `make_descriptor` fails.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub fn register_executable_benchmark(
     registry: &mut BenchmarkRegistry,
     id: &'static str,
@@ -1027,9 +1066,22 @@ pub fn register_executable_benchmark(
 ///
 /// This design means no later protocol implementation can silently alter the
 /// semantics of an already-completed registry file.
+///
+/// # Errors
+///
+/// Returns a [`RegistryError`] when the built value is invalid.
 pub fn build_builtin_registry() -> Result<BenchmarkRegistry, RegistryError> {
-    let mut registry =
-        BenchmarkRegistry::with_capacity(DEFAULT_MAX_BENCHMARKS.min(BUILTIN_MAX_BENCHMARKS));
+    builtin_registry_with_capacity(DEFAULT_MAX_BENCHMARKS.min(BUILTIN_MAX_BENCHMARKS))
+}
+
+/// Builds the built-in registry with an explicit benchmark capacity.
+///
+/// # Errors
+///
+/// Returns [`RegistryError`] if an adapter cannot be registered within the
+/// capacity or the finished registry violates its invariants.
+pub fn builtin_registry_with_capacity(capacity: usize) -> Result<BenchmarkRegistry, RegistryError> {
+    let mut registry = BenchmarkRegistry::with_capacity(capacity);
 
     register_builtin_adapters(&mut registry)?;
 
@@ -1050,7 +1102,11 @@ pub fn build_builtin_registry() -> Result<BenchmarkRegistry, RegistryError> {
 ///
 /// This is deliberate: registering an unsupported protocol would be a
 /// production correctness bug.
-fn register_builtin_adapters(_registry: &mut BenchmarkRegistry) -> Result<(), RegistryError> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn register_builtin_adapters(_registry: &mut BenchmarkRegistry) -> Result<(), RegistryError> {
     Ok(())
 }
 
@@ -1062,6 +1118,10 @@ fn register_builtin_adapters(_registry: &mut BenchmarkRegistry) -> Result<(), Re
 ///
 /// This checks structural invariants that are independent from concrete
 /// protocol implementations.
+///
+/// # Errors
+///
+/// Returns a [`RegistryError`] in these cases: registry invariant violation.
 pub fn validate_builtin_catalog() -> Result<(), RegistryError> {
     if BUILTIN_CATALOG.is_empty() {
         return Err(RegistryError::InvariantViolation {
@@ -1140,7 +1200,7 @@ pub fn builtin_catalog_fingerprint() -> u64 {
         hash = fnv1a_update(hash, &[0]);
         hash = fnv1a_update(hash, entry.category.as_str().as_bytes());
         hash = fnv1a_update(hash, &[0]);
-        hash = fnv1a_update(hash, &[entry.executable as u8]);
+        hash = fnv1a_update(hash, &[u8::from(entry.executable)]);
     }
 
     hash

@@ -178,13 +178,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::quantum::benchmarking::core::metric::{
-    ConfidenceMethod, FiniteF64, Metric, MetricConfidence, MetricDirection, MetricError,
-    MetricKind, MetricMetadata, MetricQuality, MetricResult, MetricUnit, ProvenanceRef,
+    Metric, MetricConfidence, MetricDirection, MetricError, MetricKind, MetricMetadata,
+    MetricQuality, MetricUnit, ProvenanceRef,
 };
 
 use crate::quantum::benchmarking::metrics::fidelity::{
-    process_fidelity as calculate_process_fidelity, Complex64, ComplexMatrix, FidelityError,
-    FidelityTolerance,
+    process_fidelity as calculate_process_fidelity, ComplexMatrix, FidelityError, FidelityTolerance,
 };
 
 use crate::quantum::benchmarking::metrics::gate_error::{
@@ -211,7 +210,7 @@ pub const DEFAULT_PROCESS_FIDELITY_TOLERANCE: f64 = 1.0e-10;
 ///
 /// This protects dimension conversions from silently losing integer
 /// information.
-const MAX_EXACT_F64_INTEGER: usize = 9_007_199_254_740_992;
+const MAX_EXACT_F64_INTEGER: u64 = 9_007_199_254_740_992;
 
 /// Tolerance used when validating exact unitary comparison results.
 const DEFAULT_UNITARY_TOLERANCE: f64 = 1.0e-10;
@@ -489,6 +488,7 @@ pub enum ProcessFidelitySource {
 
 impl ProcessFidelitySource {
     /// Returns the stable identifier.
+    #[must_use]
     pub fn id(&self) -> String {
         match self {
             Self::ExactUnitaryComparison => "exact_unitary_comparison".to_string(),
@@ -516,7 +516,7 @@ impl ProcessFidelitySource {
 ///
 /// This structure deliberately contains no backend or execution object.
 /// Execution belongs to `benchmarking::execution`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ProcessFidelityOptions {
     /// Numerical validation tolerances.
     pub tolerances: FidelityTolerance,
@@ -540,22 +540,12 @@ pub struct ProcessFidelityOptions {
     pub provenance: Option<ProvenanceRef>,
 }
 
-impl Default for ProcessFidelityOptions {
-    fn default() -> Self {
-        Self {
-            tolerances: FidelityTolerance::default(),
-            uncertainty: None,
-            confidence: None,
-            observation_count: None,
-            shot_count: None,
-            circuit_count: None,
-            provenance: None,
-        }
-    }
-}
-
 impl ProcessFidelityOptions {
     /// Validates all supplied options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessFidelityError`] in these cases: zero observations are not meaningful for an experimental result; zero shots are not meaningful for an experimental result; zero circuits are not meaningful for an experimental result; or when `validate`, `validate_uncertainty` or `validate_confidence` fails.
     pub fn validate(&self) -> Result<(), ProcessFidelityError> {
         self.tolerances.validate()?;
 
@@ -621,18 +611,21 @@ pub struct ProcessFidelityResult {
 impl ProcessFidelityResult {
     /// Returns the process fidelity as a finite floating-point value.
     #[inline]
-    pub fn value(&self) -> f64 {
+    #[must_use]
+    pub const fn value(&self) -> f64 {
         self.process_fidelity.value.get()
     }
 
     /// Returns the process infidelity as a finite floating-point value.
     #[inline]
-    pub fn infidelity(&self) -> f64 {
+    #[must_use]
+    pub const fn infidelity(&self) -> f64 {
         self.process_infidelity.value.get()
     }
 
     /// Returns the average gate fidelity if available.
     #[inline]
+    #[must_use]
     pub fn average_gate_fidelity(&self) -> Option<f64> {
         self.average_gate_fidelity
             .as_ref()
@@ -657,6 +650,10 @@ impl ProcessFidelityResult {
 ///
 /// The underlying Uhlmann fidelity implementation is delegated to
 /// `metrics::fidelity`, keeping all density-matrix mathematics centralized.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when the analysis input is invalid.
 pub fn analyze_normalized_choi(
     ideal_choi: &ComplexMatrix,
     actual_choi: &ComplexMatrix,
@@ -670,6 +667,14 @@ pub fn analyze_normalized_choi(
 }
 
 /// Calculates normalized Choi/process fidelity with experimental metadata.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when `validate`, `calculate_process_fidelity` or `build_process_metric` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 pub fn analyze_normalized_choi_with_options(
     ideal_choi: &ComplexMatrix,
     actual_choi: &ComplexMatrix,
@@ -693,6 +698,14 @@ pub fn analyze_normalized_choi_with_options(
 ///
 /// The input matrices must already be reconstructed and normalized by the
 /// tomography subsystem. This function does not perform tomography.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when `validate`, `validate_hilbert_dimension`, `calculate_process_fidelity` or `build_process_metric` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 pub fn analyze_process_tomography(
     ideal_process: &ComplexMatrix,
     reconstructed_process: &ComplexMatrix,
@@ -727,6 +740,10 @@ pub fn analyze_process_tomography(
 ///
 /// This is an exact mathematical channel comparison. It must not be reported
 /// as an experimental hardware measurement.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when the analysis input is invalid.
 pub fn analyze_unitary_channels(
     ideal: &ComplexMatrix,
     actual: &ComplexMatrix,
@@ -735,6 +752,14 @@ pub fn analyze_unitary_channels(
 }
 
 /// Calculates exact unitary-channel process fidelity with metadata.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] in these cases: A numerical input was NaN or infinite; or when `validate`, `validate_matching_unitaries`, `multiply` or `trace` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 pub fn analyze_unitary_channels_with_options(
     ideal: &ComplexMatrix,
     actual: &ComplexMatrix,
@@ -785,6 +810,14 @@ pub fn analyze_unitary_channels_with_options(
 /// This is useful for RB, IRB, cycle benchmarking, or external
 /// characterization modules that have already performed their own statistical
 /// analysis.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when `validate`, `validate_fidelity`, `validate_hilbert_dimension` or `build_process_metric` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 pub fn analyze_scalar_process_fidelity(
     process_fidelity: f64,
     options: ProcessFidelityOptions,
@@ -809,6 +842,10 @@ pub fn analyze_scalar_process_fidelity(
 /// ```text
 /// F_avg = (d F_process + 1) / (d + 1)
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when `validate_fidelity`, `validate_hilbert_dimension` or `average_gate_fidelity_from_entanglement_fidelity` fails.
 pub fn average_gate_fidelity_from_process(
     process_fidelity: f64,
     hilbert_dimension: usize,
@@ -831,6 +868,10 @@ pub fn average_gate_fidelity_from_process(
 /// ```text
 /// r_process = 1 - F_process
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when `validate_fidelity` or `process_infidelity_from_process_fidelity` fails.
 pub fn process_infidelity(process_fidelity: f64) -> Result<Metric, ProcessFidelityError> {
     validate_fidelity(process_fidelity)?;
 
@@ -850,6 +891,14 @@ pub fn process_infidelity(process_fidelity: f64) -> Result<Metric, ProcessFideli
 /// The conversion is valid only for a d-dimensional channel where the
 /// supplied average gate fidelity has the channel interpretation required by
 /// the standard relation.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when `validate_fidelity`, `validate_hilbert_dimension`, `checked_dimension_as_f64` or `with_description` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 pub fn process_from_average_gate_fidelity(
     average_gate_fidelity: f64,
     hilbert_dimension: usize,
@@ -901,6 +950,14 @@ pub fn process_from_average_gate_fidelity(
 /// ```
 ///
 /// The calculation is checked for integer overflow.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] in these cases: A dimension cannot safely participate in floating-point formulas; or when `checked_shl` or `validate_hilbert_dimension` fails.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn qubit_count_to_hilbert_dimension(qubits: usize) -> Result<usize, ProcessFidelityError> {
     if qubits >= usize::BITS as usize {
         return Err(ProcessFidelityError::DimensionNotRepresentable { dimension: qubits });
@@ -928,6 +985,18 @@ pub fn qubit_count_to_hilbert_dimension(qubits: usize) -> Result<usize, ProcessF
 /// - cycle benchmarking;
 /// - gate-set tomography;
 /// - external characterization.
+///
+/// # Errors
+///
+/// Returns a [`ProcessFidelityError`] when `validate`, `validate_fidelity`, `with_description` or `with_uncertainty` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn build_process_metric(
     value: f64,
     source: ProcessFidelitySource,
@@ -1002,6 +1071,10 @@ pub fn build_process_metric(
 // Internal result construction
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn build_result(
     process_metric: Metric,
     hilbert_dimension: Option<usize>,
@@ -1142,18 +1215,22 @@ fn build_result(
 // Validation
 // =============================================================================
 
-fn validate_hilbert_dimension(dimension: usize) -> Result<(), ProcessFidelityError> {
+const fn validate_hilbert_dimension(dimension: usize) -> Result<(), ProcessFidelityError> {
     if dimension == 0 {
         return Err(ProcessFidelityError::InvalidDimension { dimension });
     }
 
-    if dimension > MAX_EXACT_F64_INTEGER {
+    if dimension as u64 > MAX_EXACT_F64_INTEGER {
         return Err(ProcessFidelityError::DimensionNotRepresentable { dimension });
     }
 
     Ok(())
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn checked_dimension_as_f64(dimension: usize) -> Result<f64, ProcessFidelityError> {
     validate_hilbert_dimension(dimension)?;
 
@@ -1182,7 +1259,7 @@ fn validate_fidelity(value: f64) -> Result<(), ProcessFidelityError> {
         });
     }
 
-    if value < 0.0 || value > 1.0 {
+    if !(0.0..=1.0).contains(&value) {
         return Err(ProcessFidelityError::FidelityOutOfRange { value });
     }
 
@@ -1325,6 +1402,8 @@ fn validate_unitary(matrix: &ComplexMatrix, tolerance: f64) -> Result<(), Proces
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::core::metric::ConfidenceMethod;
+    use crate::quantum::benchmarking::metrics::fidelity::Complex64;
 
     fn complex_identity(size: usize) -> ComplexMatrix {
         ComplexMatrix::identity(size).expect("test identity matrix must be constructible")
@@ -1477,7 +1556,7 @@ mod tests {
 
     #[test]
     fn average_gate_conversion_is_dimension_sensitive() {
-        let process = 0.9;
+        let process = 0.9_f64;
 
         let one_qubit = average_gate_fidelity_from_process(process, 2)
             .expect("one-qubit conversion must succeed");
@@ -1485,10 +1564,19 @@ mod tests {
         let two_qubit = average_gate_fidelity_from_process(process, 4)
             .expect("two-qubit conversion must succeed");
 
-        assert!(two_qubit.value.get() > one_qubit.value.get());
+        // F_avg = (d F + 1) / (d + 1): 2.8 / 3 for one qubit and 4.6 / 5 for
+        // two, so the same process fidelity means a lower average fidelity
+        // in the larger space.
+        assert!((one_qubit.value.get() - 2.8 / 3.0).abs() < 1.0e-12);
+        assert!((two_qubit.value.get() - 0.92).abs() < 1.0e-12);
+        assert!(two_qubit.value.get() < one_qubit.value.get());
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn process_metric_rejects_zero_shots() {
         let mut options = ProcessFidelityOptions::default();
 
@@ -1505,6 +1593,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn confidence_interval_is_preserved() {
         let confidence = MetricConfidence::new(0.95, 0.90, 0.99, ConfidenceMethod::Wilson)
             .expect("valid confidence interval must construct");
@@ -1520,6 +1612,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn provenance_is_preserved() {
         let provenance =
             ProvenanceRef::new("process-test").expect("provenance identifier must be valid");

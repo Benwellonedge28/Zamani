@@ -615,7 +615,6 @@
 ///
 /// This module remains deliberately independent from circuit generation,
 /// execution, hardware, and the Quantum IR.
-#[cfg(feature = "full")]
 pub mod volume_estimator;
 
 /// This module is the authoritative wiring boundary for post-execution.
@@ -628,14 +627,12 @@ pub mod applications;
 pub mod core;
 
 /// Production module boundary for benchmark execution.
-#[cfg(feature = "full")]
 pub mod execution;
 
 /// This module is the public module boundary for all benchmark workload and circuit generators.
 pub mod generators;
 
 /// Production hardware-facing boundary for the quantum benchmarking system.
-#[cfg(feature = "full")]
 pub mod hardware;
 
 /// Canonical public module boundary for all derived quantum-benchmarking.
@@ -645,11 +642,9 @@ pub mod metrics;
 pub mod protocols;
 
 /// Zamani Quantum Benchmarking — Quantum Error Correction (QEC).
-#[cfg(feature = "full")]
 pub mod qec;
 
 /// This module is the public boundary for the benchmark registry subsystem.
-#[cfg(feature = "full")]
 pub mod registry;
 
 /// Production-grade module boundary for all quantum-benchmark reporting.
@@ -668,7 +663,6 @@ pub mod volumetric;
 // Stable public Quantum Volume API
 // =============================================================================
 
-#[cfg(feature = "full")]
 pub use volume_estimator::{
     ConfidenceInterval, ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError,
     QuantumVolumeEstimator, QuantumVolumeResult, DEFAULT_CONFIDENCE_LEVEL,
@@ -690,7 +684,6 @@ pub use volume_estimator::{
 /// Future benchmark families should be added only after their public contracts
 /// are complete.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{
         ConfidenceInterval, ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError,
         QuantumVolumeEstimator, QuantumVolumeResult, DEFAULT_CONFIDENCE_LEVEL,
@@ -981,7 +974,7 @@ pub const fn architecture() -> BenchmarkingArchitecture {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

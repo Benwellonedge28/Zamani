@@ -131,7 +131,6 @@
 //!
 //! No additional dependency is required by this module.
 
-use std::fmt;
 use std::time::{Duration, Instant};
 
 use super::super::core::execution::{
@@ -168,6 +167,10 @@ pub const DEFAULT_MAX_ATTEMPTS: usize = 1;
 /// what a backend can do; policy says what a benchmark invocation is willing
 /// to accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ExecutionPolicy {
     /// Whether a partial execution response may be returned as success of the
     /// orchestration call.
@@ -204,12 +207,14 @@ impl Default for ExecutionPolicy {
 
 impl ExecutionPolicy {
     /// Policy suitable for ordinary benchmark execution.
+    #[must_use]
     pub fn benchmark_default() -> Self {
         Self::default()
     }
 
     /// Strict policy requiring complete execution.
-    pub fn strict() -> Self {
+    #[must_use]
+    pub const fn strict() -> Self {
         Self {
             allow_partial: false,
             allow_cancelled: false,
@@ -220,7 +225,8 @@ impl ExecutionPolicy {
 
     /// Policy allowing incomplete execution so that the caller can inspect
     /// partial raw observations.
-    pub fn analysis_friendly() -> Self {
+    #[must_use]
+    pub const fn analysis_friendly() -> Self {
         Self {
             allow_partial: true,
             allow_cancelled: true,
@@ -229,7 +235,11 @@ impl ExecutionPolicy {
         }
     }
 
-    fn validate_response(&self, response: &ExecutionResponse) -> Result<(), ExecutionError> {
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    fn validate_response(self, response: &ExecutionResponse) -> Result<(), ExecutionError> {
         match response.status {
             ExecutionStatus::Completed => {}
 
@@ -299,7 +309,11 @@ pub enum ExecutionOutcome {
 
 impl ExecutionOutcome {
     /// Creates an outcome from the canonical execution status.
-    pub fn from_status(status: ExecutionStatus) -> Result<Self, ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: the response reports a status that is not final; the provider reported that execution failed.
+    pub const fn from_status(status: ExecutionStatus) -> Result<Self, ExecutionError> {
         match status {
             ExecutionStatus::Completed => Ok(Self::Completed),
             ExecutionStatus::Partial => Ok(Self::Partial),
@@ -315,12 +329,14 @@ impl ExecutionOutcome {
     }
 
     /// Returns whether the requested work completed fully.
-    pub fn is_complete(self) -> bool {
+    #[must_use]
+    pub const fn is_complete(self) -> bool {
         matches!(self, Self::Completed)
     }
 
     /// Returns whether useful partial raw observations may exist.
-    pub fn may_contain_observations(self) -> bool {
+    #[must_use]
+    pub const fn may_contain_observations(self) -> bool {
         matches!(self, Self::Completed | Self::Partial)
     }
 }
@@ -375,7 +391,8 @@ pub struct ExecutionReport {
 
 impl ExecutionReport {
     /// Returns the number of incomplete shots.
-    pub fn incomplete_shots(&self) -> usize {
+    #[must_use]
+    pub const fn incomplete_shots(&self) -> usize {
         self.requested_shots.saturating_sub(self.completed_shots)
     }
 
@@ -384,6 +401,11 @@ impl ExecutionReport {
     /// Returns `None` when the request had no shots. A valid
     /// `ExecutionRequest` always has at least one shot, but the method remains
     /// defensive because this is a public result type.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn completion_ratio(&self) -> Option<f64> {
         if self.requested_shots == 0 {
             return None;
@@ -393,11 +415,21 @@ impl ExecutionReport {
     }
 
     /// Returns whether the execution completed all requested shots.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_complete(&self) -> bool {
         self.outcome.is_complete()
     }
 
     /// Returns whether the response may contain usable raw observations.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn may_contain_observations(&self) -> bool {
         self.outcome.may_contain_observations()
     }
@@ -424,7 +456,11 @@ pub struct CapabilityCheck {
 
 impl CapabilityCheck {
     /// Creates a capability check from an execution request.
-    pub fn from_request(request: &ExecutionRequest, requirements: ExecutionRequirements) -> Self {
+    #[must_use]
+    pub const fn from_request(
+        request: &ExecutionRequest,
+        requirements: ExecutionRequirements,
+    ) -> Self {
         Self {
             requirements,
             measurement_mode: request.measurement_mode,
@@ -432,6 +468,10 @@ impl CapabilityCheck {
     }
 
     /// Validates requirements against executor capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: the backend does not support the requested measurement mode; or when `validate` fails.
     pub fn validate(&self, capabilities: &ExecutionCapabilities) -> Result<(), ExecutionError> {
         self.requirements.validate(capabilities)?;
 
@@ -469,16 +509,18 @@ impl CapabilityCheck {
 /// - independent of an async runtime;
 /// - independent of provider SDKs;
 /// - suitable for local simulators and remote hardware alike.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ExecutionOrchestrator;
 
 impl ExecutionOrchestrator {
     /// Creates a production execution orchestrator.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Returns the orchestration API version.
+    #[must_use]
     pub const fn version() -> u32 {
         EXECUTION_ORCHESTRATOR_VERSION
     }
@@ -503,6 +545,10 @@ impl ExecutionOrchestrator {
     /// - response validation;
     /// - outcome classification;
     /// - policy validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute<E>(
         &self,
         executor: &E,
@@ -515,6 +561,10 @@ impl ExecutionOrchestrator {
     }
 
     /// Executes one request using an explicit execution policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate`, `validate_request_against_executor`, `check` or `execute` fails.
     pub fn execute_with_policy<E>(
         &self,
         executor: &E,
@@ -567,6 +617,10 @@ impl ExecutionOrchestrator {
     ///
     /// Benchmark protocols should normally use this method because it prevents
     /// unsupported work from reaching the backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute_with_requirements<E>(
         &self,
         executor: &E,
@@ -585,6 +639,10 @@ impl ExecutionOrchestrator {
     }
 
     /// Executes with explicit capability requirements and response policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` or `validate_request_against_executor` fails.
     pub fn execute_with_requirements_and_policy<E>(
         &self,
         executor: &E,
@@ -616,6 +674,10 @@ impl ExecutionOrchestrator {
     ///
     /// The request's cancellation token is also checked by concrete
     /// implementations as appropriate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn cancel<E>(&self, executor: &E, request: &ExecutionRequest) -> Result<(), ExecutionError>
     where
         E: BenchmarkExecutor + ?Sized,
@@ -630,6 +692,10 @@ impl ExecutionOrchestrator {
     /// Returns the request cancellation token.
     ///
     /// This convenience method does not mutate execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn cancellation_token(
         &self,
         request: &ExecutionRequest,
@@ -653,6 +719,10 @@ impl ExecutionOrchestrator {
     /// - dry-run commands;
     /// - frontend diagnostics;
     /// - hardware compatibility checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn validate<E>(
         &self,
         executor: &E,
@@ -670,6 +740,10 @@ impl ExecutionOrchestrator {
 
     /// Validates both a request and its capability requirements without
     /// executing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn validate_with_requirements<E>(
         &self,
         executor: &E,
@@ -693,6 +767,10 @@ impl ExecutionOrchestrator {
     ///
     /// This method is public because stored/external execution responses may
     /// need to be validated before they are handed to benchmark analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` or `validate_against` fails.
     pub fn validate_response(
         &self,
         request: &ExecutionRequest,
@@ -706,6 +784,10 @@ impl ExecutionOrchestrator {
     }
 
     /// Classifies an already validated execution response.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_response` fails.
     pub fn classify_response(
         &self,
         request: &ExecutionRequest,
@@ -724,6 +806,10 @@ impl ExecutionOrchestrator {
     ///
     /// Concrete `BenchmarkExecutor` implementations can use this helper when
     /// implementing long-running execution loops.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn guard(&self, request: &ExecutionRequest) -> Result<ExecutionGuard, ExecutionError> {
         request.validate()?;
 
@@ -735,6 +821,11 @@ impl ExecutionOrchestrator {
 
     /// Creates timing information for a local execution that has just
     /// completed.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn completed_timing(elapsed: Duration) -> ExecutionTiming {
         ExecutionTiming::completed(elapsed)
     }
@@ -1047,13 +1138,18 @@ pub struct ExecutionPlan {
 
 impl ExecutionPlan {
     /// Returns whether the execution request has an explicit seed.
-    pub fn is_seeded(&self) -> bool {
+    #[must_use]
+    pub const fn is_seeded(&self) -> bool {
         self.deterministic_seed_requested
     }
 }
 
 impl ExecutionOrchestrator {
     /// Builds a dry-run execution plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_with_requirements` fails.
     pub fn plan<E>(
         &self,
         executor: &E,
@@ -1085,7 +1181,8 @@ impl ExecutionOrchestrator {
 /// Converts an execution error into a stable human-readable classification.
 ///
 /// This function does not log or print.
-pub fn classify_error(error: &ExecutionError) -> ExecutionErrorClass {
+#[must_use]
+pub const fn classify_error(error: &ExecutionError) -> ExecutionErrorClass {
     match error {
         ExecutionError::InvalidRequestId
         | ExecutionError::InvalidBackendId
@@ -1231,17 +1328,24 @@ mod tests {
     }
 
     fn test_request() -> ExecutionRequest {
-        // This test intentionally avoids constructing a concrete Quantum IR
-        // circuit here because the orchestration layer's behavior is tested
-        // through the canonical request contract.
+        // A one-gate circuit: the orchestration layer only needs a valid,
+        // non-empty canonical request.
         //
-        // The repository's QuantumCircuit constructor is owned by
-        // quantum::ir. Production executor integrations must construct the
-        // request through the canonical IR API.
-        //
-        // This helper is therefore only compiled when the repository's
-        // existing QuantumCircuit default constructor is available.
-        let circuit = Arc::new(crate::quantum::ir::QuantumCircuit::default());
+        let circuit = Arc::new({
+            let mut circuit = crate::quantum::ir::QuantumCircuit::new(
+                crate::quantum::ir::CircuitId::new(1),
+                1,
+                1,
+            )
+            .expect("test circuit");
+            circuit
+                .push(
+                    crate::quantum::ir::Gate::h(crate::quantum::ir::QubitId::new(0))
+                        .expect("H gate"),
+                )
+                .expect("H appends");
+            circuit
+        });
 
         ExecutionRequest::new(
             crate::quantum::benchmarking::core::execution::ExecutionRequestId::new("test-request")

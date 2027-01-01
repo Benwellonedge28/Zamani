@@ -652,25 +652,21 @@
 /// Production execution orchestration.
 ///
 /// This is the primary implementation module used by benchmark protocols.
-#[cfg(feature = "full")]
 pub mod executor;
 
 /// Execution cancellation policy and coordination.
 ///
 /// Uses the canonical `core::execution::CancellationToken`.
-#[cfg(feature = "full")]
 pub mod cancellation;
 
 /// Backend-independent request batching.
 ///
 /// Batching changes transport/execution grouping, not benchmark semantics.
-#[cfg(feature = "full")]
 pub mod batching;
 
 /// Sampling-oriented execution helpers.
 ///
 /// Sampling remains distinct from protocol-specific statistical analysis.
-#[cfg(feature = "full")]
 pub mod sampler;
 
 /// Monotonic execution lifecycle timing.
@@ -679,11 +675,9 @@ pub mod sampler;
 pub mod timing;
 
 /// Production execution-request boundary for the quantum benchmarking.
-#[cfg(feature = "full")]
 pub mod request;
 
 /// Production execution-response boundary for the quantum benchmarking.
-#[cfg(feature = "full")]
 pub mod response;
 
 // =============================================================================
@@ -732,10 +726,9 @@ pub use self::cancellation::{
 // Timing is kept in its own namespace because it is also useful to backend
 // adapters and test infrastructure without requiring the full orchestrator.
 
-#[cfg(feature = "full")]
 pub use self::timing::{
-    ExecutionTiming as RecordedExecutionTiming, PhaseTiming, TimingHandle, TimingPhase,
-    TimingRecorder, TimingTimestamp, TimingValue, EXECUTION_TIMING_SCHEMA_VERSION,
+    ExecutionTiming as RecordedExecutionTiming, PhaseTiming, TimingAccumulator, TimingError,
+    TimingPhase, TimingRecorder, TimingTimestamp, TimingValue, EXECUTION_TIMING_SCHEMA_VERSION,
     TIMING_RECORDER_VERSION,
 };
 
@@ -765,6 +758,7 @@ pub struct ExecutionService {
 
 impl ExecutionService {
     /// Creates a production execution service.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             orchestrator: ExecutionOrchestrator::new(),
@@ -772,6 +766,7 @@ impl ExecutionService {
     }
 
     /// Returns the underlying stateless orchestrator.
+    #[must_use]
     pub const fn orchestrator(&self) -> &ExecutionOrchestrator {
         &self.orchestrator
     }
@@ -780,6 +775,10 @@ impl ExecutionService {
     ///
     /// The concrete executor remains responsible for actual simulator/runtime/
     /// hardware execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute<E>(
         &self,
         executor: &E,
@@ -792,6 +791,10 @@ impl ExecutionService {
     }
 
     /// Executes one request under an explicit execution policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute_with_policy<E>(
         &self,
         executor: &E,
@@ -839,10 +842,7 @@ mod tests {
 
     #[test]
     fn execution_policy_has_no_implicit_retry_contract() {
-        assert_eq!(
-            ExecutionOrchestrator::default(),
-            ExecutionOrchestrator::new()
-        );
+        assert_eq!(ExecutionOrchestrator, ExecutionOrchestrator::new());
 
         assert_eq!(EXECUTION_ORCHESTRATOR_VERSION, 1);
     }

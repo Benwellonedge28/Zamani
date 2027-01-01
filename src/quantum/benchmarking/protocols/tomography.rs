@@ -437,6 +437,10 @@ pub enum TomographyError {
 }
 
 impl fmt::Display for TomographyError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteValue { context } => {
@@ -668,27 +672,41 @@ pub struct Complex64 {
     pub im: f64,
 }
 
+impl fmt::Display for Complex64 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.im.is_sign_negative() {
+            write!(f, "{}-{}i", self.re, -self.im)
+        } else {
+            write!(f, "{}+{}i", self.re, self.im)
+        }
+    }
+}
+
 impl Complex64 {
     /// Creates a complex number.
     #[inline]
+    #[must_use]
     pub const fn new(re: f64, im: f64) -> Self {
         Self { re, im }
     }
 
     /// Zero.
     #[inline]
+    #[must_use]
     pub const fn zero() -> Self {
         Self { re: 0.0, im: 0.0 }
     }
 
     /// One.
     #[inline]
+    #[must_use]
     pub const fn one() -> Self {
         Self { re: 1.0, im: 0.0 }
     }
 
     /// Complex conjugate.
     #[inline]
+    #[must_use]
     pub const fn conjugate(self) -> Self {
         Self {
             re: self.re,
@@ -698,19 +716,26 @@ impl Complex64 {
 
     /// Squared magnitude.
     #[inline]
+    #[must_use]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn norm_squared(self) -> f64 {
         self.re * self.re + self.im * self.im
     }
 
     /// Magnitude.
     #[inline]
+    #[must_use]
     pub fn norm(self) -> f64 {
         self.norm_squared().sqrt()
     }
 
     /// Returns whether both components are finite.
     #[inline]
-    pub fn is_finite(self) -> bool {
+    #[must_use]
+    pub const fn is_finite(self) -> bool {
         self.re.is_finite() && self.im.is_finite()
     }
 }
@@ -734,6 +759,10 @@ impl std::ops::Sub for Complex64 {
 impl std::ops::Mul for Complex64 {
     type Output = Self;
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, rhs: Self) -> Self::Output {
         Self::new(
             self.re * rhs.re - self.im * rhs.im,
@@ -780,6 +809,10 @@ pub struct ComplexMatrix {
 
 impl ComplexMatrix {
     /// Creates a matrix after validating dimensions and data length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix dimension is invalid; integer arithmetic overflow occurred; A matrix contains a non-finite element.
     pub fn new(rows: usize, columns: usize, data: Vec<Complex64>) -> TomographyResult<Self> {
         if rows == 0 || columns == 0 {
             return Err(TomographyError::InvalidMatrixDimension { rows, columns });
@@ -807,6 +840,10 @@ impl ComplexMatrix {
     }
 
     /// Creates an identity matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix dimension is invalid; integer arithmetic overflow occurred.
     pub fn identity(dimension: usize) -> TomographyResult<Self> {
         if dimension == 0 {
             return Err(TomographyError::InvalidMatrixDimension {
@@ -835,18 +872,21 @@ impl ComplexMatrix {
 
     /// Number of rows.
     #[inline]
-    pub fn rows(&self) -> usize {
+    #[must_use]
+    pub const fn rows(&self) -> usize {
         self.rows
     }
 
     /// Number of columns.
     #[inline]
-    pub fn columns(&self) -> usize {
+    #[must_use]
+    pub const fn columns(&self) -> usize {
         self.columns
     }
 
     /// Matrix data.
     #[inline]
+    #[must_use]
     pub fn data(&self) -> &[Complex64] {
         &self.data
     }
@@ -858,6 +898,10 @@ impl ComplexMatrix {
     }
 
     /// Gets an element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix dimension is invalid; integer arithmetic overflow occurred.
     pub fn get(&self, row: usize, column: usize) -> TomographyResult<Complex64> {
         if row >= self.rows || column >= self.columns {
             return Err(TomographyError::InvalidMatrixDimension {
@@ -875,6 +919,10 @@ impl ComplexMatrix {
     }
 
     /// Sets an element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix dimension is invalid; A floating-point input is non-finite; integer arithmetic overflow occurred.
     pub fn set(&mut self, row: usize, column: usize, value: Complex64) -> TomographyResult<()> {
         if row >= self.rows || column >= self.columns {
             return Err(TomographyError::InvalidMatrixDimension {
@@ -900,6 +948,10 @@ impl ComplexMatrix {
     }
 
     /// Returns the conjugate transpose.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: integer arithmetic overflow occurred.
     pub fn dagger(&self) -> TomographyResult<Self> {
         let elements = self
             .rows
@@ -928,6 +980,10 @@ impl ComplexMatrix {
     }
 
     /// Matrix multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: matrix dimensions are incompatible; integer arithmetic overflow occurred.
     pub fn multiply(&self, rhs: &Self) -> TomographyResult<Self> {
         if self.columns != rhs.rows {
             return Err(TomographyError::MatrixDimensionMismatch {
@@ -966,6 +1022,10 @@ impl ComplexMatrix {
     }
 
     /// Scales every element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when the input violates this function's preconditions.
     pub fn scale(&self, scalar: Complex64) -> TomographyResult<Self> {
         let data = self
             .data
@@ -978,6 +1038,10 @@ impl ComplexMatrix {
     }
 
     /// Matrix trace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix is not square.
     pub fn trace(&self) -> TomographyResult<Complex64> {
         if self.rows != self.columns {
             return Err(TomographyError::MatrixNotSquare {
@@ -996,6 +1060,10 @@ impl ComplexMatrix {
     }
 
     /// Maximum Hermiticity deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix is not square.
     pub fn hermiticity_deviation(&self) -> TomographyResult<f64> {
         if self.rows != self.columns {
             return Err(TomographyError::MatrixNotSquare {
@@ -1023,6 +1091,10 @@ impl ComplexMatrix {
     }
 
     /// Validates finite values, Hermiticity and trace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix is not square; the reconstructed state is not Hermitian; the reconstructed density matrix has invalid trace; or when `validate_tolerance`, `hermiticity_deviation` or `trace` fails.
     pub fn validate_density_matrix(
         &self,
         trace_tolerance: f64,
@@ -1060,6 +1132,10 @@ impl ComplexMatrix {
     }
 
     /// Validates positive semidefiniteness using a Hermitian Jacobi solver.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A matrix is not square; the reconstructed density matrix is not positive semidefinite; or when `validate_tolerance` or `hermitian_eigenvalues` fails.
     pub fn validate_positive_semidefinite(&self, tolerance: f64) -> TomographyResult<f64> {
         validate_tolerance(tolerance)?;
 
@@ -1118,7 +1194,11 @@ impl Default for TomographyLimits {
 
 impl TomographyLimits {
     /// Validates the limits themselves.
-    pub fn validate(&self) -> TomographyResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: the number of qubits is invalid; A resource policy would be exceeded.
+    pub const fn validate(&self) -> TomographyResult<()> {
         if self.max_qubits == 0 {
             return Err(TomographyError::InvalidQubitCount { qubits: 0 });
         }
@@ -1151,7 +1231,11 @@ impl TomographyLimits {
     }
 
     /// Checks whether a qubit count can be reconstructed.
-    pub fn check_qubits(&self, qubits: usize) -> TomographyResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: the number of qubits is invalid; A resource policy would be exceeded.
+    pub const fn check_qubits(&self, qubits: usize) -> TomographyResult<()> {
         if qubits == 0 {
             return Err(TomographyError::InvalidQubitCount { qubits });
         }
@@ -1168,6 +1252,10 @@ impl TomographyLimits {
     }
 
     /// Checks the matrix size for a qubit system.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: integer arithmetic overflow occurred; A resource policy would be exceeded; or when `check_qubits` or `checked_pow_usize` fails.
     pub fn check_matrix_for_qubits(&self, qubits: usize) -> TomographyResult<usize> {
         self.check_qubits(qubits)?;
 
@@ -1211,6 +1299,7 @@ pub enum Pauli {
 
 impl Pauli {
     /// Stable identifier.
+    #[must_use]
     pub const fn id(self) -> char {
         match self {
             Self::I => 'I',
@@ -1221,6 +1310,7 @@ impl Pauli {
     }
 
     /// Number of non-identity factors.
+    #[must_use]
     pub const fn weight(self) -> usize {
         match self {
             Self::I => 0,
@@ -1229,6 +1319,11 @@ impl Pauli {
     }
 
     /// Returns the 2x2 matrix.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn matrix(self) -> ComplexMatrix {
         match self {
             Self::I => ComplexMatrix::new(
@@ -1293,6 +1388,10 @@ pub struct PauliString {
 
 impl PauliString {
     /// Creates a Pauli string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: the number of qubits is invalid.
     pub fn new(factors: Vec<Pauli>) -> TomographyResult<Self> {
         if factors.is_empty() {
             return Err(TomographyError::InvalidQubitCount { qubits: 0 });
@@ -1302,6 +1401,10 @@ impl PauliString {
     }
 
     /// Creates an identity string of `qubits` factors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: the number of qubits is invalid.
     pub fn identity(qubits: usize) -> TomographyResult<Self> {
         if qubits == 0 {
             return Err(TomographyError::InvalidQubitCount { qubits: 0 });
@@ -1313,26 +1416,34 @@ impl PauliString {
     }
 
     /// Number of qubits.
-    pub fn qubits(&self) -> usize {
+    #[must_use]
+    pub const fn qubits(&self) -> usize {
         self.factors.len()
     }
 
     /// Factors.
+    #[must_use]
     pub fn factors(&self) -> &[Pauli] {
         &self.factors
     }
 
     /// Number of non-identity factors.
+    #[must_use]
     pub fn weight(&self) -> usize {
         self.factors.iter().map(|factor| factor.weight()).sum()
     }
 
     /// Stable identifier such as `XIZY`.
+    #[must_use]
     pub fn id(&self) -> String {
         self.factors.iter().map(|factor| factor.id()).collect()
     }
 
     /// Tensor-product matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when `identity` or `kron` fails.
     pub fn matrix(&self) -> TomographyResult<ComplexMatrix> {
         let mut result = ComplexMatrix::identity(1)?;
 
@@ -1346,6 +1457,10 @@ impl PauliString {
 
 /// Generates all n-qubit Pauli strings in deterministic lexicographic order:
 /// I, X, Y, Z for each tensor factor.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: A resource policy would be exceeded; or when `check_qubits` or `checked_pow_usize` fails.
 pub fn generate_pauli_basis(
     qubits: usize,
     limits: &TomographyLimits,
@@ -1385,6 +1500,10 @@ pub struct PauliMeasurement {
 
 impl PauliMeasurement {
     /// Creates a validated measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: integer arithmetic overflow occurred; zero shots were supplied.
     pub fn new(positive: u64, negative: u64) -> TomographyResult<Self> {
         let shots = positive
             .checked_add(negative)
@@ -1398,11 +1517,20 @@ impl PauliMeasurement {
     }
 
     /// Total shots.
-    pub fn shots(&self) -> u64 {
+    #[must_use]
+    pub const fn shots(&self) -> u64 {
         self.positive + self.negative
     }
 
     /// Empirical expectation value for the measured Pauli observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: zero shots were supplied; or when `validate_expectation` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn expectation(&self) -> TomographyResult<f64> {
         let shots = self.shots();
 
@@ -1422,6 +1550,18 @@ impl PauliMeasurement {
     }
 
     /// Binomial variance estimate for the expectation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: zero shots were supplied; A floating-point input is non-finite; or when `expectation` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn expectation_variance(&self) -> TomographyResult<f64> {
         let shots = self.shots();
 
@@ -1460,6 +1600,10 @@ pub struct TomographyObservation {
 
 impl TomographyObservation {
     /// Creates an observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when `validate_pauli_setting` fails.
     pub fn new(setting: PauliString, measurement: PauliMeasurement) -> TomographyResult<Self> {
         validate_pauli_setting(&setting)?;
 
@@ -1471,6 +1615,10 @@ impl TomographyObservation {
     }
 
     /// Creates an observation with explicit uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A floating-point input is non-finite; or when `validate_pauli_setting` fails.
     pub fn with_uncertainty(
         setting: PauliString,
         measurement: PauliMeasurement,
@@ -1492,11 +1640,19 @@ impl TomographyObservation {
     }
 
     /// Returns the measured expectation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when the input violates this function's preconditions.
     pub fn expectation(&self) -> TomographyResult<f64> {
         self.measurement.expectation()
     }
 
     /// Returns the effective uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when `expectation_variance` fails.
     pub fn uncertainty(&self) -> TomographyResult<f64> {
         if let Some(value) = self.standard_uncertainty {
             return Ok(value);
@@ -1539,6 +1695,10 @@ impl Default for StateTomographyConfig {
 
 impl StateTomographyConfig {
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when `validate` or `check_matrix_for_qubits` fails.
     pub fn validate(&self) -> TomographyResult<()> {
         self.limits.validate()?;
         self.limits.check_matrix_for_qubits(self.qubits)?;
@@ -1592,6 +1752,7 @@ pub enum TomographyEstimator {
 
 impl TomographyEstimator {
     /// Stable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::LinearInversion => "linear_inversion",
@@ -1610,6 +1771,14 @@ impl TomographyEstimator {
 ///
 /// The observations may contain the identity setting, but it is validated
 /// against the required expectation of one.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: no measurement settings were supplied; the measurement setting is incompatible with the requested number of qubits; duplicate measurement setting; A supplied expectation value is invalid; A state reconstruction is incomplete; or when `validate`, `generate_pauli_basis`, `identity` or `position` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn reconstruct_state(
     config: &StateTomographyConfig,
     observations: &[TomographyObservation],
@@ -1687,8 +1856,8 @@ pub fn reconstruct_state(
 
         let pauli_matrix = pauli.matrix()?;
 
-        matrix =
-            matrix.add(&pauli_matrix.scale(Complex64::new(coefficient / dimension as f64, 0.0)))?;
+        matrix = matrix
+            .add(&pauli_matrix.scale(Complex64::new(coefficient / dimension as f64, 0.0))?)?;
     }
 
     matrix.validate_density_matrix(config.tolerance, config.tolerance)?;
@@ -1767,6 +1936,10 @@ impl Default for ProcessTomographyConfig {
 
 impl ProcessTomographyConfig {
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: integer arithmetic overflow occurred; or when `validate` or `check_matrix_for_qubits` fails.
     pub fn validate(&self) -> TomographyResult<()> {
         self.limits.validate()?;
         self.limits.check_matrix_for_qubits(self.qubits)?;
@@ -1844,6 +2017,18 @@ pub struct ProcessTomographyResult {
 ///
 /// This function requires the complete d^2 x d^2 Pauli transfer data,
 /// including the identity input/output coefficient.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: no measurement settings were supplied; integer arithmetic overflow occurred; A resource policy would be exceeded; the measurement setting is incompatible with the requested number of qubits; duplicate measurement setting; or when `validate`, `generate_pauli_basis`, `position` or `expectation` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn reconstruct_process(
     config: &ProcessTomographyConfig,
     observations: &[ProcessPauliObservation],
@@ -1943,7 +2128,7 @@ pub fn reconstruct_process(
             let input_transpose = transpose(&input_pauli)?;
 
             let term = kron(&input_transpose, &output_pauli)?
-                .scale(Complex64::new(coefficient * scale, 0.0));
+                .scale(Complex64::new(coefficient * scale, 0.0))?;
 
             normalized_choi = normalized_choi.add(&term)?;
         }
@@ -1996,7 +2181,7 @@ pub fn reconstruct_process(
         normalized_choi,
         measurement_settings: observations.len(),
         total_shots,
-        trace: normalized_choi_trace(&observations, &pauli_basis)?,
+        trace: normalized_choi_trace(observations, &pauli_basis)?,
         minimum_eigenvalue,
         trace_preservation_deviation,
         estimator: TomographyEstimator::LinearInversion,
@@ -2030,6 +2215,10 @@ pub struct ProcessPauliObservation {
 
 impl ProcessPauliObservation {
     /// Creates an observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when `validate_pauli_setting` fails.
     pub fn new(
         input: PauliString,
         output: PauliString,
@@ -2047,11 +2236,19 @@ impl ProcessPauliObservation {
     }
 
     /// Returns the measured transfer coefficient.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when the input violates this function's preconditions.
     pub fn expectation(&self) -> TomographyResult<f64> {
         self.measurement.expectation()
     }
 
     /// Returns uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A floating-point input is non-finite; or when `expectation_variance` fails.
     pub fn uncertainty(&self) -> TomographyResult<f64> {
         if let Some(value) = self.standard_uncertainty {
             if !value.is_finite() || value < 0.0 {
@@ -2092,6 +2289,10 @@ fn generate_pauli_recursive(
     }
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn validate_pauli_setting(setting: &PauliString) -> TomographyResult<()> {
     if setting.qubits() == 0 {
         return Err(TomographyError::InvalidQubitCount { qubits: 0 });
@@ -2234,6 +2435,14 @@ impl MatrixAddition for ComplexMatrix {
 /// ```
 ///
 /// where `d` is the input Hilbert dimension.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: the number of qubits is invalid; integer arithmetic overflow occurred; A process matrix has the wrong Choi dimension.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn trace_preservation_deviation(
     normalized_choi: &ComplexMatrix,
     input_dimension: usize,
@@ -2333,6 +2542,22 @@ fn validate_trace_preserving(
 /// for diagnostic tomography matrices subject to the resource limits in this
 /// module, not as a claim that large-scale tomography should be computationally
 /// cheap.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: A matrix is not square; A matrix dimension is invalid; integer arithmetic overflow occurred; A matrix eigendecomposition did not converge; or when `validate_tolerance` or `index` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 pub fn hermitian_eigenvalues(matrix: &ComplexMatrix, tolerance: f64) -> TomographyResult<Vec<f64>> {
     validate_tolerance(tolerance)?;
 
@@ -2594,6 +2819,10 @@ fn normalized_choi_trace(
 // =============================================================================
 
 /// Validates an externally reconstructed density matrix.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] when `validate_tolerance`, `validate_density_matrix` or `validate_positive_semidefinite` fails.
 pub fn validate_density_matrix(
     matrix: &ComplexMatrix,
     tolerance: f64,
@@ -2611,6 +2840,10 @@ pub fn validate_density_matrix(
 }
 
 /// Validates an externally supplied normalized Choi state.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: integer arithmetic overflow occurred; A process matrix has the wrong Choi dimension; or when `validate_tolerance`, `validate_density_matrix`, `validate_positive_semidefinite` or `validate_trace_preserving` fails.
 pub fn validate_normalized_choi(
     matrix: &ComplexMatrix,
     input_dimension: usize,
@@ -2652,6 +2885,7 @@ pub fn validate_normalized_choi(
 /// implementation. The caller can construct its canonical
 /// `benchmarking::metrics::fidelity::ComplexMatrix` from these values without
 /// making tomography depend on the fidelity module's internal representation.
+#[must_use]
 pub fn to_fidelity_matrix_data(matrix: &ComplexMatrix) -> (usize, usize, Vec<(f64, f64)>) {
     let data = matrix
         .data()
@@ -2674,6 +2908,14 @@ pub fn to_fidelity_matrix_data(matrix: &ComplexMatrix) -> (usize, usize, Vec<(f6
 ///
 /// `z` is the standard-normal critical value corresponding to the desired
 /// confidence level.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: zero shots were supplied; an observed count exceeds the supplied shot count; A floating-point input is non-finite; A required denominator is zero.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_interval(successes: u64, trials: u64, z: f64) -> TomographyResult<(f64, f64)> {
     if trials == 0 {
         return Err(TomographyError::ZeroShots);
@@ -2727,6 +2969,14 @@ pub fn wilson_interval(successes: u64, trials: u64, z: f64) -> TomographyResult<
 /// ```text
 /// expectation = 2p - 1
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] when `wilson_interval` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 pub fn expectation_confidence_interval(
     measurement: PauliMeasurement,
     z: f64,
@@ -2880,6 +3130,7 @@ mod tests {
 
     #[test]
     fn density_matrix_validation_rejects_wrong_trace() {
+        // diag(1, 1) is Hermitian and positive but has trace 2.
         let matrix = ComplexMatrix::new(
             2,
             2,
@@ -2887,7 +3138,7 @@ mod tests {
                 Complex64::one(),
                 Complex64::zero(),
                 Complex64::zero(),
-                Complex64::zero(),
+                Complex64::one(),
             ],
         )
         .unwrap();

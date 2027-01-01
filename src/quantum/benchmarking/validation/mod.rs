@@ -492,7 +492,6 @@
 ///
 /// This is the first validation boundary for externally supplied benchmark
 /// requests.
-#[cfg(feature = "full")]
 pub mod input;
 
 /// Validation of statistical-domain values and workloads.
@@ -510,7 +509,6 @@ pub mod physical;
 ///
 /// This module validates reproducibility identity without generating or
 /// modifying fingerprints.
-#[cfg(feature = "full")]
 pub mod reproducibility;
 
 // =============================================================================
@@ -521,14 +519,12 @@ pub mod reproducibility;
 // convenience surface for common callers without copying or wrapping their
 // implementation logic.
 
-#[cfg(feature = "full")]
 pub use input::{InputValidationPolicy, InputValidator};
 
 pub use statistical::{StatisticalValidationPolicy, StatisticalValidator};
 
 pub use physical::{PhysicalValidationError, PhysicalValidationPolicy, PhysicalValidationResult};
 
-#[cfg(feature = "full")]
 pub use reproducibility::{ReproducibilityValidationError, ReproducibilityValidationPolicy};
 
 // =============================================================================
@@ -555,7 +551,6 @@ pub use reproducibility::{ReproducibilityValidationError, ReproducibilityValidat
 /// let statistical_validator = StatisticalValidator::production();
 /// ```
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{
         InputValidationPolicy, InputValidator, PhysicalValidationError, PhysicalValidationPolicy,
         PhysicalValidationResult, ReproducibilityValidationError, ReproducibilityValidationPolicy,
@@ -570,7 +565,7 @@ pub mod prelude {
 // These tests intentionally test only the facade's API surface. Detailed
 // validation behavior belongs to the corresponding validation module tests.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

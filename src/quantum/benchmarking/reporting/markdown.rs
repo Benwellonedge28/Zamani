@@ -191,11 +191,8 @@
 
 #![deny(unsafe_code)]
 
-use std::fmt::Write as FmtWrite;
-
 use super::summary::{
-    BenchmarkSummary, SummaryEnvironment, SummaryFinding, SummaryMetric, SummarySeverity,
-    SummaryStatus,
+    BenchmarkSummary, SummaryEnvironment, SummaryMetric, SummarySeverity, SummaryStatus,
 };
 
 // =============================================================================
@@ -225,7 +222,7 @@ pub const MAX_DECIMAL_PLACES: usize = 18;
 pub const DEFAULT_MAX_TEXT_BYTES: usize = 16 * 1024;
 
 /// Maximum bytes accepted for a single rendered text field.
-pub const MAX_TEXT_BYTES: usize = 1 * 1024 * 1024;
+pub const MAX_TEXT_BYTES: usize = 1024 * 1024;
 
 /// Default document title.
 pub const DEFAULT_DOCUMENT_TITLE: &str = "Zamani Quantum Benchmark Report";
@@ -295,8 +292,7 @@ impl std::fmt::Display for MarkdownReportError {
         match self {
             Self::InvalidDecimalPlaces { value } => write!(
                 formatter,
-                "Markdown decimal places {} exceed the maximum of {}",
-                value, MAX_DECIMAL_PLACES
+                "Markdown decimal places {value} exceed the maximum of {MAX_DECIMAL_PLACES}"
             ),
 
             Self::InvalidOutputLimit => {
@@ -313,38 +309,32 @@ impl std::fmt::Display for MarkdownReportError {
 
             Self::NonFiniteMetricValue { metric_id } => write!(
                 formatter,
-                "metric '{}' contains a non-finite value",
-                metric_id
+                "metric '{metric_id}' contains a non-finite value"
             ),
 
             Self::InvalidMetricUncertainty { metric_id } => write!(
                 formatter,
-                "metric '{}' contains an invalid uncertainty",
-                metric_id
+                "metric '{metric_id}' contains an invalid uncertainty"
             ),
 
             Self::InvalidConfidenceLevel { metric_id } => write!(
                 formatter,
-                "metric '{}' contains an invalid confidence level",
-                metric_id
+                "metric '{metric_id}' contains an invalid confidence level"
             ),
 
             Self::InvalidConfidenceInterval { metric_id } => write!(
                 formatter,
-                "metric '{}' contains an invalid confidence interval",
-                metric_id
+                "metric '{metric_id}' contains an invalid confidence interval"
             ),
 
             Self::SummaryTooLarge { field } => write!(
                 formatter,
-                "benchmark summary field '{}' exceeds the Markdown renderer limits",
-                field
+                "benchmark summary field '{field}' exceeds the Markdown renderer limits"
             ),
 
             Self::OutputLimitExceeded { max_bytes } => write!(
                 formatter,
-                "Markdown report exceeds the configured {} byte output limit",
-                max_bytes
+                "Markdown report exceeds the configured {max_bytes} byte output limit"
             ),
         }
     }
@@ -361,6 +351,10 @@ pub type MarkdownResult<T> = Result<T, MarkdownReportError>;
 
 /// Controls which sections are emitted into a Markdown report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MarkdownSections {
     /// Include report metadata.
     pub metadata: bool,
@@ -400,6 +394,7 @@ impl Default for MarkdownSections {
 
 impl MarkdownSections {
     /// Returns a configuration with every report section enabled.
+    #[must_use]
     pub const fn all() -> Self {
         Self {
             metadata: true,
@@ -413,6 +408,7 @@ impl MarkdownSections {
     }
 
     /// Returns a minimal report configuration.
+    #[must_use]
     pub const fn minimal() -> Self {
         Self {
             metadata: false,
@@ -471,7 +467,11 @@ impl Default for MarkdownReportOptions {
 
 impl MarkdownReportOptions {
     /// Validates renderer configuration.
-    pub fn validate(&self) -> MarkdownResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MarkdownReportError`] in these cases: the output limit is zero; the text limit is zero; the supplied summary exceeds the renderer's configured bounds; the requested decimal precision is too large.
+    pub const fn validate(&self) -> MarkdownResult<()> {
         if self.max_output_bytes == 0 {
             return Err(MarkdownReportError::InvalidOutputLimit);
         }
@@ -496,49 +496,57 @@ impl MarkdownReportOptions {
     }
 
     /// Sets the document title.
+    #[must_use]
     pub fn with_title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
     }
 
     /// Sets the maximum output size.
-    pub fn with_max_output_bytes(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_output_bytes(mut self, value: usize) -> Self {
         self.max_output_bytes = value;
         self
     }
 
     /// Sets the maximum text-field size.
-    pub fn with_max_text_bytes(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_max_text_bytes(mut self, value: usize) -> Self {
         self.max_text_bytes = value;
         self
     }
 
     /// Sets the floating-point precision.
-    pub fn with_decimal_places(mut self, value: usize) -> Self {
+    #[must_use]
+    pub const fn with_decimal_places(mut self, value: usize) -> Self {
         self.decimal_places = value;
         self
     }
 
     /// Enables or disables scientific notation.
-    pub fn with_scientific_notation(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn with_scientific_notation(mut self, enabled: bool) -> Self {
         self.scientific_notation = enabled;
         self
     }
 
     /// Enables or disables metric identifiers.
-    pub fn with_metric_ids(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn with_metric_ids(mut self, enabled: bool) -> Self {
         self.show_metric_ids = enabled;
         self
     }
 
     /// Enables or disables schema metadata.
-    pub fn with_schema_version(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn with_schema_version(mut self, enabled: bool) -> Self {
         self.show_schema_version = enabled;
         self
     }
 
     /// Sets the report sections.
-    pub fn with_sections(mut self, sections: MarkdownSections) -> Self {
+    #[must_use]
+    pub const fn with_sections(mut self, sections: MarkdownSections) -> Self {
         self.sections = sections;
         self
     }
@@ -566,6 +574,7 @@ impl MarkdownReport {
     /// Invalid options are normalized conservatively rather than causing a
     /// panic. Call [`Self::try_new`] when invalid configuration must be
     /// reported explicitly.
+    #[must_use]
     pub fn new(options: MarkdownReportOptions) -> Self {
         let mut normalized = options;
 
@@ -587,6 +596,10 @@ impl MarkdownReport {
     }
 
     /// Creates a renderer while returning invalid configuration errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MarkdownReportError`] when `validate` fails.
     pub fn try_new(options: MarkdownReportOptions) -> MarkdownResult<Self> {
         options.validate()?;
 
@@ -595,13 +608,17 @@ impl MarkdownReport {
 
     /// Returns the renderer configuration.
     #[must_use]
-    pub fn options(&self) -> &MarkdownReportOptions {
+    pub const fn options(&self) -> &MarkdownReportOptions {
         &self.options
     }
 
     /// Renders one complete benchmark summary.
     ///
     /// This is the primary public integration point for `report.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MarkdownReportError`] in these cases: the renderer could not fit the required document within the configured output limit; or when `validate_summary`, `render_title`, `render_metadata` or `render_overview` fails.
     pub fn render(&self, summary: &BenchmarkSummary) -> MarkdownResult<String> {
         self.validate_summary(summary)?;
 
@@ -626,6 +643,10 @@ impl MarkdownReport {
     }
 
     /// Renders a summary using the default production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MarkdownReportError`] when the input violates this function's preconditions.
     pub fn render_default(summary: &BenchmarkSummary) -> MarkdownResult<String> {
         Self::default().render(summary)
     }
@@ -684,6 +705,10 @@ impl MarkdownReport {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_metric(&self, metric: &SummaryMetric) -> MarkdownResult<()> {
         if !metric.value.is_finite() {
             return Err(MarkdownReportError::NonFiniteMetricValue {
@@ -700,8 +725,7 @@ impl MarkdownReport {
         }
 
         if let Some(confidence) = &metric.confidence {
-            if !confidence.level.is_finite() || !(0.0 < confidence.level && confidence.level < 1.0)
-            {
+            if !(confidence.level.is_finite() && 0.0 < confidence.level && confidence.level < 1.0) {
                 return Err(MarkdownReportError::InvalidConfidenceLevel {
                     metric_id: metric.id.clone(),
                 });
@@ -748,6 +772,10 @@ impl MarkdownReport {
     // Document sections
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_title(&self, document: &mut String) -> MarkdownResult<()> {
         push_line(
             document,
@@ -765,6 +793,10 @@ impl MarkdownReport {
         Ok(())
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_metadata(
         &self,
         document: &mut String,
@@ -783,8 +815,7 @@ impl MarkdownReport {
         push_line(
             document,
             &format!(
-                "| Report schema | `{}` v{} |",
-                MARKDOWN_REPORT_SCHEMA_ID, MARKDOWN_REPORT_SCHEMA_VERSION
+                "| Report schema | `{MARKDOWN_REPORT_SCHEMA_ID}` v{MARKDOWN_REPORT_SCHEMA_VERSION} |"
             ),
         );
 
@@ -832,6 +863,10 @@ impl MarkdownReport {
         Ok(())
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_overview(
         &self,
         document: &mut String,
@@ -893,6 +928,10 @@ impl MarkdownReport {
         Ok(())
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_metrics(
         &self,
         document: &mut String,
@@ -1054,6 +1093,10 @@ impl MarkdownReport {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_environment(
         &self,
         document: &mut String,
@@ -1122,6 +1165,10 @@ impl MarkdownReport {
         Ok(())
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_findings(
         &self,
         document: &mut String,
@@ -1176,6 +1223,10 @@ impl MarkdownReport {
         Ok(())
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_recommendations(
         &self,
         document: &mut String,
@@ -1212,6 +1263,14 @@ impl MarkdownReport {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn render_footer(&self, document: &mut String) -> MarkdownResult<()> {
         push_line(document, "---");
 
@@ -1219,8 +1278,7 @@ impl MarkdownReport {
             document,
             &format!(
                 "_Generated by Zamani Quantum Benchmarking Markdown \
-                 reporter `{}` v{}._",
-                MARKDOWN_REPORT_SCHEMA_ID, MARKDOWN_REPORT_SCHEMA_VERSION
+                 reporter `{MARKDOWN_REPORT_SCHEMA_ID}` v{MARKDOWN_REPORT_SCHEMA_VERSION}._"
             ),
         );
 
@@ -1236,11 +1294,19 @@ impl MarkdownReport {
 /// configuration.
 ///
 /// This is intentionally a thin convenience wrapper around `MarkdownReport`.
+///
+/// # Errors
+///
+/// Returns a [`MarkdownReportError`] when the input violates this function's preconditions.
 pub fn render_markdown(summary: &BenchmarkSummary) -> MarkdownResult<String> {
     MarkdownReport::default().render(summary)
 }
 
 /// Renders a benchmark summary with explicit options.
+///
+/// # Errors
+///
+/// Returns a [`MarkdownReportError`] when `try_new` fails.
 pub fn render_markdown_with_options(
     summary: &BenchmarkSummary,
     options: MarkdownReportOptions,
@@ -1344,10 +1410,10 @@ fn format_float(value: f64, decimal_places: usize, scientific_notation: bool) ->
 
     let absolute = value.abs();
 
-    if scientific_notation && (absolute >= 1.0e12 || absolute < 1.0e-9) {
-        format!("{:.*e}", decimal_places, value)
+    if scientific_notation && !(1.0e-9..1.0e12).contains(&absolute) {
+        format!("{value:.decimal_places$e}")
     } else {
-        format!("{:.*}", decimal_places, value)
+        format!("{value:.decimal_places$}")
     }
 }
 
@@ -1374,6 +1440,10 @@ fn format_confidence(
     )
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn optional_count(value: Option<u64>) -> String {
     match value {
         Some(value) => value.to_string(),
@@ -1381,7 +1451,7 @@ fn optional_count(value: Option<u64>) -> String {
     }
 }
 
-fn boolean_label(value: bool) -> &'static str {
+const fn boolean_label(value: bool) -> &'static str {
     if value {
         "yes"
     } else {
@@ -1389,7 +1459,7 @@ fn boolean_label(value: bool) -> &'static str {
     }
 }
 
-fn status_badge(status: SummaryStatus) -> &'static str {
+const fn status_badge(status: SummaryStatus) -> &'static str {
     match status {
         SummaryStatus::Complete => "PASS — complete",
 
@@ -1407,7 +1477,7 @@ fn status_badge(status: SummaryStatus) -> &'static str {
     }
 }
 
-fn finding_prefix(severity: SummarySeverity) -> &'static str {
+const fn finding_prefix(severity: SummarySeverity) -> &'static str {
     match severity {
         SummarySeverity::Info => "- [INFO]",
 
@@ -1417,33 +1487,35 @@ fn finding_prefix(severity: SummarySeverity) -> &'static str {
     }
 }
 
-fn metric_direction_label(metric: &SummaryMetric) -> &'static str {
+const fn metric_direction_label(metric: &SummaryMetric) -> &'static str {
     match metric.direction {
         super::super::core::metric::MetricDirection::HigherIsBetter => "higher is better",
 
         super::super::core::metric::MetricDirection::LowerIsBetter => "lower is better",
 
-        super::super::core::metric::MetricDirection::Target => "target",
-
         super::super::core::metric::MetricDirection::Neutral => "neutral",
     }
 }
 
-fn metric_quality_label(metric: &SummaryMetric) -> &'static str {
+const fn metric_quality_label(metric: &SummaryMetric) -> &'static str {
     match metric.quality {
-        super::super::core::metric::MetricQuality::Measured => "measured",
-
-        super::super::core::metric::MetricQuality::Estimated => "estimated",
+        super::super::core::metric::MetricQuality::Observed => "observed",
 
         super::super::core::metric::MetricQuality::Derived => "derived",
 
-        super::super::core::metric::MetricQuality::Simulated => "simulated",
+        super::super::core::metric::MetricQuality::Estimated => "estimated",
 
-        super::super::core::metric::MetricQuality::Unavailable => "unavailable",
+        super::super::core::metric::MetricQuality::Fitted => "fitted",
+
+        super::super::core::metric::MetricQuality::Approximate => "approximate",
+
+        super::super::core::metric::MetricQuality::Uncertain => "uncertain",
+
+        super::super::core::metric::MetricQuality::Invalid => "invalid",
     }
 }
 
-fn environment_is_empty(environment: &SummaryEnvironment) -> bool {
+const fn environment_is_empty(environment: &SummaryEnvironment) -> bool {
     environment.backend_id.is_none()
         && environment.provider.is_none()
         && environment.technology.is_none()
@@ -1545,7 +1617,7 @@ mod tests {
 
     #[test]
     fn finite_float_formatting_is_deterministic() {
-        assert_eq!(format_float(1.23456789, 4, false), "1.2346");
+        assert_eq!(format_float(1.234_567_89, 4, false), "1.2346");
 
         assert_eq!(format_float(0.0, 4, false), "0.0000");
     }

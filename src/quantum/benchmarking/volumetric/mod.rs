@@ -685,7 +685,6 @@
 /// deterministic point-level data model.
 ///
 /// This is the lowest-level module in the volumetric subsystem.
-#[cfg(feature = "full")]
 pub mod volume;
 
 /// Measured volumetric performance surface.
@@ -697,14 +696,12 @@ pub mod surface;
 /// Supported/performance frontier extraction.
 ///
 /// This module derives boundaries from an already validated surface.
-#[cfg(feature = "full")]
 pub mod frontier;
 
 /// Cross-surface and cross-system volumetric positioning/comparison.
 ///
 /// This module performs comparison and positioning but does not alter the
 /// underlying measurement semantics.
-#[cfg(feature = "full")]
 pub mod positioning;
 
 // ============================================================================
@@ -715,14 +712,12 @@ pub mod positioning;
 ///
 /// Re-exported from `volume` so callers do not need to know which implementation
 /// file owns the constant.
-#[cfg(feature = "full")]
 pub use volume::VOLUMETRIC_BENCHMARK_ID;
 
 /// Stable volumetric data-model schema version.
 ///
 /// This is the schema version of the underlying volumetric point/data model,
 /// not the version of the entire Zamani benchmark framework.
-#[cfg(feature = "full")]
 pub use volume::VOLUMETRIC_VOLUME_SCHEMA_VERSION;
 
 // ============================================================================
@@ -739,7 +734,6 @@ pub use volume::VOLUMETRIC_VOLUME_SCHEMA_VERSION;
 /// is stable. Specialized frontier and positioning APIs remain under their
 /// respective modules to avoid namespace collisions as the subsystem evolves.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::volume::{QualityDirection, QualityDomain, QualitySpec};
 }
 
@@ -747,8 +741,9 @@ pub mod prelude {
 // Architectural smoke tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
+    use super::prelude::{QualityDirection, QualityDomain, QualitySpec};
     use super::*;
 
     #[test]
@@ -767,7 +762,7 @@ mod tests {
 
     #[test]
     fn canonical_schema_version_is_nonzero() {
-        assert!(VOLUMETRIC_VOLUME_SCHEMA_VERSION > 0);
+        const { assert!(VOLUMETRIC_VOLUME_SCHEMA_VERSION > 0) };
     }
 
     #[test]

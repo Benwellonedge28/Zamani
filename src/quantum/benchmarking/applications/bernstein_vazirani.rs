@@ -264,6 +264,7 @@
 //! Those transformations belong to the compiler/backend pipeline and should be
 //! recorded in benchmark provenance rather than changing this logical workload.
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
     ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadId,
@@ -339,6 +340,10 @@ pub struct BernsteinVaziraniInstance {
 
 impl BernsteinVaziraniInstance {
     /// Creates and validates an instance from an explicit secret.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_secret` fails.
     pub fn from_secret<S: Into<String>>(secret: S) -> BenchmarkResult<Self> {
         let secret = secret.into();
 
@@ -356,6 +361,10 @@ impl BernsteinVaziraniInstance {
     }
 
     /// Creates an instance from deterministic generation metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_problem_size` or `derive_secret` fails.
     pub fn derive(
         problem_size: usize,
         seed: u64,
@@ -402,6 +411,10 @@ impl BernsteinVaziraniInstance {
 
     /// Returns the number of logical qubits required by the canonical BV
     /// circuit, including the oracle ancilla.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn logical_qubits(&self) -> BenchmarkResult<usize> {
         self.problem_size
             .checked_add(1)
@@ -418,6 +431,10 @@ impl BernsteinVaziraniInstance {
     }
 
     /// Returns the number of input-register Hadamard gates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn input_hadamards(&self) -> BenchmarkResult<usize> {
         self.problem_size
             .checked_mul(2)
@@ -454,6 +471,10 @@ impl BernsteinVaziraniInstance {
     /// which simplifies to:
     ///
     /// `3n + weight(s) + 2`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `input_hadamards` fails.
     pub fn gate_count(&self) -> BenchmarkResult<usize> {
         let input_hadamards = self.input_hadamards()?;
 
@@ -498,6 +519,10 @@ pub struct BernsteinVaziraniGenerator {
 
 impl BernsteinVaziraniGenerator {
     /// Creates the canonical Bernstein–Vazirani generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `circuit_application_descriptor` fails.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = circuit_application_descriptor(
             GENERATOR_ID,
@@ -511,7 +536,7 @@ impl BernsteinVaziraniGenerator {
 
     /// Returns the canonical generator descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -520,6 +545,10 @@ impl BernsteinVaziraniGenerator {
     /// This convenience API is useful to Rust callers while the normal
     /// production integration remains the generic application-generator
     /// contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn generate_for_size(
         &self,
         problem_size: usize,
@@ -541,6 +570,10 @@ impl BernsteinVaziraniGenerator {
     /// secret.
     ///
     /// The secret must have exactly `problem_size` bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_secret_for_problem_size` or `with_parameter` fails.
     pub fn generate_with_secret<S: Into<String>>(
         &self,
         problem_size: usize,
@@ -572,6 +605,10 @@ impl BernsteinVaziraniGenerator {
     }
 
     /// Extracts and validates the optional secret parameter.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn instance_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -675,6 +712,10 @@ impl ApplicationBenchmarkGenerator for BernsteinVaziraniGenerator {
 ///
 /// This helper is useful for registry construction without instantiating the
 /// generator itself.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn bernstein_vazirani_descriptor() -> BenchmarkResult<ApplicationGeneratorDescriptor> {
     circuit_application_descriptor(
         GENERATOR_ID,
@@ -689,6 +730,10 @@ pub fn bernstein_vazirani_descriptor() -> BenchmarkResult<ApplicationGeneratorDe
 /// This is the lowest-level convenient application API. The generic
 /// `ApplicationBenchmarkGenerator` contract remains the authoritative
 /// integration interface.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn generate_workload(
     request: &ApplicationGenerationRequest,
 ) -> BenchmarkResult<ApplicationWorkload> {
@@ -696,6 +741,10 @@ pub fn generate_workload(
 }
 
 /// Generates one complete Bernstein–Vazirani application benchmark instance.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn generate(
     request: &ApplicationGenerationRequest,
 ) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration> {
@@ -703,6 +752,10 @@ pub fn generate(
 }
 
 /// Generates a deterministic Bernstein–Vazirani instance for `problem_size`.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn generate_for_size(
     problem_size: usize,
     seed: u64,
@@ -711,6 +764,10 @@ pub fn generate_for_size(
 }
 
 /// Generates a Bernstein–Vazirani instance using an explicit secret.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
 pub fn generate_with_secret<S: Into<String>>(
     problem_size: usize,
     seed: u64,
@@ -740,6 +797,10 @@ pub fn generate_with_secret<S: Into<String>>(
 ///
 /// The input register is then transformed by Hadamards and measured in the
 /// computational basis.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn build_circuit(instance: &BernsteinVaziraniInstance) -> BenchmarkResult<QuantumCircuit> {
     let problem_size = instance.problem_size();
 
@@ -750,13 +811,15 @@ fn build_circuit(instance: &BernsteinVaziraniInstance) -> BenchmarkResult<Quantu
      * constructor is fallible and applies the repository's canonical
      * production resource policy.
      */
-    let mut circuit =
-        QuantumCircuit::new(total_qubits, instance.classical_bits()).map_err(|error| {
-            BenchmarkError::InvalidCircuit {
-                circuit: APPLICATION_ID.to_owned(),
-                reason: error.to_string(),
-            }
-        })?;
+    let mut circuit = QuantumCircuit::new(
+        derived_circuit_id(APPLICATION_ID, &instance.secret),
+        total_qubits,
+        instance.classical_bits(),
+    )
+    .map_err(|error| BenchmarkError::InvalidCircuit {
+        circuit: APPLICATION_ID.to_owned(),
+        reason: error.to_string(),
+    })?;
 
     /*
      * Give the circuit stable logical provenance. These metadata fields belong
@@ -888,12 +951,12 @@ fn build_circuit(instance: &BernsteinVaziraniInstance) -> BenchmarkResult<Quantu
         let measurement = Measurement::new(qubit, index.into());
 
         circuit
-            .push(Gate::measure(qubit, index, measurement).map_err(|error| {
-                BenchmarkError::InvalidCircuit {
+            .push(
+                Gate::measure(measurement).map_err(|error| BenchmarkError::InvalidCircuit {
                     circuit: APPLICATION_ID.to_owned(),
                     reason: error.to_string(),
-                }
-            })?)
+                })?,
+            )
             .map_err(|error| BenchmarkError::InvalidCircuit {
                 circuit: APPLICATION_ID.to_owned(),
                 reason: error.to_string(),
@@ -923,6 +986,10 @@ fn build_circuit(instance: &BernsteinVaziraniInstance) -> BenchmarkResult<Quantu
 }
 
 /// Verifies the generated circuit's structural invariants.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn verify_generated_circuit_shape(
     circuit: &QuantumCircuit,
     instance: &BernsteinVaziraniInstance,
@@ -971,8 +1038,8 @@ fn verify_generated_circuit_shape(
     let mut ancilla_x = 0usize;
 
     for operation in circuit.operations() {
-        match operation.kind() {
-            crate::quantum::ir::GateKind::H => {
+        match operation.instruction_kind() {
+            Some(crate::quantum::ir::GateKind::H) => {
                 hadamards =
                     hadamards
                         .checked_add(1)
@@ -982,7 +1049,7 @@ fn verify_generated_circuit_shape(
                         })?;
             }
 
-            crate::quantum::ir::GateKind::CX => {
+            Some(crate::quantum::ir::GateKind::CX) => {
                 cnot_count =
                     cnot_count
                         .checked_add(1)
@@ -992,7 +1059,7 @@ fn verify_generated_circuit_shape(
                         })?;
             }
 
-            crate::quantum::ir::GateKind::Measure => {
+            Some(crate::quantum::ir::GateKind::Measure) => {
                 measurements = measurements.checked_add(1).ok_or_else(|| {
                     BenchmarkError::NumericalOverflow {
                         operation: "Bernstein-Vazirani measurement verification".to_owned(),
@@ -1001,7 +1068,7 @@ fn verify_generated_circuit_shape(
                 })?;
             }
 
-            crate::quantum::ir::GateKind::X => {
+            Some(crate::quantum::ir::GateKind::X) => {
                 ancilla_x =
                     ancilla_x
                         .checked_add(1)
@@ -1249,7 +1316,7 @@ fn derive_secret(
         ^ 0x4256_5A41_4D41_4E49_u64
         ^ ((problem_size as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15))
         ^ sequence_index.rotate_left(17)
-        ^ (generator_revision as u64).rotate_left(31);
+        ^ u64::from(generator_revision).rotate_left(31);
 
     for index in 0..problem_size {
         state = splitmix64_next(&mut state);
@@ -1276,7 +1343,7 @@ fn derive_secret(
 ///
 /// This is intentionally private. It is an instance derivation mechanism, not
 /// a public random-number API.
-fn splitmix64_next(state: &mut u64) -> u64 {
+const fn splitmix64_next(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut value = *state;
@@ -1480,8 +1547,7 @@ mod tests {
 
         assert!(circuit
             .operations()
-            .iter()
-            .any(|operation| { operation.kind() == crate::quantum::ir::GateKind::Measure }));
+            .any(crate::quantum::ir::operation::Operation::is_measurement));
     }
 
     #[test]
@@ -1500,8 +1566,9 @@ mod tests {
 
         let cnot_count = circuit
             .operations()
-            .iter()
-            .filter(|operation| operation.kind() == crate::quantum::ir::GateKind::CX)
+            .filter(|operation| {
+                operation.instruction_kind() == Some(crate::quantum::ir::GateKind::CX)
+            })
             .count();
 
         assert_eq!(cnot_count, 0);
@@ -1523,8 +1590,9 @@ mod tests {
 
         let cnot_count = circuit
             .operations()
-            .iter()
-            .filter(|operation| operation.kind() == crate::quantum::ir::GateKind::CX)
+            .filter(|operation| {
+                operation.instruction_kind() == Some(crate::quantum::ir::GateKind::CX)
+            })
             .count();
 
         assert_eq!(cnot_count, 6);
@@ -1649,13 +1717,13 @@ mod tests {
 
         let ancilla_measurements = circuit
             .operations()
-            .iter()
             .filter(|operation| {
-                operation.kind() == crate::quantum::ir::GateKind::Measure
+                operation.instruction_kind() == Some(crate::quantum::ir::GateKind::Measure)
                     && operation
-                        .qubit()
-                        .map(|qubit| qubit.index() == ancilla_index)
-                        .unwrap_or(false)
+                        .qubits()
+                        .first()
+                        .copied()
+                        .is_some_and(|qubit| qubit.index() == ancilla_index)
             })
             .count();
 
@@ -1677,8 +1745,12 @@ mod tests {
             .circuit();
 
         for operation in circuit.operations() {
-            if operation.kind() == crate::quantum::ir::GateKind::Measure {
-                let qubit = operation.qubit().expect("measurement has qubit");
+            if operation.instruction_kind() == Some(crate::quantum::ir::GateKind::Measure) {
+                let qubit = operation
+                    .qubits()
+                    .first()
+                    .copied()
+                    .expect("measurement has qubit");
 
                 let classical = operation
                     .classical_target()

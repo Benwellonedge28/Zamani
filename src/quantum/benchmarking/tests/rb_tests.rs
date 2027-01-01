@@ -328,9 +328,9 @@ mod tests {
     fn recovers_known_exponential_decay_parameter() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let expected_a = 0.5;
-        let expected_b = 0.5;
-        let expected_p = 0.97;
+        let expected_a = 0.5_f64;
+        let expected_b = 0.5_f64;
+        let expected_p = 0.97_f64;
 
         let data = observations_from_model(
             &depths,

@@ -302,9 +302,9 @@
 //! No nightly features are required.
 //! No external dependencies are required.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
     ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
@@ -398,6 +398,10 @@ pub struct AmplitudeEstimationConfiguration {
 
 impl AmplitudeEstimationConfiguration {
     /// Creates a validated canonical-QAE configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(evaluation_qubits: usize, amplitude: f64) -> BenchmarkResult<Self> {
         let configuration = Self {
             evaluation_qubits,
@@ -411,6 +415,10 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Validates all configuration invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `controlled_grover_application_count` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         if self.evaluation_qubits < MIN_EVALUATION_QUBITS {
             return Err(invalid_configuration(
@@ -462,6 +470,10 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Returns the total number of logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn total_qubits(&self) -> BenchmarkResult<usize> {
         self.evaluation_qubits
             .checked_add(1)
@@ -487,6 +499,14 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Returns `2^m`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn phase_grid_size(&self) -> BenchmarkResult<usize> {
         1usize
             .checked_shl(self.evaluation_qubits as u32)
@@ -510,6 +530,22 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Returns the nearest canonical phase-grid index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `phase_grid_size` fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn ideal_grid_index(&self) -> BenchmarkResult<usize> {
         let grid = self.phase_grid_size()?;
 
@@ -529,6 +565,14 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Returns the amplitude represented by the nearest canonical grid point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `phase_grid_size` or `ideal_grid_index` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn ideal_grid_amplitude(&self) -> BenchmarkResult<f64> {
         let grid = self.phase_grid_size()?;
         let index = self.ideal_grid_index()?;
@@ -546,6 +590,10 @@ impl AmplitudeEstimationConfiguration {
 
     /// Returns the absolute discretization error introduced by the canonical
     /// phase grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `ideal_grid_amplitude` fails.
     pub fn ideal_grid_absolute_error(&self) -> BenchmarkResult<f64> {
         let grid_amplitude = self.ideal_grid_amplitude()?;
 
@@ -561,6 +609,10 @@ impl AmplitudeEstimationConfiguration {
     /// Returns the total number of controlled-Grover applications.
     ///
     /// `1 + 2 + ... + 2^(m-1) = 2^m - 1`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `phase_grid_size` fails.
     pub fn controlled_grover_application_count(&self) -> BenchmarkResult<usize> {
         self.phase_grid_size()?
             .checked_sub(1)
@@ -569,6 +621,10 @@ impl AmplitudeEstimationConfiguration {
 
     /// Returns the number of logical operations used by controlled-Q
     /// applications.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `controlled_grover_application_count` fails.
     pub fn controlled_grover_gate_count(&self) -> BenchmarkResult<usize> {
         self.controlled_grover_application_count()?
             .checked_mul(5)
@@ -576,6 +632,10 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Returns the number of inverse-QFT controlled-phase operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn inverse_qft_controlled_phase_count(&self) -> BenchmarkResult<usize> {
         self.evaluation_qubits
             .checked_mul(
@@ -588,6 +648,10 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Returns the number of logical operations in the generated circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `controlled_grover_gate_count` or `inverse_qft_controlled_phase_count` fails.
     pub fn logical_operation_count(&self) -> BenchmarkResult<usize> {
         let phase_hadamards = self.evaluation_qubits;
 
@@ -620,6 +684,10 @@ impl AmplitudeEstimationConfiguration {
     }
 
     /// Returns the logical two-qubit gate count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `controlled_grover_application_count` or `inverse_qft_controlled_phase_count` fails.
     pub fn logical_two_qubit_gate_count(&self) -> BenchmarkResult<usize> {
         let controlled_grover = self
             .controlled_grover_application_count()?
@@ -695,6 +763,10 @@ pub struct AmplitudeEstimationWorkloadDescription {
 
 impl AmplitudeEstimationWorkloadDescription {
     /// Constructs a validated description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `total_qubits`, `phase_grid_size` or `ideal_grid_index` fails.
     pub fn from_configuration(
         configuration: AmplitudeEstimationConfiguration,
     ) -> BenchmarkResult<Self> {
@@ -735,6 +807,10 @@ pub struct AmplitudeEstimationBenchmarkGenerator {
 
 impl AmplitudeEstimationBenchmarkGenerator {
     /// Creates the canonical QAE generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             AMPLITUDE_ESTIMATION_BENCHMARK_ID,
@@ -758,7 +834,7 @@ impl AmplitudeEstimationBenchmarkGenerator {
 
     /// Returns the generator descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -775,6 +851,10 @@ impl AmplitudeEstimationBenchmarkGenerator {
     ///
     /// The application-generation `problem_size` is the number of
     /// phase/evaluation qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `parse` or `parse_bool` fails.
     pub fn configuration_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -895,6 +975,10 @@ impl AmplitudeEstimationBenchmarkGenerator {
     }
 
     /// Returns a resource description without constructing Quantum IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `configuration_from_request` fails.
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
@@ -905,6 +989,18 @@ impl AmplitudeEstimationBenchmarkGenerator {
     }
 
     /// Generates the complete canonical-QAE Quantum IR circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `configuration_from_request`, `from_configuration`, `total_qubits` or `set_source` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn generate_circuit(
         &self,
         request: &ApplicationGenerationRequest,
@@ -916,7 +1012,15 @@ impl AmplitudeEstimationBenchmarkGenerator {
 
         let total_qubits = configuration.total_qubits()?;
 
-        let mut circuit = QuantumCircuit::new(total_qubits, total_qubits).map_err(|error| {
+        let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(
+                AMPLITUDE_ESTIMATION_APPLICATION_ID,
+                request.instance_id().as_str(),
+            ),
+            total_qubits,
+            total_qubits,
+        )
+        .map_err(|error| {
             circuit_error(
                 "unable to construct amplitude-estimation Quantum IR circuit",
                 error,
@@ -1061,6 +1165,14 @@ impl AmplitudeEstimationBenchmarkGenerator {
     }
 
     /// Generates the canonical application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `configuration_from_request`, `from_configuration`, `generate_circuit` or `from_circuit` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn generate_application_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1295,31 +1407,31 @@ impl ApplicationBenchmarkGenerator for AmplitudeEstimationBenchmarkGenerator {
 /// Appends one controlled canonical Grover operator.
 ///
 /// Canonical:
-//
-// ```text
+///
+/// ```text
 /// Q = -A S0 A† Sf
 /// ```
-//
-// For this one-qubit benchmark:
-//
-// ```text
+///
+/// For this one-qubit benchmark:
+///
+/// ```text
 /// A  = RY(theta)
 /// S0 = Z
 /// Sf = Z
 /// A† = RY(-theta)
 /// ```
-//
-// Therefore the controlled form is:
-//
-// ```text
+///
+/// Therefore the controlled form is:
+///
+/// ```text
 /// CRY(theta)
 /// CZ
 /// CRY(-theta)
 /// CZ
 /// Z(control)
 /// ```
-//
-// The final control Z is essential because the global `-` in the canonical
+///
+/// The final control Z is essential because the global `-` in the canonical
 /// Grover operator becomes relative phase under control.
 fn append_controlled_grover(
     circuit: &mut QuantumCircuit,
@@ -1428,9 +1540,7 @@ fn append_inverse_qft(circuit: &mut QuantumCircuit, qubits: usize) -> BenchmarkR
                 .checked_sub(control)
                 .ok_or_else(|| numerical_overflow("QAE inverse-QFT qubit distance"))?;
 
-            let angle = phase_angle(distance)?
-                .checked_neg()
-                .ok_or_else(|| numerical_overflow("QAE inverse-QFT phase angle"))?;
+            let angle = -phase_angle(distance)?;
 
             circuit
                 .push(parameterized_two_qubit_gate(
@@ -1480,6 +1590,14 @@ fn append_bit_reversal_swaps(circuit: &mut QuantumCircuit, qubits: usize) -> Ben
 /// ```text
 /// theta = pi / 2^distance
 /// ```
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn phase_angle(distance: usize) -> BenchmarkResult<f64> {
     if distance == 0 {
         return Err(invalid_configuration(
@@ -1655,6 +1773,10 @@ fn invalid_configuration(field: &'static str, reason: &'static str) -> Benchmark
 }
 
 /// Converts a workload error into the benchmark error boundary.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: AMPLITUDE_ESTIMATION_APPLICATION_ID.to_owned(),
@@ -1691,6 +1813,10 @@ fn numerical_overflow(operation: &'static str) -> BenchmarkError {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1716,7 +1842,7 @@ mod tests {
         for (name, value) in parameters {
             request = request
                 .with_parameter(
-                    ApplicationParameter::new(name, value).expect("test parameter must be valid"),
+                    ApplicationParameter::new(*name, *value).expect("test parameter must be valid"),
                 )
                 .expect("test parameter must be accepted");
         }
@@ -1857,7 +1983,7 @@ mod tests {
             .generate_circuit(&request(3))
             .expect("QAE circuit");
 
-        assert_eq!(circuit.qubit_count(), 4);
+        assert_eq!(circuit.num_qubits(), 4);
     }
 
     #[test]

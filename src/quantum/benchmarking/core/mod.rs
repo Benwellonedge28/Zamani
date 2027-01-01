@@ -416,7 +416,6 @@ pub mod errors;
 ///
 /// Prevents pathological benchmark configurations from causing uncontrolled
 /// allocation, execution, or statistical workloads.
-#[cfg(feature = "full")]
 pub mod limits;
 
 /// Universal benchmark dimensions.
@@ -435,7 +434,6 @@ pub mod metric;
 ///
 /// Records the information necessary to identify how an experiment was
 /// produced and under which backend/compiler/calibration environment.
-#[cfg(feature = "full")]
 pub mod provenance;
 
 /// Reproducibility and experiment fingerprinting.
@@ -458,21 +456,18 @@ pub mod config;
 ///
 /// Supports circuit, application, QEC, analog and other workload classes
 /// without assuming that every quantum system is gate based.
-#[cfg(feature = "full")]
 pub mod workload;
 
 /// Benchmark circuit metadata and Quantum IR integration.
 ///
 /// This module is the benchmarking view of a circuit; the canonical quantum
 /// semantics remain owned by `quantum::ir`.
-#[cfg(feature = "full")]
 pub mod circuit;
 
 /// Raw and normalized benchmark observations.
 ///
 /// Observations represent what execution produced before protocol-specific
 /// analysis derives higher-level metrics.
-#[cfg(feature = "full")]
 pub mod observation;
 
 // =============================================================================
@@ -483,21 +478,18 @@ pub mod observation;
 ///
 /// Defines the interface between benchmark experiments and concrete
 /// simulators, runtimes and quantum hardware.
-#[cfg(feature = "full")]
 pub mod execution;
 
 /// Complete benchmark experiment description.
 ///
 /// Combines benchmark configuration, workload, execution requirements and
 /// experiment identity without embedding protocol-specific mathematics.
-#[cfg(feature = "full")]
 pub mod experiment;
 
 /// Canonical benchmark result envelope.
 ///
 /// Provides the common result representation consumed by reporting, analysis,
 /// regression and the Zamani language integration.
-#[cfg(feature = "full")]
 pub mod result;
 
 // =============================================================================
@@ -509,7 +501,6 @@ pub mod result;
 /// This is the highest-level abstraction implemented by concrete benchmark
 /// protocols such as Quantum Volume, RB, XEB, application benchmarks and QEC
 /// benchmarks.
-#[cfg(feature = "full")]
 pub mod benchmark;
 
 // =============================================================================
@@ -534,7 +525,6 @@ pub mod benchmark;
 /// let configuration = config::BenchmarkConfig::default();
 /// ```
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{
         benchmark, circuit, config, dimension, errors, execution, experiment, limits, metric,
         observation, provenance, reproducibility, result, workload,
@@ -559,35 +549,26 @@ pub mod prelude {
 // without requiring `mod.rs` to be rewritten every time a new type is added
 // to an individual core module.
 
-#[cfg(feature = "full")]
 pub use benchmark as benchmark_api;
-#[cfg(feature = "full")]
 pub use circuit as circuit_api;
 pub use config as config_api;
 pub use dimension as dimension_api;
 pub use errors as errors_api;
-#[cfg(feature = "full")]
 pub use execution as execution_api;
-#[cfg(feature = "full")]
 pub use experiment as experiment_api;
-#[cfg(feature = "full")]
 pub use limits as limits_api;
 pub use metric as metric_api;
-#[cfg(feature = "full")]
 pub use observation as observation_api;
-#[cfg(feature = "full")]
 pub use provenance as provenance_api;
 pub use reproducibility as reproducibility_api;
-#[cfg(feature = "full")]
 pub use result as result_api;
-#[cfg(feature = "full")]
 pub use workload as workload_api;
 
 // =============================================================================
 // Architectural compile-time boundary tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     //! Tests for the `core` module boundary itself.
     //!
@@ -599,42 +580,42 @@ mod tests {
 
     #[test]
     fn all_core_boundaries_are_reachable() {
-        // The bindings intentionally reference the modules rather than
-        // concrete implementation types. This keeps this test independent
-        // of future API evolution inside each file.
-        let _ = errors_api;
-        let _ = limits_api;
-        let _ = dimension_api;
-        let _ = metric_api;
-        let _ = provenance_api;
-        let _ = reproducibility_api;
-        let _ = config_api;
-        let _ = workload_api;
-        let _ = circuit_api;
-        let _ = observation_api;
-        let _ = execution_api;
-        let _ = experiment_api;
-        let _ = result_api;
-        let _ = benchmark_api;
+        // Each alias must still name the module that owns its central type.
+        let names = [
+            std::any::type_name::<errors_api::BenchmarkError>(),
+            std::any::type_name::<limits_api::BenchmarkLimits>(),
+            std::any::type_name::<metric_api::Metric>(),
+            std::any::type_name::<config_api::BenchmarkConfig>(),
+            std::any::type_name::<workload_api::Workload>(),
+            std::any::type_name::<circuit_api::BenchmarkCircuit>(),
+            std::any::type_name::<observation_api::ObservationSet>(),
+            std::any::type_name::<execution_api::ExecutionRequest>(),
+            std::any::type_name::<experiment_api::Experiment>(),
+            std::any::type_name::<result_api::BenchmarkResult>(),
+            std::any::type_name::<benchmark_api::BenchmarkRunner>(),
+        ];
+
+        assert!(names.iter().all(|name| name.contains("benchmarking::core")));
     }
 
     #[test]
     fn prelude_exposes_the_complete_core_surface() {
         use super::prelude::*;
 
-        let _ = benchmark;
-        let _ = circuit;
-        let _ = config;
-        let _ = dimension;
-        let _ = errors;
-        let _ = execution;
-        let _ = experiment;
-        let _ = limits;
-        let _ = metric;
-        let _ = observation;
-        let _ = provenance;
-        let _ = reproducibility;
-        let _ = result;
-        let _ = workload;
+        let names = [
+            std::any::type_name::<errors::BenchmarkError>(),
+            std::any::type_name::<limits::BenchmarkLimits>(),
+            std::any::type_name::<metric::Metric>(),
+            std::any::type_name::<config::BenchmarkConfig>(),
+            std::any::type_name::<workload::Workload>(),
+            std::any::type_name::<circuit::BenchmarkCircuit>(),
+            std::any::type_name::<observation::ObservationSet>(),
+            std::any::type_name::<execution::ExecutionRequest>(),
+            std::any::type_name::<experiment::Experiment>(),
+            std::any::type_name::<result::BenchmarkResult>(),
+            std::any::type_name::<benchmark::BenchmarkRunner>(),
+        ];
+
+        assert!(names.iter().all(|name| name.contains("benchmarking::core")));
     }
 }

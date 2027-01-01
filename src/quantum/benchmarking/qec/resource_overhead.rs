@@ -221,7 +221,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricResult, MetricUnit};
+use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricUnit};
 
 // ============================================================================
 // Public constants
@@ -341,6 +341,7 @@ pub enum ResourceKind {
 
 impl ResourceKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Qubits => "qubits",
@@ -377,7 +378,7 @@ impl ResourceKind {
 ///
 /// Every integer resource remains exact in this structure. Floating-point
 /// conversion occurs only when constructing a `Metric`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResourceSnapshot {
     /// Physical qubit count.
     pub physical_qubits: u64,
@@ -504,6 +505,10 @@ impl ResourceSnapshot {
     /// The constructor intentionally requires all primary counts explicitly.
     /// This prevents the overhead layer from inventing missing logical
     /// resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate` fails.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         physical_qubits: u64,
@@ -568,11 +573,16 @@ impl ResourceSnapshot {
     /// This is useful for execution adapters that receive resource categories
     /// incrementally. The snapshot is not valid for overhead calculation until
     /// `validate()` succeeds.
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
     /// Validates all resource fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate_resource_count`, `validate_circuit_count`, `validate_shot_count` or `validate_non_negative_finite` fails.
     pub fn validate(&self) -> ResourceOverheadResult<()> {
         validate_resource_count(self.physical_qubits, "physical_qubits")?;
         validate_resource_count(self.logical_qubits, "logical_qubits")?;
@@ -626,6 +636,10 @@ impl ResourceSnapshot {
     }
 
     /// Adds discrete physical and logical time-step counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate_time_steps` fails.
     pub fn with_time_steps(
         mut self,
         physical_time_steps: u64,
@@ -642,6 +656,10 @@ impl ResourceSnapshot {
     }
 
     /// Adds QEC code distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate_code_distance` fails.
     pub fn with_code_distance(mut self, code_distance: u64) -> ResourceOverheadResult<Self> {
         validate_code_distance(code_distance)?;
         self.code_distance = Some(code_distance);
@@ -649,6 +667,10 @@ impl ResourceSnapshot {
     }
 
     /// Adds a code identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate_identifier` fails.
     pub fn with_code_id(mut self, code_id: impl Into<String>) -> ResourceOverheadResult<Self> {
         let code_id = validate_identifier(code_id.into(), "code_id")?;
 
@@ -657,6 +679,10 @@ impl ResourceSnapshot {
     }
 
     /// Adds a decoder identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate_identifier` fails.
     pub fn with_decoder_id(
         mut self,
         decoder_id: impl Into<String>,
@@ -668,6 +694,10 @@ impl ResourceSnapshot {
     }
 
     /// Adds a backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate_identifier` fails.
     pub fn with_backend_id(
         mut self,
         backend_id: impl Into<String>,
@@ -679,31 +709,37 @@ impl ResourceSnapshot {
     }
 
     /// Returns the physical qubit count.
+    #[must_use]
     pub const fn physical_qubits(&self) -> u64 {
         self.physical_qubits
     }
 
     /// Returns the logical qubit count.
+    #[must_use]
     pub const fn logical_qubits(&self) -> u64 {
         self.logical_qubits
     }
 
     /// Returns the physical gate count.
+    #[must_use]
     pub const fn physical_gates(&self) -> u64 {
         self.physical_gates
     }
 
     /// Returns the logical gate count.
+    #[must_use]
     pub const fn logical_gates(&self) -> u64 {
         self.logical_gates
     }
 
     /// Returns the physical execution time in seconds.
+    #[must_use]
     pub const fn physical_execution_time_seconds(&self) -> f64 {
         self.physical_execution_time_seconds
     }
 
     /// Returns the logical/reference execution time in seconds.
+    #[must_use]
     pub const fn logical_execution_time_seconds(&self) -> f64 {
         self.logical_execution_time_seconds
     }
@@ -772,6 +808,10 @@ impl ResourceOverhead {
     ///
     /// This function never substitutes a missing denominator and never
     /// silently treats zero as one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `validate`, `ratio_if_nonzero`, `positive_f64_ratio_if_nonzero` or `checked_mul_u128` fails.
     pub fn between(snapshot: ResourceSnapshot) -> ResourceOverheadResult<Self> {
         snapshot.validate()?;
 
@@ -838,8 +878,8 @@ impl ResourceOverhead {
 
         let physical_space_time_volume = match snapshot.physical_time_steps {
             Some(steps) => checked_mul_u128(
-                snapshot.physical_qubits as u128,
-                steps as u128,
+                u128::from(snapshot.physical_qubits),
+                u128::from(steps),
                 "physical_space_time_volume",
             )?,
             None => None,
@@ -847,8 +887,8 @@ impl ResourceOverhead {
 
         let logical_space_time_volume = match snapshot.logical_time_steps {
             Some(steps) => checked_mul_u128(
-                snapshot.logical_qubits as u128,
-                steps as u128,
+                u128::from(snapshot.logical_qubits),
+                u128::from(steps),
                 "logical_space_time_volume",
             )?,
             None => None,
@@ -881,51 +921,73 @@ impl ResourceOverhead {
     }
 
     /// Calculates overhead directly from a validated snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input is invalid.
     pub fn from_snapshot(snapshot: ResourceSnapshot) -> ResourceOverheadResult<Self> {
         Self::between(snapshot)
     }
 
     /// Returns qubit overhead.
+    #[must_use]
     pub const fn qubit_overhead(&self) -> Option<f64> {
         self.qubit_overhead
     }
 
     /// Returns gate overhead.
+    #[must_use]
     pub const fn gate_overhead(&self) -> Option<f64> {
         self.gate_overhead
     }
 
     /// Returns two-qubit-gate overhead.
+    #[must_use]
     pub const fn two_qubit_gate_overhead(&self) -> Option<f64> {
         self.two_qubit_gate_overhead
     }
 
     /// Returns circuit-depth overhead.
+    #[must_use]
     pub const fn depth_overhead(&self) -> Option<f64> {
         self.depth_overhead
     }
 
     /// Returns execution-time overhead.
+    #[must_use]
     pub const fn execution_time_overhead(&self) -> Option<f64> {
         self.execution_time_overhead
     }
 
     /// Returns discrete space-time overhead.
+    #[must_use]
     pub const fn space_time_overhead(&self) -> Option<f64> {
         self.space_time_overhead
     }
 
     /// Constructs the canonical qubit-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn qubit_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(self.qubit_overhead, "physical qubits per logical qubit")
     }
 
     /// Constructs the canonical gate-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn gate_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(self.gate_overhead, "physical gates per logical gate")
     }
 
     /// Constructs the canonical two-qubit-gate-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn two_qubit_gate_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(
             self.two_qubit_gate_overhead,
@@ -934,11 +996,19 @@ impl ResourceOverhead {
     }
 
     /// Constructs the canonical circuit-depth-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn depth_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(self.depth_overhead, "physical depth per logical depth")
     }
 
     /// Constructs the canonical two-qubit-depth-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn two_qubit_depth_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(
             self.two_qubit_depth_overhead,
@@ -947,11 +1017,19 @@ impl ResourceOverhead {
     }
 
     /// Constructs the canonical T-gate-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn t_gate_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(self.t_gate_overhead, "physical T gates per logical T gate")
     }
 
     /// Constructs the canonical operation-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn operation_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(
             self.operation_overhead,
@@ -960,6 +1038,10 @@ impl ResourceOverhead {
     }
 
     /// Constructs the canonical measurement-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn measurement_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(
             self.measurement_overhead,
@@ -968,6 +1050,10 @@ impl ResourceOverhead {
     }
 
     /// Constructs the canonical execution-time-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn execution_time_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(
             self.execution_time_overhead,
@@ -976,6 +1062,10 @@ impl ResourceOverhead {
     }
 
     /// Constructs the canonical discrete space-time-overhead metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
     pub fn space_time_overhead_metric(&self) -> ResourceOverheadResult<Metric> {
         self.ratio_metric(
             self.space_time_overhead,
@@ -987,6 +1077,10 @@ impl ResourceOverhead {
     ///
     /// Metrics whose denominator was not supplied are omitted rather than
     /// fabricated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceOverheadError`] when `qubit_overhead_metric`, `gate_overhead_metric`, `two_qubit_gate_overhead_metric` or `depth_overhead_metric` fails.
     pub fn metrics(&self) -> ResourceOverheadResult<Vec<Metric>> {
         let mut metrics = Vec::with_capacity(11);
 
@@ -1040,6 +1134,10 @@ impl ResourceOverhead {
         Ok(metrics)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn ratio_metric(
         &self,
         value: Option<f64>,
@@ -1068,6 +1166,10 @@ impl ResourceOverhead {
 // ============================================================================
 
 /// Creates a metric for the exact physical qubit count.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn physical_qubit_count_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResult<Metric> {
     count_metric(
         MetricKind::PhysicalQubitCount,
@@ -1078,6 +1180,10 @@ pub fn physical_qubit_count_metric(snapshot: &ResourceSnapshot) -> ResourceOverh
 }
 
 /// Creates a metric for the exact logical qubit count.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn logical_qubit_count_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResult<Metric> {
     count_metric(
         MetricKind::LogicalQubitCount,
@@ -1088,6 +1194,10 @@ pub fn logical_qubit_count_metric(snapshot: &ResourceSnapshot) -> ResourceOverhe
 }
 
 /// Creates a metric for the exact physical gate count.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn physical_gate_count_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResult<Metric> {
     count_metric(
         MetricKind::GateCount,
@@ -1098,6 +1208,10 @@ pub fn physical_gate_count_metric(snapshot: &ResourceSnapshot) -> ResourceOverhe
 }
 
 /// Creates a metric for the exact physical two-qubit gate count.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn physical_two_qubit_gate_count_metric(
     snapshot: &ResourceSnapshot,
 ) -> ResourceOverheadResult<Metric> {
@@ -1110,6 +1224,10 @@ pub fn physical_two_qubit_gate_count_metric(
 }
 
 /// Creates a metric for physical circuit depth.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn physical_depth_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResult<Metric> {
     count_metric(
         MetricKind::CircuitDepth,
@@ -1120,6 +1238,10 @@ pub fn physical_depth_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadRes
 }
 
 /// Creates a metric for physical T-gate count.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn physical_t_gate_count_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResult<Metric> {
     count_metric(
         MetricKind::TGateCount,
@@ -1130,6 +1252,10 @@ pub fn physical_t_gate_count_metric(snapshot: &ResourceSnapshot) -> ResourceOver
 }
 
 /// Creates a metric for physical measurement count.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn physical_measurement_count_metric(
     snapshot: &ResourceSnapshot,
 ) -> ResourceOverheadResult<Metric> {
@@ -1142,6 +1268,10 @@ pub fn physical_measurement_count_metric(
 }
 
 /// Creates a metric for the number of QEC correction cycles.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn correction_cycle_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResult<Metric> {
     count_metric(
         MetricKind::Custom("qec_correction_cycles".to_owned()),
@@ -1156,6 +1286,10 @@ pub fn correction_cycle_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadR
 /// The value is converted to `f64` only at the final metric boundary. The
 /// exact `u128` value remains available through
 /// `ResourceOverhead::physical_space_time_volume`.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] in these cases: A required resource was not supplied; or when `checked_mul_u128` or `u128_to_f64` fails.
 pub fn physical_space_time_volume_metric(
     snapshot: &ResourceSnapshot,
 ) -> ResourceOverheadResult<Metric> {
@@ -1166,8 +1300,8 @@ pub fn physical_space_time_volume_metric(
         })?;
 
     let volume = checked_mul_u128(
-        snapshot.physical_qubits as u128,
-        steps as u128,
+        u128::from(snapshot.physical_qubits),
+        u128::from(steps),
         "physical_space_time_volume",
     )?
     .ok_or(ResourceOverheadError::MissingResource {
@@ -1190,6 +1324,10 @@ pub fn physical_space_time_volume_metric(
 }
 
 /// Creates a canonical metric for the code distance.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] in these cases: A required resource was not supplied.
 pub fn code_distance_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResult<Metric> {
     let distance = snapshot
         .code_distance
@@ -1206,6 +1344,10 @@ pub fn code_distance_metric(snapshot: &ResourceSnapshot) -> ResourceOverheadResu
 }
 
 /// Creates a canonical metric for physical execution time.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when the input violates this function's preconditions.
 pub fn physical_execution_time_metric(
     snapshot: &ResourceSnapshot,
 ) -> ResourceOverheadResult<Metric> {
@@ -1227,6 +1369,14 @@ pub fn physical_execution_time_metric(
 ///
 /// Identifiers are retained only when they agree. Conflicting identifiers
 /// cause an explicit error instead of silently selecting one.
+///
+/// # Errors
+///
+/// Returns a [`ResourceOverheadError`] when `validate`, `merge_identifier`, `checked_optional_add` or `merge_numeric_metadata` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn aggregate_snapshots(
     left: &ResourceSnapshot,
     right: &ResourceSnapshot,
@@ -1512,7 +1662,7 @@ impl std::error::Error for ResourceOverheadError {}
 // Validation helpers
 // ============================================================================
 
-fn validate_resource_count(value: u64, field: &'static str) -> ResourceOverheadResult<()> {
+const fn validate_resource_count(value: u64, field: &'static str) -> ResourceOverheadResult<()> {
     if value > MAX_RESOURCE_COUNT {
         return Err(ResourceOverheadError::ResourceLimitExceeded {
             field,
@@ -1524,7 +1674,7 @@ fn validate_resource_count(value: u64, field: &'static str) -> ResourceOverheadR
     Ok(())
 }
 
-fn validate_circuit_count(value: u64) -> ResourceOverheadResult<()> {
+const fn validate_circuit_count(value: u64) -> ResourceOverheadResult<()> {
     if value > MAX_CIRCUITS {
         return Err(ResourceOverheadError::ResourceLimitExceeded {
             field: "circuits",
@@ -1536,7 +1686,7 @@ fn validate_circuit_count(value: u64) -> ResourceOverheadResult<()> {
     Ok(())
 }
 
-fn validate_shot_count(value: u64) -> ResourceOverheadResult<()> {
+const fn validate_shot_count(value: u64) -> ResourceOverheadResult<()> {
     if value > MAX_SHOTS {
         return Err(ResourceOverheadError::ResourceLimitExceeded {
             field: "shots",
@@ -1548,7 +1698,7 @@ fn validate_shot_count(value: u64) -> ResourceOverheadResult<()> {
     Ok(())
 }
 
-fn validate_time_steps(value: u64, field: &'static str) -> ResourceOverheadResult<()> {
+const fn validate_time_steps(value: u64, field: &'static str) -> ResourceOverheadResult<()> {
     if value > MAX_TIME_STEPS {
         return Err(ResourceOverheadError::ResourceLimitExceeded {
             field,
@@ -1560,7 +1710,7 @@ fn validate_time_steps(value: u64, field: &'static str) -> ResourceOverheadResul
     Ok(())
 }
 
-fn validate_code_distance(value: u64) -> ResourceOverheadResult<()> {
+const fn validate_code_distance(value: u64) -> ResourceOverheadResult<()> {
     if value == 0 {
         return Err(ResourceOverheadError::InvalidValue {
             field: "code_distance",
@@ -1617,6 +1767,10 @@ fn validate_optional_identifier(
     Ok(())
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn validate_identifier(value: String, field: &'static str) -> ResourceOverheadResult<String> {
     let value = value.trim().to_owned();
 
@@ -1657,6 +1811,10 @@ fn checked_mul_u128(
         .ok_or(ResourceOverheadError::ArithmeticOverflow { operation })
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn ratio_if_nonzero(
     numerator: u64,
     denominator: u64,
@@ -1725,7 +1883,11 @@ fn positive_f64_ratio_if_nonzero(
     Ok(Some(value))
 }
 
-fn u128_to_f64(value: u128, field: &'static str) -> ResourceOverheadResult<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+const fn u128_to_f64(value: u128, field: &'static str) -> ResourceOverheadResult<f64> {
     let converted = value as f64;
 
     if !converted.is_finite() {
@@ -1739,6 +1901,10 @@ fn u128_to_f64(value: u128, field: &'static str) -> ResourceOverheadResult<f64> 
 // Metric helpers
 // ============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn count_metric(
     kind: MetricKind,
     unit: MetricUnit,
@@ -1780,6 +1946,10 @@ fn duration_metric(
 // Metadata helpers
 // ============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn merge_identifier(
     left: Option<&str>,
     right: Option<&str>,
@@ -1798,7 +1968,11 @@ fn merge_identifier(
     }
 }
 
-fn merge_numeric_metadata(
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn merge_numeric_metadata(
     left: Option<u64>,
     right: Option<u64>,
     field: &'static str,
@@ -1816,6 +1990,10 @@ fn merge_numeric_metadata(
     }
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn checked_optional_add(
     left: Option<u64>,
     right: Option<u64>,
@@ -1837,6 +2015,10 @@ fn checked_optional_add(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1977,7 +2159,10 @@ mod tests {
 
         let metrics = overhead.metrics().expect("metrics must build");
 
-        let ids: Vec<String> = metrics.iter().map(|metric| metric.kind_id()).collect();
+        let ids: Vec<String> = metrics
+            .iter()
+            .map(crate::quantum::benchmarking::core::metric::Metric::kind_id)
+            .collect();
 
         assert_eq!(
             ids,

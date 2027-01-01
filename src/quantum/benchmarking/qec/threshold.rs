@@ -627,6 +627,10 @@ pub struct ThresholdContext {
 
 impl ThresholdContext {
     /// Creates a fully specified threshold context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when `validate` fails.
     pub fn new(
         code_family: impl Into<String>,
         syndrome_circuit: impl Into<String>,
@@ -651,6 +655,10 @@ impl ThresholdContext {
     }
 
     /// Validates that all identifying fields are non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: the supplied configuration is invalid.
     pub fn validate(&self) -> ThresholdResult<()> {
         let fields = [
             ("code_family", self.code_family.as_str()),
@@ -703,7 +711,11 @@ pub struct ThresholdPoint {
 
 impl ThresholdPoint {
     /// Creates a validated point.
-    pub fn new(distance: u64, logical_errors: u64, trials: u64) -> ThresholdResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: A distance is invalid; too few observations exist for the requested analysis; an error count exceeds the trial count.
+    pub const fn new(distance: u64, logical_errors: u64, trials: u64) -> ThresholdResult<Self> {
         if distance == 0 {
             return Err(ThresholdError::InvalidDistance { distance });
         }
@@ -732,11 +744,19 @@ impl ThresholdPoint {
 
     /// Returns the empirical logical-error probability.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn logical_error_rate(&self) -> f64 {
         self.logical_errors as f64 / self.trials as f64
     }
 
     /// Returns the Wilson confidence interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when the input violates this function's preconditions.
     pub fn confidence_interval(
         &self,
         confidence_level: f64,
@@ -760,6 +780,10 @@ pub struct ThresholdObservation {
 
 impl ThresholdObservation {
     /// Creates a validated observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when `validate_probability` fails.
     pub fn new(
         physical_error_rate: f64,
         distance: u64,
@@ -781,6 +805,10 @@ impl ThresholdObservation {
     }
 
     /// Returns the confidence interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when the input violates this function's preconditions.
     pub fn confidence_interval(
         &self,
         confidence_level: f64,
@@ -805,7 +833,11 @@ pub struct ThresholdCurve {
 
 impl ThresholdCurve {
     /// Creates an empty curve for a distance.
-    pub fn new(distance: u64) -> ThresholdResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: A distance is invalid.
+    pub const fn new(distance: u64) -> ThresholdResult<Self> {
         if distance == 0 {
             return Err(ThresholdError::InvalidDistance { distance });
         }
@@ -819,6 +851,10 @@ impl ThresholdCurve {
     /// Creates a curve from observations.
     ///
     /// Observations must be strictly ordered by increasing physical-error rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: A distance is invalid; A curve has no observations; more points were supplied than the bounded analyzer permits; the supplied configuration is invalid; physical-error points are not strictly increasing.
     pub fn from_observations(
         distance: u64,
         observations: Vec<ThresholdObservation>,
@@ -863,6 +899,10 @@ impl ThresholdCurve {
     }
 
     /// Appends one observation while preserving ordering invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: the supplied configuration is invalid; more points were supplied than the bounded analyzer permits; physical-error points are not strictly increasing.
     pub fn push(&mut self, observation: ThresholdObservation) -> ThresholdResult<()> {
         if observation.point.distance != self.distance {
             return Err(ThresholdError::InvalidConfiguration {
@@ -893,13 +933,13 @@ impl ThresholdCurve {
 
     /// Returns the number of observations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.observations.len()
     }
 
     /// Returns whether the curve is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.observations.is_empty()
     }
 
@@ -924,6 +964,10 @@ impl ThresholdCurve {
     ///
     /// Exact observations are returned exactly. Values outside the measured
     /// domain are rejected rather than extrapolated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: A curve has no observations; A threshold could not be identified from the supplied data; or when `validate_probability` fails.
     pub fn interpolate(&self, physical_error_rate: f64) -> ThresholdResult<f64> {
         validate_probability(physical_error_rate, "physical_error_rate")?;
 
@@ -950,7 +994,7 @@ impl ThresholdCurve {
             if physical_error_rate >= left.physical_error_rate
                 && physical_error_rate <= right.physical_error_rate
             {
-                return interpolate_linear(
+                return interpolate_value(
                     left.physical_error_rate,
                     left.logical_error_rate(),
                     right.physical_error_rate,
@@ -967,6 +1011,10 @@ impl ThresholdCurve {
     }
 
     /// Finds all crossings against a supplied baseline function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when `validate_finite` or `interpolate_linear` fails.
     pub fn crossings_against<F>(&self, baseline: F) -> ThresholdResult<Vec<f64>>
     where
         F: Fn(f64) -> f64,
@@ -1022,9 +1070,10 @@ impl ThresholdCurve {
 // ============================================================================
 
 /// Baseline used for pseudo-threshold analysis.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Baseline {
     /// Unencoded baseline `p`.
+    #[default]
     PhysicalErrorRate,
 
     /// Constant baseline.
@@ -1040,14 +1089,12 @@ pub enum Baseline {
     },
 }
 
-impl Default for Baseline {
-    fn default() -> Self {
-        Self::PhysicalErrorRate
-    }
-}
-
 impl Baseline {
     /// Validates the baseline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when `validate_probability` or `validate_finite` fails.
     pub fn validate(self) -> ThresholdResult<()> {
         match self {
             Self::PhysicalErrorRate => Ok(()),
@@ -1067,6 +1114,11 @@ impl Baseline {
     }
 
     /// Evaluates the baseline.
+    #[must_use]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn evaluate(self, physical_error_rate: f64) -> f64 {
         match self {
             Self::PhysicalErrorRate => physical_error_rate,
@@ -1083,7 +1135,7 @@ impl Baseline {
 // ============================================================================
 
 /// Threshold estimation method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThresholdEstimatorMethod {
     /// Median of pairwise distance-curve crossings.
     PairwiseCrossing,
@@ -1092,13 +1144,8 @@ pub enum ThresholdEstimatorMethod {
     FiniteSizeScaling,
 
     /// Run both methods and compare them.
+    #[default]
     Combined,
-}
-
-impl Default for ThresholdEstimatorMethod {
-    fn default() -> Self {
-        Self::Combined
-    }
 }
 
 impl ThresholdEstimatorMethod {
@@ -1181,6 +1228,10 @@ impl Default for ThresholdConfig {
 
 impl ThresholdConfig {
     /// Validates configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: the supplied configuration is invalid; or when `validate_confidence_level` or `validate_finite` fails.
     pub fn validate(self) -> ThresholdResult<()> {
         validate_confidence_level(self.confidence_level)?;
 
@@ -1309,7 +1360,7 @@ pub struct CrossingAnalysis {
 impl CrossingAnalysis {
     /// Returns the number of detected crossings.
     #[must_use]
-    pub fn crossing_count(&self) -> usize {
+    pub const fn crossing_count(&self) -> usize {
         self.crossings.len()
     }
 
@@ -1324,7 +1375,7 @@ impl CrossingAnalysis {
 
     /// Returns whether at least one crossing exists.
     #[must_use]
-    pub fn is_identifiable(&self) -> bool {
+    pub const fn is_identifiable(&self) -> bool {
         self.median_threshold.is_some()
     }
 }
@@ -1376,7 +1427,7 @@ pub struct ScalingFit {
 impl ScalingFit {
     /// Returns degrees of freedom.
     #[must_use]
-    pub fn degrees_of_freedom(&self) -> usize {
+    pub const fn degrees_of_freedom(&self) -> usize {
         self.observations.saturating_sub(self.parameters)
     }
 
@@ -1391,7 +1442,7 @@ impl ScalingFit {
             && self.c.is_finite()
             && self.weighted_sse.is_finite()
             && self.weighted_rmse.is_finite()
-            && self.r_squared.map_or(true, f64::is_finite)
+            && self.r_squared.is_none_or(f64::is_finite)
     }
 }
 
@@ -1553,12 +1604,15 @@ pub struct ThresholdAnalysis {
 
     /// Total number of observations analyzed.
     pub observation_count: usize,
+
+    /// Smallest and largest physical error rate measured by any curve.
+    pub physical_error_range: (f64, f64),
 }
 
 impl ThresholdAnalysis {
     /// Returns whether a usable threshold was identified.
     #[must_use]
-    pub fn has_threshold(&self) -> bool {
+    pub const fn has_threshold(&self) -> bool {
         self.estimate.is_some()
     }
 
@@ -1574,7 +1628,7 @@ impl ThresholdAnalysis {
     pub fn is_identifiable(&self) -> bool {
         self.estimate
             .as_ref()
-            .map_or(false, ThresholdEstimate::is_in_domain)
+            .is_some_and(ThresholdEstimate::is_in_domain)
     }
 }
 
@@ -1590,6 +1644,10 @@ pub struct ThresholdAnalyzer {
 
 impl ThresholdAnalyzer {
     /// Creates a validated analyzer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when `validate` fails.
     pub fn new(configuration: ThresholdConfig) -> ThresholdResult<Self> {
         configuration.validate()?;
 
@@ -1603,6 +1661,10 @@ impl ThresholdAnalyzer {
     }
 
     /// Runs complete threshold analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] in these cases: too few observations exist for the requested analysis; or when `validate`, `validate_curves`, `sorted_unique_distances` or `analyze_pairwise_crossings` fails.
     pub fn analyze(
         &self,
         context: ThresholdContext,
@@ -1664,10 +1726,15 @@ impl ThresholdAnalyzer {
             classification_physical_error_rate: None,
             curve_count: curves.len(),
             observation_count: curves.iter().map(ThresholdCurve::len).sum(),
+            physical_error_range: physical_range,
         })
     }
 
     /// Runs threshold analysis and classifies a specified physical error rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when `validate_probability`, `analyze` or `classify_at_physical_error` fails.
     pub fn analyze_at_physical_error(
         &self,
         context: ThresholdContext,
@@ -1687,6 +1754,10 @@ impl ThresholdAnalyzer {
     }
 
     /// Estimates the pseudo-threshold for one curve.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThresholdError`] when `validate` or `pseudo_thresholds_for_curve` fails.
     pub fn pseudothreshold(
         &self,
         curve: &ThresholdCurve,
@@ -1694,10 +1765,10 @@ impl ThresholdAnalyzer {
     ) -> ThresholdResult<Option<PseudothresholdEstimate>> {
         baseline.validate()?;
 
-        let mut estimates = pseudo_thresholds_for_curve(curve, baseline)?;
+        let estimates = pseudo_thresholds_for_curve(curve, baseline)?;
 
         Ok(estimates
-            .drain(..)
+            .into_iter()
             .next()
             .map(|physical_error_rate| PseudothresholdEstimate {
                 distance: curve.distance,
@@ -1764,6 +1835,10 @@ fn validate_curves(
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn sorted_unique_distances(curves: &[ThresholdCurve]) -> ThresholdResult<Vec<u64>> {
     let mut distances = Vec::with_capacity(curves.len());
 
@@ -1779,8 +1854,8 @@ fn sorted_unique_distances(curves: &[ThresholdCurve]) -> ThresholdResult<Vec<u64
 }
 
 fn global_physical_error_range(curves: &[ThresholdCurve]) -> ThresholdResult<(f64, f64)> {
-    let mut minimum = 1.0;
-    let mut maximum = 0.0;
+    let mut minimum = 1.0_f64;
+    let mut maximum = 0.0_f64;
     let mut found = false;
 
     for curve in curves {
@@ -1856,7 +1931,7 @@ fn pairwise_curve_crossings(
 
         if upper
             .physical_error_range()
-            .map_or(false, |(min, max)| x >= min && x <= max)
+            .is_some_and(|(min, max)| x >= min && x <= max)
         {
             common_x.push(x);
         }
@@ -1867,7 +1942,7 @@ fn pairwise_curve_crossings(
 
         if lower
             .physical_error_range()
-            .map_or(false, |(min, max)| x >= min && x <= max)
+            .is_some_and(|(min, max)| x >= min && x <= max)
         {
             common_x.push(x);
         }
@@ -1937,6 +2012,10 @@ fn pairwise_curve_crossings(
 // Primary estimator selection
 // ============================================================================
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 fn select_primary_estimate(
     method: ThresholdEstimatorMethod,
     crossing: Option<f64>,
@@ -1964,7 +2043,7 @@ fn select_primary_estimate(
                 let tolerance = 0.10 * (physical_max - physical_min).max(DENOMINATOR_EPSILON);
 
                 if (crossing - scaling).abs() <= tolerance {
-                    Some((crossing + scaling) / 2.0)
+                    Some(f64::midpoint(crossing, scaling))
                 } else {
                     Some(crossing)
                 }
@@ -2008,6 +2087,10 @@ fn select_primary_estimate(
 // Finite-size scaling
 // ============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn finite_size_scaling(
     curves: &[ThresholdCurve],
     configuration: &ThresholdConfig,
@@ -2059,7 +2142,7 @@ fn scaling_window(minimum: f64, maximum: f64, fraction: f64) -> (f64, f64) {
         return (minimum, maximum);
     }
 
-    let center = (minimum + maximum) / 2.0;
+    let center = f64::midpoint(minimum, maximum);
     let half_width = (maximum - minimum) * fraction / 2.0;
 
     (
@@ -2068,6 +2151,14 @@ fn scaling_window(minimum: f64, maximum: f64, fraction: f64) -> (f64, f64) {
     )
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn fit_scaling_at(
     curves: &[ThresholdCurve],
     threshold: f64,
@@ -2192,6 +2283,10 @@ fn fit_scaling_at(
 // ============================================================================
 
 /// Calculates pseudo-threshold estimates for all supplied curves.
+///
+/// # Errors
+///
+/// Returns a [`ThresholdError`] when `validate` or `pseudo_thresholds_for_curve` fails.
 pub fn pseudothresholds(
     curves: &[ThresholdCurve],
     baseline: Baseline,
@@ -2280,6 +2375,10 @@ fn pseudo_thresholds_for_curve(
 ///
 /// Mixed ordering is reported as non-monotonic/indeterminate rather than
 /// silently forcing a binary decision.
+///
+/// # Errors
+///
+/// Returns a [`ThresholdError`] in these cases: too few observations exist for the requested analysis; or when `validate_probability` or `interpolate` fails.
 pub fn classify_at_physical_error(
     curves: &[ThresholdCurve],
     physical_error_rate: f64,
@@ -2352,6 +2451,14 @@ pub fn classify_at_physical_error(
 // ============================================================================
 
 /// Computes a Wilson score interval for a binomial proportion.
+///
+/// # Errors
+///
+/// Returns a [`ThresholdError`] in these cases: too few observations exist for the requested analysis; an error count exceeds the trial count; A calculated statistic is non-finite; or when `validate_confidence_level` or `standard_normal_quantile` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_interval(
     successes: u64,
     trials: u64,
@@ -2419,12 +2526,16 @@ pub fn wilson_interval(
 // Numerical helpers
 // ============================================================================
 
+#[allow(
+    clippy::manual_clamp,
+    reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+)]
 fn validate_probability(value: f64, field: &'static str) -> ThresholdResult<f64> {
     if !value.is_finite() {
         return Err(ThresholdError::NonFinite { field, value });
     }
 
-    if value < -PROBABILITY_EPSILON || value > 1.0 + PROBABILITY_EPSILON {
+    if !(-PROBABILITY_EPSILON..=1.0 + PROBABILITY_EPSILON).contains(&value) {
         return Err(ThresholdError::ProbabilityOutOfRange { field, value });
     }
 
@@ -2432,7 +2543,7 @@ fn validate_probability(value: f64, field: &'static str) -> ThresholdResult<f64>
 }
 
 fn validate_confidence_level(value: f64) -> ThresholdResult<()> {
-    if !value.is_finite() || value < MIN_CONFIDENCE_LEVEL || value > MAX_CONFIDENCE_LEVEL {
+    if !value.is_finite() || !(MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&value) {
         return Err(ThresholdError::InvalidConfiguration {
             field: "confidence_level",
             reason: "must be finite and within the supported confidence range",
@@ -2442,7 +2553,7 @@ fn validate_confidence_level(value: f64) -> ThresholdResult<()> {
     Ok(())
 }
 
-fn validate_finite(value: f64, statistic: &'static str) -> ThresholdResult<()> {
+const fn validate_finite(value: f64, statistic: &'static str) -> ThresholdResult<()> {
     if !value.is_finite() {
         return Err(ThresholdError::NonFiniteStatistic { statistic });
     }
@@ -2458,6 +2569,29 @@ fn approx_equal(left: f64, right: f64) -> bool {
     (left - right).abs() <= X_ORDER_EPSILON
 }
 
+/// Evaluates the straight line through `(x1, y1)` and `(x2, y2)` at `x`.
+fn interpolate_value(x1: f64, y1: f64, x2: f64, y2: f64, x: f64) -> ThresholdResult<f64> {
+    let denominator = x2 - x1;
+
+    if denominator.abs() <= DENOMINATOR_EPSILON {
+        return Err(ThresholdError::DegenerateInterpolation { x1, x2 });
+    }
+
+    let fraction = (x - x1) / denominator;
+
+    let y = fraction.mul_add(y2 - y1, y1);
+
+    validate_finite(y, "interpolated_logical_error_rate")?;
+
+    Ok(y)
+}
+
+/// Finds the `x` where the straight line through `(x1, y1)` and `(x2, y2)`
+/// reaches `target_y`.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn interpolate_linear(x1: f64, y1: f64, x2: f64, y2: f64, target_y: f64) -> ThresholdResult<f64> {
     let denominator = y2 - y1;
 
@@ -2474,6 +2608,10 @@ fn interpolate_linear(x1: f64, y1: f64, x2: f64, y2: f64, target_y: f64) -> Thre
     Ok(x)
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn binomial_variance(probability: f64, trials: u64) -> ThresholdResult<f64> {
     validate_probability(probability, "logical_error_probability")?;
 
@@ -2498,6 +2636,14 @@ fn binomial_variance(probability: f64, trials: u64) -> ThresholdResult<f64> {
 // 3x3 regression solver
 // ============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 fn solve_3x3(mut matrix: [[f64; 3]; 3], mut vector: [f64; 3]) -> ThresholdResult<[f64; 3]> {
     for pivot in 0..3 {
         let mut pivot_row = pivot;
@@ -2559,6 +2705,10 @@ fn solve_3x3(mut matrix: [[f64; 3]; 3], mut vector: [f64; 3]) -> ThresholdResult
 // Deterministic grid generation
 // ============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn evenly_spaced_grid(minimum: f64, maximum: f64, count: usize) -> ThresholdResult<Vec<f64>> {
     if count < 2 {
         return Err(ThresholdError::InvalidConfiguration {
@@ -2609,8 +2759,8 @@ fn median(values: &[f64]) -> Option<f64> {
 
     let middle = sorted.len() / 2;
 
-    if sorted.len() % 2 == 0 {
-        Some((sorted[middle - 1] + sorted[middle]) / 2.0)
+    if sorted.len().is_multiple_of(2) {
+        Some(f64::midpoint(sorted[middle - 1], sorted[middle]))
     } else {
         Some(sorted[middle])
     }
@@ -2656,6 +2806,14 @@ fn deduplicate_sorted(values: &mut Vec<f64>) {
 /// confidence interval.
 ///
 /// The implementation is deterministic and validated at the public boundary.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn standard_normal_quantile(probability: f64) -> ThresholdResult<f64> {
     if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
         return Err(ThresholdError::InvalidConfiguration {
@@ -2666,36 +2824,36 @@ fn standard_normal_quantile(probability: f64) -> ThresholdResult<f64> {
 
     // Coefficients from Peter J. Acklam's inverse-normal approximation.
     const A: [f64; 6] = [
-        -3.969683028665376e1,
-        2.209460984245205e2,
-        -2.759285104469687e2,
-        1.383577518672690e2,
-        -3.066479806614716e1,
-        2.506628277459239,
+        -3.969_683_028_665_376e1,
+        2.209_460_984_245_205e2,
+        -2.759_285_104_469_687e2,
+        1.383_577_518_672_69e2,
+        -3.066_479_806_614_716e1,
+        2.506_628_277_459_239,
     ];
 
     const B: [f64; 5] = [
-        -5.447609879822406e1,
-        1.615858368580409e2,
-        -1.556989798598866e2,
-        6.680131188771972e1,
-        -1.328068155288572e1,
+        -5.447_609_879_822_406e1,
+        1.615_858_368_580_409e2,
+        -1.556_989_798_598_866e2,
+        6.680_131_188_771_972e1,
+        -1.328_068_155_288_572e1,
     ];
 
     const C: [f64; 6] = [
-        -7.784894002430293e-3,
-        -3.223964580411365e-1,
-        -2.400758277161838,
-        -2.549732539343734,
-        4.374664141464968,
-        2.938163982698783,
+        -7.784_894_002_430_293e-3,
+        -3.223_964_580_411_365e-1,
+        -2.400_758_277_161_838,
+        -2.549_732_539_343_734,
+        4.374_664_141_464_968,
+        2.938_163_982_698_783,
     ];
 
     const D: [f64; 4] = [
-        7.784695709041462e-3,
-        3.224671290700398e-1,
-        2.445134137142996,
-        3.754408661907416,
+        7.784_695_709_041_462e-3,
+        3.224_671_290_700_398e-1,
+        2.445_134_137_142_996,
+        3.754_408_661_907_416,
     ];
 
     const LOW: f64 = 0.02425;
@@ -2738,6 +2896,10 @@ fn standard_normal_quantile(probability: f64) -> ThresholdResult<f64> {
 /// ```text
 /// (physical_error_rate, logical_errors, trials)
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`ThresholdError`] when `push` fails.
 pub fn curve_from_counts(
     distance: u64,
     observations: &[(f64, u64, u64)],
@@ -2757,6 +2919,10 @@ pub fn curve_from_counts(
 }
 
 /// Performs a complete threshold analysis with default configuration.
+///
+/// # Errors
+///
+/// Returns a [`ThresholdError`] when the analysis input is invalid.
 pub fn analyze_threshold(
     context: ThresholdContext,
     curves: &[ThresholdCurve],
@@ -2765,6 +2931,10 @@ pub fn analyze_threshold(
 }
 
 /// Performs a complete threshold analysis at a specified physical error rate.
+///
+/// # Errors
+///
+/// Returns a [`ThresholdError`] when the analysis input is invalid.
 pub fn analyze_threshold_at(
     context: ThresholdContext,
     curves: &[ThresholdCurve],
@@ -2782,6 +2952,10 @@ pub fn analyze_threshold_at(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2863,7 +3037,9 @@ mod tests {
         let values = pseudo_thresholds_for_curve(&curve, Baseline::PhysicalErrorRate)
             .expect("pseudo threshold analysis");
 
-        assert_eq!(values.len(), 2);
+        // The logical rate is below the physical rate at 0.01 and above it
+        // from 0.02 on, so the curve crosses the baseline once.
+        assert_eq!(values.len(), 1);
         assert!(values[0] >= 0.01);
         assert!(values[0] <= 0.02);
     }
@@ -3055,7 +3231,7 @@ mod tests {
     fn standard_normal_quantile_is_reasonable() {
         let q = standard_normal_quantile(0.975).expect("quantile");
 
-        assert!((q - 1.959963).abs() < 1.0e-4);
+        assert!((q - 1.959_963).abs() < 1.0e-4);
     }
 
     #[test]

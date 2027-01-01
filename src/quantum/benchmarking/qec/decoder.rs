@@ -189,12 +189,12 @@
 use core::fmt;
 use std::time::{Duration, Instant};
 
-use super::super::error_correction::decoder::{DecodeContext, DecodeInput, Decoder};
-use super::super::error_correction::decoder_result::{
+use crate::quantum::error_correction::decoder::{DecodeContext, DecodeInput, Decoder};
+use crate::quantum::error_correction::decoder_result::{
     Correction, DecodeResourceUsage, DecodeResult, DecodeTermination, DecoderId,
 };
-use super::super::error_correction::errors::{DecoderKind, QecError, QecResult};
-use super::super::error_correction::stabilizer::Syndrome;
+use crate::quantum::error_correction::errors::DecoderKind;
+use crate::quantum::error_correction::stabilizer::Syndrome;
 
 /* ========================================================================= */
 /* Public constants                                                          */
@@ -270,34 +270,30 @@ impl fmt::Display for DecoderBenchmarkError {
             Self::WorkloadLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "QEC decoder benchmark workload contains {} cases; \
-                     maximum is {}",
-                    requested, maximum
+                    "QEC decoder benchmark workload contains {requested} cases; \
+                     maximum is {maximum}"
                 )
             }
 
             Self::WarmupLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "QEC decoder benchmark contains {} warm-up cases; \
-                     maximum is {}",
-                    requested, maximum
+                    "QEC decoder benchmark contains {requested} warm-up cases; \
+                     maximum is {maximum}"
                 )
             }
 
             Self::LabelTooLong { bytes, maximum } => {
                 write!(
                     formatter,
-                    "benchmark case label is {} bytes; maximum is {}",
-                    bytes, maximum
+                    "benchmark case label is {bytes} bytes; maximum is {maximum}"
                 )
             }
 
             Self::InvalidCase { index, message } => {
                 write!(
                     formatter,
-                    "invalid decoder benchmark case {}: {}",
-                    index, message
+                    "invalid decoder benchmark case {index}: {message}"
                 )
             }
 
@@ -315,16 +311,14 @@ impl fmt::Display for DecoderBenchmarkError {
                 write!(
                     formatter,
                     "decoder returned an invalid result for benchmark \
-                     case {}: {}",
-                    index, message
+                     case {index}: {message}"
                 )
             }
 
             Self::InvalidConfiguration { message } => {
                 write!(
                     formatter,
-                    "invalid QEC decoder benchmark configuration: {}",
-                    message
+                    "invalid QEC decoder benchmark configuration: {message}"
                 )
             }
         }
@@ -355,6 +349,7 @@ pub enum OracleMode {
 
 impl OracleMode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ExactCorrection => "exact_correction",
@@ -363,6 +358,7 @@ impl OracleMode {
     }
 
     /// Returns whether the mode provides an explicit correction oracle.
+    #[must_use]
     pub const fn has_oracle(self) -> bool {
         matches!(self, Self::ExactCorrection)
     }
@@ -415,7 +411,11 @@ impl Default for DecoderBenchmarkConfig {
 
 impl DecoderBenchmarkConfig {
     /// Validates benchmark configuration.
-    pub fn validate(&self) -> DecoderBenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: warm-up workload exceeded its safety bound.
+    pub const fn validate(&self) -> DecoderBenchmarkResult<()> {
         if self.warmup_runs > MAX_WARMUP_CASES {
             return Err(DecoderBenchmarkError::WarmupLimitExceeded {
                 requested: self.warmup_runs,
@@ -449,11 +449,19 @@ pub struct DecoderBenchmarkCase {
 
 impl DecoderBenchmarkCase {
     /// Creates a case without an exact correction oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when the arguments are invalid.
     pub fn new(id: u64, syndrome: Syndrome) -> DecoderBenchmarkResult<Self> {
         Self::with_oracle(id, syndrome, None)
     }
 
     /// Creates a case with an exact correction oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when the value is rejected.
     pub fn with_expected_correction(
         id: u64,
         syndrome: Syndrome,
@@ -463,6 +471,10 @@ impl DecoderBenchmarkCase {
     }
 
     /// Creates a case with an optional oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: benchmark case identity is invalid.
     pub fn with_oracle(
         id: u64,
         syndrome: Syndrome,
@@ -496,6 +508,10 @@ impl DecoderBenchmarkCase {
     }
 
     /// Attaches a label to this case.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: A label was too large.
     pub fn with_label(mut self, label: impl Into<String>) -> DecoderBenchmarkResult<Self> {
         let label = label.into();
 
@@ -524,13 +540,13 @@ impl DecoderBenchmarkCase {
 
     /// Returns the syndrome.
     #[must_use]
-    pub fn syndrome(&self) -> &Syndrome {
+    pub const fn syndrome(&self) -> &Syndrome {
         &self.syndrome
     }
 
     /// Returns the expected correction, when present.
     #[must_use]
-    pub fn expected_correction(&self) -> Option<&Correction> {
+    pub const fn expected_correction(&self) -> Option<&Correction> {
         self.expected_correction.as_ref()
     }
 
@@ -637,7 +653,7 @@ impl DecoderCaseObservation {
 
     /// Returns latency in nanoseconds.
     #[must_use]
-    pub fn latency_nanos(&self) -> u128 {
+    pub const fn latency_nanos(&self) -> u128 {
         self.latency.as_nanos()
     }
 }
@@ -647,7 +663,7 @@ impl DecoderCaseObservation {
 /* ========================================================================= */
 
 /// Deterministic latency statistics.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LatencyStatistics {
     /// Number of latency observations.
     pub samples: usize,
@@ -673,6 +689,10 @@ pub struct LatencyStatistics {
 
 impl LatencyStatistics {
     /// Calculates statistics from durations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: latency statistics could not be calculated; an aggregate would overflow; or when `first`, `last`, `try_fold` or `percentile_nearest_rank` fails.
     pub fn calculate(observations: &[Duration]) -> DecoderBenchmarkResult<Self> {
         if observations.is_empty() {
             return Err(DecoderBenchmarkError::InvalidLatencyData);
@@ -808,13 +828,14 @@ impl DecoderBenchmarkResultData {
     ///
     /// No threshold is assumed by this method. The caller supplies the
     /// scientific acceptance criterion.
+    #[must_use]
     pub fn passes_correctness_threshold(&self, minimum_correctness: f64) -> bool {
         self.correctness_rate
-            .map(|rate| rate >= minimum_correctness)
-            .unwrap_or(false)
+            .is_some_and(|rate| rate >= minimum_correctness)
     }
 
     /// Returns whether the benchmark passed a requested latency budget.
+    #[must_use]
     pub fn passes_latency_budget(&self, maximum_latency: Duration) -> bool {
         self.latency.p99 <= maximum_latency
     }
@@ -841,6 +862,10 @@ pub struct DecoderBenchmark {
 
 impl DecoderBenchmark {
     /// Creates a validated benchmark runner.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when `validate` fails.
     pub fn new(config: DecoderBenchmarkConfig) -> DecoderBenchmarkResult<Self> {
         config.validate()?;
 
@@ -859,6 +884,10 @@ impl DecoderBenchmark {
     ///
     /// Warm-up executions occur before measured executions and are excluded
     /// from all statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when `validate_cases`, `run_warmup` or `run_case` fails.
     pub fn run<D: Decoder>(
         &self,
         decoder: &D,
@@ -884,6 +913,10 @@ impl DecoderBenchmark {
     ///
     /// This method is public so callers can explicitly warm a decoder before
     /// another benchmark family without creating a measured result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when `validate_cases` fails.
     pub fn warmup<D: Decoder>(
         &self,
         decoder: &D,
@@ -1021,6 +1054,10 @@ impl DecoderBenchmark {
         }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn observe_success<D: Decoder>(
         &self,
         decoder: &D,
@@ -1058,7 +1095,7 @@ impl DecoderBenchmark {
                 termination: Some(result.termination()),
                 correction_weight: Some(result.correction_weight()),
                 iterations: Some(result.iterations()),
-                resources: Some(*result.resources()),
+                resources: Some(result.resources()),
                 decoder_id: decoder.id(),
                 decoder_kind: decoder.kind(),
                 had_decoder_error: false,
@@ -1110,13 +1147,21 @@ impl DecoderBenchmark {
             termination: Some(result.termination()),
             correction_weight: Some(result.correction_weight()),
             iterations: Some(result.iterations()),
-            resources: Some(*result.resources()),
+            resources: Some(result.resources()),
             decoder_id: decoder.id(),
             decoder_kind: decoder.kind(),
             had_decoder_error: false,
         })
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn aggregate<D: Decoder>(
         &self,
         decoder: &D,
@@ -1258,7 +1303,7 @@ impl DecoderBenchmark {
         if decoder_errors > 0 {
             push_warning(
                 &mut warnings,
-                format!("{} decoder execution(s) failed", decoder_errors),
+                format!("{decoder_errors} decoder execution(s) failed"),
             );
         }
 
@@ -1266,9 +1311,8 @@ impl DecoderBenchmark {
             push_warning(
                 &mut warnings,
                 format!(
-                    "{} decoder result(s) had invalid \
-                     termination classifications",
-                    invalid_terminations
+                    "{invalid_terminations} decoder result(s) had invalid \
+                     termination classifications"
                 ),
             );
         }
@@ -1286,9 +1330,8 @@ impl DecoderBenchmark {
             push_warning(
                 &mut warnings,
                 format!(
-                    "{} case(s) failed the supplied correction \
-                     oracle",
-                    incorrect_cases
+                    "{incorrect_cases} case(s) failed the supplied correction \
+                     oracle"
                 ),
             );
         }
@@ -1399,6 +1442,18 @@ fn add_resource_usage(
 /// Calculates a nearest-rank percentile.
 ///
 /// `p` must lie in `(0, 1]`.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn percentile_nearest_rank(sorted: &[u128], p: f64) -> DecoderBenchmarkResult<u128> {
     if sorted.is_empty() || !p.is_finite() || p <= 0.0 || p > 1.0 {
         return Err(DecoderBenchmarkError::InvalidLatencyData);
@@ -1431,12 +1486,16 @@ fn percentile_nearest_rank(sorted: &[u128], p: f64) -> DecoderBenchmarkResult<u1
 /* Duration conversion                                                       */
 /* ========================================================================= */
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn duration_from_nanos(nanos: u128) -> DecoderBenchmarkResult<Duration> {
     let seconds = nanos / 1_000_000_000u128;
 
     let subsecond = nanos % 1_000_000_000u128;
 
-    if seconds > u64::MAX as u128 {
+    if seconds > u128::from(u64::MAX) {
         return Err(DecoderBenchmarkError::AggregateOverflow);
     }
 
@@ -1458,6 +1517,10 @@ fn push_warning(warnings: &mut Vec<String>, warning: String) {
 /* ========================================================================= */
 
 /// Runs a decoder benchmark using default configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecoderBenchmarkError`] when the input violates this function's preconditions.
 pub fn benchmark_decoder<D: Decoder>(
     decoder: &D,
     context: &DecodeContext<'_>,
@@ -1467,6 +1530,10 @@ pub fn benchmark_decoder<D: Decoder>(
 }
 
 /// Runs an exact-correction decoder benchmark.
+///
+/// # Errors
+///
+/// Returns a [`DecoderBenchmarkError`] when the input violates this function's preconditions.
 pub fn benchmark_decoder_with_oracle<D: Decoder>(
     decoder: &D,
     context: &DecodeContext<'_>,

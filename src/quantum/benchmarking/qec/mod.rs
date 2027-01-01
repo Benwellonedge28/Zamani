@@ -418,39 +418,33 @@ pub mod physical;
 /// Logical error characterization.
 ///
 /// Owns logical-level benchmark analysis and logical error metrics.
-#[cfg(feature = "full")]
 pub mod logical;
 
 /// Syndrome-level benchmark representation and analysis.
 ///
 /// Owns syndrome benchmark data and syndrome-specific validation.
-#[cfg(feature = "full")]
 pub mod syndrome;
 
 /// Decoder benchmarking contract and measurements.
 ///
 /// Owns decoder-oriented benchmark behavior such as accuracy and decoder
 /// performance measurements exposed by the implementation.
-#[cfg(feature = "full")]
 pub mod decoder;
 
 /// Threshold experiments.
 ///
 /// Owns code-distance/noise-scaling threshold analysis.
-#[cfg(feature = "full")]
 pub mod threshold;
 
 /// Surface-code benchmark workloads and measurements.
 ///
 /// Owns surface-code-specific benchmark construction/analysis.
-#[cfg(feature = "full")]
 pub mod surface_code;
 
 /// Physical-to-logical resource overhead.
 ///
 /// Owns resource overhead calculations between physical and logical
 /// computation.
-#[cfg(feature = "full")]
 pub mod resource_overhead;
 
 /* ========================================================================= */
@@ -611,6 +605,10 @@ pub const fn benchmark_kinds() -> &'static [QecBenchmarkKind] {
 ///
 /// This structure is informational. It is not an authorization token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QecBenchmarkCapabilities {
     /// Physical error characterization exists.
     pub physical_error: bool,
@@ -812,7 +810,7 @@ pub const fn supports_benchmark(kind: QecBenchmarkKind) -> bool {
 /// allocated registry entry. The universal benchmarking registry can layer a
 /// richer descriptor over it later.
 #[must_use]
-pub const fn benchmark_kind_from_id(id: &str) -> Option<QecBenchmarkKind> {
+pub fn benchmark_kind_from_id(id: &str) -> Option<QecBenchmarkKind> {
     match id {
         PHYSICAL_BENCHMARK_ID => Some(QecBenchmarkKind::Physical),
         LOGICAL_BENCHMARK_ID => Some(QecBenchmarkKind::Logical),
@@ -862,6 +860,10 @@ pub const fn metadata() -> QecBenchmarkingMetadata {
 
 /// Result of the QEC benchmarking namespace self-check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QecBenchmarkingSelfCheck {
     /// Whether all registered benchmark identifiers are unique.
     pub unique_ids: bool,
@@ -1018,27 +1020,27 @@ mod tests {
 
     #[test]
     fn capability_inventory_is_complete() {
-        assert!(QEC_BENCHMARK_CAPABILITIES.physical_error);
-        assert!(QEC_BENCHMARK_CAPABILITIES.logical_error);
-        assert!(QEC_BENCHMARK_CAPABILITIES.syndrome);
-        assert!(QEC_BENCHMARK_CAPABILITIES.decoder);
-        assert!(QEC_BENCHMARK_CAPABILITIES.threshold);
-        assert!(QEC_BENCHMARK_CAPABILITIES.surface_code);
-        assert!(QEC_BENCHMARK_CAPABILITIES.resource_overhead);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.physical_error) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.logical_error) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.syndrome) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.decoder) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.threshold) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.surface_code) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.resource_overhead) };
 
-        assert!(QEC_BENCHMARK_CAPABILITIES.code_distance_scaling);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.code_distance_scaling) };
 
-        assert!(QEC_BENCHMARK_CAPABILITIES.logical_error_per_cycle);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.logical_error_per_cycle) };
 
-        assert!(QEC_BENCHMARK_CAPABILITIES.decoder_latency);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.decoder_latency) };
 
-        assert!(QEC_BENCHMARK_CAPABILITIES.decoder_throughput);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.decoder_throughput) };
 
-        assert!(QEC_BENCHMARK_CAPABILITIES.detector_statistics);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.detector_statistics) };
 
-        assert!(QEC_BENCHMARK_CAPABILITIES.correlated_errors);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.correlated_errors) };
 
-        assert!(QEC_BENCHMARK_CAPABILITIES.resource_scaling);
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.resource_scaling) };
     }
 
     #[test]

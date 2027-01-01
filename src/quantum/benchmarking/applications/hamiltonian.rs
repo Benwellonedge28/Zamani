@@ -258,7 +258,7 @@
 use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::workload::{ApplicationParameter, ApplicationWorkload, WorkloadId};
+use super::super::core::workload::{ApplicationParameter, ApplicationWorkload};
 use super::super::generators::application::{
     ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
@@ -433,7 +433,7 @@ pub enum HamiltonianSimulationMethod {
 impl HamiltonianSimulationMethod {
     /// Returns a stable machine-readable identifier.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Exact => "exact",
             Self::TrotterFirstOrder => "trotter_first_order",
@@ -449,7 +449,7 @@ impl HamiltonianSimulationMethod {
 
     /// Returns whether the method is a custom registry method.
     #[must_use]
-    pub fn is_custom(&self) -> bool {
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 }
@@ -486,7 +486,7 @@ pub enum HamiltonianInitialState {
 impl HamiltonianInitialState {
     /// Returns the stable kind identifier.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::ComputationalBasis(_) => "computational_basis",
             Self::Named(_) => "named",
@@ -497,7 +497,7 @@ impl HamiltonianInitialState {
 
     /// Returns the referenced state identifier.
     #[must_use]
-    pub fn identifier(&self) -> &str {
+    pub const fn identifier(&self) -> &str {
         match self {
             Self::ComputationalBasis(value)
             | Self::Named(value)
@@ -762,6 +762,10 @@ pub struct HamiltonianBenchmarkConfig {
 
 impl HamiltonianBenchmarkConfig {
     /// Creates a minimal time-evolution benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         hamiltonian_id: impl Into<String>,
         qubit_count: usize,
@@ -793,6 +797,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Changes the simulation task.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_task(mut self, task: HamiltonianSimulationTask) -> BenchmarkResult<Self> {
         self.task = task;
         self.validate()?;
@@ -800,6 +808,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Changes the simulation method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_method` or `validate` fails.
     pub fn with_method(mut self, method: HamiltonianSimulationMethod) -> BenchmarkResult<Self> {
         validate_method(&method)?;
         self.method = method;
@@ -808,6 +820,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Changes the initial state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_initial_state` or `validate` fails.
     pub fn with_initial_state(
         mut self,
         initial_state: HamiltonianInitialState,
@@ -819,6 +835,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets the number of simulation steps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_evolution_steps(mut self, steps: usize) -> BenchmarkResult<Self> {
         self.evolution_steps = Some(steps);
         self.validate()?;
@@ -829,6 +849,10 @@ impl HamiltonianBenchmarkConfig {
     ///
     /// This is required for methods whose implementation determines the
     /// discretization internally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn without_evolution_steps(mut self) -> BenchmarkResult<Self> {
         self.evolution_steps = None;
         self.validate()?;
@@ -836,6 +860,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets the target simulation error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_target_error(mut self, target_error: f64) -> BenchmarkResult<Self> {
         self.target_error = Some(target_error);
         self.validate()?;
@@ -843,6 +871,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets an exact or approximate reference policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_reference_policy(
         mut self,
         policy: HamiltonianReferencePolicy,
@@ -853,6 +885,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets a reference state identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_reference_state(
         mut self,
         reference_state_id: impl Into<String>,
@@ -863,6 +899,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets a reference observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_reference_observable(
         mut self,
         observable_id: impl Into<String>,
@@ -873,6 +913,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets a reference ground-state energy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_reference_energy(mut self, energy: f64) -> BenchmarkResult<Self> {
         self.reference_energy = Some(energy);
         self.validate()?;
@@ -880,6 +924,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets a reference observable expectation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_reference_observable_value(mut self, value: f64) -> BenchmarkResult<Self> {
         self.reference_observable_value = Some(value);
         self.validate()?;
@@ -887,6 +935,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Adds one observable identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier` or `validate` fails.
     pub fn with_observable(mut self, observable_id: impl Into<String>) -> BenchmarkResult<Self> {
         let observable_id = observable_id.into();
 
@@ -909,6 +961,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets the scientific success criterion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_success_criterion(
         mut self,
         criterion: HamiltonianSuccessCriterion,
@@ -919,6 +975,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets a fidelity threshold.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_fidelity_threshold(mut self, threshold: f64) -> BenchmarkResult<Self> {
         self.fidelity_threshold = Some(threshold);
         self.validate()?;
@@ -926,6 +986,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Sets the maximum observable error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_maximum_observable_error(mut self, error: f64) -> BenchmarkResult<Self> {
         self.maximum_observable_error = Some(error);
         self.validate()?;
@@ -933,6 +997,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Replaces the requested metric set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_metrics(mut self, metrics: Vec<HamiltonianMetric>) -> BenchmarkResult<Self> {
         self.metrics = normalize_metrics(metrics);
         self.validate()?;
@@ -940,6 +1008,10 @@ impl HamiltonianBenchmarkConfig {
     }
 
     /// Validates the complete benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_method`, `validate_initial_state` or `validate_error` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         validate_identifier(
             "hamiltonian_id",
@@ -1011,7 +1083,7 @@ impl HamiltonianBenchmarkConfig {
             if !energy.is_finite() {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "reference_energy".to_owned(),
-                    message: "reference energy must be finite".to_owned(),
+                    reason: "reference energy must be finite".to_owned(),
                 });
             }
         }
@@ -1020,7 +1092,7 @@ impl HamiltonianBenchmarkConfig {
             if !value.is_finite() {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "reference_observable_value".to_owned(),
-                    message: "reference observable value must be finite".to_owned(),
+                    reason: "reference observable value must be finite".to_owned(),
                 });
             }
         }
@@ -1067,6 +1139,10 @@ pub struct HamiltonianSimulationGenerator {
 
 impl HamiltonianSimulationGenerator {
     /// Creates a validated Hamiltonian simulation generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(config: HamiltonianBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
@@ -1090,13 +1166,13 @@ impl HamiltonianSimulationGenerator {
 
     /// Returns the immutable benchmark configuration.
     #[must_use]
-    pub fn config(&self) -> &HamiltonianBenchmarkConfig {
+    pub const fn config(&self) -> &HamiltonianBenchmarkConfig {
         &self.config
     }
 
     /// Returns the generator descriptor.
     #[must_use]
-    pub fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -1125,6 +1201,10 @@ impl HamiltonianSimulationGenerator {
     /// configuration as bounded application parameters.
     ///
     /// It deliberately does not contain backend-specific execution settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `parameters` or `add_parameter` fails.
     pub fn build_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1160,6 +1240,14 @@ impl HamiltonianSimulationGenerator {
     ///
     /// The parameter encoding is deterministic and therefore suitable for
     /// provenance/fingerprinting by later layers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `push_parameter` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn parameters(&self) -> BenchmarkResult<Vec<ApplicationParameter>> {
         let mut parameters = Vec::new();
 
@@ -1216,7 +1304,7 @@ impl HamiltonianSimulationGenerator {
         }
 
         if let Some(error) = self.config.target_error {
-            push_parameter(&mut parameters, "target_error", canonical_float(error))?;
+            push_parameter(&mut parameters, "target_error", &canonical_float(error))?;
         }
 
         push_parameter(
@@ -1238,14 +1326,18 @@ impl HamiltonianSimulationGenerator {
         }
 
         if let Some(energy) = self.config.reference_energy {
-            push_parameter(&mut parameters, "reference_energy", canonical_float(energy))?;
+            push_parameter(
+                &mut parameters,
+                "reference_energy",
+                &canonical_float(energy),
+            )?;
         }
 
         if let Some(value) = self.config.reference_observable_value {
             push_parameter(
                 &mut parameters,
                 "reference_observable_value",
-                canonical_float(value),
+                &canonical_float(value),
             )?;
         }
 
@@ -1259,7 +1351,7 @@ impl HamiltonianSimulationGenerator {
             push_parameter(
                 &mut parameters,
                 "fidelity_threshold",
-                canonical_float(threshold),
+                &canonical_float(threshold),
             )?;
         }
 
@@ -1267,7 +1359,7 @@ impl HamiltonianSimulationGenerator {
             push_parameter(
                 &mut parameters,
                 "maximum_observable_error",
-                canonical_float(error),
+                &canonical_float(error),
             )?;
         }
 
@@ -1316,11 +1408,14 @@ impl ApplicationBenchmarkGenerator for HamiltonianSimulationGenerator {
         }
 
         if request.problem_size() != self.config.qubit_count {
-            return Err(BenchmarkError::DimensionMismatch {
-                expected: self.config.qubit_count,
-                actual: request.problem_size(),
-                context: "Hamiltonian simulation problem size and configured qubit count"
-                    .to_owned(),
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "qubit_count".to_owned(),
+                second: "problem_size".to_owned(),
+                reason: format!(
+                    "configured qubit count {} does not match problem size {}",
+                    self.config.qubit_count,
+                    request.problem_size()
+                ),
             });
         }
 
@@ -1367,6 +1462,10 @@ pub struct HamiltonianAnalysisContract {
 
 impl HamiltonianAnalysisContract {
     /// Creates an analysis contract from a validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn from_config(config: &HamiltonianBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
@@ -1508,7 +1607,7 @@ fn validate_reference_policy(config: &HamiltonianBenchmarkConfig) -> BenchmarkRe
                             BenchmarkError::InvalidConfiguration {
                                 field:
                                     "reference_state_id".to_owned(),
-                                message:
+                                reason:
                                     "a reference state is required for referenced time-evolution benchmarking"
                                         .to_owned(),
                             },
@@ -1524,7 +1623,7 @@ fn validate_reference_policy(config: &HamiltonianBenchmarkConfig) -> BenchmarkRe
                             BenchmarkError::InvalidConfiguration {
                                 field:
                                     "reference_observable".to_owned(),
-                                message:
+                                reason:
                                     "observable benchmarking requires a reference observable identifier or reference value"
                                         .to_owned(),
                             },
@@ -1536,7 +1635,7 @@ fn validate_reference_policy(config: &HamiltonianBenchmarkConfig) -> BenchmarkRe
                 if config.reference_energy.is_none() {
                     return Err(BenchmarkError::InvalidConfiguration {
                         field: "reference_energy".to_owned(),
-                        message: "ground-state-energy benchmarking requires a reference energy"
+                        reason: "ground-state-energy benchmarking requires a reference energy"
                             .to_owned(),
                     });
                 }
@@ -1551,13 +1650,17 @@ fn validate_reference_policy(config: &HamiltonianBenchmarkConfig) -> BenchmarkRe
     Ok(())
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_task_requirements(config: &HamiltonianBenchmarkConfig) -> BenchmarkResult<()> {
     match config.task {
         HamiltonianSimulationTask::TimeEvolution => {
             if config.evolution_time <= 0.0 {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "evolution_time".to_owned(),
-                    message: "time-evolution benchmarks require a positive evolution time"
+                    reason: "time-evolution benchmarks require a positive evolution time"
                         .to_owned(),
                 });
             }
@@ -1567,7 +1670,7 @@ fn validate_task_requirements(config: &HamiltonianBenchmarkConfig) -> BenchmarkR
             if config.observables.is_empty() {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "observables".to_owned(),
-                    message: "observable-estimation benchmarks require at least one observable"
+                    reason: "observable-estimation benchmarks require at least one observable"
                         .to_owned(),
                 });
             }
@@ -1580,7 +1683,7 @@ fn validate_task_requirements(config: &HamiltonianBenchmarkConfig) -> BenchmarkR
                 return Err(
                     BenchmarkError::InvalidConfiguration {
                         field: "reference_energy".to_owned(),
-                        message:
+                        reason:
                             "ground-state-energy benchmarks using a reference policy require a reference energy"
                                 .to_owned(),
                     },
@@ -1608,7 +1711,7 @@ fn validate_success_criterion(config: &HamiltonianBenchmarkConfig) -> BenchmarkR
             if config.target_error.is_none() {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "target_error".to_owned(),
-                    message: "error-based success requires a target error".to_owned(),
+                    reason: "error-based success requires a target error".to_owned(),
                 });
             }
         }
@@ -1617,7 +1720,7 @@ fn validate_success_criterion(config: &HamiltonianBenchmarkConfig) -> BenchmarkR
             if config.fidelity_threshold.is_none() {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "fidelity_threshold".to_owned(),
-                    message: "fidelity success requires a fidelity threshold".to_owned(),
+                    reason: "fidelity success requires a fidelity threshold".to_owned(),
                 });
             }
         }
@@ -1626,14 +1729,14 @@ fn validate_success_criterion(config: &HamiltonianBenchmarkConfig) -> BenchmarkR
             if config.maximum_observable_error.is_none() {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "maximum_observable_error".to_owned(),
-                    message: "observable success requires a maximum observable error".to_owned(),
+                    reason: "observable success requires a maximum observable error".to_owned(),
                 });
             }
 
             if config.observables.is_empty() {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "observables".to_owned(),
-                    message: "observable success requires at least one observable".to_owned(),
+                    reason: "observable success requires at least one observable".to_owned(),
                 });
             }
         }
@@ -1687,7 +1790,7 @@ fn validate_identifier(field: &'static str, value: &str, maximum: usize) -> Benc
 /// Scientific values are encoded using Rust's stable `Display` formatting
 /// rather than relying on locale-dependent formatting.
 fn canonical_float(value: f64) -> String {
-    format!("{:.17e}", value)
+    format!("{value:.17e}")
 }
 
 // =============================================================================
@@ -1697,6 +1800,7 @@ fn canonical_float(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::core::workload::WorkloadId;
 
     fn config() -> HamiltonianBenchmarkConfig {
         HamiltonianBenchmarkConfig::new("ising_4", 4, 1.0).expect("valid benchmark configuration")
@@ -1752,15 +1856,13 @@ mod tests {
 
     #[test]
     fn accepts_reference_time_evolution_with_state() {
+        // The exact-reference policy needs its reference state, so the state
+        // is supplied first.
         let config = config()
-            .with_reference_policy(HamiltonianReferencePolicy::ExactReference)
-            .unwrap_or_else(|_| {
-                HamiltonianBenchmarkConfig::new("ising", 4, 1.0).expect("valid configuration")
-            });
-
-        let config = config
             .with_reference_state("ising_4_exact_t1")
-            .expect("valid reference state");
+            .expect("valid reference state")
+            .with_reference_policy(HamiltonianReferencePolicy::ExactReference)
+            .expect("exact reference with a state is valid");
 
         assert_eq!(
             config.reference_policy,

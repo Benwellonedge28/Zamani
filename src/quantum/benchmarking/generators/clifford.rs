@@ -184,7 +184,9 @@
 //! experiment-level resource limits.
 
 use rand::RngCore;
+use std::collections::VecDeque;
 use std::fmt;
+use std::sync::LazyLock;
 
 // =============================================================================
 // Constants
@@ -247,6 +249,7 @@ impl Pauli {
     /// Returns the identity-free axis index.
     ///
     /// X = 0, Y = 1, Z = 2.
+    #[must_use]
     pub const fn axis_index(self) -> Option<usize> {
         match self {
             Self::I => None,
@@ -257,6 +260,7 @@ impl Pauli {
     }
 
     /// Creates a Pauli from an axis index.
+    #[must_use]
     pub const fn from_axis_index(index: usize) -> Option<Self> {
         match index {
             0 => Some(Self::X),
@@ -292,6 +296,7 @@ pub struct SignedPauli {
 
 impl SignedPauli {
     /// Creates a positive Pauli.
+    #[must_use]
     pub const fn positive(pauli: Pauli) -> Self {
         Self {
             pauli,
@@ -300,6 +305,7 @@ impl SignedPauli {
     }
 
     /// Creates a negative Pauli.
+    #[must_use]
     pub const fn negative(pauli: Pauli) -> Self {
         Self {
             pauli,
@@ -308,21 +314,25 @@ impl SignedPauli {
     }
 
     /// Returns the underlying Pauli.
+    #[must_use]
     pub const fn pauli(self) -> Pauli {
         self.pauli
     }
 
     /// Returns whether the sign is negative.
+    #[must_use]
     pub const fn is_negative(self) -> bool {
         self.negative
     }
 
     /// Returns whether the sign is positive.
+    #[must_use]
     pub const fn is_positive(self) -> bool {
         !self.negative
     }
 
     /// Returns the sign as +1 or -1.
+    #[must_use]
     pub const fn sign(self) -> i8 {
         if self.negative {
             -1
@@ -332,6 +342,7 @@ impl SignedPauli {
     }
 
     /// Flips the sign.
+    #[must_use]
     pub const fn negated(self) -> Self {
         Self {
             pauli: self.pauli,
@@ -373,6 +384,7 @@ pub enum CliffordPrimitive {
 
 impl CliffordPrimitive {
     /// Returns the inverse primitive.
+    #[must_use]
     pub const fn inverse(self) -> Self {
         match self {
             Self::H => Self::H,
@@ -382,11 +394,13 @@ impl CliffordPrimitive {
     }
 
     /// Returns whether the primitive is self-inverse.
+    #[must_use]
     pub const fn is_self_inverse(self) -> bool {
         matches!(self, Self::H)
     }
 
     /// Returns the Pauli action of the primitive.
+    #[must_use]
     pub const fn conjugate(self, pauli: Pauli) -> SignedPauli {
         match self {
             Self::H => match pauli {
@@ -575,30 +589,25 @@ impl SingleQubitClifford {
     ///
     /// - X/Y/Z map to distinct non-identity axes;
     /// - the signed permutation preserves orientation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: the generated sequence did not satisfy the requested operation limit.
     pub const fn new(
         x: SignedPauli,
         y: SignedPauli,
         z: SignedPauli,
     ) -> Result<Self, CliffordError> {
-        let x_axis = match x.pauli().axis_index() {
-            Some(value) => value,
-            None => {
-                return Err(CliffordError::InvalidGeneratedSequence);
-            }
+        let Some(x_axis) = x.pauli().axis_index() else {
+            return Err(CliffordError::InvalidGeneratedSequence);
         };
 
-        let y_axis = match y.pauli().axis_index() {
-            Some(value) => value,
-            None => {
-                return Err(CliffordError::InvalidGeneratedSequence);
-            }
+        let Some(y_axis) = y.pauli().axis_index() else {
+            return Err(CliffordError::InvalidGeneratedSequence);
         };
 
-        let z_axis = match z.pauli().axis_index() {
-            Some(value) => value,
-            None => {
-                return Err(CliffordError::InvalidGeneratedSequence);
-            }
+        let Some(z_axis) = z.pauli().axis_index() else {
+            return Err(CliffordError::InvalidGeneratedSequence);
         };
 
         if x_axis == y_axis || x_axis == z_axis || y_axis == z_axis {
@@ -619,6 +628,14 @@ impl SingleQubitClifford {
     /// Returns a Clifford by its canonical index.
     ///
     /// Indexing is stable for the lifetime of representation version 1.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: the Clifford index is outside the 24-element C₁ group.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_index(index: usize) -> Result<Self, CliffordError> {
         if index >= SINGLE_QUBIT_CLIFFORD_COUNT {
             return Err(CliffordError::InvalidCliffordIndex { index });
@@ -634,6 +651,10 @@ impl SingleQubitClifford {
     }
 
     /// Returns the canonical index of this Clifford.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: the generated sequence did not satisfy the requested operation limit; or when `from_index` fails.
     pub fn index(self) -> Result<usize, CliffordError> {
         for index in 0..SINGLE_QUBIT_CLIFFORD_COUNT {
             if Self::from_index(index)? == self {
@@ -645,21 +666,25 @@ impl SingleQubitClifford {
     }
 
     /// Returns the image of X.
+    #[must_use]
     pub const fn x_image(self) -> SignedPauli {
         self.x
     }
 
     /// Returns the image of Y.
+    #[must_use]
     pub const fn y_image(self) -> SignedPauli {
         self.y
     }
 
     /// Returns the image of Z.
+    #[must_use]
     pub const fn z_image(self) -> SignedPauli {
         self.z
     }
 
     /// Applies the Clifford to a Pauli operator.
+    #[must_use]
     pub const fn conjugate(self, pauli: Pauli) -> SignedPauli {
         match pauli {
             Pauli::I => SignedPauli::positive(Pauli::I),
@@ -669,17 +694,34 @@ impl SingleQubitClifford {
         }
     }
 
+    /// Applies the Clifford to a signed Pauli operator, carrying its sign.
+    #[must_use]
+    pub const fn conjugate_signed(self, pauli: SignedPauli) -> SignedPauli {
+        let image = self.conjugate(pauli.pauli());
+
+        if image.is_negative() ^ pauli.is_negative() {
+            SignedPauli::negative(image.pauli())
+        } else {
+            SignedPauli::positive(image.pauli())
+        }
+    }
+
     /// Returns whether this is the identity Clifford.
+    #[must_use]
     pub const fn is_identity(self) -> bool {
-        self.x.pauli() == Pauli::X
+        matches!(self.x.pauli(), Pauli::X)
             && self.x.is_positive()
-            && self.y.pauli() == Pauli::Y
+            && matches!(self.y.pauli(), Pauli::Y)
             && self.y.is_positive()
-            && self.z.pauli() == Pauli::Z
+            && matches!(self.z.pauli(), Pauli::Z)
             && self.z.is_positive()
     }
 
     /// Returns the inverse Clifford.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: the generated sequence did not satisfy the requested operation limit.
     pub fn inverse(self) -> Result<Self, CliffordError> {
         let mut result = [SignedPauli::positive(Pauli::I); 3];
 
@@ -691,11 +733,8 @@ impl SingleQubitClifford {
             };
 
             let image = self.conjugate(target);
-            let output_axis = match image.pauli().axis_index() {
-                Some(value) => value,
-                None => {
-                    return Err(CliffordError::InvalidGeneratedSequence);
-                }
+            let Some(output_axis) = image.pauli().axis_index() else {
+                return Err(CliffordError::InvalidGeneratedSequence);
             };
 
             result[output_axis] = SignedPauli {
@@ -716,17 +755,22 @@ impl SingleQubitClifford {
     /// ```
     ///
     /// meaning `other` is applied first and `self` second.
-    pub fn compose(self, other: Self) -> Result<Self, CliffordError> {
-        let x = compose_signed_pauli(self.conjugate(Pauli::X), other.conjugate(Pauli::X));
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when the input violates this function's preconditions.
+    pub const fn compose(self, other: Self) -> Result<Self, CliffordError> {
+        let x = self.conjugate_signed(other.conjugate(Pauli::X));
 
-        let y = compose_signed_pauli(self.conjugate(Pauli::Y), other.conjugate(Pauli::Y));
+        let y = self.conjugate_signed(other.conjugate(Pauli::Y));
 
-        let z = compose_signed_pauli(self.conjugate(Pauli::Z), other.conjugate(Pauli::Z));
+        let z = self.conjugate_signed(other.conjugate(Pauli::Z));
 
         Self::new(x, y, z)
     }
 
     /// Returns the canonical H Clifford.
+    #[must_use]
     pub const fn hadamard() -> Self {
         Self {
             x: SignedPauli::positive(Pauli::Z),
@@ -736,6 +780,7 @@ impl SingleQubitClifford {
     }
 
     /// Returns the canonical S Clifford.
+    #[must_use]
     pub const fn phase() -> Self {
         Self {
             x: SignedPauli::positive(Pauli::Y),
@@ -745,6 +790,7 @@ impl SingleQubitClifford {
     }
 
     /// Returns the canonical S† Clifford.
+    #[must_use]
     pub const fn phase_dagger() -> Self {
         Self {
             x: SignedPauli::negative(Pauli::Y),
@@ -757,6 +803,14 @@ impl SingleQubitClifford {
     ///
     /// Uniformity is exact because all 24 elements are selected with equal
     /// probability using rejection-free bounded sampling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn random<R>(rng: &mut R) -> Result<Self, CliffordError>
     where
         R: RngCore + ?Sized,
@@ -771,13 +825,21 @@ impl SingleQubitClifford {
     /// The decomposition uses only H, S and S†.
     ///
     /// The returned sequence is logically equivalent to this Clifford.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `index` fails.
     pub fn decomposition(self) -> Result<Vec<CliffordPrimitive>, CliffordError> {
         let index = self.index()?;
 
-        Ok(canonical_decomposition(index).iter().copied().collect())
+        Ok(canonical_decomposition(index).to_vec())
     }
 
     /// Returns the number of primitive gates in the canonical decomposition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `index` fails.
     pub fn decomposition_len(self) -> Result<usize, CliffordError> {
         Ok(canonical_decomposition(self.index()?).len())
     }
@@ -805,11 +867,13 @@ pub struct CliffordOperation {
 
 impl CliffordOperation {
     /// Creates a one-qubit Clifford primitive operation.
+    #[must_use]
     pub const fn new(qubit: usize, primitive: CliffordPrimitive) -> Self {
         Self { qubit, primitive }
     }
 
     /// Returns the inverse operation.
+    #[must_use]
     pub const fn inverse(self) -> Self {
         Self {
             qubit: self.qubit,
@@ -829,13 +893,15 @@ pub struct CliffordPrimitiveSequence {
 
 impl CliffordPrimitiveSequence {
     /// Creates an empty Clifford primitive sequence.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             operations: Vec::new(),
         }
     }
 
     /// Creates a sequence with preallocated capacity.
+    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             operations: Vec::with_capacity(capacity),
@@ -843,22 +909,26 @@ impl CliffordPrimitiveSequence {
     }
 
     /// Creates a sequence from operations.
-    pub fn from_operations(operations: Vec<CliffordOperation>) -> Self {
+    #[must_use]
+    pub const fn from_operations(operations: Vec<CliffordOperation>) -> Self {
         Self { operations }
     }
 
     /// Returns the operations.
+    #[must_use]
     pub fn operations(&self) -> &[CliffordOperation] {
         &self.operations
     }
 
     /// Returns the number of primitive operations.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the sequence is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -876,6 +946,7 @@ impl CliffordPrimitiveSequence {
     ///
     /// Inversion reverses operation order and replaces every primitive by
     /// its inverse.
+    #[must_use]
     pub fn inverse(&self) -> Self {
         let operations = self
             .operations
@@ -889,6 +960,10 @@ impl CliffordPrimitiveSequence {
     }
 
     /// Validates all qubit indices against a circuit width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A multi-qubit circuit cannot contain zero qubits; A qubit index is outside the declared circuit width.
     pub fn validate_for_qubits(&self, qubit_count: usize) -> Result<(), CliffordError> {
         if qubit_count == 0 {
             return Err(CliffordError::InvalidQubitCount);
@@ -926,11 +1001,16 @@ pub struct CliffordSampler;
 
 impl CliffordSampler {
     /// Creates a sampler.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Samples one uniformly distributed single-qubit Clifford.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when the input violates this function's preconditions.
     pub fn sample<R>(&self, rng: &mut R) -> Result<SingleQubitClifford, CliffordError>
     where
         R: RngCore + ?Sized,
@@ -939,6 +1019,10 @@ impl CliffordSampler {
     }
 
     /// Samples `count` independent uniformly distributed C₁ elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_sequence_length` or `sample` fails.
     pub fn sample_sequence<R>(
         &self,
         rng: &mut R,
@@ -978,6 +1062,7 @@ impl SeededCliffordSampler {
     ///
     /// Seed zero is valid. The generator substitutes a fixed non-zero state
     /// internally so that the underlying recurrence never becomes stuck.
+    #[must_use]
     pub const fn new(seed: u64) -> Self {
         let state = if seed == 0 {
             0x9E37_79B9_7F4A_7C15
@@ -991,11 +1076,20 @@ impl SeededCliffordSampler {
     /// Returns the current internal state.
     ///
     /// This is useful for checkpointing deterministic generation.
+    #[must_use]
     pub const fn state(&self) -> u64 {
         self.state
     }
 
     /// Samples one uniformly distributed C₁ Clifford.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn sample(&mut self) -> Result<SingleQubitClifford, CliffordError> {
         let value = self.next_u64();
 
@@ -1005,6 +1099,10 @@ impl SeededCliffordSampler {
     }
 
     /// Samples a deterministic sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_sequence_length` or `sample` fails.
     pub fn sample_sequence(
         &mut self,
         count: usize,
@@ -1020,12 +1118,12 @@ impl SeededCliffordSampler {
         Ok(output)
     }
 
-    /// SplitMix64 next-value generator.
+    /// `SplitMix64` next-value generator.
     ///
     /// The algorithm is intentionally local and versioned by this module's
     /// public representation contract. It is not tied to the implementation
     /// details of `rand`.
-    fn next_u64(&mut self) -> u64 {
+    const fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut z = self.state;
@@ -1035,6 +1133,31 @@ impl SeededCliffordSampler {
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         z ^ (z >> 31)
+    }
+}
+
+/// The sampler is also a deterministic [`RngCore`], so it can drive the
+/// generic circuit generators directly.
+impl RngCore for SeededCliffordSampler {
+    fn next_u32(&mut self) -> u32 {
+        // The upper half of SplitMix64 output has the best statistical quality.
+        (Self::next_u64(self) >> 32) as u32
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        Self::next_u64(self)
+    }
+
+    fn fill_bytes(&mut self, dest: &mut [u8]) {
+        for chunk in dest.chunks_mut(8) {
+            let bytes = Self::next_u64(self).to_le_bytes();
+            chunk.copy_from_slice(&bytes[..chunk.len()]);
+        }
+    }
+
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand::Error> {
+        self.fill_bytes(dest);
+        Ok(())
     }
 }
 
@@ -1065,6 +1188,10 @@ impl CliffordBenchmarkSequence {
     ///
     /// according to the composition convention documented on
     /// [`SingleQubitClifford::compose`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_sequence_length`, `sample`, `compose` or `inverse` fails.
     pub fn generate<R>(rng: &mut R, length: usize) -> Result<Self, CliffordError>
     where
         R: RngCore + ?Sized,
@@ -1094,6 +1221,10 @@ impl CliffordBenchmarkSequence {
     }
 
     /// Generates a deterministic sequence from an explicit seed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `validate_sequence_length`, `sample`, `compose` or `inverse` fails.
     pub fn generate_seeded(seed: u64, length: usize) -> Result<Self, CliffordError> {
         let mut sampler = SeededCliffordSampler::new(seed);
 
@@ -1120,26 +1251,31 @@ impl CliffordBenchmarkSequence {
     }
 
     /// Returns the random Clifford elements.
+    #[must_use]
     pub fn random_cliffords(&self) -> &[SingleQubitClifford] {
         &self.random_cliffords
     }
 
     /// Returns the recovery Clifford.
+    #[must_use]
     pub const fn recovery(&self) -> SingleQubitClifford {
         self.recovery
     }
 
     /// Returns the number of random Clifford elements.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.random_cliffords.len()
     }
 
     /// Returns whether there are no random Clifford elements.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.random_cliffords.is_empty()
     }
 
     /// Returns the complete Clifford sequence including recovery.
+    #[must_use]
     pub fn complete_cliffords(&self) -> Vec<SingleQubitClifford> {
         let additional = usize::from(!self.is_empty());
 
@@ -1155,6 +1291,10 @@ impl CliffordBenchmarkSequence {
     }
 
     /// Returns the accumulated Clifford before recovery.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `compose` fails.
     pub fn accumulated_clifford(&self) -> Result<SingleQubitClifford, CliffordError> {
         let mut accumulated = SingleQubitClifford::IDENTITY;
 
@@ -1166,6 +1306,10 @@ impl CliffordBenchmarkSequence {
     }
 
     /// Validates the recovery Clifford.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A recovery sequence was constructed with an inconsistent accumulated Clifford; or when `accumulated_clifford` or `compose` fails.
     pub fn validate_recovery(&self) -> Result<(), CliffordError> {
         let accumulated = self.accumulated_clifford()?;
 
@@ -1181,6 +1325,10 @@ impl CliffordBenchmarkSequence {
     /// Converts the sequence into primitive logical operations on one qubit.
     ///
     /// The recovery is included.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `decomposition` fails.
     pub fn to_primitive_sequence(
         &self,
         qubit: usize,
@@ -1228,7 +1376,11 @@ pub enum MultiQubitCliffordOperation {
 
 impl MultiQubitCliffordOperation {
     /// Validates this operation against a logical-qubit count.
-    pub fn validate(self, qubit_count: usize) -> Result<(), CliffordError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A multi-qubit circuit cannot contain zero qubits; A qubit index is outside the declared circuit width; A two-qubit operation used the same qubit twice.
+    pub const fn validate(self, qubit_count: usize) -> Result<(), CliffordError> {
         if qubit_count == 0 {
             return Err(CliffordError::InvalidQubitCount);
         }
@@ -1267,6 +1419,7 @@ impl MultiQubitCliffordOperation {
     /// Returns the inverse operation.
     ///
     /// All supported operations are self-inverse except S/S†.
+    #[must_use]
     pub const fn inverse(self) -> Self {
         match self {
             Self::Single { qubit, primitive } => Self::Single {
@@ -1292,7 +1445,11 @@ pub struct MultiQubitCliffordCircuit {
 
 impl MultiQubitCliffordCircuit {
     /// Creates an empty multi-qubit Clifford circuit.
-    pub fn new(qubit_count: usize) -> Result<Self, CliffordError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A multi-qubit circuit cannot contain zero qubits; A qubit index is outside the declared circuit width.
+    pub const fn new(qubit_count: usize) -> Result<Self, CliffordError> {
         if qubit_count == 0 {
             return Err(CliffordError::InvalidQubitCount);
         }
@@ -1311,6 +1468,10 @@ impl MultiQubitCliffordCircuit {
     }
 
     /// Creates an empty circuit with explicit operation capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A circuit operation count exceeded the local generation limit.
     pub fn with_capacity(qubit_count: usize, capacity: usize) -> Result<Self, CliffordError> {
         let mut circuit = Self::new(qubit_count)?;
 
@@ -1327,26 +1488,34 @@ impl MultiQubitCliffordCircuit {
     }
 
     /// Returns the number of logical qubits.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Returns the number of primitive operations.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the circuit is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
     /// Returns operations in execution order.
+    #[must_use]
     pub fn operations(&self) -> &[MultiQubitCliffordOperation] {
         &self.operations
     }
 
     /// Appends an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A circuit operation count exceeded the local generation limit; or when `validate` fails.
     pub fn push(&mut self, operation: MultiQubitCliffordOperation) -> Result<(), CliffordError> {
         operation.validate(self.qubit_count)?;
 
@@ -1363,6 +1532,10 @@ impl MultiQubitCliffordCircuit {
     }
 
     /// Appends a one-qubit Clifford decomposition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when `decomposition` or `push` fails.
     pub fn push_clifford(
         &mut self,
         qubit: usize,
@@ -1376,6 +1549,10 @@ impl MultiQubitCliffordCircuit {
     }
 
     /// Appends a CNOT operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] when capacity is exhausted or the item is rejected.
     pub fn push_cx(&mut self, control: usize, target: usize) -> Result<(), CliffordError> {
         self.push(MultiQubitCliffordOperation::Cx { control, target })
     }
@@ -1383,6 +1560,7 @@ impl MultiQubitCliffordCircuit {
     /// Returns the inverse circuit.
     ///
     /// Operation order is reversed and each operation is inverted.
+    #[must_use]
     pub fn inverse(&self) -> Self {
         let operations = self
             .operations
@@ -1402,6 +1580,10 @@ impl MultiQubitCliffordCircuit {
     ///
     /// This is an exact structural identity construction at the logical
     /// Clifford level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: arithmetic overflow occurred while calculating a requested size; A circuit operation count exceeded the local generation limit; or when `with_capacity` or `push` fails.
     pub fn with_recovery(&self) -> Result<Self, CliffordError> {
         let inverse = self.inverse();
 
@@ -1462,7 +1644,11 @@ pub struct MultiQubitCliffordCircuitConfig {
 
 impl MultiQubitCliffordCircuitConfig {
     /// Creates a configuration.
-    pub fn new(qubit_count: usize, depth: usize) -> Result<Self, CliffordError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A multi-qubit circuit cannot contain zero qubits; A qubit index is outside the declared circuit width; A sequence length exceeded the local generation limit.
+    pub const fn new(qubit_count: usize, depth: usize) -> Result<Self, CliffordError> {
         if qubit_count == 0 {
             return Err(CliffordError::InvalidQubitCount);
         }
@@ -1497,7 +1683,11 @@ impl MultiQubitCliffordCircuitConfig {
     }
 
     /// Sets the maximum primitive operation count.
-    pub fn with_max_operations(mut self, maximum: usize) -> Result<Self, CliffordError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordError`] in these cases: A circuit operation count exceeded the local generation limit.
+    pub const fn with_max_operations(mut self, maximum: usize) -> Result<Self, CliffordError> {
         if maximum == 0 {
             return Err(CliffordError::OperationLimitExceeded {
                 requested: 1,
@@ -1519,6 +1709,10 @@ impl MultiQubitCliffordCircuitConfig {
 ///
 /// It is therefore suitable as a circuit *recipe generator*, but not as a
 /// mathematically uniform sampler of Cₙ.
+///
+/// # Errors
+///
+/// Returns a [`CliffordError`] in these cases: arithmetic overflow occurred while calculating a requested size; A circuit operation count exceeded the local generation limit; or when `with_capacity`, `random`, `push_clifford` or `push_cx` fails.
 pub fn generate_multi_qubit_clifford_circuit<R>(
     config: MultiQubitCliffordCircuitConfig,
     rng: &mut R,
@@ -1585,7 +1779,7 @@ where
 ///
 /// The ordering is stable and therefore forms part of the representation
 /// contract.
-fn canonical_element(index: usize) -> ([usize; 3], [i8; 3]) {
+const fn canonical_element(index: usize) -> ([usize; 3], [i8; 3]) {
     // The 24 orientation-preserving signed permutations.
     //
     // Ordering:
@@ -1627,11 +1821,15 @@ fn canonical_element(index: usize) -> ([usize; 3], [i8; 3]) {
     ELEMENTS[index]
 }
 
+/// Canonical H/S words for every C₁ element, indexed like `canonical_element`.
+static CANONICAL_DECOMPOSITIONS: LazyLock<Vec<Vec<CliffordPrimitive>>> =
+    LazyLock::new(build_canonical_decompositions);
+
 /// Returns the canonical H/S decomposition for a C₁ element.
 ///
-/// The words were generated from H and S using deterministic breadth-first
-/// enumeration. The words are intentionally kept stable as part of the
-/// decomposition version.
+/// The words come from a deterministic breadth-first enumeration over H and
+/// S, so each element gets a shortest word, and ties go to the word found
+/// first with H tried before S.
 ///
 /// The operation order is left-to-right execution order:
 ///
@@ -1641,156 +1839,47 @@ fn canonical_element(index: usize) -> ([usize; 3], [i8; 3]) {
 ///
 /// means H followed by S.
 fn canonical_decomposition(index: usize) -> &'static [CliffordPrimitive] {
-    const I: &[CliffordPrimitive] = &[];
+    CANONICAL_DECOMPOSITIONS
+        .get(index)
+        .map_or(&[], Vec::as_slice)
+}
 
-    const H: &[CliffordPrimitive] = &[CliffordPrimitive::H];
+/// Enumerates the shortest H/S word for each C₁ element.
+fn build_canonical_decompositions() -> Vec<Vec<CliffordPrimitive>> {
+    let mut words: Vec<Option<Vec<CliffordPrimitive>>> = vec![None; SINGLE_QUBIT_CLIFFORD_COUNT];
 
-    const S: &[CliffordPrimitive] = &[CliffordPrimitive::S];
+    let mut queue = VecDeque::new();
 
-    const HS: &[CliffordPrimitive] = &[CliffordPrimitive::H, CliffordPrimitive::S];
+    if let Ok(identity) = SingleQubitClifford::IDENTITY.index() {
+        words[identity] = Some(Vec::new());
+        queue.push_back((SingleQubitClifford::IDENTITY, Vec::new()));
+    }
 
-    const SH: &[CliffordPrimitive] = &[CliffordPrimitive::S, CliffordPrimitive::H];
+    while let Some((element, word)) = queue.pop_front() {
+        for (primitive, gate) in [
+            (CliffordPrimitive::H, SingleQubitClifford::hadamard()),
+            (CliffordPrimitive::S, SingleQubitClifford::phase()),
+        ] {
+            // The primitive runs after the word built so far.
+            let Ok(next) = gate.compose(element) else {
+                continue;
+            };
 
-    const SS: &[CliffordPrimitive] = &[CliffordPrimitive::S, CliffordPrimitive::S];
+            let Ok(index) = next.index() else {
+                continue;
+            };
 
-    const HSH: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-    ];
+            if words[index].is_none() {
+                let mut next_word = word.clone();
+                next_word.push(primitive);
 
-    const HSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
+                words[index] = Some(next_word.clone());
+                queue.push_back((next, next_word));
+            }
+        }
+    }
 
-    const SHS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-    ];
-
-    const SSH: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-    ];
-
-    const SSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const HSHS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-    ];
-
-    const HSSH: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-    ];
-
-    const HSSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const SHSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const SSHS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-    ];
-
-    const HSHSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const HSSHS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-    ];
-
-    const SHSSH: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-    ];
-
-    const SHSSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const SSHSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const HSHSSH: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-    ];
-
-    const HSHSSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const HSSHSS: &[CliffordPrimitive] = &[
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-        CliffordPrimitive::H,
-        CliffordPrimitive::S,
-        CliffordPrimitive::S,
-    ];
-
-    const ELEMENTS: [&[CliffordPrimitive]; 24] = [
-        I, H, S, HS, SH, SS, HSH, HSS, SHS, SSH, SSS, HSHS, HSSH, HSSS, SHSS, SSHS, HSHSS, HSSHS,
-        SHSSH, SHSSS, SSHSS, HSHSSH, HSHSSS, HSSHSS,
-    ];
-
-    ELEMENTS[index]
+    words.into_iter().map(Option::unwrap_or_default).collect()
 }
 
 // =============================================================================
@@ -1827,30 +1916,8 @@ const fn permutation_parity(a: usize, b: usize, c: usize) -> i16 {
     }
 }
 
-/// Composes signed Pauli transformations.
-///
-/// `outer` is applied after `inner`.
-const fn compose_signed_pauli(outer: SignedPauli, inner: SignedPauli) -> SignedPauli {
-    let outer_image = match outer.pauli() {
-        Pauli::I => SignedPauli::positive(Pauli::I),
-        Pauli::X => outer,
-        Pauli::Y => outer,
-        Pauli::Z => outer,
-    };
-
-    let negative = outer_image.is_negative() ^ inner.is_negative();
-
-    let pauli = outer_image.pauli();
-
-    if negative {
-        SignedPauli::negative(pauli)
-    } else {
-        SignedPauli::positive(pauli)
-    }
-}
-
 /// Validates a requested sequence length.
-fn validate_sequence_length(length: usize) -> Result<(), CliffordError> {
+const fn validate_sequence_length(length: usize) -> Result<(), CliffordError> {
     if length > DEFAULT_MAX_GENERATED_OPERATIONS {
         return Err(CliffordError::SequenceTooLong {
             requested: length,
@@ -1882,10 +1949,14 @@ where
 }
 
 /// Bounded integer helper for the deterministic seeded sampler.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn bounded_index_from_u64(value: u64, upper: u32) -> u32 {
     debug_assert!(upper > 0);
 
-    let upper64 = upper as u64;
+    let upper64 = u64::from(upper);
 
     let zone = u64::MAX - (u64::MAX % upper64);
 

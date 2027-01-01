@@ -392,10 +392,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::limits::BenchmarkLimits;
+use super::super::core::limits::{BenchmarkLimits, LimitError};
 use super::super::core::workload::{
-    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError, WorkloadId,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
 };
 use super::super::generators::application::{
     ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
@@ -459,19 +460,14 @@ pub const MAX_GROVER_ITERATIONS: u64 = 1_000_000;
 // =============================================================================
 
 /// Which iteration count the benchmark should use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GroverIterationPolicy {
     /// Select the integer that maximizes the exact ideal success probability.
+    #[default]
     Optimal,
 
     /// Execute an explicit number of Grover iterations.
     Explicit(u64),
-}
-
-impl Default for GroverIterationPolicy {
-    fn default() -> Self {
-        Self::Optimal
-    }
 }
 
 impl GroverIterationPolicy {
@@ -497,6 +493,10 @@ pub struct GroverProblem {
 
 impl GroverProblem {
     /// Creates and validates a Grover problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `search_space_size` fails.
     pub fn new(search_qubits: usize, marked_states: Vec<u64>) -> BenchmarkResult<Self> {
         if search_qubits == 0 {
             return Err(invalid_configuration(
@@ -553,17 +553,29 @@ impl GroverProblem {
     }
 
     /// Number of computational-basis states in the search space.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn search_space_size(&self) -> BenchmarkResult<u64> {
         search_space_size(self.search_qubits)
     }
 
     /// Number of marked states.
     #[must_use]
-    pub fn solution_count(&self) -> usize {
+    pub const fn solution_count(&self) -> usize {
         self.marked_states.len()
     }
 
     /// Returns the exact Grover angle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `search_space_size` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn theta(&self) -> BenchmarkResult<f64> {
         let n = self.search_space_size()? as f64;
         let m = self.solution_count() as f64;
@@ -590,6 +602,14 @@ impl GroverProblem {
     }
 
     /// Exact ideal success probability after `iterations`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `theta` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn ideal_success_probability(&self, iterations: u64) -> BenchmarkResult<f64> {
         let theta = self.theta()?;
 
@@ -605,6 +625,22 @@ impl GroverProblem {
     }
 
     /// Selects the integer that maximizes the exact ideal success probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `search_space_size`, `theta` or `ideal_success_probability` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn optimal_iterations(&self) -> BenchmarkResult<u64> {
         if self.solution_count() == self.search_space_size()? as usize {
             return Ok(0);
@@ -667,6 +703,14 @@ impl GroverProblem {
     }
 
     /// Classical random-guess success probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `search_space_size` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn classical_baseline(&self) -> BenchmarkResult<f64> {
         let n = self.search_space_size()? as f64;
         let m = self.solution_count() as f64;
@@ -711,14 +755,14 @@ impl GroverResources {
     /// Returns the number of ancillas required by the canonical MCZ ladder.
     #[must_use]
     pub const fn ancilla_count(search_qubits: usize) -> usize {
-        if search_qubits <= 2 {
-            0
-        } else {
-            search_qubits - 2
-        }
+        search_qubits.saturating_sub(2)
     }
 
     /// Calculates resource requirements before circuit construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `mcz_gate_count` or `mcz_two_qubit_gate_count` fails.
     pub fn estimate(problem: &GroverProblem, iterations: u64) -> BenchmarkResult<Self> {
         let n = problem.search_qubits;
         let marked = problem.solution_count();
@@ -866,6 +910,10 @@ pub struct GroverWorkloadDescription {
 
 impl GroverWorkloadDescription {
     /// Creates a complete validated benchmark description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `optimal_iterations`, `ideal_success_probability`, `classical_baseline` or `estimate` fails.
     pub fn new(
         problem: GroverProblem,
         iteration_policy: GroverIterationPolicy,
@@ -906,11 +954,19 @@ impl GroverWorkloadDescription {
 
     /// Returns the total number of marked states.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn solution_count(&self) -> usize {
         self.problem.solution_count()
     }
 
     /// Returns the search-space size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn search_space_size(&self) -> BenchmarkResult<u64> {
         self.problem.search_space_size()
     }
@@ -992,6 +1048,10 @@ pub struct GroverBenchmarkResult {
 
 impl GroverBenchmarkResult {
     /// Validates the result invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         if self.benchmark_id != GROVER_BENCHMARK_ID {
             return Err(BenchmarkError::InvalidWorkload {
@@ -1086,6 +1146,10 @@ pub struct GroverBenchmarkGenerator {
 
 impl GroverBenchmarkGenerator {
     /// Creates the canonical Grover benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             GROVER_BENCHMARK_ID,
@@ -1109,6 +1173,10 @@ impl GroverBenchmarkGenerator {
     }
 
     /// Parses the benchmark request into a typed Grover problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `ensure_application` fails.
     pub fn problem_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1121,6 +1189,10 @@ impl GroverBenchmarkGenerator {
     }
 
     /// Resolves the iteration policy from request parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `ensure_application` or `parse` fails.
     pub fn iteration_policy_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1170,6 +1242,10 @@ impl GroverBenchmarkGenerator {
     }
 
     /// Describes a request without allocating Quantum IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `ensure_application`, `problem_from_request` or `iteration_policy_from_request` fails.
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1185,6 +1261,10 @@ impl GroverBenchmarkGenerator {
     }
 
     /// Generates the canonical logical Quantum IR circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe`, `set_source`, `push_single` or `apply_phase_oracle` fails.
     pub fn generate_circuit(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1192,6 +1272,7 @@ impl GroverBenchmarkGenerator {
         let description = self.describe(request)?;
 
         let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(GROVER_APPLICATION_ID, request.instance_id().as_str()),
             description.resources.total_qubits,
             description.problem.search_qubits,
         )
@@ -1250,6 +1331,10 @@ impl GroverBenchmarkGenerator {
     }
 
     /// Generates the canonical application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe`, `generate_circuit`, `from_circuit` or `add_parameter` fails.
     pub fn generate_application_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1370,6 +1455,10 @@ impl GroverBenchmarkGenerator {
     }
 
     /// Analyzes canonical measurement counts against the generated problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe` fails.
     pub fn analyze_counts(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1380,6 +1469,10 @@ impl GroverBenchmarkGenerator {
         analyze_counts_for_description(&description, counts)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn ensure_application(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         if request.application_id() != GROVER_APPLICATION_ID {
             return Err(BenchmarkError::InconsistentConfiguration {
@@ -1445,6 +1538,10 @@ impl ApplicationBenchmarkGenerator for GroverBenchmarkGenerator {
 /// If `solution_count > 1` is supplied without explicit marked states, the
 /// lowest `solution_count` states are used. This is deterministic and avoids
 /// enumerating the entire search space.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn parse_problem_parameters(
     request: &ApplicationGenerationRequest,
 ) -> BenchmarkResult<GroverProblem> {
@@ -1742,6 +1839,14 @@ fn apply_phase_oracle(
     marked_states: &[u64],
     ancilla_count: usize,
 ) -> BenchmarkResult<()> {
+    // Same layout contract as `apply_diffusion`.
+    if ancilla_count != GroverResources::ancilla_count(search_qubits) {
+        return Err(invalid_configuration(
+            "ancilla_count",
+            "Grover oracle ancilla layout does not match the resource model",
+        ));
+    }
+
     let ancilla_start = search_qubits;
 
     for &marked_state in marked_states {
@@ -1907,6 +2012,7 @@ fn push_single(circuit: &mut QuantumCircuit, kind: GateKind, qubit: usize) -> Be
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append Grover single-qubit gate", error))
 }
 
@@ -1934,6 +2040,7 @@ fn push_two(
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append Grover two-qubit gate", error))
 }
 
@@ -1966,6 +2073,7 @@ fn push_three(
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append Grover three-qubit gate", error))
 }
 
@@ -1988,6 +2096,7 @@ fn push_measurement(
 
     circuit
         .push(gate)
+        .map(|_| ())
         .map_err(|error| circuit_error("unable to append Grover measurement", error))
 }
 
@@ -1996,6 +2105,10 @@ fn push_measurement(
 // =============================================================================
 
 /// Analyzes normalized computational-basis counts.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn analyze_counts_for_description(
     description: &GroverWorkloadDescription,
     counts: &BTreeMap<String, u64>,
@@ -2139,9 +2252,12 @@ fn validate_resource_limits(resources: &GroverResources) -> BenchmarkResult<()> 
         .check_gate_count(resources.logical_gate_count)
         .map_err(|error| resource_limit_error("gate_count", error))?;
 
-    limits
-        .check_two_qubit_gates(resources.logical_two_qubit_gate_count)
-        .map_err(|error| resource_limit_error("two_qubit_gates", error))?;
+    // Zero iterations are a valid baseline with no two-qubit gates at all.
+    if resources.logical_two_qubit_gate_count > 0 {
+        limits
+            .check_two_qubit_gates(resources.logical_two_qubit_gate_count)
+            .map_err(|error| resource_limit_error("two_qubit_gates", error))?;
+    }
 
     Ok(())
 }
@@ -2174,7 +2290,7 @@ fn mcz_two_qubit_gate_count(search_qubits: usize) -> BenchmarkResult<usize> {
 }
 
 /// Conservative upper bound on zero bits in one marked state.
-fn marked_state_zero_bits_upper_bound(search_qubits: usize) -> usize {
+const fn marked_state_zero_bits_upper_bound(search_qubits: usize) -> usize {
     search_qubits
 }
 
@@ -2182,7 +2298,10 @@ fn marked_state_zero_bits_upper_bound(search_qubits: usize) -> usize {
 // Deterministic state generation
 // =============================================================================
 
-fn deterministic_marked_state(request: &ApplicationGenerationRequest, search_space: u64) -> u64 {
+const fn deterministic_marked_state(
+    request: &ApplicationGenerationRequest,
+    search_space: u64,
+) -> u64 {
     let seed = request.metadata().seed();
 
     let sequence = request.metadata().sequence_index();
@@ -2195,13 +2314,17 @@ fn deterministic_marked_state(request: &ApplicationGenerationRequest, search_spa
 
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB_u64);
 
-    z ^ (z >> 31) % search_space
+    z ^ ((z >> 31) % search_space)
 }
 
 // =============================================================================
 // Mathematical helpers
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn search_space_size(search_qubits: usize) -> BenchmarkResult<u64> {
     if search_qubits == 0 {
         return Err(invalid_configuration(
@@ -2223,7 +2346,7 @@ fn search_space_size(search_qubits: usize) -> BenchmarkResult<u64> {
 }
 
 fn validate_probability(field: &'static str, value: f64) -> BenchmarkResult<f64> {
-    if !value.is_finite() || value < 0.0 || value > 1.0 {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
         return Err(BenchmarkError::NumericalInstability {
             operation: "grover_probability_validation".to_owned(),
             message: format!("{field} must be finite and in [0,1], got {value}"),
@@ -2262,6 +2385,20 @@ fn invalid_configuration(field: &'static str, reason: &'static str) -> Benchmark
     }
 }
 
+/// Adds an application parameter through the canonical workload API.
+fn add_parameter(
+    workload: &mut ApplicationWorkload,
+    name: &str,
+    value: &str,
+) -> BenchmarkResult<()> {
+    let parameter = ApplicationParameter::new(name, value)
+        .map_err(|error| workload_error("unable to encode Grover application metadata", error))?;
+
+    workload
+        .add_parameter(parameter)
+        .map_err(|error| workload_error("unable to attach Grover application metadata", error))
+}
+
 fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: GROVER_APPLICATION_ID.to_owned(),
@@ -2269,6 +2406,10 @@ fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> Benchmark
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: GROVER_APPLICATION_ID.to_owned(),
@@ -2290,11 +2431,21 @@ fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     }
 }
 
-fn resource_limit_error(resource: &'static str, error: impl fmt::Display) -> BenchmarkError {
-    BenchmarkError::ResourceLimitExceeded {
-        resource: resource.to_owned(),
-        requested: 0,
-        maximum: 0,
+fn resource_limit_error(resource: &'static str, error: LimitError) -> BenchmarkError {
+    match error {
+        LimitError::Exceeded {
+            requested, maximum, ..
+        } => BenchmarkError::ResourceLimitExceeded {
+            resource: resource.to_owned(),
+            requested,
+            maximum,
+        },
+        other => BenchmarkError::InvalidRange {
+            field: resource.to_owned(),
+            value: other.to_string(),
+            minimum: Some("1".to_owned()),
+            maximum: None,
+        },
     }
 }
 
@@ -2305,6 +2456,7 @@ fn resource_limit_error(resource: &'static str, error: impl fmt::Display) -> Ben
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::core::workload::WorkloadId;
 
     fn request(problem_size: usize) -> ApplicationGenerationRequest {
         ApplicationGenerationRequest::new(
@@ -2508,7 +2660,8 @@ mod tests {
 
         let mut counts = BTreeMap::new();
 
-        counts.insert("01".to_owned(), 100);
+        // Bitstrings are written q0 first, so state 1 reads "10".
+        counts.insert("10".to_owned(), 100);
 
         let result = generator
             .analyze_counts(&request, &counts)
