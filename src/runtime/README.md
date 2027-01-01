@@ -1,1 +1,1 @@
-This src/runtime/ is no longer used
+This src/runtime/ is no longer used. all the remaining subdirectories and files must be moved to src/zur/
