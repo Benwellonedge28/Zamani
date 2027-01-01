@@ -671,5 +671,5 @@ pub mod telemetry;
 // `tests/mod.rs` owns the subsystem-level test coordinator and must remain
 // independent from production implementation details.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests;

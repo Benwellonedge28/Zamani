@@ -337,6 +337,10 @@ impl DeterministicGenerator {
     }
 
     /// Returns a deterministic value in `[0, upper)`.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn index(&mut self, upper: usize) -> usize {
         if upper == 0 {
             return 0;
@@ -353,6 +357,10 @@ impl DeterministicGenerator {
     }
 
     /// Returns a deterministic small signed angle.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn angle(&mut self) -> f64 {
         let bucket = self.index(17);
 
@@ -416,6 +424,18 @@ fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
         .expect("generated test circuit must satisfy canonical IR invariants")
 }
 
+/// Builds a validated circuit whose declared namespace is larger than the
+/// default IR resource policy allows.
+fn large_circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations_with_limits(
+        num_qubits,
+        0,
+        operations,
+        crate::quantum::ir::QuantumIrLimits::unbounded(),
+    )
+    .expect("generated test circuit must satisfy canonical IR invariants")
+}
+
 /// Builds an optimizer context with the production configuration and limits.
 fn production_context() -> OptimizationContext {
     OptimizationContext::production(OptimizationConfig::default())
@@ -461,6 +481,10 @@ fn assert_structurally_equivalent(left: &GateCircuit, right: &GateCircuit) {
 /// The exact verifier is used for small unitary circuits. If the circuit is
 /// too large for the configured dense verifier, the property is deliberately
 /// skipped rather than treating `Inconclusive` as success.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn assert_semantically_equivalent_if_verifiable(left: &GateCircuit, right: &GateCircuit) {
     let report = verify(
         left,
@@ -920,8 +944,6 @@ fn property_measurement_barrier_and_reset_are_not_unitary() {
 
 #[test]
 fn property_self_inverse_cancellation_is_reflexive_for_self_inverse_gates() {
-    let pass = CancellationPass::new();
-
     let cases = [
         (GateKind::X, &[0][..]),
         (GateKind::Y, &[0][..]),
@@ -938,12 +960,12 @@ fn property_self_inverse_cancellation_is_reflexive_for_self_inverse_gates() {
         let second = gate(kind, qubits);
 
         assert!(
-            pass.can_cancel(&first, &second),
+            CancellationPass::can_cancel(&first, &second),
             "two adjacent {kind:?} operations on identical operands must cancel"
         );
 
         assert!(
-            pass.can_cancel(&second, &first),
+            CancellationPass::can_cancel(&second, &first),
             "self-inverse cancellation must be symmetric"
         );
     }
@@ -951,8 +973,6 @@ fn property_self_inverse_cancellation_is_reflexive_for_self_inverse_gates() {
 
 #[test]
 fn property_inverse_cancellation_is_symmetric() {
-    let pass = CancellationPass::new();
-
     let pairs = [(GateKind::S, GateKind::Sdg), (GateKind::T, GateKind::Tdg)];
 
     for (first_kind, second_kind) in pairs {
@@ -960,12 +980,12 @@ fn property_inverse_cancellation_is_symmetric() {
         let second = gate(second_kind, &[0]);
 
         assert!(
-            pass.can_cancel(&first, &second),
+            CancellationPass::can_cancel(&first, &second),
             "{first_kind:?}; {second_kind:?} must cancel"
         );
 
         assert!(
-            pass.can_cancel(&second, &first),
+            CancellationPass::can_cancel(&second, &first),
             "{second_kind:?}; {first_kind:?} must cancel"
         );
     }
@@ -973,26 +993,22 @@ fn property_inverse_cancellation_is_symmetric() {
 
 #[test]
 fn property_cancellation_requires_matching_logical_operands() {
-    let pass = CancellationPass::new();
-
     let first = gate(GateKind::X, &[0]);
     let second = gate(GateKind::X, &[1]);
 
     assert!(
-        !pass.can_cancel(&first, &second),
+        !CancellationPass::can_cancel(&first, &second),
         "operations on different logical qubits must not cancel"
     );
 }
 
 #[test]
 fn property_two_qubit_cancellation_requires_exact_operand_order() {
-    let pass = CancellationPass::new();
-
     let first = gate(GateKind::CX, &[0, 1]);
     let reversed = gate(GateKind::CX, &[1, 0]);
 
     assert!(
-        !pass.can_cancel(&first, &reversed),
+        !CancellationPass::can_cancel(&first, &reversed),
         "controlled-gate operand order must not be silently changed"
     );
 }
@@ -1090,19 +1106,17 @@ fn property_s_and_sdg_cancel_exactly() {
 
 #[test]
 fn property_exact_parameterized_inverse_pair_cancels() {
-    let pass = CancellationPass::new();
-
     let first = parameterized_gate(GateKind::RX, &[0], PI / 4.0);
 
     let second = parameterized_gate(GateKind::RX, &[0], -PI / 4.0);
 
     assert!(
-        pass.can_cancel(&first, &second),
+        CancellationPass::can_cancel(&first, &second),
         "RX(theta); RX(-theta) must be recognized as an exact inverse pair"
     );
 
     assert!(
-        pass.can_cancel(&second, &first),
+        CancellationPass::can_cancel(&second, &first),
         "RX(-theta); RX(theta) must be recognized symmetrically"
     );
 }
@@ -1184,7 +1198,7 @@ fn property_single_operation_circuit_is_valid() {
 
 #[test]
 fn property_sparse_logical_qubit_namespace_is_valid() {
-    let circuit = circuit(1_000_000, vec![gate(GateKind::X, &[999_999])]);
+    let circuit = large_circuit(1_000_000, vec![gate(GateKind::X, &[999_999])]);
 
     circuit
         .validate()
@@ -1834,20 +1848,16 @@ fn property_single_identity_operation_is_removed() {
 
 #[test]
 fn property_identity_classification_matches_exact_identity_operations() {
-    let pass = CancellationPass::new();
-
     let identity = gate(GateKind::I, &[0]);
 
     assert!(
-        pass.is_identity(&identity),
+        CancellationPass::is_identity(&identity),
         "canonical I must be recognized as an exact identity"
     );
 }
 
 #[test]
 fn property_non_identity_gate_is_not_unconditionally_identity() {
-    let pass = CancellationPass::new();
-
     let gates = [
         gate(GateKind::X, &[0]),
         gate(GateKind::Y, &[0]),
@@ -1859,7 +1869,7 @@ fn property_non_identity_gate_is_not_unconditionally_identity() {
 
     for operation in gates {
         assert!(
-            !pass.is_identity(&operation),
+            !CancellationPass::is_identity(&operation),
             "{:?} must not be unconditionally classified as identity",
             operation.kind()
         );
@@ -1872,7 +1882,7 @@ fn property_non_identity_gate_is_not_unconditionally_identity() {
 
 #[test]
 fn property_large_logical_namespace_does_not_require_dense_qubit_iteration() {
-    let original = circuit(
+    let original = large_circuit(
         10_000_000,
         vec![
             gate(GateKind::X, &[9_999_999]),

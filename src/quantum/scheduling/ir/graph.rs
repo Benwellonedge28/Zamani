@@ -324,6 +324,28 @@ pub type DependencyGraphResult<T> = Result<T, DependencyGraphError>;
 // Graph
 // =============================================================================
 
+/// Shape summary of a [`DependencyGraph`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DependencyGraphStatistics {
+    /// Registered operations.
+    pub nodes: usize,
+
+    /// Dependency edges.
+    pub dependencies: usize,
+
+    /// Operations with no incoming dependency.
+    pub roots: usize,
+
+    /// Operations with no outgoing dependency.
+    pub leaves: usize,
+
+    /// Largest number of incoming dependencies on one operation.
+    pub maximum_in_degree: usize,
+
+    /// Largest number of outgoing dependencies from one operation.
+    pub maximum_out_degree: usize,
+}
+
 /// Deterministic directed dependency multigraph for quantum scheduling.
 ///
 /// The graph stores:
@@ -641,6 +663,47 @@ impl DependencyGraph {
     #[must_use]
     pub fn operation_count(&self) -> usize {
         self.nodes.len()
+    }
+
+    /// Returns the number of registered operations (graph nodes).
+    ///
+    /// Same as [`Self::operation_count`], named for graph-oriented callers.
+    #[must_use]
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// Returns a summary of the graph's shape in one pass over its nodes.
+    #[must_use]
+    pub fn statistics(&self) -> DependencyGraphStatistics {
+        let degree = |index: &BTreeMap<OperationRef, BTreeSet<DependencyId>>,
+                      operation: &OperationRef| {
+            index.get(operation).map_or(0, BTreeSet::len)
+        };
+
+        let mut statistics = DependencyGraphStatistics {
+            nodes: self.nodes.len(),
+            dependencies: self.edges.len(),
+            ..DependencyGraphStatistics::default()
+        };
+
+        for operation in &self.nodes {
+            let in_degree = degree(&self.incoming, operation);
+            let out_degree = degree(&self.outgoing, operation);
+
+            if in_degree == 0 {
+                statistics.roots += 1;
+            }
+
+            if out_degree == 0 {
+                statistics.leaves += 1;
+            }
+
+            statistics.maximum_in_degree = statistics.maximum_in_degree.max(in_degree);
+            statistics.maximum_out_degree = statistics.maximum_out_degree.max(out_degree);
+        }
+
+        statistics
     }
 
     /// Returns the number of dependency edges.

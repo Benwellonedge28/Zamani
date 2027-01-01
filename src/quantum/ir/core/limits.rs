@@ -2200,7 +2200,7 @@ impl Default for QuantumIrLimits {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2598,7 +2598,10 @@ mod tests {
 
         assert_eq!(ResourceKind::WaveformSamples.as_str(), "waveform samples");
 
-        assert_eq!(ResourceKind::ScheduleTime.as_str(), "schedule time");
+        assert_eq!(
+            ResourceKind::ScheduledOperations.as_str(),
+            "scheduled operations"
+        );
     }
 
     #[test]

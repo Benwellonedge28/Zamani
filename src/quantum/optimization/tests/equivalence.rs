@@ -314,6 +314,10 @@ fn assert_inconclusive(report: &crate::quantum::optimization::equivalence::Equiv
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn identical_empty_circuits_are_structurally_equivalent() {
     let left = circuit(0, Vec::new());
     let right = circuit(0, Vec::new());
@@ -477,12 +481,7 @@ fn double_controlled_self_inverse_gates_are_identity() {
     ];
 
     for (kind, qubits) in cases {
-        let num_qubits = qubits
-            .iter()
-            .copied()
-            .max()
-            .map(|value| value + 1)
-            .unwrap_or(0);
+        let num_qubits = qubits.iter().copied().max().map_or(0, |value| value + 1);
 
         let left = circuit(num_qubits, vec![gate(kind, &qubits), gate(kind, &qubits)]);
 
@@ -550,7 +549,7 @@ fn rotation_composition_is_semantically_equivalent() {
 
 #[test]
 fn inverse_rotation_is_identity() {
-    let theta = 1.23456789;
+    let theta = 1.234_567_89;
 
     for kind in [
         GateKind::RX,
@@ -926,14 +925,16 @@ fn ecr_is_not_silently_given_dense_semantics() {
 
 #[test]
 fn qubit_limit_produces_inconclusive_instead_of_unbounded_allocation() {
-    let left = circuit(5, vec![gate(GateKind::H, &[0])]);
-
-    let right = circuit(5, vec![gate(GateKind::H, &[0])]);
-
-    // The circuits are intentionally structurally different only by metadata
-    // is not possible here; use a semantically equivalent but structurally
-    // different representation to force semantic verification.
-    let left = circuit(5, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
+    // A semantically equivalent but structurally different pair that uses
+    // every declared qubit, so dropping unused qubits cannot shrink it below
+    // the limit.
+    let left = circuit(
+        5,
+        (0..5)
+            .chain(0..5)
+            .map(|qubit| gate(GateKind::H, &[qubit]))
+            .collect(),
+    );
 
     let right = circuit(5, Vec::new());
 
@@ -965,9 +966,15 @@ fn qubit_limit_produces_inconclusive_instead_of_unbounded_allocation() {
 
 #[test]
 fn amplitude_limit_produces_inconclusive_before_dense_allocation() {
-    let left = circuit(4, vec![gate(GateKind::H, &[0])]);
+    let left = circuit(4, (0..4).map(|qubit| gate(GateKind::H, &[qubit])).collect());
 
-    let right = circuit(4, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
+    let right = circuit(
+        4,
+        std::iter::once(0)
+            .chain(0..4)
+            .map(|qubit| gate(GateKind::H, &[qubit]))
+            .collect(),
+    );
 
     let limits = EquivalenceLimits::new(8, 8, 16, 100, None).expect("test limits must be valid");
 
@@ -997,7 +1004,7 @@ fn amplitude_limit_produces_inconclusive_before_dense_allocation() {
 
 #[test]
 fn basis_state_limit_produces_inconclusive() {
-    let left = circuit(3, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[1])]);
+    let left = circuit(3, (0..3).map(|qubit| gate(GateKind::H, &[qubit])).collect());
 
     let right = circuit(3, Vec::new());
 
@@ -1485,4 +1492,55 @@ fn equivalent_is_never_not_equivalent() {
     assert_equivalent(&report);
 
     assert_ne!(report.verdict, EquivalenceVerdict::NotEquivalent);
+}
+
+#[test]
+fn unused_qubits_do_not_count_against_exact_verification_limits() {
+    // Twelve declared qubits with only two in use: the exact check works on
+    // the 2-qubit action, well inside a 4-qubit limit.
+    let left = circuit(
+        12,
+        vec![
+            gate(GateKind::H, &[3]),
+            gate(GateKind::CX, &[3, 9]),
+            gate(GateKind::CX, &[3, 9]),
+            gate(GateKind::H, &[3]),
+        ],
+    );
+
+    let right = circuit(12, Vec::new());
+
+    let limits = EquivalenceLimits::new(4, 16, 16, 100, None).expect("test limits must be valid");
+
+    let report = verify(
+        &left,
+        &right,
+        EquivalenceConfig {
+            method: EquivalenceMethod::ExactUnitary {
+                relation: UnitaryRelation::UpToGlobalPhase,
+            },
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            limits,
+        },
+    )
+    .expect("bounded verification must return a report");
+
+    assert_eq!(report.verdict, EquivalenceVerdict::Equivalent);
+
+    let different = circuit(12, vec![gate(GateKind::X, &[9])]);
+
+    let report = verify(
+        &left,
+        &different,
+        EquivalenceConfig {
+            method: EquivalenceMethod::ExactUnitary {
+                relation: UnitaryRelation::UpToGlobalPhase,
+            },
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            limits,
+        },
+    )
+    .expect("bounded verification must return a report");
+
+    assert_eq!(report.verdict, EquivalenceVerdict::NotEquivalent);
 }

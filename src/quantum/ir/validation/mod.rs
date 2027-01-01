@@ -512,7 +512,7 @@ pub const fn integration_contract() {
 // Cross-module tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -520,12 +520,8 @@ mod tests {
     fn validation_subsystem_has_all_domains() {
         // Referencing each module here ensures the public module topology
         // remains part of the compile-time integration contract.
-        let _ = control_flow::integration_contract;
-        let _ = diagnostics::integration_contract;
-        let _ = resources::integration_contract;
-        let _ = semantic::integration_contract;
-        let _ = structural::integration_contract;
-        let _ = typing::integration_contract;
+        #[allow(unused_imports, reason = "the import itself is the check")]
+        use super::{control_flow, diagnostics, resources, semantic, structural, typing};
         let _ = validation::validate_limits;
 
         integration_contract();

@@ -728,7 +728,7 @@ pub mod prelude {
 // The tests below are intentionally lightweight and do not construct a global
 // registry or assume any particular quantum-machine size.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

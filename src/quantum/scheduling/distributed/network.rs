@@ -1923,7 +1923,7 @@ impl QuantumNetwork {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2047,7 +2047,7 @@ mod tests {
                 node(1),
                 node(2),
                 LinkDirection::Directed,
-                QuantumLinkKind::Classical,
+                QuantumLinkKind::Hybrid,
             )
             .expect("link");
 
@@ -2113,7 +2113,7 @@ mod tests {
                 node(1),
                 node(2),
                 LinkDirection::Bidirectional,
-                QuantumLinkKind::Classical,
+                QuantumLinkKind::Hybrid,
             )
             .expect("parallel link");
 

@@ -1659,7 +1659,7 @@ impl DependencyGraphSnapshot {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::quantum::ir::core::identity::OperationId;
@@ -1675,6 +1675,7 @@ mod tests {
             to,
             crate::quantum::scheduling::types::DependencyKind::Explicit,
         )
+        .expect("test dependencies join distinct operations")
     }
 
     #[test]
@@ -1694,8 +1695,8 @@ mod tests {
         let mut graph = DependencyGraph::new();
         let first = operation(1);
 
-        assert_eq!(graph.add_operation(first).unwrap(), true);
-        assert_eq!(graph.add_operation(first).unwrap(), false);
+        assert!(graph.add_operation(first).unwrap());
+        assert!(!graph.add_operation(first).unwrap());
         assert_eq!(graph.node_count(), 1);
     }
 
@@ -1721,9 +1722,16 @@ mod tests {
 
         graph.add_operation(first).unwrap();
 
-        let result = graph.add_dependency(dependency(1, first, first));
+        // A self dependency cannot be constructed, so it never reaches the
+        // graph.
+        let rejected = DependencyRef::new(
+            DependencyId::new(1),
+            first,
+            first,
+            crate::quantum::scheduling::types::DependencyKind::Explicit,
+        );
 
-        assert!(result.is_err());
+        assert!(rejected.is_none());
         assert_eq!(graph.dependency_count(), 0);
     }
 

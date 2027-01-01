@@ -899,7 +899,7 @@ pub use profiles::TargetProfile;
 // Namespace-level tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -915,7 +915,7 @@ mod tests {
         let _ = std::any::TypeId::of::<TargetProfile>();
         let _ = std::any::TypeId::of::<TargetError>();
         let _ = std::any::TypeId::of::<GateSetError>();
-        let _ = std::any::TypeId::of::<ConstraintsError>();
+        let _ = std::any::TypeId::of::<constraints::ConstraintError>();
     }
 
     #[test]

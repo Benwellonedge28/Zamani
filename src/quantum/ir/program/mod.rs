@@ -863,7 +863,7 @@ pub use self::program::QuantumProgram;
 // architectural. They do not instantiate hardware, allocate quantum state,
 // or assume a fixed machine size.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -889,7 +889,7 @@ mod tests {
     fn canonical_operation_identity_is_shared() {
         let id = OperationId::new(0);
 
-        let _: super::super::super::identity::OperationId = id;
+        let _: super::super::identity::OperationId = id;
         let _: super::operation::OperationId = id;
 
         assert_eq!(id, OperationId::new(0));
@@ -899,7 +899,7 @@ mod tests {
     fn canonical_program_identity_is_shared() {
         let id = ProgramId::new(0);
 
-        let _: super::super::super::identity::ProgramId = id;
+        let _: super::super::identity::ProgramId = id;
 
         assert_eq!(id, ProgramId::new(0));
     }
@@ -908,7 +908,7 @@ mod tests {
     fn canonical_region_identity_is_shared() {
         let id = RegionId::new(0);
 
-        let _: super::super::super::identity::RegionId = id;
+        let _: super::super::identity::RegionId = id;
 
         assert_eq!(id, RegionId::new(0));
     }
@@ -917,7 +917,7 @@ mod tests {
     fn canonical_block_identity_is_shared() {
         let id = BlockId::new(0);
 
-        let _: super::super::super::identity::BlockId = id;
+        let _: super::super::identity::BlockId = id;
 
         assert_eq!(id, BlockId::new(0));
     }
@@ -926,7 +926,7 @@ mod tests {
     fn canonical_module_identity_is_shared() {
         let id = ModuleId::new(0);
 
-        let _: super::super::super::identity::ModuleId = id;
+        let _: super::super::identity::ModuleId = id;
 
         assert_eq!(id, ModuleId::new(0));
     }
@@ -935,7 +935,7 @@ mod tests {
     fn canonical_parameter_identity_is_shared() {
         let id = ParameterId::new(0);
 
-        let _: super::super::super::identity::ParameterId = id;
+        let _: super::super::identity::ParameterId = id;
 
         assert_eq!(id, ParameterId::new(0));
     }
@@ -944,7 +944,7 @@ mod tests {
     fn canonical_symbol_identity_is_shared() {
         let id = SymbolId::new(0);
 
-        let _: super::super::super::identity::SymbolId = id;
+        let _: super::super::identity::SymbolId = id;
 
         assert_eq!(id, SymbolId::new(0));
     }
@@ -953,7 +953,7 @@ mod tests {
     fn canonical_value_identity_is_shared() {
         let id = ValueId::new(0);
 
-        let _: super::super::super::identity::ValueId = id;
+        let _: super::super::identity::ValueId = id;
 
         assert_eq!(id, ValueId::new(0));
     }
@@ -966,6 +966,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn program_module_does_not_define_machine_size_constants() {
         // This test intentionally has no fixed qubit-count expectation.
         //

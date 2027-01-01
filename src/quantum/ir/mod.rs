@@ -637,7 +637,11 @@ pub mod prelude {
 // Their purpose is solely to ensure that the public root API continues to
 // refer to the canonical implementations.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -731,15 +735,19 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn no_machine_size_is_encoded_by_the_root_module() {
         // This test is deliberately structural rather than numerical.
         //
         // Qubit cardinality belongs to program/model/resource data and is
         // never encoded by this module as a machine-wide constant.
-        let _small = QubitId::new(0);
-        let _large = QubitId::new(usize::MAX);
+        let small = QubitId::new(0);
+        let large = QubitId::new(usize::MAX);
 
-        assert_ne!(_small, _large);
+        assert_ne!(small, large);
     }
 }
 

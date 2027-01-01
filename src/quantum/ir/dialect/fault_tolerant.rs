@@ -2609,7 +2609,7 @@ pub fn repetition_code() -> FaultTolerantResult<QecCode> {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2677,7 +2677,7 @@ mod tests {
         ];
 
         let operation = LogicalOperation::new(
-            LogicalOperationKind::new("future", "global")?,
+            LogicalOperationKind::new("future", "global").expect("valid operation kind"),
             targets.clone(),
             Arity::AtLeast(1),
         )

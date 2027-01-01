@@ -319,6 +319,10 @@ impl Generator {
     }
 
     /// Produces an integer in `[0, upper)`.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn index(&mut self, upper: usize) -> usize {
         if upper == 0 {
             return 0;
@@ -333,6 +337,10 @@ impl Generator {
     }
 
     /// Produces a deterministic angle from a small exact-value domain.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn angle(&mut self) -> f64 {
         let bucket = self.index(17) as f64 - 8.0;
 
@@ -422,7 +430,7 @@ fn gate_kinds(circuit: &GateCircuit) -> Vec<GateKind> {
     circuit
         .operations()
         .iter()
-        .map(|operation| operation.kind())
+        .map(crate::quantum::ir::quantum::gate::Gate::kind)
         .collect()
 }
 
@@ -1051,8 +1059,7 @@ fn regression_exact_zero_rotation_is_removed() {
         assert_eq!(
             operation_count(&optimized),
             0,
-            "exact zero-angle {:?} should be removed",
-            kind
+            "exact zero-angle {kind:?} should be removed"
         );
     }
 }
@@ -1265,6 +1272,10 @@ fn regression_single_pass_reaches_local_fixed_point() {
 /// Regression: local cancellation is deletion-only and therefore must never
 /// increase operation count.
 #[test]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
 fn regression_cancellation_never_increases_operation_count() {
     let scale = regression_scale().min(16_384);
 

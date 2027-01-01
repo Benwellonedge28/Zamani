@@ -413,7 +413,7 @@ pub const fn physical_qubit_id_mapping() -> AliasMapping {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -461,7 +461,7 @@ mod tests {
             crate::quantum::ir::qubit::Qubit::new(crate::quantum::ir::qubit::QubitId::new(5));
 
         #[allow(deprecated)]
-        let compatibility: Qubit = canonical;
+        let compatibility: Qubit = canonical.clone();
 
         let round_trip: crate::quantum::ir::qubit::Qubit = compatibility;
 

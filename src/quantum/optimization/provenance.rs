@@ -1863,7 +1863,13 @@ impl OptimizationProvenance {
         self.limits
     }
 
-    /// Returns aggregate counters.
+    /// Returns the number of passes recorded so far, finished or active.
+    #[must_use]
+    pub const fn pass_count(&self) -> usize {
+        self.passes.len()
+    }
+
+    /// Returns the aggregate provenance counters.
     #[must_use]
     pub const fn counters(&self) -> ProvenanceCounters {
         self.counters
@@ -2606,7 +2612,7 @@ fn validate_field(field: &'static str, value: &str, maximum_bytes: u64) -> Prove
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

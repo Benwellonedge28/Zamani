@@ -683,7 +683,7 @@ pub mod prelude {
 // Namespace-level compile-time smoke tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -739,49 +739,15 @@ mod tests {
 
     #[test]
     fn public_prelude_exposes_all_hardware_boundaries() {
-        let _ = &prelude::identity;
-        let _ = &prelude::technology;
-        let _ = &prelude::capabilities;
-        let _ = &prelude::instruction_set;
-        let _ = &prelude::timing;
-        let _ = &prelude::topology;
-        let _ = &prelude::calibration;
-
-        let _ = &prelude::backend_status;
-        let _ = &prelude::backend_config;
-        let _ = &prelude::errors;
-        let _ = &prelude::backend_trait;
-        let _ = &prelude::backend;
-        let _ = &prelude::compatibility;
-        let _ = &prelude::validation;
-
-        let _ = &prelude::execution;
-        let _ = &prelude::job;
-        let _ = &prelude::queue;
-        let _ = &prelude::result;
-        let _ = &prelude::cancellation;
-
-        let _ = &prelude::provider;
-        let _ = &prelude::provider_registry;
-        let _ = &prelude::device_registry;
-        let _ = &prelude::discovery;
-
-        let _ = &prelude::credentials;
-        let _ = &prelude::authentication;
-        let _ = &prelude::health;
-        let _ = &prelude::telemetry;
-
-        let _ = &prelude::serialization;
-        let _ = &prelude::routing;
-        let _ = &prelude::scheduling;
-        let _ = &prelude::resource_estimator;
-
-        let _ = &prelude::pulse;
-        let _ = &prelude::analog;
-        let _ = &prelude::annealing;
-        let _ = &prelude::logical;
-        let _ = &prelude::simulator;
-        let _ = &prelude::emulator;
-        let _ = &prelude::adapters;
+        // Compiles only while every boundary module is re-exported.
+        #[allow(unused_imports, reason = "the import itself is the check")]
+        use super::prelude::{
+            adapters, analog, annealing, authentication, backend, backend_config, backend_status,
+            backend_trait, calibration, cancellation, capabilities, compatibility, credentials,
+            device_registry, discovery, emulator, errors, execution, health, identity,
+            instruction_set, job, logical, provider, provider_registry, pulse, queue,
+            resource_estimator, result, routing, scheduling, serialization, simulator, technology,
+            telemetry, timing, topology, validation,
+        };
     }
 }

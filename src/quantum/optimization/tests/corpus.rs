@@ -513,6 +513,10 @@ impl DeterministicGenerator {
 
     /// Returns a deterministic index in `[0, upper)`.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn index(&mut self, upper: usize) -> usize {
         if upper == 0 {
             return 0;
@@ -529,6 +533,10 @@ impl DeterministicGenerator {
 
     /// Returns a deterministic signed angle.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn angle(&mut self) -> f64 {
         let bucket = self.index(17) as f64 - 8.0;
 
@@ -604,6 +612,12 @@ pub fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
 /// All generated operations are canonical Quantum IR operations.
 pub fn generate(specification: CorpusSpec) -> GateCircuit {
     let qubits = specification.qubits.max(MINIMUM_QUBIT_COUNT);
+
+    // A request for no operations yields an empty circuit of the requested
+    // width, whatever the family.
+    if specification.operations == 0 {
+        return generate_empty(qubits);
+    }
 
     match specification.kind {
         CorpusKind::Empty => generate_empty(qubits),
@@ -904,7 +918,7 @@ pub fn generate_fault_tolerant(qubits: usize, operations: usize, seed: u64) -> G
         let qubit = generator.index(count);
 
         match generator.index(10) {
-            0 | 1 | 2 => {
+            0..=2 => {
                 gates.push(gate(GateKind::T, &[qubit]));
             }
 
@@ -951,6 +965,10 @@ pub fn generate_fault_tolerant(qubits: usize, operations: usize, seed: u64) -> G
 ///
 /// Two-qubit operations are deliberately emphasized because they are often a
 /// dominant hardware cost and therefore a critical optimization target.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn generate_two_qubit(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(2);
     let mut generator = DeterministicGenerator::new(seed);
@@ -1106,7 +1124,7 @@ pub fn generate_barrier_separated(qubits: usize, operations: usize, seed: u64) -
 
     gates.push(gate(GateKind::X, &[first]));
 
-    gates.push(barrier(&[]));
+    gates.push(barrier(&(0..count).collect::<Vec<_>>()));
 
     for _ in 0..operations {
         let qubit = generator.index(count);
@@ -1122,7 +1140,7 @@ pub fn generate_barrier_separated(qubits: usize, operations: usize, seed: u64) -
         ));
     }
 
-    gates.push(barrier(&[]));
+    gates.push(barrier(&(0..count).collect::<Vec<_>>()));
 
     gates.push(gate(GateKind::X, &[first]));
 
@@ -1178,6 +1196,10 @@ pub fn generate_reset_separated(qubits: usize, operations: usize, seed: u64) -> 
 /// workload intentionally concentrates operations on selected identifiers.
 /// This tests whether optimizers incorrectly assume dense operational use of
 /// every logical qubit.
+#[allow(
+    clippy::branches_sharing_code,
+    reason = "the branches mirror each other for clarity"
+)]
 pub fn generate_sparse(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
@@ -1389,6 +1411,10 @@ pub fn generate_stress(qubits: usize, operations: usize, seed: u64) -> GateCircu
 /// - alternating two-qubit interactions.
 ///
 /// The workload remains deterministic and linear to construct.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn generate_pathological(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
@@ -1396,11 +1422,7 @@ pub fn generate_pathological(qubits: usize, operations: usize, seed: u64) -> Gat
     let primary = generator.index(count);
 
     let secondary = if count > 1 {
-        if primary == 0 {
-            1
-        } else {
-            0
-        }
+        usize::from(primary == 0)
     } else {
         primary
     };
@@ -1610,7 +1632,7 @@ fn parameter_fingerprint(parameter: &Parameter) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
     for byte in representation.bytes() {
-        hash = mix(hash, byte as u64);
+        hash = mix(hash, u64::from(byte));
     }
 
     hash
@@ -2116,9 +2138,26 @@ fn corpus_fingerprint_is_not_used_as_semantic_equivalence() {
 
     let second_fingerprint = fingerprint(&second);
 
-    assert!(
-        first_fingerprint != second_fingerprint || first_fingerprint == second_fingerprint,
-        "fingerprints are intentionally only deterministic workload identifiers",
+    // A fingerprint identifies a generated workload deterministically: the
+    // same specification always gives the same fingerprint. Two seeds give
+    // two workloads, whose fingerprints say nothing about their semantics.
+    let repeated = generate(CorpusSpec::new(
+        CorpusKind::CancellationHeavy,
+        1,
+        2,
+        DEFAULT_CORPUS_SEED,
+    ));
+
+    assert_eq!(
+        fingerprint(&repeated),
+        first_fingerprint,
+        "the same specification must give the same fingerprint",
+    );
+
+    assert_eq!(
+        fingerprint(&second),
+        second_fingerprint,
+        "fingerprinting must be deterministic",
     );
 }
 

@@ -948,7 +948,7 @@ impl std::error::Error for NodeError {}
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -957,11 +957,11 @@ mod tests {
     }
 
     fn logical_qubit(value: u64) -> QubitId {
-        QubitId::new(value as usize).expect("test logical qubit ID must be valid")
+        QubitId::new(usize::try_from(value).expect("test logical qubit ID fits in usize"))
     }
 
     fn physical_qubit(value: u64) -> PhysicalQubitId {
-        PhysicalQubitId::new(value as usize).expect("test physical qubit ID must be valid")
+        PhysicalQubitId::new(usize::try_from(value).expect("test physical qubit ID fits in usize"))
     }
 
     #[test]

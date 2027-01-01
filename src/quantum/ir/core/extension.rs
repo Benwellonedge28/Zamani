@@ -844,7 +844,8 @@ pub enum ExtensionValue {
     ///
     /// The tag identifies the extension-defined encoding/schema.
     Opaque {
-        /// Extension-defined media/encoding tag.
+        /// Extension-defined encoding tag: a dot-separated qualified identifier
+        /// such as `vendor.format`.
         tag: String,
 
         /// Raw payload.
@@ -985,7 +986,7 @@ impl ExtensionValue {
             }
 
             Self::Opaque { tag, .. } => {
-                validate_identifier(tag, "opaque payload tag")?;
+                validate_qualified_identifier(tag, "opaque payload tag")?;
             }
 
             Self::Null
@@ -1762,7 +1763,7 @@ impl std::error::Error for ExtensionError {}
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1848,9 +1849,9 @@ mod tests {
     #[test]
     fn payload_validation_recurses() {
         let payload = ExtensionValue::Map(BTreeMap::from([(
-            "outer",
+            "outer".to_owned(),
             ExtensionValue::Array(vec![ExtensionValue::Map(BTreeMap::from([(
-                "inner",
+                "inner".to_owned(),
                 ExtensionValue::Boolean(true),
             )]))]),
         )]));

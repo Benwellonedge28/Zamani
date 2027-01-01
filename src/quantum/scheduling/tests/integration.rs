@@ -244,7 +244,7 @@ use crate::quantum::scheduling::types::{Duration, TimePoint};
 /// The scheduler must be able to represent the absence of executable work
 /// without inventing machine characteristics.
 fn empty_circuit() -> crate::quantum::ir::QuantumCircuit {
-    crate::quantum::ir::QuantumCircuit::new(0, 0)
+    crate::quantum::ir::QuantumCircuit::new(crate::quantum::ir::CircuitId::new(0), 0, 0)
         .expect("the canonical zero-qubit, zero-operation circuit must be valid")
 }
 

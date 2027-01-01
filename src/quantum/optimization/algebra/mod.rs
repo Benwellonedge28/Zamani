@@ -535,7 +535,7 @@ pub const fn foundational_module_count() -> usize {
 // Compile-time boundary tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -545,15 +545,23 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn algebra_api_version_is_nonzero() {
         assert!(ALGEBRA_API_VERSION > 0);
     }
 
     #[test]
     fn foundational_modules_are_exposed() {
-        let _ = prelude::pauli;
-        let _ = prelude::clifford;
-        let _ = prelude::diagonal;
-        let _ = prelude::phase_polynomial;
+        let names = [
+            std::any::type_name::<prelude::pauli::SinglePauliProduct>(),
+            std::any::type_name::<prelude::clifford::CliffordClassification>(),
+            std::any::type_name::<prelude::diagonal::DiagonalInfo>(),
+            std::any::type_name::<prelude::phase_polynomial::ParityMask>(),
+        ];
+
+        assert!(names.iter().all(|name| name.contains("algebra")));
     }
 }

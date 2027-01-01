@@ -1192,7 +1192,7 @@ pub fn intervals_overlap(
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1245,7 +1245,8 @@ mod tests {
     #[test]
     fn reset_candidate_rejects_duplicate_logical_qubits() {
         let qubit = QubitRef::Logical(QubitId::new(3));
-        let candidate = ResetCandidate::new(&[qubit, qubit]);
+        let qubits = [qubit, qubit];
+        let candidate = ResetCandidate::new(&qubits);
 
         let result = candidate.validate_logical_uniqueness();
 
@@ -1259,7 +1260,8 @@ mod tests {
     #[test]
     fn reset_candidate_rejects_duplicate_physical_qubits() {
         let qubit = QubitRef::Physical(PhysicalQubitId::new(4));
-        let candidate = ResetCandidate::new(&[qubit, qubit]);
+        let qubits = [qubit, qubit];
+        let candidate = ResetCandidate::new(&qubits);
 
         let result = candidate.validate_physical_uniqueness();
 

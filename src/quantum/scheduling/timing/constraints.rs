@@ -658,7 +658,7 @@ impl Default for ConstraintSet {
     }
 }
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -727,9 +727,9 @@ mod tests {
 
     #[test]
     fn temporal_constraint_accepts_valid_placement() {
-        let start = TimeWindow::from(Some(time(100)), Some(time(200))).expect("valid window");
+        let start = TimeWindow::new(Some(time(100)), Some(time(200))).expect("valid window");
 
-        let finish = TimeWindow::from(Some(time(150)), Some(time(300))).expect("valid window");
+        let finish = TimeWindow::new(Some(time(150)), Some(time(300))).expect("valid window");
 
         let temporal =
             TemporalConstraint::new(start, finish, DurationConstraint::exact(duration(50)));
@@ -740,7 +740,7 @@ mod tests {
 
     #[test]
     fn temporal_constraint_rejects_invalid_start() {
-        let start = TimeWindow::from(Some(time(100)), Some(time(200))).expect("valid window");
+        let start = TimeWindow::new(Some(time(100)), Some(time(200))).expect("valid window");
 
         let temporal = TemporalConstraint::from_start_window(start);
 
@@ -752,7 +752,7 @@ mod tests {
 
     #[test]
     fn temporal_constraint_rejects_invalid_finish() {
-        let finish = TimeWindow::from(Some(time(100)), Some(time(200))).expect("valid window");
+        let finish = TimeWindow::new(Some(time(100)), Some(time(200))).expect("valid window");
 
         let temporal = TemporalConstraint::from_finish_window(finish);
 
@@ -764,9 +764,9 @@ mod tests {
 
     #[test]
     fn admissible_start_window_combines_start_and_finish_windows() {
-        let start = TimeWindow::from(Some(time(0)), Some(time(200))).expect("valid window");
+        let start = TimeWindow::new(Some(time(0)), Some(time(200))).expect("valid window");
 
-        let finish = TimeWindow::from(Some(time(100)), Some(time(300))).expect("valid window");
+        let finish = TimeWindow::new(Some(time(100)), Some(time(300))).expect("valid window");
 
         let temporal =
             TemporalConstraint::new(start, finish, DurationConstraint::exact(duration(50)));

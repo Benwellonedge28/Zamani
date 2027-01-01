@@ -1857,7 +1857,7 @@ const fn duration_units(duration: Duration) -> u128 {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1873,7 +1873,7 @@ mod tests {
             .expect("test operation must be valid")
     }
 
-    fn resource(id: u64) -> ScheduleResource {
+    fn resource(id: usize) -> ScheduleResource {
         ScheduleResource::PhysicalQubit(crate::quantum::ir::qubit::PhysicalQubitId::new(id))
     }
 

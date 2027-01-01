@@ -359,7 +359,7 @@ pub mod prelude {
 // Architectural smoke tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -376,6 +376,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn serialization_schemas_have_current_versions() {
         assert!(config::CURRENT_SCHEMA_VERSION >= 1);
         assert!(config::FORMAT_VERSION >= 1);

@@ -1421,7 +1421,7 @@ impl std::error::Error for MeasurementConstraintViolation {}
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1430,7 +1430,8 @@ mod tests {
     use crate::quantum::scheduling::types::{Duration, ReservationId, TimePoint};
 
     use super::super::constraint::{
-        ConstraintContext, ConstraintPhase, ConstraintState, SchedulingCandidate,
+        ConstraintContext, ConstraintPhase, ConstraintReservationView, ConstraintState,
+        SchedulingCandidate,
     };
 
     fn q(index: usize) -> QubitId {
@@ -1682,13 +1683,11 @@ mod tests {
 
         let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
-        assert!(matches!(
-            constraint.evaluate(&context),
-            Err(ConstraintViolation {
-                kind: ConstraintKind::Measurement,
-                ..
-            })
-        ));
+        let violation = constraint
+            .evaluate(&context)
+            .expect_err("the measurement constraint must reject this candidate");
+
+        assert_eq!(violation.kind(), ConstraintKind::Measurement);
     }
 
     #[test]

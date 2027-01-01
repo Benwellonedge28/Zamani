@@ -448,13 +448,15 @@ fn execution_domain_is_provider_neutral() {
     // Azure, and future providers must be represented through hardware
     // adapters rather than through additional vendor variants here.
 
-    let _domains = [
+    let domains = [
         StateExecutionDomain::Qpu,
         StateExecutionDomain::RemoteSimulator,
         StateExecutionDomain::Hybrid,
         StateExecutionDomain::Distributed,
         StateExecutionDomain::Custom,
     ];
+
+    assert_eq!(domains.len(), 5);
 }
 
 // =============================================================================
@@ -731,7 +733,7 @@ struct TestOperation {
 }
 
 impl TestOperation {
-    const fn unitary(name: &'static str) -> Self {
+    fn unitary(name: &'static str) -> Self {
         Self {
             name,
             kind: StateOperationKind::Unitary,
@@ -739,7 +741,7 @@ impl TestOperation {
         }
     }
 
-    const fn measurement() -> Self {
+    fn measurement() -> Self {
         Self {
             name: "measure",
             kind: StateOperationKind::Measure,
@@ -1039,8 +1041,7 @@ fn state_operation_requirements_are_not_empty_for_executable_operations() {
 
         assert!(
             !required.is_empty(),
-            "operation {:?} unexpectedly has no capability requirement",
-            operation
+            "operation {operation:?} unexpectedly has no capability requirement"
         );
     }
 }
@@ -1198,10 +1199,9 @@ fn core_memory_quantities_are_copyable() {
     let a = AmplitudeCount::new(256);
     let b = ByteCount::new(4096);
 
-    let _q2 = q;
-    let _c2 = c;
-    let _a2 = a;
-    let _b2 = b;
+    // The counts are `Copy`: using them after a copy still compiles.
+    let copies = (q, c, a, b);
+    assert_eq!(copies.0.get(), q.get());
 
     assert_eq!(q.get(), 8);
     assert_eq!(c.get(), 8);
@@ -1358,8 +1358,7 @@ fn quantum_memory_foundational_contract_is_healthy() {
 
     assert_invariant(
         AmplitudeCount::checked_for_qubits(QubitCount::new(4))
-            .map(|value| value.get() == 16)
-            .unwrap_or(false),
+            .is_some_and(|value| value.get() == 16),
         "AmplitudeCount must calculate 2^n safely",
     );
 

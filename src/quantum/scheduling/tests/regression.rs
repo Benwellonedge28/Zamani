@@ -16,11 +16,11 @@
 //! - scalability tests validate growth behavior;
 //! - determinism tests validate reproducibility.
 //
-//! A regression test should answer:
+//!   A regression test should answer:
 //
 //! > "Could a previously corrected scheduling defect silently return?"
 //
-//! If yes, this file is the correct place for the test.
+//! > If yes, this file is the correct place for the test.
 //
 //! # Architectural boundary
 //!
@@ -70,7 +70,7 @@
 //! - checked identity arithmetic never wraps;
 //! - checked time arithmetic never wraps.
 //
-//! Bad:
+//!   Bad:
 //
 //! - asserting a particular private `Vec` layout;
 //! - asserting a particular planner's internal queue;
@@ -93,11 +93,11 @@
 //! - `MAX_CHANNELS`;
 //! - `MAX_TIME`.
 //
-//! Any finite values used by an individual test are deliberately tiny
-//! regression fixtures. They describe a failure shape, not a scheduler
-//! capacity.
+//!   Any finite values used by an individual test are deliberately tiny
+//!   regression fixtures. They describe a failure shape, not a scheduler
+//!   capacity.
 //
-//! The production scheduler remains constrained only by:
+//!   The production scheduler remains constrained only by:
 //!
 //! 1. available execution resources;
 //! 2. explicitly supplied scheduling limits;
@@ -159,8 +159,8 @@
 //! - a new resource type;
 //! - a new optimization objective;
 //
-//! must not require changing this file unless the public semantic contract
-//! itself intentionally changes.
+//!   must not require changing this file unless the public semantic contract
+//!   itself intentionally changes.
 //
 //! # Safety
 //!
@@ -201,6 +201,7 @@ fn operation(value: u64) -> OperationRef {
 /// Creates an explicit scheduling dependency.
 fn dependency(value: u64, from: OperationRef, to: OperationRef) -> DependencyRef {
     DependencyRef::new(DependencyId::new(value), from, to, DependencyKind::Explicit)
+        .expect("test dependencies join distinct operations")
 }
 
 /// Builds a graph containing the supplied operations.
@@ -299,7 +300,8 @@ fn regression_dependency_preserves_identity_and_endpoints() {
     let to = operation(20);
     let dependency_id = DependencyId::new(30);
 
-    let dependency = DependencyRef::new(dependency_id, from, to, DependencyKind::Explicit);
+    let dependency = DependencyRef::new(dependency_id, from, to, DependencyKind::Explicit)
+        .expect("distinct endpoints");
 
     assert_eq!(dependency.id(), dependency_id);
     assert_eq!(dependency.from(), from);
@@ -468,16 +470,18 @@ fn regression_unknown_dependency_destination_is_rejected() {
 #[test]
 fn regression_self_dependency_is_rejected() {
     let operation = operation(7);
-    let mut graph = graph_with_operations(&[operation]);
+    let graph = graph_with_operations(&[operation]);
 
-    let result = graph.add_dependency(dependency(1, operation, operation));
+    // A self dependency is rejected when it is constructed, so it can never
+    // reach the graph.
+    let rejected = DependencyRef::new(
+        DependencyId::new(1),
+        operation,
+        operation,
+        DependencyKind::Explicit,
+    );
 
-    assert!(matches!(
-        result,
-        Err(DependencyGraphError::SelfDependency {
-            operation: rejected,
-        }) if rejected == operation
-    ));
+    assert!(rejected.is_none());
 
     assert_eq!(
         graph
@@ -832,7 +836,7 @@ fn regression_zero_duration_does_not_move_time() {
         TimePoint::new(0),
         TimePoint::new(1),
         TimePoint::new(42),
-        TimePoint::new(u64::MAX as u128),
+        TimePoint::new(u128::from(u64::MAX)),
         TimePoint::new(u128::MAX),
     ];
 
@@ -852,7 +856,7 @@ fn regression_time_addition_and_subtraction_are_inverse() {
         (0, 1),
         (1, 1),
         (10, 20),
-        (u64::MAX as u128, 17),
+        (u128::from(u64::MAX), 17),
         (u128::MAX - 100, 100),
     ];
 

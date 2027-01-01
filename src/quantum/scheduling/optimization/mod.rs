@@ -881,7 +881,7 @@ pub mod energy;
 // Compile-time namespace tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     /// Verifies that the optimization composition root exposes the intended
     /// independent modules without introducing implementation state.
@@ -889,7 +889,7 @@ mod tests {
     fn optimization_namespace_is_composed_from_independent_modules() {
         let _ = super::makespan::Makespan::ZERO;
         let _ = super::depth::ScheduleDepth::ZERO;
-        let _ = super::idle_time::IdleTimeResourceWeight::ONE;
+        let _ = super::idle_time::IdleResourceWeight::ONE;
         let _ = super::fidelity::Fidelity::PERFECT;
         let _ = super::multi_objective::ObjectiveDirection::Minimize;
     }

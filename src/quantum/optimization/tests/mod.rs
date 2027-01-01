@@ -343,19 +343,19 @@ use std::fmt;
 // =============================================================================
 
 /// General optimizer properties and invariants.
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod properties;
 
 /// Equivalence and semantic-preservation tests.
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod equivalence;
 
 /// Permanent regression tests.
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod regression;
 
 /// Deterministic scalable optimization corpus.
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod corpus;
 
 /// Cross-component optimization integration tests.

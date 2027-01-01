@@ -1520,7 +1520,7 @@ where
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1543,11 +1543,11 @@ mod tests {
         .expect("test scheduled operation must be valid")
     }
 
-    fn physical_qubit(id: u64) -> ScheduleResource {
+    fn physical_qubit(id: usize) -> ScheduleResource {
         ScheduleResource::PhysicalQubit(crate::quantum::ir::qubit::PhysicalQubitId::new(id))
     }
 
-    fn logical_qubit(id: u64) -> ScheduleResource {
+    fn logical_qubit(id: usize) -> ScheduleResource {
         ScheduleResource::LogicalQubit(crate::quantum::ir::qubit::QubitId::new(id))
     }
 

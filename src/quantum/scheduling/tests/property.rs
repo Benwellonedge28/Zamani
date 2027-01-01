@@ -246,6 +246,10 @@ impl PropertyRng {
     }
 
     /// Produces a usize value.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn next_usize(&mut self) -> usize {
         self.next_u64() as usize
     }
@@ -329,6 +333,7 @@ fn operation(value: u64) -> OperationRef {
 
 fn dependency(value: u64, from: OperationRef, to: OperationRef) -> DependencyRef {
     DependencyRef::new(DependencyId::new(value), from, to, DependencyKind::Explicit)
+        .expect("test dependencies join distinct operations")
 }
 
 // =============================================================================
@@ -514,7 +519,7 @@ fn property_duration_zero_is_additive_identity() {
         2,
         7,
         42,
-        u64::MAX as u128,
+        u128::from(u64::MAX),
         u128::MAX / 2,
         u128::MAX,
     ] {
@@ -528,7 +533,7 @@ fn property_duration_zero_is_additive_identity() {
 
 #[test]
 fn property_duration_is_never_negative() {
-    for value in [0u128, 1, 2, 17, u64::MAX as u128, u128::MAX] {
+    for value in [0u128, 1, 2, 17, u128::from(u64::MAX), u128::MAX] {
         let duration = Duration::new(value);
 
         assert_eq!(duration.value(), value);
@@ -601,7 +606,7 @@ fn property_time_point_round_trips_values() {
         2,
         7,
         42,
-        u64::MAX as u128,
+        u128::from(u64::MAX),
         u128::MAX / 2,
         u128::MAX,
     ] {
@@ -630,7 +635,7 @@ fn property_time_addition_is_monotonic() {
 
 #[test]
 fn property_time_zero_duration_does_not_move_time() {
-    for value in [0u128, 1, 7, 42, u64::MAX as u128, u128::MAX] {
+    for value in [0u128, 1, 7, 42, u128::from(u64::MAX), u128::MAX] {
         let point = TimePoint::new(value);
 
         assert_eq!(point.checked_add(Duration::ZERO), Some(point));
@@ -848,9 +853,16 @@ fn property_graph_rejects_self_dependencies() {
             .add_operation(node)
             .expect("operation must be accepted");
 
-        let result = graph.add_dependency(dependency(value, node, node));
+        // A self dependency cannot even be constructed, so it can never
+        // reach the graph.
+        let rejected = DependencyRef::new(
+            DependencyId::new(value),
+            node,
+            node,
+            DependencyKind::Explicit,
+        );
 
-        assert!(result.is_err());
+        assert!(rejected.is_none());
         assert_eq!(graph.dependency_count(), 0);
     }
 }
@@ -893,9 +905,9 @@ fn property_graph_preserves_dependency_endpoints() {
         .add_dependency(edge)
         .expect("valid dependency must be accepted");
 
-    let outgoing = graph.successors(first).collect::<Vec<_>>();
+    let outgoing = graph.successors(first).expect("registered operation");
 
-    let incoming = graph.predecessors(second).collect::<Vec<_>>();
+    let incoming = graph.predecessors(second).expect("registered operation");
 
     assert_eq!(outgoing.len(), 1);
     assert_eq!(incoming.len(), 1);
@@ -929,9 +941,10 @@ fn property_graph_accepts_multiple_distinct_dependencies_between_same_nodes() {
 
     assert_eq!(graph.dependency_count(), 2);
 
-    let successors = graph.successors(first).collect::<Vec<_>>();
+    // Successors are distinct operations, however many edges join them.
+    let successors = graph.successors(first).expect("registered operation");
 
-    assert_eq!(successors.len(), 2);
+    assert_eq!(successors, vec![second]);
 }
 
 #[test]
@@ -1141,7 +1154,7 @@ fn property_graph_clone_preserves_semantics() {
 
 #[test]
 fn property_generated_operation_ids_are_unique() {
-    let mut rng = PropertyRng::new(0x0P55_0001);
+    let mut rng = PropertyRng::new(0x0055_0001);
 
     let mut identifiers = BTreeSet::new();
 
@@ -1161,10 +1174,10 @@ fn property_generated_operation_ids_are_unique() {
 
 #[test]
 fn property_time_addition_preserves_order() {
-    let mut rng = PropertyRng::new(0x71ME_0001);
+    let mut rng = PropertyRng::new(0x7100_0001);
 
     for _ in 0..PROPERTY_CASES {
-        let start = rng.next_u64() as u128;
+        let start = u128::from(rng.next_u64());
         let first_duration = rng.range(128) as u128;
         let second_duration = rng.range(128) as u128;
 
@@ -1172,14 +1185,12 @@ fn property_time_addition_preserves_order() {
         let first_delta = Duration::new(first_duration);
         let second_delta = Duration::new(second_duration);
 
-        let after_first = match first.checked_add(first_delta) {
-            Some(value) => value,
-            None => continue,
+        let Some(after_first) = first.checked_add(first_delta) else {
+            continue;
         };
 
-        let after_second = match after_first.checked_add(second_delta) {
-            Some(value) => value,
-            None => continue,
+        let Some(after_second) = after_first.checked_add(second_delta) else {
+            continue;
         };
 
         assert!(after_first >= first);
@@ -1356,8 +1367,8 @@ fn property_core_scheduler_boundaries_work_together() {
             .expect("topological order must exist");
 
         assert_eq!(order.len(), 2);
-        assert!(order[0] == first_operation);
-        assert!(order[1] == second_operation);
+        assert_eq!(order[0], first_operation);
+        assert_eq!(order[1], second_operation);
 
         let start = TimePoint::ZERO;
         let duration = Duration::new(10);

@@ -1151,7 +1151,10 @@ pub struct ClosureEvaluator<F> {
 
 impl<F> ClosureEvaluator<F> {
     /// Creates a closure-backed evaluator.
-    pub const fn new(function: F) -> Self {
+    pub const fn new<E>(function: F) -> Self
+    where
+        F: FnMut(u64, &mut StdRng) -> Result<VerificationObservation, E>,
+    {
         Self { function }
     }
 }
@@ -1325,7 +1328,7 @@ pub fn hoeffding_upper_bound(
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -500,7 +500,7 @@ pub mod register;
 /// Canonical, hardware-independent representation of quantum reset.
 pub mod reset;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

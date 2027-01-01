@@ -525,7 +525,7 @@ fn assert_pulse_api_boundary() {
 // Module tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -558,7 +558,7 @@ mod tests {
 
     #[test]
     fn pulse_duration_overflow_is_rejected() {
-        let result = PulseDuration::from_seconds(u64::MAX);
+        let result = PulseDuration::from_seconds(u128::MAX);
 
         assert!(matches!(result, Err(PulseError::DurationOverflow)));
     }

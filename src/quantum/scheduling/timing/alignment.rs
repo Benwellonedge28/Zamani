@@ -884,7 +884,19 @@ pub fn align_interval(
         .ok_or(AlignmentError::ArithmeticOverflow)?;
 
     let aligned_start = match requirements.start {
-        Some(rule) => rule.align_attoseconds(start_attoseconds)?,
+        Some(rule) => rule
+            .align_attoseconds(start_attoseconds)
+            .map_err(|error| match error {
+                AlignmentError::UnalignedTime {
+                    attoseconds,
+                    domain,
+                    ..
+                } => AlignmentError::UnalignedStart {
+                    attoseconds,
+                    domain,
+                },
+                other => other,
+            })?,
         None => start_attoseconds,
     };
 
@@ -893,7 +905,20 @@ pub fn align_interval(
         .ok_or(AlignmentError::ArithmeticOverflow)?;
 
     if let Some(rule) = requirements.end {
-        let candidate_end = rule.align_attoseconds(aligned_end)?;
+        // A strict end rule reports the interval's end, not a bare time.
+        let candidate_end = rule
+            .align_attoseconds(aligned_end)
+            .map_err(|error| match error {
+                AlignmentError::UnalignedTime {
+                    attoseconds,
+                    domain,
+                    ..
+                } => AlignmentError::UnalignedEnd {
+                    attoseconds,
+                    domain,
+                },
+                other => other,
+            })?;
 
         if candidate_end != aligned_end {
             // We intentionally do not silently change operation duration.
@@ -1085,12 +1110,12 @@ impl From<super::resolution::TimingResolutionError> for AlignmentError {
     }
 }
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     fn resolution(value: u128) -> TimingResolution {
-        TimingResolution::from_attoseconds(value).expect("test resolution must be valid")
+        TimingResolution::attoseconds(value).expect("test resolution must be valid")
     }
 
     #[test]
@@ -1263,8 +1288,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(AlignmentError::DurationWouldChange { .. })
-                | Err(AlignmentError::UnalignedEnd { .. })
+            Err(AlignmentError::DurationWouldChange { .. } | AlignmentError::UnalignedEnd { .. })
         ));
     }
 

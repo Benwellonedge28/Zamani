@@ -954,7 +954,7 @@ impl Constraint for CustomConstraint {
 /// dynamically constructed constraint pipelines.
 #[must_use]
 pub fn allow_all_predicate() -> CustomConstraintPredicate {
-    Arc::new(|_| Ok(()))
+    Arc::new(|_: &ConstraintContext<'_>| Ok(()))
 }
 
 /// Creates a predicate that always rejects the candidate with the supplied
@@ -972,7 +972,7 @@ pub fn reject_all_predicate(reason: impl Into<String>) -> CustomConstraintPredic
 /// Creates an applicability predicate that always applies.
 #[must_use]
 pub fn apply_all_predicate() -> CustomApplicabilityPredicate {
-    Arc::new(|_| true)
+    Arc::new(|_: &ConstraintContext<'_>| true)
 }
 
 /// Creates an applicability predicate that never applies.
@@ -981,7 +981,7 @@ pub fn apply_all_predicate() -> CustomApplicabilityPredicate {
 /// global scheduler state.
 #[must_use]
 pub fn apply_none_predicate() -> CustomApplicabilityPredicate {
-    Arc::new(|_| false)
+    Arc::new(|_: &ConstraintContext<'_>| false)
 }
 
 // ============================================================================
@@ -1066,12 +1066,14 @@ fn normalize_phases(mut phases: Vec<ConstraintPhase>) -> Arc<[ConstraintPhase]> 
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::{
         allow_all_predicate, apply_all_predicate, apply_none_predicate, compose_predicates,
         reject_all_predicate, CustomComposition, CustomConstraint, CustomConstraintError,
     };
+
+    use std::sync::Arc;
 
     use crate::quantum::ir::core::identity::OperationId;
 
@@ -1086,7 +1088,7 @@ mod tests {
         ConstraintReservationView, ConstraintResourceClaim,
     };
 
-    use crate::quantum::scheduling::types::{Duration, ReservationId, TimePoint};
+    use crate::quantum::scheduling::types::{Duration, TimePoint};
 
     fn test_context<'a>(
         logical: &'a [QubitId],
@@ -1101,8 +1103,8 @@ mod tests {
             logical,
             physical,
             claims,
-            TimePoint::zero(),
-            Duration::zero(),
+            TimePoint::ZERO,
+            Duration::ZERO,
         )));
 
         let state = Box::leak(Box::new(ConstraintState::new(
@@ -1236,9 +1238,9 @@ mod tests {
     #[test]
     fn all_composition_returns_first_failure() {
         let predicates = vec![
-            Arc::new(|_| Ok(())) as super::CustomConstraintPredicate,
-            Arc::new(|_| Err("second".to_owned())),
-            Arc::new(|_| Err("third".to_owned())),
+            Arc::new(|_: &ConstraintContext<'_>| Ok(())) as super::CustomConstraintPredicate,
+            Arc::new(|_: &ConstraintContext<'_>| Err("second".to_owned())),
+            Arc::new(|_: &ConstraintContext<'_>| Err("third".to_owned())),
         ];
 
         let composed = compose_predicates(predicates, CustomComposition::All);
@@ -1251,9 +1253,10 @@ mod tests {
     #[test]
     fn any_composition_succeeds_when_one_predicate_succeeds() {
         let predicates = vec![
-            Arc::new(|_| Err("first".to_owned())) as super::CustomConstraintPredicate,
-            Arc::new(|_| Ok(())),
-            Arc::new(|_| Err("third".to_owned())),
+            Arc::new(|_: &ConstraintContext<'_>| Err("first".to_owned()))
+                as super::CustomConstraintPredicate,
+            Arc::new(|_: &ConstraintContext<'_>| Ok(())),
+            Arc::new(|_: &ConstraintContext<'_>| Err("third".to_owned())),
         ];
 
         let composed = compose_predicates(predicates, CustomComposition::Any);

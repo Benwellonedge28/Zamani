@@ -489,7 +489,7 @@ pub const fn operation_identity_path() -> &'static str {
 // These tests intentionally test only namespace-level guarantees. Semantic
 // behavior belongs to the child modules and repository integration tests.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -965,7 +965,7 @@ pub mod qec;
 // Namespace-level tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     //! Namespace-level invariants for the adapter composition boundary.
     //!

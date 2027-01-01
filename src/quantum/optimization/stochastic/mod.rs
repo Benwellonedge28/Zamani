@@ -577,7 +577,7 @@ pub mod prelude {
 /// These tests deliberately test the module boundary rather than implementation
 /// details of the stochastic algorithms. Algorithmic behavior belongs in the
 /// corresponding child-module tests.
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

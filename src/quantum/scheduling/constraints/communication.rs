@@ -1416,13 +1416,16 @@ impl CommunicationViolationData {
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 
-    use super::super::constraint::{ConstraintResourceClaim, ConstraintState, SchedulingCandidate};
+    use super::super::constraint::{
+        ConstraintPhase, ConstraintReservationView, ConstraintResourceClaim, ConstraintState,
+        SchedulingCandidate,
+    };
 
     use super::super::super::types::Duration;
 
@@ -1434,16 +1437,16 @@ mod tests {
         ResourceId::new(value)
     }
 
-    fn candidate<'a>(
+    fn candidate(
         operation_id: OperationId,
-        claims: &'a [ConstraintResourceClaim],
+        claims: &[ConstraintResourceClaim],
         start: TimePoint,
         duration: Duration,
-    ) -> SchedulingCandidate<'a> {
+    ) -> SchedulingCandidate<'_> {
         SchedulingCandidate::new(operation_id, &[], &[], claims, start, duration)
     }
 
-    fn state<'a>(reservations: &'a [ConstraintReservationView]) -> ConstraintState<'a> {
+    fn state(reservations: &[ConstraintReservationView]) -> ConstraintState<'_> {
         ConstraintState::new(reservations, &[], &[])
     }
 
