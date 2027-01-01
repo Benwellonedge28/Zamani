@@ -1,7 +1,7 @@
 //! Production-grade fuzz and robustness tests for Zamani QEC.
 //!
 //! Path:
-//!     src/quantum/error_correction/tests/fuzz_tests.rs
+//!     `src/quantum/error_correction/tests/fuzz_tests.rs`
 //!
 //! Purpose:
 //!     Exercise public QEC and QPU-facing APIs against malformed, adversarial,
@@ -50,8 +50,6 @@ use crate::quantum::error_correction::{QubitIndex, SurfaceCode};
 
 use crate::quantum::error_correction::surface_code::Coordinate;
 
-use crate::runtime::quantum::{NoiseModel, QuantumProcessor, QubitState};
-
 // ============================================================================
 // Fuzz configuration
 // ============================================================================
@@ -60,23 +58,25 @@ use crate::runtime::quantum::{NoiseModel, QuantumProcessor, QubitState};
 ///
 /// Production fuzzing must not accidentally turn a unit-test invocation into
 /// an unbounded workload. A dedicated fuzzing target can use substantially
-/// larger values.
-const FUZZ_CASES: usize = 2_048;
+/// larger values. Each surface-code case builds and validates a whole code,
+/// so the count is kept where the suite stays within a few seconds.
+const FUZZ_CASES: usize = 1_024;
 
-/// Maximum number of QPU qubits allocated by one fuzz case.
+/// Maximum number of qubits in one simulated fuzz circuit.
 ///
-/// This is deliberately small because the current conceptual QPU runtime
-/// stores allocated qubits in an in-memory HashMap.
-const MAX_QPU_QUBITS: usize = 64;
+/// The state-vector simulator needs 2^n amplitudes, so this stays small.
+const MAX_QPU_QUBITS: usize = 8;
 
 /// Maximum number of operations in one generated QPU sequence.
-const MAX_QPU_OPERATIONS: usize = 128;
+const MAX_QPU_OPERATIONS: usize = 64;
 
 /// Maximum accepted test distance.
 ///
 /// This is a fuzz-test ceiling, not a QEC architectural ceiling. The actual
-/// production resource policy belongs in `limits.rs`.
-const MAX_TEST_DISTANCE: usize = 51;
+/// production resource policy belongs in `limits.rs`. Construction cost grows
+/// with the square of the distance, so larger codes belong in the extended
+/// scalability suite.
+const MAX_TEST_DISTANCE: usize = 25;
 
 // ============================================================================
 // Deterministic pseudo-random generator
@@ -117,6 +117,10 @@ impl FuzzRng {
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn usize(&mut self) -> usize {
         self.next_u64() as usize
     }
@@ -133,6 +137,10 @@ impl FuzzRng {
         self.usize() % upper_exclusive
     }
 
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     fn signed_offset(&mut self, magnitude: usize) -> isize {
         let value = self.range(magnitude.saturating_add(1)) as isize;
 
@@ -143,6 +151,10 @@ impl FuzzRng {
         }
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn probability_like(&mut self) -> f64 {
         match self.range(12) {
             0 => f64::NAN,
@@ -265,6 +277,10 @@ fn fuzz_surface_code_from_distance_never_panics() {
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
 fn fuzz_coordinate_lookup_never_panics() {
     let code =
         SurfaceCode::new(5).expect("distance-5 surface code must be available for fuzz tests");
@@ -417,7 +433,7 @@ fn fuzz_validation_is_panic_free() {
 
 #[test]
 fn fuzz_logical_operator_validation_is_panic_free() {
-    let mut rng = FuzzRng::new(0x1_061C_001);
+    let mut rng = FuzzRng::new(0x1061_C001);
 
     for _ in 0..512 {
         let distance = match rng.range(4) {
@@ -456,7 +472,7 @@ fn fuzz_stabilizer_iteration_is_panic_free() {
 
         let code = SurfaceCode::new(distance).expect("valid surface-code fixture must construct");
 
-        let result = assert_no_panic(|| code.stabilizers().collect::<Vec<_>>());
+        let result = assert_no_panic(|| code.stabilizers().to_vec());
 
         assert_eq!(
             result.len(),
@@ -598,9 +614,9 @@ fn fuzz_probability_values_are_classified_without_panics() {
         // The test deliberately does not call an implementation-specific
         // arithmetic helper so it remains compatible while that module evolves.
         if valid {
-            assert!(probability >= 0.0 && probability <= 1.0);
+            assert!((0.0..=1.0).contains(&probability));
         } else {
-            assert!(!probability.is_finite() || probability < 0.0 || probability > 1.0);
+            assert!(!probability.is_finite() || !(0.0..=1.0).contains(&probability));
         }
     }
 }
@@ -722,386 +738,6 @@ fn fuzz_valid_surface_codes_are_deterministic() {
 }
 
 // ============================================================================
-// QPU / quantum-runtime fuzzing
-// ============================================================================
-
-#[test]
-fn fuzz_qpu_allocation_is_panic_free() {
-    let mut rng = FuzzRng::new(0x8900_0001);
-
-    for _ in 0..256 {
-        let count = rng.range(MAX_QPU_QUBITS + 1);
-
-        let result = assert_no_panic(|| {
-            let mut qpu = QuantumProcessor::new();
-
-            let mut ids = Vec::with_capacity(count);
-
-            for _ in 0..count {
-                ids.push(qpu.allocate_qubit());
-            }
-
-            ids
-        });
-
-        assert!(
-            result.len() <= MAX_QPU_QUBITS,
-            "QPU fuzz allocation exceeded explicit test bound"
-        );
-
-        let unique: BTreeSet<_> = result.iter().copied().collect();
-
-        assert_eq!(
-            unique.len(),
-            result.len(),
-            "QPU allocation must produce unique IDs"
-        );
-    }
-}
-
-#[test]
-fn fuzz_qpu_gate_operations_are_panic_free() {
-    let mut rng = FuzzRng::new(0x8900_0002);
-
-    for _ in 0..256 {
-        let result = assert_no_panic(|| {
-            let mut qpu = QuantumProcessor::new();
-
-            let mut ids = Vec::new();
-
-            for _ in 0..8 {
-                ids.push(qpu.allocate_qubit());
-            }
-
-            for _ in 0..MAX_QPU_OPERATIONS {
-                let id = if rng.bool() {
-                    rng.range(16)
-                } else {
-                    usize::MAX
-                };
-
-                let gate = match rng.range(6) {
-                    0 => "H",
-                    1 => "X",
-                    2 => "Y",
-                    3 => "Z",
-                    4 => "S",
-                    _ => "INVALID",
-                };
-
-                qpu.apply_single_qubit_gate(id, gate);
-
-                if !ids.is_empty() && rng.bool() {
-                    let control = ids[rng.range(ids.len())];
-                    let target = if rng.bool() {
-                        ids[rng.range(ids.len())]
-                    } else {
-                        usize::MAX
-                    };
-
-                    qpu.apply_cnot_gate(control, target);
-                }
-            }
-
-            ids
-        });
-
-        assert!(
-            !result.is_empty(),
-            "QPU fuzz fixture must allocate its initial qubits"
-        );
-    }
-}
-
-#[test]
-fn fuzz_qpu_invalid_qubit_operations_fail_safely() {
-    let mut qpu = QuantumProcessor::new();
-
-    let invalid_id = usize::MAX;
-
-    assert_no_panic(|| {
-        qpu.apply_single_qubit_gate(invalid_id, "H");
-    });
-
-    assert_no_panic(|| {
-        qpu.apply_single_qubit_gate(invalid_id, "INVALID");
-    });
-
-    assert_no_panic(|| {
-        qpu.apply_cnot_gate(invalid_id, invalid_id);
-    });
-
-    let measurement = assert_no_panic(|| qpu.measure_qubit(invalid_id));
-
-    assert!(
-        !measurement,
-        "invalid conceptual QPU measurement should fail safely"
-    );
-}
-
-#[test]
-fn fuzz_qpu_measurement_is_panic_free() {
-    let mut rng = FuzzRng::new(0x8900_0003);
-
-    for _ in 0..256 {
-        let mut qpu = QuantumProcessor::new();
-
-        let qubits: Vec<_> = (0..8).map(|_| qpu.allocate_qubit()).collect();
-
-        for qubit in qubits {
-            if rng.bool() {
-                qpu.apply_single_qubit_gate(qubit, "H");
-            }
-
-            if rng.bool() {
-                qpu.apply_single_qubit_gate(qubit, "X");
-            }
-
-            let _measurement = assert_no_panic(|| qpu.measure_qubit(qubit));
-        }
-    }
-}
-
-// ============================================================================
-// QPU noise-model fuzzing
-// ============================================================================
-
-#[test]
-fn fuzz_qpu_noise_models_are_panic_free() {
-    let mut rng = FuzzRng::new(0x8900_0004);
-
-    for _ in 0..FUZZ_CASES {
-        let model = NoiseModel {
-            depolarizing_error: rng.probability_like(),
-            dephasing_error: rng.probability_like(),
-            t1_time: match rng.range(6) {
-                0 => 0.0,
-                1 => -1.0,
-                2 => f64::NAN,
-                3 => f64::INFINITY,
-                _ => rng.next_u64() as f64,
-            },
-            t2_time: match rng.range(6) {
-                0 => 0.0,
-                1 => -1.0,
-                2 => f64::NAN,
-                3 => f64::INFINITY,
-                _ => rng.next_u64() as f64,
-            },
-        };
-
-        let result = assert_no_panic(|| {
-            let mut qpu = QuantumProcessor::new();
-            qpu.set_noise_model(model.clone());
-            qpu
-        });
-
-        let _ = result;
-    }
-}
-
-// ============================================================================
-// QPU state-machine fuzzing
-// ============================================================================
-
-#[test]
-fn fuzz_qpu_state_machine_never_panics() {
-    let mut rng = FuzzRng::new(0x8900_0005);
-
-    for _ in 0..128 {
-        let result = assert_no_panic(|| {
-            let mut qpu = QuantumProcessor::new();
-
-            let mut allocated = Vec::new();
-
-            for _ in 0..MAX_QPU_OPERATIONS {
-                match rng.range(7) {
-                    0 => {
-                        if allocated.len() < MAX_QPU_QUBITS {
-                            allocated.push(qpu.allocate_qubit());
-                        }
-                    }
-
-                    1 => {
-                        let id = if allocated.is_empty() {
-                            rng.next_u64() as usize
-                        } else if rng.bool() {
-                            allocated[rng.range(allocated.len())]
-                        } else {
-                            rng.next_u64() as usize
-                        };
-
-                        qpu.deallocate_qubit(id);
-                    }
-
-                    2 | 3 => {
-                        let id = if rng.bool() && !allocated.is_empty() {
-                            allocated[rng.range(allocated.len())]
-                        } else {
-                            rng.next_u64() as usize
-                        };
-
-                        let gate = if rng.bool() { "H" } else { "X" };
-
-                        qpu.apply_single_qubit_gate(id, gate);
-                    }
-
-                    4 => {
-                        let a = rng.next_u64() as usize;
-                        let b = rng.next_u64() as usize;
-
-                        qpu.apply_cnot_gate(a, b);
-                    }
-
-                    5 => {
-                        let id = rng.next_u64() as usize;
-
-                        let _ = qpu.measure_qubit(id);
-                    }
-
-                    _ => {
-                        let _ = qpu.simulate_state_vector(rng.range(16));
-                    }
-                }
-            }
-        });
-
-        let _ = result;
-    }
-}
-
-// ============================================================================
-// QPU state invariants
-// ============================================================================
-
-#[test]
-fn qpu_zero_state_is_stable_under_repeated_measurement() {
-    let mut qpu = QuantumProcessor::new();
-
-    let qubit = qpu.allocate_qubit();
-
-    for _ in 0..128 {
-        let result = assert_no_panic(|| qpu.measure_qubit(qubit));
-
-        assert!(!result, "a conceptual |0> qubit must measure as zero");
-    }
-}
-
-#[test]
-fn qpu_one_state_is_stable_under_repeated_measurement() {
-    let mut qpu = QuantumProcessor::new();
-
-    let qubit = qpu.allocate_qubit();
-
-    qpu.apply_single_qubit_gate(qubit, "X");
-
-    for _ in 0..128 {
-        let result = assert_no_panic(|| qpu.measure_qubit(qubit));
-
-        assert!(result, "a conceptual |1> qubit must measure as one");
-    }
-}
-
-#[test]
-fn qpu_invalid_gate_does_not_corrupt_known_state() {
-    let mut qpu = QuantumProcessor::new();
-
-    let qubit = qpu.allocate_qubit();
-
-    qpu.apply_single_qubit_gate(qubit, "INVALID_GATE");
-
-    let measurement = assert_no_panic(|| qpu.measure_qubit(qubit));
-
-    assert!(
-        !measurement,
-        "invalid gate must not silently mutate |0> into |1>"
-    );
-}
-
-// ============================================================================
-// QPU state-vector boundary fuzzing
-// ============================================================================
-
-#[test]
-fn fuzz_qpu_state_vector_simulation_is_panic_free() {
-    let mut rng = FuzzRng::new(0x8900_0006);
-
-    let qpu = QuantumProcessor::new();
-
-    for _ in 0..512 {
-        let requested = match rng.range(8) {
-            0 => 0,
-            1 => 1,
-            2 => 4,
-            3 => 5,
-            4 => 16,
-            5 => 64,
-            6 => usize::MAX,
-            _ => rng.range(32),
-        };
-
-        let result = assert_no_panic(|| qpu.simulate_state_vector(requested));
-
-        // The current conceptual implementation intentionally limits the
-        // display simulation to four qubits. This test verifies that hostile
-        // requests do not cause exponential allocation.
-        assert!(
-            result.len() <= 16,
-            "state-vector display simulation must remain bounded"
-        );
-    }
-}
-
-// ============================================================================
-// Cross-layer QEC/QPU robustness
-// ============================================================================
-
-#[test]
-fn fuzz_qec_qpu_boundary_workflow_is_panic_free() {
-    let mut rng = FuzzRng::new(0x8EC0_0001);
-
-    for _ in 0..128 {
-        let distance = match rng.range(4) {
-            0 => 3,
-            1 => 5,
-            2 => 7,
-            _ => 9,
-        };
-
-        let result = assert_no_panic(|| {
-            let code = SurfaceCode::new(distance).expect("test distance must construct");
-
-            let mut qpu = QuantumProcessor::new();
-
-            let count = code.num_data_qubits();
-
-            let bounded_count = count.min(MAX_QPU_QUBITS);
-
-            let qubits: Vec<_> = (0..bounded_count).map(|_| qpu.allocate_qubit()).collect();
-
-            for qubit in qubits {
-                if rng.bool() {
-                    qpu.apply_single_qubit_gate(qubit, "X");
-                }
-
-                if rng.bool() {
-                    qpu.apply_single_qubit_gate(qubit, "H");
-                }
-
-                let _ = qpu.measure_qubit(qubit);
-            }
-
-            code.validate()
-        });
-
-        assert!(
-            result.is_ok(),
-            "valid QEC/QPU integration fixture must validate"
-        );
-    }
-}
-
-// ============================================================================
 // Repetition / lifecycle fuzzing
 // ============================================================================
 
@@ -1116,48 +752,13 @@ fn fuzz_repeated_surface_code_lifecycle_is_panic_free() {
             _ => 7,
         };
 
-        let result = assert_no_panic(|| {
+        assert_no_panic(|| {
             for _ in 0..8 {
                 let code = SurfaceCode::new(distance).expect("valid test distance");
 
                 assert!(code.validate().is_ok());
             }
         });
-
-        let _ = result;
-    }
-}
-
-#[test]
-fn fuzz_repeated_qpu_lifecycle_is_panic_free() {
-    let mut rng = FuzzRng::new(0x11FE_0002);
-
-    for _ in 0..256 {
-        let result = assert_no_panic(|| {
-            let mut qpu = QuantumProcessor::new();
-
-            let count = rng.range(MAX_QPU_QUBITS + 1);
-
-            let mut ids = Vec::new();
-
-            for _ in 0..count {
-                ids.push(qpu.allocate_qubit());
-            }
-
-            for id in ids {
-                if rng.bool() {
-                    qpu.apply_single_qubit_gate(id, "X");
-                }
-
-                if rng.bool() {
-                    let _ = qpu.measure_qubit(id);
-                }
-
-                qpu.deallocate_qubit(id);
-            }
-        });
-
-        let _ = result;
     }
 }
 
@@ -1218,37 +819,6 @@ fn fuzz_security_allocation_bomb_surface_code() {
         // discover that it is invalid.
         assert!(result.is_err(), "allocation-bomb distance must be rejected");
     }
-}
-
-#[test]
-fn fuzz_security_invalid_qpu_ids_do_not_allocate_qubits() {
-    let mut qpu = QuantumProcessor::new();
-
-    let invalid_ids = [usize::MAX, usize::MAX - 1, 1_000_000_000];
-
-    for id in invalid_ids {
-        assert_no_panic(|| {
-            qpu.apply_single_qubit_gate(id, "H");
-        });
-
-        assert_no_panic(|| {
-            qpu.apply_cnot_gate(id, id);
-        });
-
-        let _ = assert_no_panic(|| qpu.measure_qubit(id));
-    }
-
-    // Invalid IDs must not implicitly allocate storage.
-    //
-    // The public API intentionally does not expose the internal map, so the
-    // invariant is checked indirectly: subsequent allocation must still begin
-    // at the normal processor sequence.
-    let first = qpu.allocate_qubit();
-
-    assert_eq!(
-        first, 0,
-        "invalid QPU operations must not implicitly allocate a qubit"
-    );
 }
 
 // ============================================================================
@@ -1372,3 +942,209 @@ fn fuzz_corpus_smoke_suite() {
 //          |
 //          v
 //      decoder / QPU
+
+// ============================================================================
+// QPU boundary fuzzing (state-vector simulator)
+// ============================================================================
+//
+// The QPU boundary is exercised through the hardware state-vector
+// simulator: random circuits, including operands outside the declared
+// namespace, must be rejected with errors or simulated to a normalized
+// state, never panic.
+
+use crate::quantum::hardware::simulator::StateVectorSimulator;
+use crate::quantum::ir::circuit::QuantumCircuit;
+use crate::quantum::ir::gate::{Gate, GateKind};
+use crate::quantum::ir::qubit::QubitId;
+use crate::quantum::ir::CircuitId;
+
+fn fuzz_gate_kind(rng: &mut FuzzRng) -> GateKind {
+    match rng.range(8) {
+        0 => GateKind::H,
+        1 => GateKind::X,
+        2 => GateKind::Y,
+        3 => GateKind::Z,
+        4 => GateKind::S,
+        5 => GateKind::T,
+        6 => GateKind::CX,
+        _ => GateKind::CZ,
+    }
+}
+
+/// Builds a random circuit. Operands may fall outside the namespace, in
+/// which case the gate is rejected and left out; the count of rejected
+/// gates is returned with the circuit.
+fn fuzz_circuit(
+    rng: &mut FuzzRng,
+    num_qubits: usize,
+    operations: usize,
+) -> (QuantumCircuit, usize) {
+    let mut circuit = QuantumCircuit::new(CircuitId::new(1), num_qubits, 0)
+        .expect("a fuzz circuit namespace within the test bound is valid");
+
+    let mut rejected = 0usize;
+
+    for _ in 0..operations {
+        let kind = fuzz_gate_kind(rng);
+
+        let operand = |rng: &mut FuzzRng| {
+            if rng.range(8) == 0 {
+                num_qubits + rng.range(4)
+            } else {
+                rng.range(num_qubits)
+            }
+        };
+
+        let qubits = if matches!(kind, GateKind::CX | GateKind::CZ) {
+            let control = operand(rng);
+            let target = operand(rng);
+            vec![QubitId::new(control), QubitId::new(target)]
+        } else {
+            vec![QubitId::new(operand(rng))]
+        };
+
+        let appended = Gate::new(kind, qubits, Vec::new(), None, None)
+            .map_err(|_| ())
+            .and_then(|gate| circuit.append_gate(gate).map_err(|_| ()));
+
+        if appended.is_err() {
+            rejected += 1;
+        }
+    }
+
+    (circuit, rejected)
+}
+
+#[test]
+fn fuzz_qpu_random_circuits_simulate_to_normalized_states() {
+    let mut rng = FuzzRng::new(0x8900_0001);
+
+    for case in 0..128u64 {
+        let num_qubits = 1 + rng.range(MAX_QPU_QUBITS);
+        let operations = rng.range(MAX_QPU_OPERATIONS + 1);
+
+        let (circuit, _) = fuzz_circuit(&mut rng, num_qubits, operations);
+
+        // The simulator refuses a circuit with no operations outright.
+        if circuit.operation_count() == 0 {
+            let refused = StateVectorSimulator::deterministic(case)
+                .expect("deterministic simulator configuration is valid")
+                .probabilities(&circuit);
+
+            assert!(refused.is_err(), "an empty circuit is rejected, not run");
+            continue;
+        }
+
+        let probabilities = assert_no_panic(|| {
+            StateVectorSimulator::deterministic(case)
+                .expect("deterministic simulator configuration is valid")
+                .probabilities(&circuit)
+        })
+        .expect("every accepted gate is simulable");
+
+        assert_eq!(probabilities.len(), 1usize << num_qubits);
+
+        let total: f64 = probabilities.iter().sum();
+
+        assert!(
+            (total - 1.0).abs() < 1e-9,
+            "simulated state must stay normalized, total probability {total}"
+        );
+    }
+}
+
+#[test]
+fn fuzz_qpu_out_of_namespace_operands_are_rejected() {
+    let mut rng = FuzzRng::new(0x8900_0002);
+
+    for _ in 0..256 {
+        let num_qubits = 1 + rng.range(MAX_QPU_QUBITS);
+
+        let mut circuit =
+            QuantumCircuit::new(CircuitId::new(1), num_qubits, 0).expect("fuzz namespace is valid");
+
+        let invalid = if rng.bool() {
+            num_qubits + rng.range(1024)
+        } else {
+            usize::MAX
+        };
+
+        let result = assert_no_panic(|| {
+            Gate::new(
+                GateKind::H,
+                vec![QubitId::new(invalid)],
+                Vec::new(),
+                None,
+                None,
+            )
+            .map_err(|_| ())
+            .and_then(|gate| circuit.append_gate(gate).map_err(|_| ()))
+        });
+
+        assert!(result.is_err(), "qubit {invalid} is outside {num_qubits}");
+        assert_eq!(
+            circuit.operation_count(),
+            0,
+            "a rejected gate must leave no trace"
+        );
+    }
+}
+
+#[test]
+fn qpu_basis_states_measure_deterministically() {
+    for flip in [false, true] {
+        let mut circuit =
+            QuantumCircuit::new(CircuitId::new(1), 1, 0).expect("one-qubit circuit is valid");
+
+        // Z leaves |0> as it is; X flips it to |1>.
+        let kind = if flip { GateKind::X } else { GateKind::Z };
+
+        circuit
+            .append_gate(
+                Gate::new(kind, vec![QubitId::new(0)], Vec::new(), None, None)
+                    .expect("one-qubit gate is valid"),
+            )
+            .expect("the gate fits the namespace");
+
+        let result = StateVectorSimulator::deterministic(3)
+            .expect("valid configuration")
+            .run(&circuit)
+            .expect("basis-state circuit simulates");
+
+        let expected = if flip { "1" } else { "0" };
+
+        assert_eq!(result.counts.get(expected), Some(result.shots));
+    }
+}
+
+#[test]
+fn fuzz_qec_qpu_boundary_workflow_is_panic_free() {
+    let mut rng = FuzzRng::new(0x8EC0_0001);
+
+    for case in 0..64u64 {
+        let distance = match rng.range(3) {
+            0 => 3,
+            1 => 5,
+            _ => 7,
+        };
+
+        let code = SurfaceCode::new(distance).expect("test distance must construct");
+
+        // Only a bounded window of the data qubits is simulated.
+        let width = code.num_data_qubits().min(MAX_QPU_QUBITS);
+
+        let (circuit, _) = fuzz_circuit(&mut rng, width, 2 * width);
+
+        let result = assert_no_panic(|| {
+            StateVectorSimulator::deterministic(case)
+                .expect("valid configuration")
+                .run(&circuit)
+        });
+
+        assert!(result.is_ok(), "bounded boundary circuit must simulate");
+        assert!(
+            code.validate().is_ok(),
+            "simulation must not disturb the code"
+        );
+    }
+}

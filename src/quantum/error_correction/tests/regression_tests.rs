@@ -66,16 +66,17 @@
 #![allow(clippy::assertions_on_constants)]
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::time::Duration;
 
 use crate::quantum::error_correction::{
     api_version, capabilities, self_check, supported_execution_environments, ExecutionEnvironment,
     QpuAccess, QEC_API_VERSION, QEC_ARCHITECTURE, QEC_SUBSYSTEM_NAME,
 };
 
-use crate::quantum::error_correction::capabilities::{
-    Capability, ExecutionBackend, QpuOperation, ResourceLimits, ResourceRequest,
-};
+use crate::quantum::error_correction::capabilities::{Capability, QpuOperation, ResourceRequest};
+use crate::quantum::error_correction::limits::QecLimits;
+
+/// The execution environments that used to be called backends here.
+type ExecutionBackend = ExecutionEnvironment;
 
 // ============================================================================
 // Test helpers
@@ -95,8 +96,8 @@ fn assert_no_panic<T>(operation: impl FnOnce() -> T) -> T {
 ///
 /// These limits are intentionally tiny. They make it impossible for a
 /// regression test itself to accidentally become an allocation stress test.
-fn tiny_limits() -> ResourceLimits {
-    ResourceLimits {
+fn tiny_limits() -> QecLimits {
+    QecLimits {
         max_code_distance: 3,
         max_qubits: 4,
         max_stabilizers: 4,
@@ -105,10 +106,16 @@ fn tiny_limits() -> ResourceLimits {
         max_graph_nodes: 8,
         max_graph_edges: 16,
         max_memory_bytes: 1024,
-        max_execution_time: Duration::from_millis(100),
+        max_decoder_time_ns: 100_000_000,
         max_parallelism: 1,
-        max_checkpoint_bytes: 512,
+        max_checkpoint_size_bytes: 512,
+        ..QecLimits::default()
     }
+}
+
+/// Whether `limits` admit every part of `request`.
+fn permits(limits: &QecLimits, request: &ResourceRequest) -> bool {
+    request.fits_within(limits)
 }
 
 /// Small request that fits exactly inside `tiny_limits`.
@@ -122,9 +129,10 @@ fn permitted_request() -> ResourceRequest {
         graph_nodes: 8,
         graph_edges: 16,
         memory_bytes: 1024,
-        execution_time: Duration::from_millis(100),
+        decoder_time_ns: 100_000_000,
         parallelism: 1,
-        checkpoint_bytes: 512,
+        checkpoint_size_bytes: 512,
+        ..ResourceRequest::empty()
     }
 }
 
@@ -164,7 +172,7 @@ fn qec_subsystem_identity_is_stable() {
 /// Regression guard for the architectural identity.
 #[test]
 fn qec_architecture_identity_is_stable() {
-    assert_eq!(QEC_ARCHITECTURE, "resource-safe-scalable-qec");
+    assert_eq!(QEC_ARCHITECTURE, "resource-safe-scalable-validated-qec");
 }
 
 // ============================================================================
@@ -529,7 +537,7 @@ fn permitted_request_remains_permitted() {
     let request = permitted_request();
 
     assert!(
-        limits.permits(&request),
+        permits(&limits, &request),
         "request exactly matching the configured ceiling was rejected"
     );
 }
@@ -542,7 +550,7 @@ fn one_over_qubit_limit_remains_rejected() {
     request.qubits += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond qubit ceiling was accepted"
     );
 }
@@ -555,7 +563,7 @@ fn one_over_stabilizer_limit_remains_rejected() {
     request.stabilizers += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond stabilizer ceiling was accepted"
     );
 }
@@ -568,7 +576,7 @@ fn one_over_syndrome_limit_remains_rejected() {
     request.syndrome_events += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond syndrome-event ceiling was accepted"
     );
 }
@@ -581,7 +589,7 @@ fn one_over_round_limit_remains_rejected() {
     request.rounds += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond round ceiling was accepted"
     );
 }
@@ -594,7 +602,7 @@ fn one_over_graph_node_limit_remains_rejected() {
     request.graph_nodes += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond graph-node ceiling was accepted"
     );
 }
@@ -607,7 +615,7 @@ fn one_over_graph_edge_limit_remains_rejected() {
     request.graph_edges += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond graph-edge ceiling was accepted"
     );
 }
@@ -620,7 +628,7 @@ fn one_over_memory_limit_remains_rejected() {
     request.memory_bytes += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond memory ceiling was accepted"
     );
 }
@@ -633,7 +641,7 @@ fn one_over_parallelism_limit_remains_rejected() {
     request.parallelism += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond parallelism ceiling was accepted"
     );
 }
@@ -643,10 +651,10 @@ fn one_over_checkpoint_limit_remains_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_request();
-    request.checkpoint_bytes += 1;
+    request.checkpoint_size_bytes += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond checkpoint ceiling was accepted"
     );
 }
@@ -656,10 +664,10 @@ fn one_over_execution_time_limit_remains_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_request();
-    request.execution_time += Duration::from_nanos(1);
+    request.decoder_time_ns += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond execution-time ceiling was accepted"
     );
 }
@@ -678,21 +686,22 @@ fn maximum_integer_workload_is_not_treated_as_infinite_capacity() {
     let limits = tiny_limits();
 
     let hostile = ResourceRequest {
-        code_distance: u64::MAX,
-        qubits: u64::MAX,
-        stabilizers: u64::MAX,
-        syndrome_events: u64::MAX,
-        rounds: u64::MAX,
-        graph_nodes: u64::MAX,
-        graph_edges: u64::MAX,
+        code_distance: usize::MAX,
+        qubits: usize::MAX,
+        stabilizers: usize::MAX,
+        syndrome_events: usize::MAX,
+        rounds: usize::MAX,
+        graph_nodes: usize::MAX,
+        graph_edges: usize::MAX,
         memory_bytes: u64::MAX,
-        execution_time: Duration::MAX,
-        parallelism: u32::MAX,
-        checkpoint_bytes: u64::MAX,
+        decoder_time_ns: u64::MAX,
+        parallelism: usize::MAX,
+        checkpoint_size_bytes: u64::MAX,
+        ..ResourceRequest::empty()
     };
 
     assert!(
-        !limits.permits(&hostile),
+        !permits(&limits, &hostile),
         "maximum-size request must never bypass resource controls"
     );
 }
@@ -704,24 +713,24 @@ fn resource_limits_remain_fail_closed_at_integer_boundaries() {
 
     let mut request = permitted_request();
 
-    request.qubits = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.qubits = usize::MAX;
+    assert!(!permits(&limits, &request));
 
     request.qubits = 4;
-    request.graph_nodes = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.graph_nodes = usize::MAX;
+    assert!(!permits(&limits, &request));
 
     request.graph_nodes = 8;
-    request.graph_edges = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.graph_edges = usize::MAX;
+    assert!(!permits(&limits, &request));
 
     request.graph_edges = 16;
     request.memory_bytes = u64::MAX;
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 
     request.memory_bytes = 1024;
-    request.checkpoint_bytes = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.checkpoint_size_bytes = u64::MAX;
+    assert!(!permits(&limits, &request));
 }
 
 // ============================================================================
@@ -766,7 +775,7 @@ fn zero_memory_is_not_unlimited() {
 #[test]
 fn zero_execution_time_is_not_unlimited() {
     let mut limits = tiny_limits();
-    limits.max_execution_time = Duration::ZERO;
+    limits.max_decoder_time_ns = 0;
 
     assert!(
         limits.validate().is_err(),
@@ -810,11 +819,11 @@ fn repeated_resource_authorization_is_deterministic() {
     let limits = tiny_limits();
     let request = permitted_request();
 
-    let expected = limits.permits(&request);
+    let expected = permits(&limits, &request);
 
     for _ in 0..1_000 {
         assert_eq!(
-            limits.permits(&request),
+            permits(&limits, &request),
             expected,
             "resource authorization changed between identical evaluations"
         );
@@ -1040,20 +1049,21 @@ fn resource_authorization_does_not_panic_on_extreme_values() {
     let limits = tiny_limits();
 
     let request = ResourceRequest {
-        code_distance: u64::MAX,
-        qubits: u64::MAX,
-        stabilizers: u64::MAX,
-        syndrome_events: u64::MAX,
-        rounds: u64::MAX,
-        graph_nodes: u64::MAX,
-        graph_edges: u64::MAX,
+        code_distance: usize::MAX,
+        qubits: usize::MAX,
+        stabilizers: usize::MAX,
+        syndrome_events: usize::MAX,
+        rounds: usize::MAX,
+        graph_nodes: usize::MAX,
+        graph_edges: usize::MAX,
         memory_bytes: u64::MAX,
-        execution_time: Duration::MAX,
-        parallelism: u32::MAX,
-        checkpoint_bytes: u64::MAX,
+        decoder_time_ns: u64::MAX,
+        parallelism: usize::MAX,
+        checkpoint_size_bytes: u64::MAX,
+        ..ResourceRequest::empty()
     };
 
-    let result = assert_no_panic(|| limits.permits(&request));
+    let result = assert_no_panic(|| permits(&limits, &request));
 
     assert!(
         !result,
@@ -1100,34 +1110,34 @@ fn classical_environments_remain_supported_by_current_capabilities() {
 /// unlimited-resource path.
 #[test]
 fn qpu_resource_policy_is_finite() {
-    let limits = ResourceLimits::qpu();
+    let limits = QecLimits::default();
 
     assert!(limits.validate().is_ok());
 
-    assert!(limits.max_code_distance < u64::MAX);
-    assert!(limits.max_qubits < u64::MAX);
-    assert!(limits.max_stabilizers < u64::MAX);
-    assert!(limits.max_syndrome_events < u64::MAX);
-    assert!(limits.max_rounds < u64::MAX);
-    assert!(limits.max_graph_nodes < u64::MAX);
-    assert!(limits.max_graph_edges < u64::MAX);
+    assert!(limits.max_code_distance < usize::MAX);
+    assert!(limits.max_qubits < usize::MAX);
+    assert!(limits.max_stabilizers < usize::MAX);
+    assert!(limits.max_syndrome_events < usize::MAX);
+    assert!(limits.max_rounds < usize::MAX);
+    assert!(limits.max_graph_nodes < usize::MAX);
+    assert!(limits.max_graph_edges < usize::MAX);
     assert!(limits.max_memory_bytes < u64::MAX);
-    assert!(limits.max_parallelism < u32::MAX);
-    assert!(limits.max_checkpoint_bytes < u64::MAX);
+    assert!(limits.max_parallelism < usize::MAX);
+    assert!(limits.max_checkpoint_size_bytes < u64::MAX);
 }
 
 /// Simulation and QPU policies remain independently represented.
 #[test]
-fn simulation_and_qpu_resource_policies_remain_distinct() {
-    let simulation = ResourceLimits::simulation();
-    let qpu = ResourceLimits::qpu();
+fn default_and_tight_resource_policies_remain_distinct() {
+    let default = QecLimits::default();
+    let tight = tiny_limits();
 
-    assert!(simulation.validate().is_ok());
-    assert!(qpu.validate().is_ok());
+    assert!(default.validate().is_ok());
+    assert!(tight.validate().is_ok());
 
     assert_ne!(
-        simulation, qpu,
-        "simulation and QPU resource policies must not collapse into one policy"
+        default, tight,
+        "a tightened resource policy must not collapse into the default one"
     );
 }
 
@@ -1384,20 +1394,20 @@ fn production_qec_architecture_integrity() {
     assert!(caps.parallel_cpu_backend);
     assert!(caps.gpu_backend);
     assert!(caps.accelerator_backend);
-    assert!(caps.qpu_backend);
+    assert!(caps.qpu_boundary);
 
     assert!(caps.capability_security);
     assert!(caps.configuration_management);
     assert!(caps.versioning);
 
     assert!(
-        ResourceLimits::qpu().validate().is_ok(),
-        "QPU resource policy must remain valid"
+        QecLimits::default().validate().is_ok(),
+        "default resource policy must remain valid"
     );
 
     assert!(
-        ResourceLimits::simulation().validate().is_ok(),
-        "simulation resource policy must remain valid"
+        tiny_limits().validate().is_ok(),
+        "tight resource policy must remain valid"
     );
 
     assert!(

@@ -60,13 +60,13 @@
 //! because it is executing a quantum workload.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::time::Duration;
 
 use crate::quantum::error_correction::arithmetic::{ArithmeticError, FiniteF64};
 
 use crate::quantum::error_correction::capabilities::{
-    Capability, CapabilityId, ExecutionBackend, QpuOperation, ResourceLimits, ResourceRequest,
+    Capability, GrantId as CapabilityId, QpuOperation, ResourceRequest,
 };
+use crate::quantum::error_correction::limits::QecLimits;
 
 use crate::quantum::error_correction::errors::{
     DecoderKind, NumericalOperation, QecError, QecErrorKind, ResourceKind,
@@ -75,6 +75,9 @@ use crate::quantum::error_correction::errors::{
 use crate::quantum::error_correction::validation::ValidationLimits;
 
 use crate::quantum::error_correction::{ExecutionEnvironment, QpuAccess};
+
+/// The execution environments that used to be called backends here.
+type ExecutionBackend = ExecutionEnvironment;
 
 // ============================================================================
 // Test helpers
@@ -90,8 +93,8 @@ fn assert_does_not_panic<T>(operation: impl FnOnce() -> T) -> T {
 
 /// Construct a deliberately tiny resource policy suitable for adversarial
 /// resource-limit tests.
-fn tiny_limits() -> ResourceLimits {
-    ResourceLimits {
+fn tiny_limits() -> QecLimits {
+    QecLimits {
         max_code_distance: 3,
         max_qubits: 4,
         max_stabilizers: 4,
@@ -100,10 +103,16 @@ fn tiny_limits() -> ResourceLimits {
         max_graph_nodes: 8,
         max_graph_edges: 16,
         max_memory_bytes: 1024,
-        max_execution_time: Duration::from_millis(100),
+        max_decoder_time_ns: 100_000_000,
         max_parallelism: 1,
-        max_checkpoint_bytes: 512,
+        max_checkpoint_size_bytes: 512,
+        ..QecLimits::default()
     }
+}
+
+/// Whether `limits` admit every part of `request`.
+fn permits(limits: &QecLimits, request: &ResourceRequest) -> bool {
+    request.fits_within(limits)
 }
 
 /// A request that fits completely inside `tiny_limits`.
@@ -117,9 +126,10 @@ fn permitted_tiny_request() -> ResourceRequest {
         graph_nodes: 8,
         graph_edges: 16,
         memory_bytes: 1024,
-        execution_time: Duration::from_millis(100),
+        decoder_time_ns: 100_000_000,
         parallelism: 1,
-        checkpoint_bytes: 512,
+        checkpoint_size_bytes: 512,
+        ..ResourceRequest::empty()
     }
 }
 
@@ -389,7 +399,7 @@ fn resource_policy_rejects_zero_memory() {
 #[test]
 fn resource_policy_rejects_zero_execution_time() {
     let mut limits = tiny_limits();
-    limits.max_execution_time = Duration::ZERO;
+    limits.max_decoder_time_ns = 0;
 
     assert!(limits.validate().is_err());
 }
@@ -407,7 +417,7 @@ fn permitted_request_is_accepted() {
     let limits = tiny_limits();
     let request = permitted_tiny_request();
 
-    assert!(limits.permits(&request));
+    assert!(permits(&limits, &request));
 }
 
 #[test]
@@ -417,7 +427,7 @@ fn excessive_qubit_request_is_rejected() {
     let mut request = permitted_tiny_request();
     request.qubits = limits.max_qubits + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -427,7 +437,7 @@ fn excessive_stabilizer_request_is_rejected() {
     let mut request = permitted_tiny_request();
     request.stabilizers = limits.max_stabilizers + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -437,7 +447,7 @@ fn excessive_syndrome_request_is_rejected() {
     let mut request = permitted_tiny_request();
     request.syndrome_events = limits.max_syndrome_events + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -447,7 +457,7 @@ fn excessive_round_request_is_rejected() {
     let mut request = permitted_tiny_request();
     request.rounds = limits.max_rounds + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -457,7 +467,7 @@ fn excessive_graph_nodes_are_rejected() {
     let mut request = permitted_tiny_request();
     request.graph_nodes = limits.max_graph_nodes + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -467,7 +477,7 @@ fn excessive_graph_edges_are_rejected() {
     let mut request = permitted_tiny_request();
     request.graph_edges = limits.max_graph_edges + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -477,7 +487,7 @@ fn excessive_memory_is_rejected() {
     let mut request = permitted_tiny_request();
     request.memory_bytes = limits.max_memory_bytes + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -485,9 +495,9 @@ fn excessive_execution_time_is_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_tiny_request();
-    request.execution_time = limits.max_execution_time + Duration::from_nanos(1);
+    request.decoder_time_ns = limits.max_decoder_time_ns + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -497,7 +507,7 @@ fn excessive_parallelism_is_rejected() {
     let mut request = permitted_tiny_request();
     request.parallelism = limits.max_parallelism + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -505,9 +515,9 @@ fn excessive_checkpoint_size_is_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_tiny_request();
-    request.checkpoint_bytes = limits.max_checkpoint_bytes + 1;
+    request.checkpoint_size_bytes = limits.max_checkpoint_size_bytes + 1;
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -515,20 +525,21 @@ fn resource_policy_never_treats_excess_as_unlimited() {
     let limits = tiny_limits();
 
     let hostile = ResourceRequest {
-        code_distance: u64::MAX,
-        qubits: u64::MAX,
-        stabilizers: u64::MAX,
-        syndrome_events: u64::MAX,
-        rounds: u64::MAX,
-        graph_nodes: u64::MAX,
-        graph_edges: u64::MAX,
+        code_distance: usize::MAX,
+        qubits: usize::MAX,
+        stabilizers: usize::MAX,
+        syndrome_events: usize::MAX,
+        rounds: usize::MAX,
+        graph_nodes: usize::MAX,
+        graph_edges: usize::MAX,
         memory_bytes: u64::MAX,
-        execution_time: Duration::MAX,
-        parallelism: u32::MAX,
-        checkpoint_bytes: u64::MAX,
+        decoder_time_ns: u64::MAX,
+        parallelism: usize::MAX,
+        checkpoint_size_bytes: u64::MAX,
+        ..ResourceRequest::empty()
     };
 
-    assert!(!limits.permits(&hostile));
+    assert!(!permits(&limits, &hostile));
 }
 
 // ============================================================================
@@ -558,7 +569,7 @@ fn validation_limits_reject_zero_stabilizer_budget() {
 #[test]
 fn validation_limits_reject_zero_measurement_budget() {
     let limits = ValidationLimits {
-        max_syndrome_measurements: 0,
+        max_rounds: 0,
         ..ValidationLimits::default()
     };
 
@@ -568,7 +579,7 @@ fn validation_limits_reject_zero_measurement_budget() {
 #[test]
 fn validation_limits_reject_zero_detection_event_budget() {
     let limits = ValidationLimits {
-        max_detection_events: 0,
+        max_syndrome_events: 0,
         ..ValidationLimits::default()
     };
 
@@ -681,6 +692,7 @@ fn resource_failure_is_classified_as_resource_error() {
     let error = QecError::resource_limit(
         ResourceKind::GraphNodes,
         u128::MAX,
+        0,
         100,
         "graph node limit exceeded",
     );
@@ -694,7 +706,7 @@ fn resource_failure_is_classified_as_resource_error() {
 
 #[test]
 fn memory_failure_is_classified_as_resource_error() {
-    let error = QecError::memory_limit(u64::MAX, 1024, "memory budget exceeded");
+    let error = QecError::memory_limit(u64::MAX, 0, 1024, "memory budget exceeded");
 
     assert!(error.is_resource_error());
     assert_eq!(error.kind(), QecErrorKind::MemoryLimitExceeded);
@@ -764,7 +776,7 @@ fn decoder_failure_is_not_silently_treated_as_success() {
 fn capability_ids_are_exactly_representable() {
     let id = CapabilityId::from_parts(u64::MAX, u64::MAX);
 
-    assert_eq!(id.raw(), u128::MAX);
+    assert_eq!(id.value(), u128::MAX);
 }
 
 #[test]
@@ -773,7 +785,7 @@ fn capability_ids_do_not_collapse_high_and_low_components() {
     let b = CapabilityId::from_parts(0, 1);
 
     assert_ne!(a, b);
-    assert_ne!(a.raw(), b.raw());
+    assert_ne!(a.value(), b.value());
 }
 
 #[test]
@@ -794,20 +806,21 @@ fn hostile_resource_values_are_handled_without_panic() {
         let limits = tiny_limits();
 
         let hostile = ResourceRequest {
-            code_distance: usize::MAX as u64,
-            qubits: usize::MAX as u64,
-            stabilizers: usize::MAX as u64,
-            syndrome_events: usize::MAX as u64,
-            rounds: usize::MAX as u64,
-            graph_nodes: usize::MAX as u64,
-            graph_edges: usize::MAX as u64,
+            code_distance: usize::MAX,
+            qubits: usize::MAX,
+            stabilizers: usize::MAX,
+            syndrome_events: usize::MAX,
+            rounds: usize::MAX,
+            graph_nodes: usize::MAX,
+            graph_edges: usize::MAX,
             memory_bytes: usize::MAX as u64,
-            execution_time: Duration::MAX,
-            parallelism: u32::MAX,
-            checkpoint_bytes: usize::MAX as u64,
+            decoder_time_ns: u64::MAX,
+            parallelism: usize::MAX,
+            checkpoint_size_bytes: usize::MAX as u64,
+            ..ResourceRequest::empty()
         };
 
-        limits.permits(&hostile)
+        permits(&limits, &hostile)
     });
 
     assert!(!result);
@@ -823,7 +836,7 @@ fn attacker_cannot_turn_zero_into_unlimited_resource_policy() {
 
     let request = ResourceRequest::default();
 
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 }
 
 #[test]
@@ -834,10 +847,12 @@ fn attacker_cannot_turn_zero_parallelism_into_unbounded_execution() {
 
     assert!(limits.validate().is_err());
 
+    // Even a request that asks for no parallelism at all is refused: an
+    // invalid policy admits nothing.
     let mut request = permitted_tiny_request();
     request.parallelism = 0;
 
-    assert!(!limits.validate().is_ok());
+    assert!(!permits(&limits, &request));
 }
 
 // ============================================================================
@@ -849,10 +864,10 @@ fn resource_authorization_is_deterministic() {
     let limits = tiny_limits();
     let request = permitted_tiny_request();
 
-    let first = limits.permits(&request);
+    let first = permits(&limits, &request);
 
     for _ in 0..1_000 {
-        assert_eq!(limits.permits(&request), first);
+        assert_eq!(permits(&limits, &request), first);
     }
 }
 
@@ -1006,22 +1021,22 @@ fn security_regression_resource_boundaries() {
 
     let mut request = permitted_tiny_request();
 
-    assert!(limits.permits(&request));
+    assert!(permits(&limits, &request));
 
     request.qubits += 1;
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 
     request = permitted_tiny_request();
     request.memory_bytes += 1;
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 
     request = permitted_tiny_request();
     request.graph_edges += 1;
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 
     request = permitted_tiny_request();
-    request.checkpoint_bytes += 1;
-    assert!(!limits.permits(&request));
+    request.checkpoint_size_bytes += 1;
+    assert!(!permits(&limits, &request));
 }
 
 // ============================================================================
@@ -1059,7 +1074,7 @@ fn production_qec_security_contract_is_explicit() {
     let input_error = QecError::invalid_input("malformed input");
 
     let resource_error =
-        QecError::resource_limit(ResourceKind::Qubits, u128::MAX, 1024, "too many qubits");
+        QecError::resource_limit(ResourceKind::Qubits, u128::MAX, 0, 1024, "too many qubits");
 
     let numerical_error =
         QecError::numerical_failure(NumericalOperation::ProbabilityValidation, "NaN probability");

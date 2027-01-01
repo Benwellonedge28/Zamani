@@ -900,6 +900,51 @@ impl Fault {
         }
     }
 
+    /// Returns the number of qubits the fault touches.
+    ///
+    /// Same as [`Self::weight`], named for callers that count qubits.
+    #[must_use]
+    pub const fn qubit_count(&self) -> usize {
+        self.weight()
+    }
+
+    /// Returns whether the fault acts jointly on several qubits.
+    #[must_use]
+    pub const fn is_correlated(&self) -> bool {
+        matches!(self, Self::Correlated { .. })
+    }
+
+    /// Returns every qubit the fault touches, in the fault's own order.
+    #[must_use]
+    pub fn qubits(&self) -> Vec<QubitId> {
+        match self {
+            Self::Pauli { qubit, .. }
+            | Self::Measurement { qubit }
+            | Self::Reset { qubit, .. }
+            | Self::Leakage { qubit, .. }
+            | Self::Erasure { qubit, .. } => vec![*qubit],
+
+            Self::Correlated { qubits, .. } => qubits.clone(),
+        }
+    }
+
+    /// Returns the size of the smallest qubit namespace that contains every
+    /// qubit the fault touches.
+    #[must_use]
+    pub fn namespace_width(&self) -> usize {
+        match self {
+            Self::Correlated { qubits, .. } => qubits
+                .iter()
+                .map(|qubit| qubit.index().saturating_add(1))
+                .max()
+                .unwrap_or(0),
+
+            _ => self
+                .primary_qubit()
+                .map_or(0, |qubit| qubit.index().saturating_add(1)),
+        }
+    }
+
     /// Returns the primary qubit when one exists.
     #[must_use]
     pub fn primary_qubit(&self) -> Option<QubitId> {
@@ -986,15 +1031,36 @@ impl FaultBatch {
             )
         })?;
 
-        self.qubit_count = self.qubit_count.max(
-            fault
-                .primary_qubit()
-                .map_or(0, |q| q.index().saturating_add(1)),
-        );
+        // Every touched qubit counts, not only a correlated fault's first.
+        self.qubit_count = self.qubit_count.max(fault.namespace_width());
 
         self.faults.push(fault);
 
         Ok(())
+    }
+
+    /// Builds a batch from faults in the given order, enforcing the batch
+    /// safety boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NoiseError::FaultLimitExceeded`] when there are more than
+    /// [`MAX_FAULTS_PER_BATCH`] faults; nothing is allocated for them then.
+    pub fn from_faults(faults: Vec<Fault>) -> Result<Self, NoiseError> {
+        if faults.len() > MAX_FAULTS_PER_BATCH {
+            return Err(NoiseError::FaultLimitExceeded {
+                requested: faults.len(),
+                maximum: MAX_FAULTS_PER_BATCH,
+            });
+        }
+
+        let qubit_count = faults.iter().map(Fault::namespace_width).max().unwrap_or(0);
+
+        Ok(Self {
+            faults,
+            seed: 0,
+            qubit_count,
+        })
     }
 
     /// Adds one fault using the explicit batch safety boundary.
@@ -1010,11 +1076,8 @@ impl FaultBatch {
             });
         }
 
-        self.qubit_count = self.qubit_count.max(
-            fault
-                .primary_qubit()
-                .map_or(0, |q| q.index().saturating_add(1)),
-        );
+        // Every touched qubit counts, not only a correlated fault's first.
+        self.qubit_count = self.qubit_count.max(fault.namespace_width());
 
         self.faults.push(fault);
 

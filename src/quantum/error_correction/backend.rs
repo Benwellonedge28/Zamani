@@ -903,6 +903,13 @@ impl Default for QecWorkload {
 }
 
 impl QecWorkload {
+    /// Returns whether the workload needs the named operation. Names are
+    /// compared the way [`Self::operation`] stores them.
+    #[must_use]
+    pub fn requires_operation(&self, operation: &str) -> bool {
+        self.operations.contains(&normalize_name(operation))
+    }
+
     /// Adds one required native operation.
     #[must_use]
     pub fn operation(mut self, operation: impl Into<String>) -> Self {

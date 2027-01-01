@@ -692,24 +692,39 @@ impl WorkerAssignment {
 /// must use an appropriate cryptographic source elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ReproducibleRng {
+    seed: u64,
     state: u64,
 }
 
 impl ReproducibleRng {
+    /// Creates a generator. A zero seed is replaced by
+    /// [`DEFAULT_DETERMINISTIC_SEED`], because xorshift never leaves zero.
     #[must_use]
     pub const fn from_seed(seed: u64) -> Self {
-        Self {
-            state: if seed == 0 {
-                DEFAULT_DETERMINISTIC_SEED
-            } else {
-                seed
-            },
-        }
+        let seed = if seed == 0 {
+            DEFAULT_DETERMINISTIC_SEED
+        } else {
+            seed
+        };
+
+        Self { seed, state: seed }
     }
 
+    /// The seed this generator started from; drawing values never changes it.
     #[must_use]
     pub const fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    /// The current internal state, which advances with every draw.
+    #[must_use]
+    pub const fn state(&self) -> u64 {
         self.state
+    }
+
+    /// Rewinds the generator to its starting seed.
+    pub const fn restart(&mut self) {
+        self.state = self.seed;
     }
 
     pub const fn next_u64(&mut self) -> u64 {

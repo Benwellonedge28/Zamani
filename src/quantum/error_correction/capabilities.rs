@@ -627,6 +627,15 @@ impl ResourceRequest {
         }
     }
 
+    /// Returns whether `limits` admit every part of this request.
+    ///
+    /// Fails closed: an invalid policy (for example one with a zero
+    /// ceiling) admits nothing, rather than being read as "no limit".
+    #[must_use]
+    pub fn fits_within(&self, limits: &QecLimits) -> bool {
+        limits.validate().is_ok() && self.first_violation(limits).is_none()
+    }
+
     /// Returns the first policy violation.
     #[must_use]
     #[allow(
@@ -810,6 +819,13 @@ impl GrantId {
     #[must_use]
     pub const fn new(value: u128) -> Self {
         Self(value)
+    }
+
+    /// Builds an identifier from its high and low 64-bit halves, so the
+    /// halves can never be confused with each other.
+    #[must_use]
+    pub const fn from_parts(high: u64, low: u64) -> Self {
+        Self(((high as u128) << 64) | low as u128)
     }
 
     /// Returns the raw identifier.

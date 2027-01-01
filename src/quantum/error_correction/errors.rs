@@ -702,6 +702,46 @@ impl QecError {
     // Classification
     // ========================================================================
 
+    /// Returns whether the error describes bad input from the caller:
+    /// an invalid object, topology, stabilizer, syndrome, graph or
+    /// probability.
+    #[must_use]
+    pub const fn is_input_error(&self) -> bool {
+        matches!(
+            self.kind(),
+            QecErrorKind::InvalidInput
+                | QecErrorKind::InvalidTopology
+                | QecErrorKind::InvalidStabilizer
+                | QecErrorKind::InvalidSyndrome
+                | QecErrorKind::InvalidGraph
+                | QecErrorKind::InvalidProbability
+        )
+    }
+
+    /// Returns whether the error is a resource, memory or time limit.
+    #[must_use]
+    pub const fn is_resource_error(&self) -> bool {
+        matches!(
+            self.kind(),
+            QecErrorKind::ResourceLimitExceeded
+                | QecErrorKind::MemoryLimitExceeded
+                | QecErrorKind::TimeLimitExceeded
+        )
+    }
+
+    /// Returns whether the operation was cancelled by request.
+    #[must_use]
+    pub const fn is_cancellation(&self) -> bool {
+        matches!(self.kind(), QecErrorKind::CancellationRequested)
+    }
+
+    /// Returns whether an internal invariant was violated: a bug, not the
+    /// caller's fault.
+    #[must_use]
+    pub const fn is_internal(&self) -> bool {
+        matches!(self.kind(), QecErrorKind::InternalInvariantViolation)
+    }
+
     /// Returns the stable high-level error category.
     #[must_use]
     pub const fn kind(&self) -> QecErrorKind {

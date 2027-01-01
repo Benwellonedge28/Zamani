@@ -483,6 +483,27 @@ impl ExecutionEnvironment {
     pub const fn is_distributed(self) -> bool {
         matches!(self, Self::Distributed)
     }
+
+    /// Returns whether running here needs an explicit grant for hardware:
+    /// a GPU, another accelerator or a QPU. CPU and distributed classical
+    /// execution need none.
+    #[must_use]
+    pub const fn requires_hardware_capability(self) -> bool {
+        matches!(self, Self::Gpu | Self::Accelerator | Self::Qpu)
+    }
+
+    /// Returns the stable, lower-case name of the environment.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::ParallelCpu => "parallel-cpu",
+            Self::Gpu => "gpu",
+            Self::Accelerator => "accelerator",
+            Self::Qpu => "qpu",
+            Self::Distributed => "distributed",
+        }
+    }
 }
 
 /// Stable ordering of all execution environments represented by QEC.

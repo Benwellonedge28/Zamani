@@ -61,22 +61,15 @@
 /* Focused test modules                                                       */
 /* -------------------------------------------------------------------------- */
 
-#[cfg(feature = "full")]
 mod decoder_tests;
 mod determinism_tests;
-#[cfg(feature = "full")]
 mod fault_injection_tests;
-#[cfg(feature = "full")]
 mod fuzz_tests;
 mod mathematical_verification;
-#[cfg(feature = "full")]
 mod property_tests;
-#[cfg(feature = "full")]
 mod regression_tests;
 mod resource_tests;
-#[cfg(feature = "full")]
 mod scalability_tests;
-#[cfg(feature = "full")]
 mod security_tests;
 mod surface_code_tests;
 mod threshold_tests;

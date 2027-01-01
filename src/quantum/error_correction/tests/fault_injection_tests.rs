@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn empty_fault_batch_is_valid() {
-        let batch = FaultBatch::new();
+        let batch = FaultBatch::new(0);
 
         assert!(batch.is_empty());
 
@@ -330,14 +330,14 @@ mod tests {
 
     #[test]
     fn fault_batch_accepts_valid_faults() {
-        let mut batch = FaultBatch::new();
+        let mut batch = FaultBatch::new(0);
 
         batch
-            .push(pauli_fault(NoiseOperation::Qubit, 0, PauliError::X))
+            .push_bounded(pauli_fault(NoiseOperation::Qubit, 0, PauliError::X))
             .expect("first fault should be accepted");
 
         batch
-            .push(pauli_fault(NoiseOperation::Qubit, 1, PauliError::Z))
+            .push_bounded(pauli_fault(NoiseOperation::Qubit, 1, PauliError::Z))
             .expect("second fault should be accepted");
 
         assert_eq!(batch.len(), 2);
@@ -558,11 +558,11 @@ mod tests {
             .expect("correlated fault should be valid"),
         ];
 
-        let mut batch = FaultBatch::new();
+        let mut batch = FaultBatch::new(0);
 
         for fault in faults {
             batch
-                .push(fault)
+                .push_bounded(fault)
                 .expect("validated fault should be accepted by a bounded batch");
         }
 

@@ -65,9 +65,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::{Duration, Instant};
 
 use super::super::backend::{
-    BackendCapabilities, BackendConfig, BackendExecutionRequest, BackendKind,
-    BackendResourceLimits, BackendResourceUsage, BackendStatus, BackendTopology, DeterminismPolicy,
-    QecWorkload, QpuInfo,
+    BackendCapabilities, BackendError, BackendKind, BackendMetadata, BackendResourceLimits,
+    BackendStatus, BackendTopology, DeterminismPolicy, QecWorkload,
 };
 use super::super::surface_code::{Coordinate, SurfaceCode};
 
@@ -154,7 +153,8 @@ fn build_code(distance: usize) -> SurfaceCode {
             panic!("valid odd surface-code distance {distance} was rejected: {error:?}");
         }
 
-        Err(_) => {
+        Err(payload) => {
+            let _ = payload;
             panic!("surface-code construction panicked at distance {distance}");
         }
     }
@@ -246,9 +246,9 @@ fn workload_for_distance(distance: usize) -> QecWorkload {
         distributable: true,
         cancellable: true,
     }
-    .with_operation("syndrome_generation")
-    .with_operation("decode")
-    .with_operation("pauli_frame")
+    .operation("syndrome_generation")
+    .operation("decode")
+    .operation("pauli_frame")
 }
 
 fn qpu_workload_for_distance(distance: usize) -> QecWorkload {
@@ -266,17 +266,97 @@ fn qpu_workload_for_distance(distance: usize) -> QecWorkload {
     workload
 }
 
-fn test_qpu_info(qubits: usize) -> QpuInfo {
+/// A synthetic QPU described with the backend's own types: identity and
+/// calibration in [`BackendMetadata`], connectivity in [`BackendTopology`]
+/// and native operations in [`BackendCapabilities`].
+struct TestQpu {
+    metadata: BackendMetadata,
+    topology: BackendTopology,
+    capabilities: BackendCapabilities,
+    available_qubits: usize,
+}
+
+impl TestQpu {
+    fn validate(&self) -> Result<(), BackendError> {
+        self.topology.validate()?;
+
+        if self.available_qubits != self.topology.qubit_count {
+            return Err(BackendError::Unsupported(
+                "available qubits must match the topology",
+            ));
+        }
+
+        Ok(())
+    }
+
+    fn calibration_version(&self) -> Option<&str> {
+        self.metadata
+            .properties
+            .get("calibration_version")
+            .map(String::as_str)
+    }
+}
+
+fn qpu_capabilities() -> BackendCapabilities {
+    BackendCapabilities {
+        qec_execution: true,
+        syndrome_generation: true,
+        decoding: true,
+        simulation: false,
+        pauli_frame: true,
+        streaming: true,
+        partitioning: true,
+        distributed: true,
+        acceleration: true,
+        checkpointing: true,
+        cancellation: true,
+        deterministic_execution: false,
+        physical_qpu: true,
+        calibration: true,
+        mid_circuit_measurement: true,
+        reset: true,
+        measurement: true,
+        dynamic_circuits: true,
+        classical_control: true,
+        native_operations: [
+            "x",
+            "z",
+            "h",
+            "cx",
+            "measure",
+            "measurement",
+            "reset",
+            "mid_circuit_measurement",
+            "classical_control",
+            "syndrome_generation",
+            "decode",
+            "pauli_frame",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect(),
+    }
+}
+
+/// A deterministic software backend with every scaling feature.
+fn software_capabilities() -> BackendCapabilities {
+    BackendCapabilities {
+        simulation: true,
+        deterministic_execution: true,
+        physical_qpu: false,
+        calibration: false,
+        mid_circuit_measurement: false,
+        dynamic_circuits: false,
+        classical_control: false,
+        ..qpu_capabilities()
+    }
+}
+
+fn test_qpu_info(qubits: usize) -> TestQpu {
     let mut topology = BackendTopology::new(qubits).expect("positive QPU topology size");
 
-    /*
-    * Build a sparse nearest-neighbour topology.
-
-    * This deliberately avoids a dense O(N²) edge representation.
-    *
-    * The QEC subsystem must be able to represent large physical systems
-    * without assuming all-to-all connectivity.
-    */
+    // A sparse nearest-neighbour line: the QEC subsystem must represent
+    // large physical systems without assuming all-to-all connectivity.
     if qubits > 1 {
         for index in 0..(qubits - 1) {
             topology
@@ -285,36 +365,39 @@ fn test_qpu_info(qubits: usize) -> QpuInfo {
         }
     }
 
-    let supported_native_operations = [
-        "x",
-        "z",
-        "h",
-        "cx",
-        "measure",
-        "reset",
-        "mid_circuit_measurement",
-        "classical_control",
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
+    let mut metadata = BackendMetadata::new(
+        "test-qpu-scaling-device",
+        "abstract-qpu",
+        "zamani-test-provider",
+        "1",
+        BackendKind::Qpu,
+    )
+    .expect("valid backend identity");
 
-    QpuInfo {
-        device_id: "test-qpu-scaling-device".to_owned(),
-        provider: "zamani-test-provider".to_owned(),
-        architecture: "abstract-qpu".to_owned(),
-        calibration_id: Some("test-calibration-1".to_owned()),
-        calibration_version: Some("1".to_owned()),
-        queue_depth: Some(0),
-        available_qubits: qubits,
-        supported_native_operations,
+    metadata.insert_property("calibration_id", "test-calibration-1");
+    metadata.insert_property("calibration_version", "1");
+
+    TestQpu {
+        metadata,
         topology,
+        capabilities: qpu_capabilities(),
+        available_qubits: qubits,
     }
 }
 
 // ============================================================================
 // Basic scaling invariants
 // ============================================================================
+
+#[test]
+fn ci_distances_stay_within_the_ci_bound() {
+    assert!(CI_DISTANCES
+        .iter()
+        .all(|&distance| distance <= CI_MAX_DISTANCE));
+    assert!(EXTENDED_DISTANCES
+        .iter()
+        .any(|&distance| distance > CI_MAX_DISTANCE));
+}
 
 #[test]
 fn surface_code_scales_quadratically_in_data_qubits() {
@@ -456,22 +539,6 @@ fn resource_accounting_accepts_valid_scaling_measurements() {
     for &distance in CI_DISTANCES {
         let workload = workload_for_distance(distance);
 
-        let usage = BackendResourceUsage {
-            allocated_memory_bytes: workload.memory_bytes,
-            peak_memory_bytes: workload.memory_bytes,
-            cpu_time: Duration::from_millis(1),
-            wall_time: Duration::from_millis(1),
-            qubits: workload.qubits,
-            stabilizers: workload.stabilizers,
-            syndrome_events: workload.syndrome_events,
-            graph_nodes: workload.graph_nodes,
-            graph_edges: workload.graph_edges,
-            rounds: workload.rounds,
-            decoder_iterations: workload.syndrome_events,
-            parallel_workers: workload.parallelism,
-            shots: workload.shots,
-        };
-
         let limits = BackendResourceLimits {
             max_qubits: Some(workload.qubits),
             max_stabilizers: Some(workload.stabilizers),
@@ -481,17 +548,15 @@ fn resource_accounting_accepts_valid_scaling_measurements() {
             max_rounds: Some(workload.rounds),
             max_parallelism: Some(workload.parallelism),
             max_memory_bytes: Some(workload.memory_bytes),
-            max_wall_time: Some(Duration::from_secs(1)),
-            max_cpu_time: Some(Duration::from_secs(1)),
             max_shots: Some(workload.shots),
             max_checkpoint_bytes: None,
         };
 
         limits.validate().expect("valid resource limits");
 
-        usage
-            .validate_against(&limits)
-            .expect("measurement must fit exactly within configured limits");
+        limits
+            .validate_workload(&workload)
+            .expect("a workload must fit exactly within limits set to its own size");
     }
 }
 
@@ -499,21 +564,8 @@ fn resource_accounting_accepts_valid_scaling_measurements() {
 fn resource_limits_reject_scaling_overruns() {
     let workload = workload_for_distance(15);
 
-    let usage = BackendResourceUsage {
-        qubits: workload.qubits + 1,
-        stabilizers: workload.stabilizers,
-        syndrome_events: workload.syndrome_events,
-        graph_nodes: workload.graph_nodes,
-        graph_edges: workload.graph_edges,
-        rounds: workload.rounds,
-        parallel_workers: workload.parallelism,
-        shots: workload.shots,
-        allocated_memory_bytes: workload.memory_bytes,
-        peak_memory_bytes: workload.memory_bytes,
-        cpu_time: Duration::from_millis(1),
-        wall_time: Duration::from_millis(1),
-        decoder_iterations: 1,
-    };
+    let mut oversized = workload.clone();
+    oversized.qubits += 1;
 
     let limits = BackendResourceLimits {
         max_qubits: Some(workload.qubits),
@@ -524,14 +576,14 @@ fn resource_limits_reject_scaling_overruns() {
         max_rounds: Some(workload.rounds),
         max_parallelism: Some(workload.parallelism),
         max_memory_bytes: Some(workload.memory_bytes),
-        max_wall_time: Some(Duration::from_secs(1)),
-        max_cpu_time: Some(Duration::from_secs(1)),
         max_shots: Some(workload.shots),
         max_checkpoint_bytes: None,
     };
 
+    assert!(limits.validate_workload(&workload).is_ok());
+
     assert!(
-        usage.validate_against(&limits).is_err(),
+        limits.validate_workload(&oversized).is_err(),
         "resource overrun must fail deterministically"
     );
 }
@@ -646,20 +698,28 @@ fn backend_kinds_cover_scalable_execution_classes() {
 
 #[test]
 fn deterministic_configuration_is_explicit() {
-    let config = BackendConfig {
-        determinism: DeterminismPolicy::Strict,
-        limits: BackendResourceLimits::unlimited(),
-        max_retries: 0,
-        allow_degraded: false,
-        allow_fallback: false,
-        require_explicit_qpu_capability: true,
+    // Determinism is a policy the caller states; a backend that cannot
+    // guarantee it is rejected rather than silently used.
+    let workload = workload_for_distance(7);
+
+    assert_eq!(DeterminismPolicy::default(), DeterminismPolicy::Require);
+
+    assert!(software_capabilities()
+        .validate_workload(&workload, DeterminismPolicy::Strict)
+        .is_ok());
+
+    let nondeterministic = BackendCapabilities {
+        deterministic_execution: false,
+        ..software_capabilities()
     };
 
-    assert!(config.validate().is_ok());
+    assert!(nondeterministic
+        .validate_workload(&workload, DeterminismPolicy::Strict)
+        .is_err());
 
-    assert_eq!(config.determinism, DeterminismPolicy::Strict);
-
-    assert!(config.require_explicit_qpu_capability);
+    assert!(nondeterministic
+        .validate_workload(&workload, DeterminismPolicy::Allow)
+        .is_ok());
 }
 
 #[test]
@@ -745,21 +805,16 @@ fn qpu_workload_requires_explicit_physical_capability() {
 
     assert!(workload.requires_operation("classical_control"));
 
-    let config = BackendConfig {
-        determinism: DeterminismPolicy::Strict,
-        limits: BackendResourceLimits::unlimited(),
-        max_retries: 0,
-        allow_degraded: false,
-        allow_fallback: false,
-        require_explicit_qpu_capability: true,
-    };
+    // A software backend must refuse a workload that needs a physical
+    // QPU; a QPU backend with the capabilities accepts it.
+    assert!(matches!(
+        software_capabilities().validate_workload(&workload, DeterminismPolicy::Allow),
+        Err(BackendError::Unsupported(_))
+    ));
 
-    let request = BackendExecutionRequest::new(workload, config)
-        .expect("valid QPU workload request envelope");
-
-    assert!(request.workload.requires_qpu);
-
-    assert!(request.config.require_explicit_qpu_capability);
+    assert!(qpu_capabilities()
+        .validate_workload(&workload, DeterminismPolicy::Allow)
+        .is_ok());
 }
 
 #[test]
@@ -768,15 +823,26 @@ fn qpu_metadata_requires_valid_identity_and_topology() {
 
     assert!(qpu.validate().is_ok());
 
-    assert!(!qpu.device_id.is_empty());
+    assert!(!qpu.metadata.id.is_empty());
 
-    assert!(!qpu.provider.is_empty());
+    assert!(!qpu.metadata.provider.is_empty());
 
-    assert!(!qpu.architecture.is_empty());
+    assert!(!qpu.metadata.name.is_empty());
 
-    assert!(qpu.calibration_id.is_some());
+    assert_eq!(qpu.metadata.kind, BackendKind::Qpu);
 
-    assert!(qpu.calibration_version.is_some());
+    assert_eq!(qpu.metadata.status, BackendStatus::Available);
+
+    assert!(qpu.metadata.properties.contains_key("calibration_id"));
+
+    assert!(qpu.calibration_version().is_some());
+
+    assert!(qpu
+        .capabilities
+        .supports_operation("mid_circuit_measurement"));
+
+    // An empty identity is rejected.
+    assert!(BackendMetadata::new(" ", "n", "p", "1", BackendKind::Qpu).is_err());
 }
 
 #[test]
@@ -849,8 +915,6 @@ fn qpu_resource_limits_prevent_oversized_workloads() {
         max_rounds: Some(workload.rounds),
         max_parallelism: Some(workload.parallelism),
         max_memory_bytes: Some(workload.memory_bytes),
-        max_wall_time: Some(Duration::from_secs(30)),
-        max_cpu_time: Some(Duration::from_secs(30)),
         max_shots: Some(workload.shots),
         max_checkpoint_bytes: None,
     };
@@ -859,24 +923,8 @@ fn qpu_resource_limits_prevent_oversized_workloads() {
         .validate()
         .expect("resource policy itself must be valid");
 
-    let usage = BackendResourceUsage {
-        qubits: workload.qubits,
-        stabilizers: workload.stabilizers,
-        syndrome_events: workload.syndrome_events,
-        graph_nodes: workload.graph_nodes,
-        graph_edges: workload.graph_edges,
-        rounds: workload.rounds,
-        parallel_workers: workload.parallelism,
-        shots: workload.shots,
-        allocated_memory_bytes: workload.memory_bytes,
-        peak_memory_bytes: workload.memory_bytes,
-        cpu_time: Duration::from_millis(1),
-        wall_time: Duration::from_millis(1),
-        decoder_iterations: 1,
-    };
-
     assert!(
-        usage.validate_against(&limits).is_err(),
+        limits.validate_workload(&workload).is_err(),
         "QPU workload exceeding available qubits must be rejected"
     );
 }
@@ -944,10 +992,7 @@ fn qubit_growth_matches_square_law() {
 
         assert!(
             relative_error < 1e-12,
-            "unexpected qubit scaling: d={} ratio={} expected={}",
-            distance,
-            actual_ratio,
-            expected_ratio
+            "unexpected qubit scaling: d={distance} ratio={actual_ratio} expected={expected_ratio}"
         );
 
         previous = current;
@@ -977,7 +1022,7 @@ fn stabilizer_growth_tracks_qubit_growth() {
 fn scaling_measurements_are_recordable_without_unbounded_storage() {
     let mut measurements = Vec::with_capacity(MAX_BENCHMARK_SAMPLES);
 
-    for &distance in CI_DISTANCES.iter() {
+    for &distance in CI_DISTANCES {
         if measurements.len() >= MAX_BENCHMARK_SAMPLES {
             break;
         }
@@ -1036,22 +1081,6 @@ fn extended_resource_accounting_scalability() {
     for &distance in EXTENDED_DISTANCES {
         let workload = workload_for_distance(distance);
 
-        let usage = BackendResourceUsage {
-            allocated_memory_bytes: workload.memory_bytes,
-            peak_memory_bytes: workload.memory_bytes,
-            cpu_time: Duration::from_millis(1),
-            wall_time: Duration::from_millis(1),
-            qubits: workload.qubits,
-            stabilizers: workload.stabilizers,
-            syndrome_events: workload.syndrome_events,
-            graph_nodes: workload.graph_nodes,
-            graph_edges: workload.graph_edges,
-            rounds: workload.rounds,
-            decoder_iterations: workload.syndrome_events,
-            parallel_workers: workload.parallelism,
-            shots: workload.shots,
-        };
-
         let limits = BackendResourceLimits {
             max_qubits: Some(workload.qubits),
             max_stabilizers: Some(workload.stabilizers),
@@ -1061,13 +1090,11 @@ fn extended_resource_accounting_scalability() {
             max_rounds: Some(workload.rounds),
             max_parallelism: Some(workload.parallelism),
             max_memory_bytes: Some(workload.memory_bytes),
-            max_wall_time: Some(Duration::from_secs(60)),
-            max_cpu_time: Some(Duration::from_secs(60)),
             max_shots: Some(workload.shots),
             max_checkpoint_bytes: None,
         };
 
-        usage.validate_against(&limits).unwrap_or_else(|error| {
+        limits.validate_workload(&workload).unwrap_or_else(|error| {
             panic!(
                 "resource accounting failed at distance {distance}: \
                      {error:?}"
@@ -1116,7 +1143,7 @@ fn extended_qpu_scalability_contract() {
             workload.qubits,
             qpu.available_qubits,
             qpu.topology.edges.len(),
-            qpu.calibration_version
+            qpu.calibration_version()
         );
     }
 }
@@ -1190,17 +1217,15 @@ fn production_scalability_contract_is_explicit() {
     assert!(workload.cancellable);
     assert!(workload.requires_determinism);
 
-    let config = BackendConfig {
-        determinism: DeterminismPolicy::Strict,
-        limits: BackendResourceLimits::unlimited(),
-        max_retries: 0,
-        allow_degraded: false,
-        allow_fallback: false,
-        require_explicit_qpu_capability: true,
-    };
+    workload
+        .validate()
+        .expect("production QEC workload must be well formed");
 
-    let request = BackendExecutionRequest::new(workload, config)
-        .expect("production QEC workload must form a valid request");
+    software_capabilities()
+        .validate_workload(&workload, DeterminismPolicy::Strict)
+        .expect("a deterministic software backend must accept it");
 
-    assert!(request.config.require_explicit_qpu_capability);
+    BackendResourceLimits::unlimited()
+        .validate_workload(&workload)
+        .expect("no numerical limit applies under the unlimited policy");
 }
