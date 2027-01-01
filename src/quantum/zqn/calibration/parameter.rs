@@ -318,12 +318,13 @@ impl fmt::Display for CalibrationParameterRevision {
 // ============================================================================
 
 /// Lifecycle/semantic status of a calibration parameter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CalibrationParameterStatus {
     /// Parameter has been validated and is usable.
     Valid,
 
     /// Parameter was observed but has not yet passed validation.
+    #[default]
     Unvalidated,
 
     /// Parameter is known to be stale.
@@ -337,12 +338,6 @@ pub enum CalibrationParameterStatus {
 
     /// Parameter was superseded by another revision.
     Superseded,
-}
-
-impl Default for CalibrationParameterStatus {
-    fn default() -> Self {
-        Self::Unvalidated
-    }
 }
 
 impl fmt::Display for CalibrationParameterStatus {
@@ -423,6 +418,10 @@ pub enum CalibrationValue {
 
 impl CalibrationValue {
     /// Creates a finite scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn scalar(value: f64) -> Result<Self, CalibrationParameterError> {
         ensure_finite(value, "scalar")?;
         Ok(Self::Scalar(value))
@@ -441,6 +440,10 @@ impl CalibrationValue {
     }
 
     /// Creates a textual value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when the input violates this function's preconditions.
     pub fn text(value: impl Into<String>) -> Result<Self, CalibrationParameterError> {
         let value = value.into();
 
@@ -452,12 +455,20 @@ impl CalibrationValue {
     }
 
     /// Creates a finite real vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `validate_finite_slice` fails.
     pub fn vector(values: Vec<f64>) -> Result<Self, CalibrationParameterError> {
         validate_finite_slice(&values, "vector")?;
         Ok(Self::Vector(values))
     }
 
     /// Creates a finite real matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `validate_finite_slice` fails.
     pub fn matrix(
         rows: usize,
         columns: usize,
@@ -485,6 +496,10 @@ impl CalibrationValue {
     }
 
     /// Creates a finite complex scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn complex(real: f64, imaginary: f64) -> Result<Self, CalibrationParameterError> {
         ensure_finite(real, "complex real component")?;
         ensure_finite(imaginary, "complex imaginary component")?;
@@ -497,8 +512,12 @@ impl CalibrationValue {
     /// The values are stored as:
     ///
     /// `real0, imaginary0, real1, imaginary1, ...`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `validate_finite_slice` fails.
     pub fn complex_vector(values: Vec<f64>) -> Result<Self, CalibrationParameterError> {
-        if values.len() % 2 != 0 {
+        if !values.len().is_multiple_of(2) {
             return Err(CalibrationParameterError::ComplexVectorShapeMismatch {
                 values: values.len(),
             });
@@ -512,6 +531,10 @@ impl CalibrationValue {
     /// Creates an opaque structured value.
     ///
     /// The payload is data only. It is never interpreted as executable code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when the input violates this function's preconditions.
     pub fn structured(
         schema: impl Into<String>,
         payload: impl Into<String>,
@@ -528,6 +551,10 @@ impl CalibrationValue {
 
     /// Returns whether the value contains only finite numerical values.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn is_finite(&self) -> bool {
         match self {
             Self::Scalar(value) => value.is_finite(),
@@ -551,7 +578,11 @@ impl CalibrationValue {
     ///
     /// This is descriptive metadata, not an architectural limit.
     #[must_use]
-    pub fn element_count(&self) -> usize {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn element_count(&self) -> usize {
         match self {
             Self::Scalar(_) => 1,
             Self::Integer(_) => 1,
@@ -566,6 +597,10 @@ impl CalibrationValue {
     }
 
     /// Validates all internal numerical invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn validate(&self) -> Result<(), CalibrationParameterError> {
         match self {
             Self::Scalar(value) => ensure_finite(*value, "scalar"),
@@ -685,6 +720,10 @@ impl CalibrationUnit {
     ///
     /// `scale_to_base` must be finite and non-zero.
     /// `offset_to_base` must be finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn new(
         symbol: impl Into<String>,
         dimension: Option<String>,
@@ -713,6 +752,7 @@ impl CalibrationUnit {
     }
 
     /// Creates a dimensionless unit.
+    #[must_use]
     pub fn dimensionless() -> Self {
         Self {
             symbol: String::from("1"),
@@ -747,6 +787,10 @@ impl CalibrationUnit {
     }
 
     /// Validates the unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn validate(&self) -> Result<(), CalibrationParameterError> {
         if self.symbol.trim().is_empty() {
             return Err(CalibrationParameterError::EmptyUnitSymbol);
@@ -788,9 +832,10 @@ impl std::hash::Hash for CalibrationUnit {
 ///   parameter's nominal value.
 ///
 /// None of these variants silently imply a particular statistical distribution.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum CalibrationUncertainty {
     /// No uncertainty was supplied.
+    #[default]
     None,
 
     /// Absolute uncertainty.
@@ -803,14 +848,12 @@ pub enum CalibrationUncertainty {
     Interval { lower: f64, upper: f64 },
 }
 
-impl Default for CalibrationUncertainty {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 impl CalibrationUncertainty {
     /// Creates absolute uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn absolute(value: f64) -> Result<Self, CalibrationParameterError> {
         ensure_finite(value, "absolute uncertainty")?;
 
@@ -824,6 +867,10 @@ impl CalibrationUncertainty {
     /// Creates relative uncertainty.
     ///
     /// `value = 0.01` means 1%.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn relative(value: f64) -> Result<Self, CalibrationParameterError> {
         ensure_finite(value, "relative uncertainty")?;
 
@@ -835,6 +882,10 @@ impl CalibrationUncertainty {
     }
 
     /// Creates explicit uncertainty bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn interval(lower: f64, upper: f64) -> Result<Self, CalibrationParameterError> {
         ensure_finite(lower, "uncertainty lower bound")?;
         ensure_finite(upper, "uncertainty upper bound")?;
@@ -847,6 +898,10 @@ impl CalibrationUncertainty {
     }
 
     /// Validates uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `ensure_finite` fails.
     pub fn validate(&self) -> Result<(), CalibrationParameterError> {
         match self {
             Self::None => Ok(()),
@@ -916,9 +971,10 @@ impl std::hash::Hash for CalibrationUncertainty {
 ///
 /// There is no fixed assumption that calibration applies only to one or two
 /// qubits.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CalibrationScope {
     /// Parameter applies globally to the calibration target.
+    #[default]
     Global,
 
     /// Parameter applies to one canonical logical qubit.
@@ -943,22 +999,16 @@ pub enum CalibrationScope {
     Composite(Vec<Self>),
 }
 
-impl Default for CalibrationScope {
-    fn default() -> Self {
-        Self::Global
-    }
-}
-
 impl CalibrationScope {
     /// Creates a logical-qubit scope.
     #[must_use]
-    pub fn logical_qubit(qubit: QubitId) -> Self {
+    pub const fn logical_qubit(qubit: QubitId) -> Self {
         Self::LogicalQubit(qubit)
     }
 
     /// Creates a physical-qubit scope.
     #[must_use]
-    pub fn physical_qubit(qubit: PhysicalQubitId) -> Self {
+    pub const fn physical_qubit(qubit: PhysicalQubitId) -> Self {
         Self::PhysicalQubit(qubit)
     }
 
@@ -967,31 +1017,31 @@ impl CalibrationScope {
     /// The order supplied by the caller is retained. Consumers requiring a
     /// canonical ordering should call `canonicalize`.
     #[must_use]
-    pub fn logical_qubits(qubits: Vec<QubitId>) -> Self {
+    pub const fn logical_qubits(qubits: Vec<QubitId>) -> Self {
         Self::LogicalQubits(qubits)
     }
 
     /// Creates an arbitrary physical-qubit scope.
     #[must_use]
-    pub fn physical_qubits(qubits: Vec<PhysicalQubitId>) -> Self {
+    pub const fn physical_qubits(qubits: Vec<PhysicalQubitId>) -> Self {
         Self::PhysicalQubits(qubits)
     }
 
     /// Creates an operation scope.
     #[must_use]
-    pub fn operation(operation: OperationId) -> Self {
+    pub const fn operation(operation: OperationId) -> Self {
         Self::Operation(operation)
     }
 
     /// Creates a ZQN-resource scope.
     #[must_use]
-    pub fn resource(resource: ZqnObjectId) -> Self {
+    pub const fn resource(resource: ZqnObjectId) -> Self {
         Self::Resource(resource)
     }
 
     /// Creates a composite scope.
     #[must_use]
-    pub fn composite(scopes: Vec<Self>) -> Self {
+    pub const fn composite(scopes: Vec<Self>) -> Self {
         Self::Composite(scopes)
     }
 
@@ -1017,6 +1067,10 @@ impl CalibrationScope {
     }
 
     /// Validates the structural scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), CalibrationParameterError> {
         match self {
             Self::Global
@@ -1094,6 +1148,10 @@ pub struct CalibrationParameterName(String);
 
 impl CalibrationParameterName {
     /// Creates a parameter name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, CalibrationParameterError> {
         let value = value.into();
 
@@ -1158,6 +1216,10 @@ impl CalibrationParameterProvenance {
     }
 
     /// Adds a source identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when the value is rejected.
     pub fn with_source(
         mut self,
         source: impl Into<String>,
@@ -1173,6 +1235,10 @@ impl CalibrationParameterProvenance {
     }
 
     /// Adds an observation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when the value is rejected.
     pub fn with_observation(
         mut self,
         observation: impl Into<String>,
@@ -1213,7 +1279,7 @@ impl CalibrationParameterProvenance {
 /// Immutable production calibration parameter.
 ///
 /// This is the principal public type of this file.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationParameter {
     id: NoiseParameterId,
     name: CalibrationParameterName,
@@ -1231,6 +1297,14 @@ impl CalibrationParameter {
     /// Creates a new calibration parameter.
     ///
     /// The constructor validates all local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn new(
         id: NoiseParameterId,
         name: CalibrationParameterName,
@@ -1238,11 +1312,16 @@ impl CalibrationParameter {
         unit: CalibrationUnit,
         scope: CalibrationScope,
     ) -> ZqnResult<Self> {
-        value.validate().map_err(|error| error.into_zqn_error())?;
+        value
+            .validate()
+            .map_err(CalibrationParameterError::into_zqn_error)?;
 
-        unit.validate().map_err(|error| error.into_zqn_error())?;
+        unit.validate()
+            .map_err(CalibrationParameterError::into_zqn_error)?;
 
-        scope.validate().map_err(|error| error.into_zqn_error())?;
+        scope
+            .validate()
+            .map_err(CalibrationParameterError::into_zqn_error)?;
 
         Ok(Self {
             id,
@@ -1266,7 +1345,7 @@ impl CalibrationParameter {
 
     /// Returns the parameter name.
     #[must_use]
-    pub fn name(&self) -> &CalibrationParameterName {
+    pub const fn name(&self) -> &CalibrationParameterName {
         &self.name
     }
 
@@ -1278,25 +1357,25 @@ impl CalibrationParameter {
 
     /// Returns the value.
     #[must_use]
-    pub fn value(&self) -> &CalibrationValue {
+    pub const fn value(&self) -> &CalibrationValue {
         &self.value
     }
 
     /// Returns the unit.
     #[must_use]
-    pub fn unit(&self) -> &CalibrationUnit {
+    pub const fn unit(&self) -> &CalibrationUnit {
         &self.unit
     }
 
     /// Returns uncertainty.
     #[must_use]
-    pub fn uncertainty(&self) -> &CalibrationUncertainty {
+    pub const fn uncertainty(&self) -> &CalibrationUncertainty {
         &self.uncertainty
     }
 
     /// Returns the parameter scope.
     #[must_use]
-    pub fn scope(&self) -> &CalibrationScope {
+    pub const fn scope(&self) -> &CalibrationScope {
         &self.scope
     }
 
@@ -1308,7 +1387,7 @@ impl CalibrationParameter {
 
     /// Returns provenance.
     #[must_use]
-    pub fn provenance(&self) -> &CalibrationParameterProvenance {
+    pub const fn provenance(&self) -> &CalibrationParameterProvenance {
         &self.provenance
     }
 
@@ -1320,12 +1399,16 @@ impl CalibrationParameter {
 
     /// Returns a new parameter with an explicit revision.
     #[must_use]
-    pub fn with_revision(mut self, revision: CalibrationParameterRevision) -> Self {
+    pub const fn with_revision(mut self, revision: CalibrationParameterRevision) -> Self {
         self.revision = revision;
         self
     }
 
     /// Returns a new parameter with uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when `validate` fails.
     pub fn with_uncertainty(
         mut self,
         uncertainty: CalibrationUncertainty,
@@ -1343,6 +1426,10 @@ impl CalibrationParameter {
     }
 
     /// Returns a new parameter with description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationParameterError`] when the value is rejected.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -1359,56 +1446,60 @@ impl CalibrationParameter {
 
     /// Returns a new parameter marked valid.
     #[must_use]
-    pub fn validated(mut self) -> Self {
+    pub const fn validated(mut self) -> Self {
         self.status = CalibrationParameterStatus::Valid;
         self
     }
 
     /// Returns a new parameter marked stale.
     #[must_use]
-    pub fn stale(mut self) -> Self {
+    pub const fn stale(mut self) -> Self {
         self.status = CalibrationParameterStatus::Stale;
         self
     }
 
     /// Returns a new parameter marked invalid.
     #[must_use]
-    pub fn invalid(mut self) -> Self {
+    pub const fn invalid(mut self) -> Self {
         self.status = CalibrationParameterStatus::Invalid;
         self
     }
 
     /// Returns a new parameter marked disabled.
     #[must_use]
-    pub fn disabled(mut self) -> Self {
+    pub const fn disabled(mut self) -> Self {
         self.status = CalibrationParameterStatus::Disabled;
         self
     }
 
     /// Returns a new parameter marked superseded.
     #[must_use]
-    pub fn superseded(mut self) -> Self {
+    pub const fn superseded(mut self) -> Self {
         self.status = CalibrationParameterStatus::Superseded;
         self
     }
 
     /// Validates every invariant owned by this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.value
             .validate()
-            .map_err(|error| error.into_zqn_error())?;
+            .map_err(CalibrationParameterError::into_zqn_error)?;
 
         self.unit
             .validate()
-            .map_err(|error| error.into_zqn_error())?;
+            .map_err(CalibrationParameterError::into_zqn_error)?;
 
         self.uncertainty
             .validate()
-            .map_err(|error| error.into_zqn_error())?;
+            .map_err(CalibrationParameterError::into_zqn_error)?;
 
         self.scope
             .validate()
-            .map_err(|error| error.into_zqn_error())?;
+            .map_err(CalibrationParameterError::into_zqn_error)?;
 
         if self.name.as_str().trim().is_empty() {
             return Err(CalibrationParameterError::EmptyParameterName.into_zqn_error());
@@ -1419,12 +1510,16 @@ impl CalibrationParameter {
 
     /// Returns the representation kind of the parameter value.
     #[must_use]
-    pub fn value_kind(&self) -> CalibrationValueKind {
+    pub const fn value_kind(&self) -> CalibrationValueKind {
         self.value.kind()
     }
 
     /// Returns the number of scalar storage elements in the value.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn element_count(&self) -> usize {
         self.value.element_count()
     }
@@ -1433,6 +1528,10 @@ impl CalibrationParameter {
     ///
     /// A parameter is executable only when it is structurally valid and has
     /// status `Valid`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn is_usable(&self) -> ZqnResult<bool> {
         self.validate()?;
 
@@ -1482,6 +1581,7 @@ impl CalibrationParameterError {
     ///
     /// The conversion intentionally uses the central ZQN error vocabulary
     /// rather than exposing a competing top-level error system.
+    #[must_use]
     pub fn into_zqn_error(self) -> crate::quantum::zqn::core::errors::ZqnError {
         use crate::quantum::zqn::core::errors::ZqnError;
 
@@ -1647,7 +1747,7 @@ impl std::error::Error for CalibrationParameterError {}
 // HELPERS
 // ============================================================================
 
-fn ensure_finite(value: f64, field: &'static str) -> Result<(), CalibrationParameterError> {
+const fn ensure_finite(value: f64, field: &'static str) -> Result<(), CalibrationParameterError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1674,7 +1774,7 @@ where
         return Ok(());
     }
 
-    let mut sorted = values.to_vec();
+    let mut sorted: Vec<&T> = values.iter().collect();
     sorted.sort();
 
     for pair in sorted.windows(2) {
@@ -1693,6 +1793,10 @@ where
 impl Eq for CalibrationValue {}
 
 impl std::hash::Hash for CalibrationValue {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         core::mem::discriminant(self).hash(state);
 
@@ -1754,7 +1858,11 @@ impl std::hash::Hash for CalibrationValue {
 
 impl Ord for CalibrationValue {
     fn cmp(&self, other: &Self) -> Ordering {
-        fn kind_rank(value: &CalibrationValue) -> u8 {
+        #[allow(
+            clippy::match_same_arms,
+            reason = "each arm names one case of the domain so the cases can be checked one by one"
+        )]
+        const fn kind_rank(value: &CalibrationValue) -> u8 {
             match value {
                 CalibrationValue::Scalar(_) => 0,
                 CalibrationValue::Integer(_) => 1,
@@ -1783,7 +1891,8 @@ impl Ord for CalibrationValue {
 
             (Self::Text(a), Self::Text(b)) => a.cmp(b),
 
-            (Self::Vector(a), Self::Vector(b)) => compare_f64_slices(a, b),
+            (Self::Vector(a), Self::Vector(b))
+            | (Self::ComplexVector(a), Self::ComplexVector(b)) => compare_f64_slices(a, b),
 
             (
                 Self::Matrix {
@@ -1814,8 +1923,6 @@ impl Ord for CalibrationValue {
                 .to_bits()
                 .cmp(&b_real.to_bits())
                 .then_with(|| a_imaginary.to_bits().cmp(&b_imaginary.to_bits())),
-
-            (Self::ComplexVector(a), Self::ComplexVector(b)) => compare_f64_slices(a, b),
 
             (
                 Self::Structured {
@@ -2002,7 +2109,8 @@ mod tests {
 
     #[test]
     fn no_artificial_qubit_limit_is_encoded() {
-        let scope = CalibrationScope::physical_qubit(PhysicalQubitId::new(u64::MAX));
+        let scope =
+            CalibrationScope::physical_qubit(PhysicalQubitId::new(PhysicalQubitId::MAX_INDEX));
 
         assert!(scope.validate().is_ok());
     }

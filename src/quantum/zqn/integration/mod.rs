@@ -861,21 +861,18 @@
 ///
 /// This is an adapter boundary only. The canonical IR remains owned by
 /// `crate::quantum::ir`.
-#[cfg(feature = "full")]
 pub mod ir;
 
 /// Integration with the Zamani routing subsystem.
 ///
 /// Routing remains responsible for placement; ZQN supplies noise-related
 /// information and constraints.
-#[cfg(feature = "full")]
 pub mod routing;
 
 /// Integration with the Zamani scheduling subsystem.
 ///
 /// Scheduling remains responsible for temporal placement; ZQN supplies
 /// noise-related timing information.
-#[cfg(feature = "full")]
 pub mod scheduling;
 
 /// Integration with the Zamani quantum error-correction subsystem.
@@ -888,28 +885,24 @@ pub mod qec;
 ///
 /// Hardware/provider implementations remain outside ZQN. This module exposes
 /// provider-neutral ZQN integration contracts.
-#[cfg(feature = "full")]
 pub mod hardware;
 
 /// Integration with the quantum memory/state subsystem.
 ///
 /// Memory/state ownership remains outside ZQN. This module connects ZQN channel
 /// and fault semantics to that subsystem.
-#[cfg(feature = "full")]
 pub mod memory;
 
 /// Integration with the backend-independent benchmarking subsystem.
 ///
 /// Benchmark methodology, experiment generation, execution orchestration,
 /// statistical analysis, and reporting remain owned by benchmarking.
-#[cfg(feature = "full")]
 pub mod benchmarking;
 
 /// Integration with the Zamani quantum runtime/execution subsystem.
 ///
 /// Runtime owns execution orchestration; ZQN supplies noise semantics and
 /// realization contracts.
-#[cfg(feature = "full")]
 pub mod runtime;
 
 #[cfg(test)]

@@ -684,7 +684,10 @@
 ///
 /// This is the semantic root of the fault subsystem. Specialized modules
 /// consume this representation rather than defining competing fault models.
-#[cfg(feature = "full")]
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod fault;
 
 /// Canonical locations affected by a fault.
@@ -697,40 +700,34 @@ pub mod location;
 ///
 /// This module extends, but does not redefine, the canonical classification
 /// vocabulary owned by `fault.rs`.
-#[cfg(feature = "full")]
 pub mod classification;
 
 /// Arbitrary-cardinality correlated fault semantics.
 ///
 /// Correlation is data-driven; there is no fixed two-resource or N-resource
 /// architectural ceiling.
-#[cfg(feature = "full")]
 pub mod correlated;
 
 /// Specialized leakage-fault semantics.
 ///
 /// Leakage remains distinct from ordinary Pauli/error semantics.
-#[cfg(feature = "full")]
 pub mod leakage;
 
 /// Specialized erasure-fault semantics.
 ///
 /// Erasure remains distinct from loss and leakage.
-#[cfg(feature = "full")]
 pub mod erasure;
 
 /// Specialized loss-fault semantics.
 ///
 /// Loss represents resource/information disappearance and is not silently
 /// collapsed into erasure or leakage.
-#[cfg(feature = "full")]
 pub mod loss;
 
 /// Ordered materialized collections of realized faults.
 ///
 /// This module owns collection/resource-admission behavior, not individual
 /// fault semantics.
-#[cfg(feature = "full")]
 pub mod batch;
 
 // =============================================================================
@@ -792,9 +789,9 @@ mod tests {
         let _ = core::any::type_name::<super::location::FaultLocation>();
         let _ = core::any::type_name::<super::classification::FaultEffectKind>();
         let _ = core::any::type_name::<super::correlated::CorrelatedFault>();
-        let _ = core::any::type_name::<super::leakage::Leakage>();
+        let _ = core::any::type_name::<super::leakage::LeakageDestination>();
         let _ = core::any::type_name::<super::erasure::Erasure>();
-        let _ = core::any::type_name::<super::loss::Loss>();
+        let _ = core::any::type_name::<super::loss::LossFault>();
         let _ = core::any::type_name::<super::batch::FaultBatch>();
     }
 }

@@ -217,7 +217,7 @@ const SECONDS_EPSILON: f64 = f64::EPSILON;
 /// Validates a finite scalar.
 ///
 /// This helper deliberately does not clamp values.
-fn finite(value: f64, name: &'static str) -> Result<f64, NonMarkovianError> {
+const fn finite(value: f64, name: &'static str) -> Result<f64, NonMarkovianError> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -245,7 +245,7 @@ fn non_negative(value: f64, name: &'static str) -> Result<f64, NonMarkovianError
 /// This domain error is intentionally independent of the global ZQN diagnostic
 /// representation. An integration layer may convert it into `ZqnError` without
 /// coupling this file to unrelated error infrastructure.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NonMarkovianError {
     /// A numerical input was NaN or infinite.
     NonFiniteValue {
@@ -356,11 +356,21 @@ impl std::error::Error for NonMarkovianError {}
 ///
 /// The origin is supplied by the caller. This type deliberately does not read
 /// a system clock.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NonMarkovianTime(f64);
+
+impl PartialOrd for NonMarkovianTime {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 impl NonMarkovianTime {
     /// Creates a semantic time coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
     pub fn new(seconds: f64) -> Result<Self, NonMarkovianError> {
         finite(seconds, "time")?;
         Ok(Self(seconds))
@@ -379,6 +389,10 @@ impl NonMarkovianTime {
     }
 
     /// Computes the non-negative lag from an earlier time to this time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A time coordinate was earlier than the reference required by an API.
     pub fn lag_from(self, earlier: Self) -> Result<f64, NonMarkovianError> {
         let lag = self.0 - earlier.0;
 
@@ -484,6 +498,10 @@ pub struct MemoryEvent {
 
 impl MemoryEvent {
     /// Creates a memory event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
     pub fn new(time: NonMarkovianTime, weight: f64) -> Result<Self, NonMarkovianError> {
         finite(weight, "event weight")?;
 
@@ -568,6 +586,10 @@ pub enum MemoryRetention {
 
 impl MemoryRetention {
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A numerical input was NaN or infinite; A value that must be non-negative was negative; A bounded-memory policy was requested without a meaningful bound; A value that must be strictly positive was zero or negative.
     pub fn validate(self) -> Result<Self, NonMarkovianError> {
         match self {
             Self::Full => Ok(self),
@@ -633,6 +655,10 @@ pub struct MemoryHistory {
 
 impl MemoryHistory {
     /// Creates an empty history with an explicit retention policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate` fails.
     pub fn new(retention: MemoryRetention) -> Result<Self, NonMarkovianError> {
         retention.validate()?;
 
@@ -663,6 +689,10 @@ impl MemoryHistory {
     /// Adds an event while preserving temporal ordering.
     ///
     /// Events at equal timestamps are retained in insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A time coordinate was earlier than the reference required by an API.
     pub fn push(&mut self, event: MemoryEvent) -> Result<(), NonMarkovianError> {
         if let Some(last) = self.events.back() {
             if event.time() < last.time() {
@@ -721,9 +751,8 @@ impl MemoryHistory {
                 };
 
                 while let Some(oldest) = self.events.front() {
-                    let lag = match newest.lag_from(oldest.time()) {
-                        Ok(value) => value,
-                        Err(_) => break,
+                    let Ok(lag) = newest.lag_from(oldest.time()) else {
+                        break;
                     };
 
                     if lag <= duration {
@@ -760,6 +789,10 @@ pub struct KernelValue {
 
 impl KernelValue {
     /// Creates a kernel value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
     pub fn new(value: f64, compact_support_zero: bool) -> Result<Self, NonMarkovianError> {
         finite(value, "kernel value")?;
 
@@ -789,6 +822,10 @@ impl KernelValue {
 /// state, clocks, RNGs, threads, hardware, or quantum state.
 pub trait MemoryKernel: Send + Sync {
     /// Evaluates the kernel at a non-negative time lag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError>;
 
     /// Returns the characteristic memory timescale when one exists.
@@ -878,6 +915,14 @@ pub enum MemoryKernelKind {
 
 impl MemoryKernelKind {
     /// Validates kernel parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate_positive`, `finite` or `non_negative` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn validate(&self) -> Result<(), NonMarkovianError> {
         match self {
             Self::Exponential { tau } => validate_positive(*tau, "tau"),
@@ -920,6 +965,10 @@ fn validate_positive(value: f64, field: &'static str) -> Result<(), NonMarkovian
 }
 
 impl MemoryKernel for MemoryKernelKind {
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError> {
         self.validate()?;
 
@@ -1003,6 +1052,10 @@ impl SampledMemoryKernel {
     /// Creates a sampled kernel.
     ///
     /// The vector is consumed once and retained in deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A sampled kernel has inconsistent coordinates/values; or when `non_negative` or `finite` fails.
     pub fn new(samples: Vec<(f64, f64)>) -> Result<Self, NonMarkovianError> {
         if samples.is_empty() {
             return Err(NonMarkovianError::InvalidSampledKernel {
@@ -1037,6 +1090,10 @@ impl SampledMemoryKernel {
 }
 
 impl MemoryKernel for SampledMemoryKernel {
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError> {
         let t = non_negative(lag_seconds, "lag")?;
 
@@ -1111,6 +1168,10 @@ impl CompositeMemoryKernel {
     }
 
     /// Creates a composite kernel from supplied terms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate` fails.
     pub fn from_terms(terms: Vec<(f64, Box<dyn MemoryKernel>)>) -> Result<Self, NonMarkovianError> {
         let kernel = Self { terms };
 
@@ -1120,6 +1181,10 @@ impl CompositeMemoryKernel {
     }
 
     /// Adds a weighted kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
     pub fn push(
         &mut self,
         coefficient: f64,
@@ -1145,6 +1210,10 @@ impl CompositeMemoryKernel {
     }
 
     /// Validates all component kernels.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` or `evaluate` fails.
     pub fn validate(&self) -> Result<(), NonMarkovianError> {
         for (coefficient, kernel) in &self.terms {
             finite(*coefficient, "kernel coefficient")?;
@@ -1162,6 +1231,10 @@ impl Default for CompositeMemoryKernel {
 }
 
 impl MemoryKernel for CompositeMemoryKernel {
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError> {
         self.validate()?;
 
@@ -1246,9 +1319,17 @@ pub trait MemoryState: Send + Sync {
     type State: Clone + Send + Sync;
 
     /// Creates the initial memory state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn initial_state(&self) -> Result<Self::State, NonMarkovianError>;
 
     /// Evolves memory state using the explicit current event/history.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn evolve(
         &self,
         state: &Self::State,
@@ -1259,6 +1340,10 @@ pub trait MemoryState: Send + Sync {
     /// non-Markovian process.
     ///
     /// More specialized consumers may use the full `State` directly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn contribution(
         &self,
         state: &Self::State,
@@ -1284,6 +1369,14 @@ pub trait MemoryState: Send + Sync {
 ///
 /// The history may contain arbitrarily many events subject only to available
 /// resources and caller-selected retention policy.
+///
+/// # Errors
+///
+/// Returns a [`NonMarkovianError`] when `lag_from`, `evaluate` or `finite` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 pub fn convolve_history(
     kernel: &dyn MemoryKernel,
     current_time: NonMarkovianTime,
@@ -1337,7 +1430,7 @@ impl NonMarkovianGuarantee {
 // ============================================================================
 
 /// Stable semantic descriptor for a non-Markovian process.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NonMarkovianDescriptor {
     /// Human-readable model name.
     name: String,
@@ -1357,6 +1450,10 @@ pub struct NonMarkovianDescriptor {
 
 impl NonMarkovianDescriptor {
     /// Creates a descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A kernel's parameters are invalid.
     pub fn new(
         name: impl Into<String>,
         revision: (u32, u32, u32),
@@ -1431,8 +1528,23 @@ pub struct NonMarkovianProcess {
     history: MemoryHistory,
 }
 
+impl std::fmt::Debug for NonMarkovianProcess {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("NonMarkovianProcess")
+            .field("descriptor", &self.descriptor)
+            .field("kernel", &"<dyn MemoryKernel>")
+            .field("history", &self.history)
+            .finish()
+    }
+}
+
 impl NonMarkovianProcess {
     /// Creates a non-Markovian process.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A kernel's parameters are invalid; or when `validate` or `evaluate` fails.
     pub fn new(
         descriptor: NonMarkovianDescriptor,
         kernel: Box<dyn MemoryKernel>,
@@ -1455,6 +1567,10 @@ impl NonMarkovianProcess {
     }
 
     /// Creates a process directly from a kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input is invalid.
     pub fn from_kernel(
         name: impl Into<String>,
         revision: (u32, u32, u32),
@@ -1471,7 +1587,7 @@ impl NonMarkovianProcess {
 
     /// Returns the immutable process descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &NonMarkovianDescriptor {
+    pub const fn descriptor(&self) -> &NonMarkovianDescriptor {
         &self.descriptor
     }
 
@@ -1483,16 +1599,24 @@ impl NonMarkovianProcess {
 
     /// Returns the current retained history.
     #[must_use]
-    pub fn history(&self) -> &MemoryHistory {
+    pub const fn history(&self) -> &MemoryHistory {
         &self.history
     }
 
     /// Adds one memory event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the record is rejected.
     pub fn record(&mut self, event: MemoryEvent) -> Result<(), NonMarkovianError> {
         self.history.push(event)
     }
 
     /// Evaluates the current scalar memory contribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, current_time: NonMarkovianTime) -> Result<f64, NonMarkovianError> {
         convolve_history(self.kernel.as_ref(), current_time, &self.history)
     }
@@ -1504,23 +1628,26 @@ impl NonMarkovianProcess {
 
     /// Returns whether exact full-history semantics are currently represented.
     #[must_use]
-    pub fn is_exact(&self) -> bool {
+    pub const fn is_exact(&self) -> bool {
         self.descriptor.guarantee().is_exact()
     }
 
     /// Validates the complete process contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A requested exact evaluation is impossible under the selected policy; or when `validate` or `evaluate` fails.
     pub fn validate(&self) -> Result<(), NonMarkovianError> {
         self.history.retention().validate()?;
         self.kernel.evaluate(0.0)?;
 
-        if self.descriptor.guarantee() == NonMarkovianGuarantee::Exact {
-            if !matches!(self.history.retention(), MemoryRetention::Full)
-                && !self.kernel.has_finite_support()
-            {
-                return Err(NonMarkovianError::ExactEvaluationUnavailable {
-                    reason: "exact infinite-memory semantics require full history",
-                });
-            }
+        if self.descriptor.guarantee() == NonMarkovianGuarantee::Exact
+            && !matches!(self.history.retention(), MemoryRetention::Full)
+            && !self.kernel.has_finite_support()
+        {
+            return Err(NonMarkovianError::ExactEvaluationUnavailable {
+                reason: "exact infinite-memory semantics require full history",
+            });
         }
 
         Ok(())
@@ -1608,6 +1735,10 @@ pub struct StatefulNonMarkovianProcess<S: MemoryState> {
 
 impl<S: MemoryState> StatefulNonMarkovianProcess<S> {
     /// Creates a stateful process.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `initial_state` fails.
     pub fn new(process: NonMarkovianProcess, state_model: S) -> Result<Self, NonMarkovianError> {
         let memory_state = state_model.initial_state()?;
 
@@ -1620,17 +1751,21 @@ impl<S: MemoryState> StatefulNonMarkovianProcess<S> {
 
     /// Immutable access to the underlying semantic process.
     #[must_use]
-    pub fn process(&self) -> &NonMarkovianProcess {
+    pub const fn process(&self) -> &NonMarkovianProcess {
         &self.process
     }
 
     /// Immutable access to the model-specific memory state.
     #[must_use]
-    pub fn memory_state(&self) -> &S::State {
+    pub const fn memory_state(&self) -> &S::State {
         &self.memory_state
     }
 
     /// Records an event and advances memory state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A memory state implementation rejected an operation; or when `record`, `newest` or `evolve` fails.
     pub fn record(&mut self, event: MemoryEvent) -> Result<(), NonMarkovianError> {
         self.process.record(event)?;
 
@@ -1654,6 +1789,10 @@ impl<S: MemoryState> StatefulNonMarkovianProcess<S> {
 
     /// Evaluates both the scalar kernel convolution and the model-specific
     /// memory state contribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `evaluate` or `contribution` fails.
     pub fn evaluate(
         &self,
         current_time: NonMarkovianTime,
@@ -1680,6 +1819,10 @@ impl<S: MemoryState> StatefulNonMarkovianProcess<S> {
     }
 
     /// Clears the history and restores the initial memory state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `initial_state` fails.
     pub fn reset(&mut self) -> Result<(), NonMarkovianError> {
         self.process.clear_history();
         self.memory_state = self.state_model.initial_state()?;
@@ -1708,6 +1851,10 @@ pub struct ScalarMemoryState {
 
 impl ScalarMemoryState {
     /// Creates a scalar memory state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate_positive` or `finite` fails.
     pub fn new(relaxation_time: f64, initial_value: f64) -> Result<Self, NonMarkovianError> {
         validate_positive(relaxation_time, "relaxation time")?;
         finite(initial_value, "initial memory value")?;
@@ -1733,6 +1880,10 @@ impl MemoryState for ScalarMemoryState {
         Ok(self.value)
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn evolve(
         &self,
         state: &Self::State,
@@ -1790,13 +1941,13 @@ impl ResourceMemoryRegistry {
 
     /// Number of registered resource processes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns true if no resources are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -1804,6 +1955,10 @@ impl ResourceMemoryRegistry {
     ///
     /// A resource can have only one active process in this registry. If the
     /// resource already exists, the operation replaces its process.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate` fails.
     pub fn insert(
         &mut self,
         resource: NonMarkovianResource,
@@ -1863,6 +2018,10 @@ impl ResourceMemoryRegistry {
 // ============================================================================
 
 /// Validates a process without requiring mutable access.
+///
+/// # Errors
+///
+/// Returns a [`NonMarkovianError`] when validation finds a violated invariant.
 pub fn validate_process(process: &NonMarkovianProcess) -> Result<(), NonMarkovianError> {
     process.validate()
 }
@@ -1887,6 +2046,10 @@ pub fn characteristic_memory_time(kernel: &dyn MemoryKernel) -> Option<f64> {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -2005,8 +2168,11 @@ mod tests {
         for time in 0..4 {
             history
                 .push(
-                    MemoryEvent::new(NonMarkovianTime::new(time as f64).expect("valid time"), 1.0)
-                        .expect("valid event"),
+                    MemoryEvent::new(
+                        NonMarkovianTime::new(f64::from(time)).expect("valid time"),
+                        1.0,
+                    )
+                    .expect("valid event"),
                 )
                 .expect("valid insertion");
         }
@@ -2022,8 +2188,11 @@ mod tests {
         for time in 0..4 {
             history
                 .push(
-                    MemoryEvent::new(NonMarkovianTime::new(time as f64).expect("valid time"), 1.0)
-                        .expect("valid event"),
+                    MemoryEvent::new(
+                        NonMarkovianTime::new(f64::from(time)).expect("valid time"),
+                        1.0,
+                    )
+                    .expect("valid event"),
                 )
                 .expect("valid insertion");
         }

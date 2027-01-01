@@ -212,7 +212,8 @@ use crate::quantum::ir::qubit::QubitId;
  */
 use crate::quantum::zqn::channel::QuantumChannel;
 use crate::quantum::zqn::core::context::ZqnContext;
-use crate::quantum::zqn::noise::model::NoiseModel;
+use crate::quantum::zqn::core::limits::{LimitKind, ResourceCount};
+use crate::quantum::zqn::noise::model::{NoiseApplicationRequest, NoiseModel, NoiseTarget};
 
 // ============================================================================
 // PUBLIC RESULT
@@ -230,7 +231,7 @@ pub type GateNoiseResult<T> = Result<T, GateNoiseError>;
 /// These errors describe failures local to the gate/noise boundary.
 /// Mathematical channel errors remain owned by `zqn::channel`.
 /// General noise-model errors remain owned by `zqn::noise`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GateNoiseError {
     /// The supplied gate is not compatible with the requested noise binding.
     IncompatibleGate {
@@ -370,7 +371,7 @@ impl std::error::Error for GateNoiseError {}
 ///
 /// A backend may lower one semantic gate into multiple physical operations.
 /// Such lowering is outside this module.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum GateNoisePhase {
     /// Noise associated with preparation immediately before the gate.
     Before,
@@ -385,13 +386,8 @@ pub enum GateNoisePhase {
     ///
     /// This is useful when the physical implementation is unknown at the
     /// semantic layer and the backend should realize the complete noise model.
+    #[default]
     WholeOperation,
-}
-
-impl Default for GateNoisePhase {
-    fn default() -> Self {
-        Self::WholeOperation
-    }
 }
 
 // ============================================================================
@@ -429,6 +425,10 @@ impl GateChannelApplication {
     ///
     /// The channel must accept the same number of logical resources as the
     /// gate exposes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateNoiseError`] in these cases: the number of channel input resources does not match the gate resource set; or when `validate_gate_operands` fails.
     pub fn from_gate(
         gate: &Gate,
         phase: GateNoisePhase,
@@ -437,7 +437,7 @@ impl GateChannelApplication {
         validate_gate_operands(gate)?;
 
         let gate_arity = gate.qubit_count();
-        let channel_arity = channel.arity();
+        let channel_arity = channel.support().input_arity();
 
         if gate_arity != channel_arity {
             return Err(GateNoiseError::ChannelArityMismatch {
@@ -590,6 +590,10 @@ impl GateNoiseBinding {
     ///
     /// This is the preferred constructor because it guarantees that ZQN
     /// observes exactly the gate representation used by the rest of Zamani.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateNoiseError`] when `validate_gate_operands` or `validate_source` fails.
     pub fn new(
         gate: &Gate,
         source: GateNoiseSource,
@@ -628,7 +632,7 @@ impl GateNoiseBinding {
 
     /// Returns the noise source.
     #[must_use]
-    pub fn source(&self) -> &GateNoiseSource {
+    pub const fn source(&self) -> &GateNoiseSource {
         &self.source
     }
 
@@ -660,6 +664,10 @@ impl GateNoiseBinding {
     ///
     /// This performs only checks that are meaningful at the gate/noise
     /// boundary. Target-specific validation remains outside this file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateNoiseError`] in these cases: the number of channel input resources does not match the gate resource set; A noise model cannot be applied to this gate under the supplied context; or when `validate_resource_policy` fails.
     pub fn validate(&self, context: &ZqnContext) -> GateNoiseResult<()> {
         validate_resource_policy(self, context)?;
 
@@ -674,12 +682,24 @@ impl GateNoiseBinding {
             }
 
             GateNoiseSource::Model(model) => {
-                model.validate_gate(self, context).map_err(|_| {
-                    GateNoiseError::UnsupportedNoiseApplication {
+                let request = self
+                    .qubits
+                    .iter()
+                    .fold(NoiseApplicationRequest::new(), |request, qubit| {
+                        request.with_target(NoiseTarget::LogicalQubit(*qubit))
+                    });
+
+                let applies = model
+                    .validate(context)
+                    .and_then(|()| model.applies_to(&request))
+                    .unwrap_or(false);
+
+                if !applies {
+                    return Err(GateNoiseError::UnsupportedNoiseApplication {
                         gate: self.gate_kind,
                         reason: "noise model rejected the gate/context",
-                    }
-                })?;
+                    });
+                }
             }
         }
 
@@ -752,13 +772,13 @@ impl GateNoiseStack {
 
     /// Returns the number of bindings.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bindings.len()
     }
 
     /// Returns whether the stack is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bindings.is_empty()
     }
 
@@ -769,6 +789,7 @@ impl GateNoiseStack {
     }
 
     /// Returns an iterator over bindings in semantic order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &GateNoiseBinding> {
         self.bindings.iter()
     }
@@ -826,13 +847,13 @@ impl<'a> GateNoiseView<'a> {
 
     /// Returns logical arity.
     #[must_use]
-    pub fn arity(&self) -> usize {
+    pub const fn arity(&self) -> usize {
         self.gate.qubit_count()
     }
 
     /// Returns parameter count.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.gate.parameter_count()
     }
 
@@ -871,6 +892,10 @@ impl<'a> GateNoiseView<'a> {
 /// This deliberately does not replace canonical IR validation.
 ///
 /// The canonical IR remains authoritative for complete gate validation.
+///
+/// # Errors
+///
+/// Returns a [`GateNoiseError`] in these cases: A gate requiring at least one operand was supplied without operands; A logical qubit appeared more than once in an ordered gate.
 pub fn validate_gate_operands(gate: &Gate) -> GateNoiseResult<()> {
     let qubits = gate.qubits();
 
@@ -947,27 +972,44 @@ fn validate_resource_policy(
      * without changing the semantic representation of a gate.
      */
 
-    if let Some(limit) = context.limits().max_gate_noise_bindings() {
-        if 1 > limit {
-            return Err(GateNoiseError::ResourceLimitExceeded {
-                resource: "gate noise bindings",
-                limit,
-                actual: 1,
-            });
-        }
-    }
-
-    if let Some(limit) = context.limits().max_gate_arity() {
-        if binding.arity() > limit {
-            return Err(GateNoiseError::ResourceLimitExceeded {
-                resource: "gate arity",
-                limit,
-                actual: binding.arity(),
-            });
-        }
-    }
+    check_policy_limit(
+        context,
+        LimitKind::NoiseApplications,
+        "gate noise bindings",
+        1,
+    )?;
+    check_policy_limit(
+        context,
+        LimitKind::LogicalResources,
+        "gate arity",
+        binding.arity(),
+    )?;
 
     Ok(())
+}
+
+/// Rejects `actual` when the context bounds `kind` below it.
+fn check_policy_limit(
+    context: &ZqnContext,
+    kind: LimitKind,
+    resource: &'static str,
+    actual: usize,
+) -> GateNoiseResult<()> {
+    let Some(limit) = context.limits().limit(kind).maximum() else {
+        return Ok(());
+    };
+
+    let within = ResourceCount::try_from(actual).is_ok_and(|actual| actual <= limit);
+
+    if within {
+        Ok(())
+    } else {
+        Err(GateNoiseError::ResourceLimitExceeded {
+            resource,
+            limit: usize::try_from(limit).unwrap_or(usize::MAX),
+            actual,
+        })
+    }
 }
 
 // ============================================================================
@@ -976,11 +1018,15 @@ fn validate_resource_policy(
 
 /// Creates a noise view from a canonical IR gate.
 #[must_use]
-pub const fn as_noise_view<'a>(gate: &'a Gate) -> GateNoiseView<'a> {
+pub const fn as_noise_view(gate: &Gate) -> GateNoiseView<'_> {
     GateNoiseView::new(gate)
 }
 
 /// Creates a direct channel application for a canonical gate.
+///
+/// # Errors
+///
+/// Returns a [`GateNoiseError`] when `from_gate` fails.
 pub fn attach_channel(
     gate: &Gate,
     phase: GateNoisePhase,
@@ -992,6 +1038,10 @@ pub fn attach_channel(
 }
 
 /// Attaches a context-aware noise model to a canonical gate.
+///
+/// # Errors
+///
+/// Returns a [`GateNoiseError`] in these cases: A gate requiring at least one operand was supplied without operands.
 pub fn attach_model(
     gate: &Gate,
     phase: GateNoisePhase,
@@ -1059,7 +1109,7 @@ mod tests {
      */
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index).expect("test qubit identifier must be valid")
+        QubitId::new(index)
     }
 
     #[test]

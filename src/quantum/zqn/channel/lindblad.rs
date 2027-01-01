@@ -371,8 +371,7 @@ impl fmt::Display for LindbladError {
                 actual_columns,
             } => write!(
                 formatter,
-                "matrix dimension mismatch: expected {}x{}, got {}x{}",
-                expected_rows, expected_columns, actual_rows, actual_columns
+                "matrix dimension mismatch: expected {expected_rows}x{expected_columns}, got {actual_rows}x{actual_columns}"
             ),
 
             Self::ElementCountMismatch {
@@ -478,6 +477,10 @@ pub struct ComplexMatrix {
 
 impl ComplexMatrix {
     /// Creates a matrix after validating dimensions and element count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A Hilbert-space dimension was invalid; A multiplication would overflow the host integer domain; matrix element count does not match its dimensions; A matrix contains NaN or infinity.
     pub fn new(rows: usize, columns: usize, data: Vec<Complex64>) -> LindbladResult<Self> {
         if rows == 0 || columns == 0 {
             return Err(LindbladError::InvalidDimension {
@@ -498,7 +501,7 @@ impl ComplexMatrix {
         }
 
         for (index, value) in data.iter().enumerate() {
-            if !value.real.is_finite() || !value.imag.is_finite() {
+            if !value.real.is_finite() || !value.imaginary.is_finite() {
                 return Err(LindbladError::NonFiniteElement { index });
             }
         }
@@ -511,6 +514,10 @@ impl ComplexMatrix {
     }
 
     /// Creates a zero matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A multiplication would overflow the host integer domain.
     pub fn zeros(rows: usize, columns: usize) -> LindbladResult<Self> {
         let count = rows
             .checked_mul(columns)
@@ -520,6 +527,10 @@ impl ComplexMatrix {
     }
 
     /// Creates an identity matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when `zeros` or `set` fails.
     pub fn identity(dimension: usize) -> LindbladResult<Self> {
         let mut matrix = Self::zeros(dimension, dimension)?;
 
@@ -543,7 +554,11 @@ impl ComplexMatrix {
     }
 
     /// Returns the matrix dimension when square.
-    pub fn dimension(&self) -> LindbladResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A matrix has inconsistent dimensions.
+    pub const fn dimension(&self) -> LindbladResult<usize> {
         if self.rows != self.columns {
             return Err(LindbladError::DimensionMismatch {
                 expected_rows: self.rows,
@@ -558,7 +573,7 @@ impl ComplexMatrix {
 
     /// Returns the backing element count.
     #[must_use]
-    pub fn element_count(&self) -> usize {
+    pub const fn element_count(&self) -> usize {
         self.data.len()
     }
 
@@ -575,6 +590,10 @@ impl ComplexMatrix {
     }
 
     /// Sets an element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A matrix has inconsistent dimensions; A matrix contains NaN or infinity; A multiplication would overflow the host integer domain.
     pub fn set(&mut self, row: usize, column: usize, value: Complex64) -> LindbladResult<()> {
         if row >= self.rows || column >= self.columns {
             return Err(LindbladError::DimensionMismatch {
@@ -585,7 +604,7 @@ impl ComplexMatrix {
             });
         }
 
-        if !value.real.is_finite() || !value.imag.is_finite() {
+        if !value.real.is_finite() || !value.imaginary.is_finite() {
             return Err(LindbladError::NonFiniteElement {
                 index: row
                     .checked_mul(self.columns)
@@ -611,6 +630,10 @@ impl ComplexMatrix {
     }
 
     /// Returns the conjugate transpose.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A matrix has inconsistent dimensions; or when `zeros` or `set` fails.
     pub fn adjoint(&self) -> LindbladResult<Self> {
         let mut result = Self::zeros(self.columns, self.rows)?;
 
@@ -633,6 +656,10 @@ impl ComplexMatrix {
     }
 
     /// Matrix addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: two generators cannot be combined under the requested semantics.
     pub fn add(&self, other: &Self) -> LindbladResult<Self> {
         if self.rows != other.rows || self.columns != other.columns {
             return Err(LindbladError::IncompatibleGenerators);
@@ -649,6 +676,10 @@ impl ComplexMatrix {
     }
 
     /// Matrix subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: two generators cannot be combined under the requested semantics.
     pub fn sub(&self, other: &Self) -> LindbladResult<Self> {
         if self.rows != other.rows || self.columns != other.columns {
             return Err(LindbladError::IncompatibleGenerators);
@@ -665,6 +696,10 @@ impl ComplexMatrix {
     }
 
     /// Scalar multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when the input violates this function's preconditions.
     pub fn scale(&self, scalar: Complex64) -> LindbladResult<Self> {
         let data = self
             .data
@@ -676,6 +711,10 @@ impl ComplexMatrix {
     }
 
     /// Matrix multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A matrix has inconsistent dimensions; the density matrix is invalid for this operation; or when `zeros` or `set` fails.
     pub fn multiply(&self, other: &Self) -> LindbladResult<Self> {
         if self.columns != other.rows {
             return Err(LindbladError::DimensionMismatch {
@@ -714,10 +753,18 @@ impl ComplexMatrix {
     /// Returns the maximum absolute element magnitude.
     #[must_use]
     pub fn max_abs(&self) -> f64 {
-        self.data.iter().map(complex_abs).fold(0.0_f64, f64::max)
+        self.data
+            .iter()
+            .copied()
+            .map(complex_abs)
+            .fold(0.0_f64, f64::max)
     }
 
     /// Returns the maximum absolute difference from another matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: two generators cannot be combined under the requested semantics.
     pub fn max_abs_difference(&self, other: &Self) -> LindbladResult<f64> {
         if self.rows != other.rows || self.columns != other.columns {
             return Err(LindbladError::IncompatibleGenerators);
@@ -732,6 +779,10 @@ impl ComplexMatrix {
     }
 
     /// Returns the trace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: the density matrix is invalid for this operation; or when `dimension` fails.
     pub fn trace(&self) -> LindbladResult<Complex64> {
         let dimension = self.dimension()?;
 
@@ -749,6 +800,14 @@ impl ComplexMatrix {
     }
 
     /// Returns true when the matrix is Hermitian within tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when `validate_tolerance`, `adjoint` or `max_abs_difference` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn is_hermitian(
         &self,
         absolute_tolerance: f64,
@@ -790,6 +849,10 @@ impl LindbladResourceBinding {
     /// Creates a resource binding.
     ///
     /// Duplicate canonical resources are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: canonical resource metadata is inconsistent.
     pub fn new(mut qubits: Vec<QubitId>) -> LindbladResult<Self> {
         qubits.sort();
 
@@ -804,13 +867,13 @@ impl LindbladResourceBinding {
 
     /// Returns the number of bound qubits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns true when no resources are bound.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_empty()
     }
 
@@ -843,6 +906,10 @@ pub struct LindbladJump {
 
 impl LindbladJump {
     /// Creates a validated jump term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A dissipative rate is not finite; A dissipative rate is negative; A Hilbert-space dimension was invalid; or when `dimension` fails.
     pub fn new(rate: f64, operator: ComplexMatrix) -> LindbladResult<Self> {
         if !rate.is_finite() {
             return Err(LindbladError::NonFiniteRate { index: 0 });
@@ -888,7 +955,11 @@ pub struct LindbladResourceLimits {
 
 impl LindbladResourceLimits {
     /// Validates an element count against an optional limit.
-    fn check(limit: Option<u128>, resource: &'static str, requested: u128) -> LindbladResult<()> {
+    const fn check(
+        limit: Option<u128>,
+        resource: &'static str,
+        requested: u128,
+    ) -> LindbladResult<()> {
         if let Some(limit) = limit {
             if requested > limit {
                 return Err(LindbladError::ResourceLimitExceeded {
@@ -928,6 +999,10 @@ impl Default for LindbladValidationTolerance {
 
 impl LindbladValidationTolerance {
     /// Creates validated tolerances.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when `validate_tolerance` fails.
     pub fn new(absolute: f64, relative: f64) -> LindbladResult<Self> {
         validate_tolerance(absolute)?;
         validate_tolerance(relative)?;
@@ -973,6 +1048,10 @@ impl LindbladGenerator {
     /// - all numerical values are finite;
     /// - every rate is non-negative;
     /// - the Hamiltonian is Hermitian within the supplied tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A Hilbert-space dimension was invalid; A matrix has inconsistent dimensions; the Hamiltonian is not Hermitian within the requested tolerance; A jump operator has an invalid dimension; A dissipative rate is not finite; or when `checked_square_elements`, `check`, `is_hermitian` or `adjoint` fails.
     pub fn new(
         dimension: usize,
         hamiltonian: ComplexMatrix,
@@ -1054,6 +1133,10 @@ impl LindbladGenerator {
 
     /// Constructs a generator using default validation tolerances and no
     /// additional resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when the value is rejected.
     pub fn with_defaults(
         dimension: usize,
         hamiltonian: ComplexMatrix,
@@ -1078,7 +1161,7 @@ impl LindbladGenerator {
 
     /// Returns the Hamiltonian.
     #[must_use]
-    pub fn hamiltonian(&self) -> &ComplexMatrix {
+    pub const fn hamiltonian(&self) -> &ComplexMatrix {
         &self.hamiltonian
     }
 
@@ -1090,17 +1173,21 @@ impl LindbladGenerator {
 
     /// Returns canonical quantum-resource binding.
     #[must_use]
-    pub fn resources(&self) -> &LindbladResourceBinding {
+    pub const fn resources(&self) -> &LindbladResourceBinding {
         &self.resources
     }
 
     /// Returns the number of dissipative terms.
     #[must_use]
-    pub fn jump_count(&self) -> usize {
+    pub const fn jump_count(&self) -> usize {
         self.jumps.len()
     }
 
     /// Validates the generator against a new tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A Hilbert-space dimension was invalid; the density matrix is invalid for this operation; the Hamiltonian is not Hermitian within the requested tolerance; A dissipative rate is not finite; A dissipative rate is negative; or when `is_hermitian`, `adjoint` or `max_abs_difference` fails.
     pub fn validate(&self, tolerance: LindbladValidationTolerance) -> LindbladResult<()> {
         if self.dimension == 0 {
             return Err(LindbladError::InvalidDimension {
@@ -1149,6 +1236,10 @@ impl LindbladGenerator {
     ///
     /// This is an infinitesimal derivative. It does not perform time
     /// integration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A matrix has inconsistent dimensions; or when `dimension`, `check`, `validate_finite_matrix` or `multiply` fails.
     pub fn apply(
         &self,
         density_matrix: &ComplexMatrix,
@@ -1209,6 +1300,10 @@ impl LindbladGenerator {
     /// Applies the generator without dissipative terms.
     ///
     /// This is useful for analysis and characterization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when `multiply` or `sub` fails.
     pub fn hamiltonian_part(
         &self,
         density_matrix: &ComplexMatrix,
@@ -1220,6 +1315,10 @@ impl LindbladGenerator {
     }
 
     /// Applies only the dissipative component.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A matrix has inconsistent dimensions; or when `dimension`, `zeros`, `adjoint` or `multiply` fails.
     pub fn dissipative_part(
         &self,
         density_matrix: &ComplexMatrix,
@@ -1270,6 +1369,10 @@ impl LindbladGenerator {
     /// The structural implementation is checked using a supplied density
     /// matrix. The caller should use representative states or a characterization
     /// protocol when a universal numerical proof is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when `apply` or `trace` fails.
     pub fn preserves_trace(
         &self,
         density_matrix: &ComplexMatrix,
@@ -1303,6 +1406,10 @@ impl LindbladGenerator {
 
     /// Returns a deterministic semantic descriptor.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn descriptor(&self) -> LindbladDescriptor {
         LindbladDescriptor {
             dimension: self.dimension,
@@ -1323,6 +1430,10 @@ impl LindbladGenerator {
     /// + Σ γ_k (L_k† A L_k
     ///          - 1/2 {L_k†L_k,A})
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A matrix has inconsistent dimensions; or when `dimension`, `multiply`, `sub` or `scale` fails.
     pub fn adjoint_apply(&self, observable: &ComplexMatrix) -> LindbladResult<ComplexMatrix> {
         let dimension = observable.dimension()?;
 
@@ -1369,6 +1480,10 @@ impl LindbladGenerator {
     ///
     /// This method is explicitly labelled first-order and must not be
     /// interpreted as an exact finite-time channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] when `validate_time`, `apply` or `scale` fails.
     pub fn euler_step(
         &self,
         density_matrix: &ComplexMatrix,
@@ -1402,6 +1517,10 @@ impl LindbladGenerator {
     ///
     /// Correlated cross-system noise is intentionally not introduced here.
     /// Such correlations belong to the explicit correlation/noise layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LindbladError`] in these cases: A multiplication would overflow the host integer domain; or when `identity`, `tensor_product_matrix` or `add` fails.
     pub fn tensor_product(&self, other: &Self) -> LindbladResult<Self> {
         let dimension = self
             .dimension
@@ -1530,7 +1649,7 @@ fn checked_square_elements(dimension: usize) -> LindbladResult<u128> {
 
 fn validate_finite_matrix(matrix: &ComplexMatrix) -> LindbladResult<()> {
     for (index, value) in matrix.as_slice().iter().enumerate() {
-        if !value.real.is_finite() || !value.imag.is_finite() {
+        if !value.real.is_finite() || !value.imaginary.is_finite() {
             return Err(LindbladError::NonFiniteElement { index });
         }
     }
@@ -1559,26 +1678,30 @@ fn validate_time(value: f64) -> LindbladResult<()> {
 // =============================================================================
 
 fn complex_add(a: Complex64, b: Complex64) -> Complex64 {
-    Complex64::new(a.real + b.real, a.imag + b.imag)
+    Complex64::new(a.real + b.real, a.imaginary + b.imaginary)
 }
 
 fn complex_sub(a: Complex64, b: Complex64) -> Complex64 {
-    Complex64::new(a.real - b.real, a.imag - b.imag)
+    Complex64::new(a.real - b.real, a.imaginary - b.imaginary)
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn complex_mul(a: Complex64, b: Complex64) -> Complex64 {
     Complex64::new(
-        a.real * b.real - a.imag * b.imag,
-        a.real * b.imag + a.imag * b.real,
+        a.real * b.real - a.imaginary * b.imaginary,
+        a.real * b.imaginary + a.imaginary * b.real,
     )
 }
 
 fn complex_conjugate(value: Complex64) -> Complex64 {
-    Complex64::new(value.real, -value.imag)
+    Complex64::new(value.real, -value.imaginary)
 }
 
 fn complex_abs(value: Complex64) -> f64 {
-    value.real.hypot(value.imag)
+    value.real.hypot(value.imaginary)
 }
 
 // =============================================================================
@@ -1625,10 +1748,11 @@ mod tests {
     fn non_hermitian_hamiltonian_is_rejected() {
         let h = matrix(
             2,
+            // H[0][1] = i but H[1][0] = i, not its conjugate -i.
             &[
                 Complex64::new(0.0, 0.0),
-                Complex64::new(1.0, 0.0),
-                Complex64::new(1.0, 0.0),
+                Complex64::new(0.0, 1.0),
+                Complex64::new(0.0, 1.0),
                 Complex64::new(0.5, 0.0),
             ],
         );
@@ -1774,13 +1898,9 @@ mod tests {
     fn tensor_product_generator_has_product_dimension() {
         let h = ComplexMatrix::zeros(2, 2).unwrap();
 
-        let left = LindbladGenerator::with_defaults(
-            2,
-            h.clone(),
-            Vec::new(),
-            LindbladResourceBinding::unbound(),
-        )
-        .unwrap();
+        let left =
+            LindbladGenerator::with_defaults(2, h, Vec::new(), LindbladResourceBinding::unbound())
+                .unwrap();
 
         let right = LindbladGenerator::with_defaults(
             3,

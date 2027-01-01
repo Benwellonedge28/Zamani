@@ -326,10 +326,7 @@
 //! # Examples
 //!
 //! ```
-//! use crate::quantum::zqn::channel::process_matrix::{
-//!     Complex64,
-//!     ProcessMatrix,
-//! };
+//! use zamani_compiler::quantum::zqn::channel::process_matrix::ProcessMatrix;
 //!
 //! // Identity channel on a one-dimensional system.
 //! let matrix = ProcessMatrix::identity_channel(1)
@@ -338,9 +335,6 @@
 //! assert!(matrix.is_hermitian(1.0e-12).unwrap());
 //! assert!(matrix.is_trace_preserving(1.0e-12).unwrap());
 //! ```
-//!
-//! The examples use the canonical module path expected once this file is
-//! exposed by `channel/mod.rs`.
 
 // -----------------------------------------------------------------------------
 // Safety contract
@@ -407,7 +401,7 @@ impl Complex64 {
 
     /// Returns whether both components are finite.
     #[must_use]
-    pub fn is_finite(self) -> bool {
+    pub const fn is_finite(self) -> bool {
         self.re.is_finite() && self.im.is_finite()
     }
 
@@ -431,6 +425,10 @@ impl Complex64 {
 
     /// Returns the product of two complex values.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn mul(self, other: Self) -> Self {
         Self {
             re: self.re.mul_add(other.re, -(self.im * other.im)),
@@ -440,6 +438,10 @@ impl Complex64 {
 
     /// Returns the sum of two complex values.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn add(self, other: Self) -> Self {
         Self {
             re: self.re + other.re,
@@ -449,6 +451,10 @@ impl Complex64 {
 
     /// Returns the difference of two complex values.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn sub(self, other: Self) -> Self {
         Self {
             re: self.re - other.re,
@@ -644,36 +650,31 @@ impl fmt::Display for ProcessMatrixError {
                 output_dimension,
             } => write!(
                 formatter,
-                "process dimension overflow: input={} output={}",
-                input_dimension, output_dimension
+                "process dimension overflow: input={input_dimension} output={output_dimension}"
             ),
             Self::MatrixSizeOverflow { dimension } => {
                 write!(
                     formatter,
-                    "process matrix element-count overflow for dimension {}",
-                    dimension
+                    "process matrix element-count overflow for dimension {dimension}"
                 )
             }
             Self::InvalidElementCount { expected, actual } => write!(
                 formatter,
-                "invalid process matrix element count: expected {}, got {}",
-                expected, actual
+                "invalid process matrix element count: expected {expected}, got {actual}"
             ),
             Self::AllocationFailure {
                 elements,
                 element_size,
             } => write!(
                 formatter,
-                "unable to allocate process matrix storage: {} elements of {} bytes",
-                elements, element_size
+                "unable to allocate process matrix storage: {elements} elements of {element_size} bytes"
             ),
             Self::NonFiniteElement { index, value } => write!(
                 formatter,
-                "process matrix element {} is non-finite: {}",
-                index, value
+                "process matrix element {index} is non-finite: {value}"
             ),
             Self::InvalidTolerance { tolerance } => {
-                write!(formatter, "invalid numerical tolerance: {}", tolerance)
+                write!(formatter, "invalid numerical tolerance: {tolerance}")
             }
             Self::IndexOutOfBounds {
                 row,
@@ -681,13 +682,11 @@ impl fmt::Display for ProcessMatrixError {
                 dimension,
             } => write!(
                 formatter,
-                "matrix index ({}, {}) is outside {}x{} matrix",
-                row, column, dimension, dimension
+                "matrix index ({row}, {column}) is outside {dimension}x{dimension} matrix"
             ),
             Self::ElementIndexOutOfBounds { index, length } => write!(
                 formatter,
-                "matrix element index {} is outside storage of length {}",
-                index, length
+                "matrix element index {index} is outside storage of length {length}"
             ),
             Self::NotHermitian {
                 row,
@@ -695,13 +694,11 @@ impl fmt::Display for ProcessMatrixError {
                 difference,
             } => write!(
                 formatter,
-                "process matrix is not Hermitian at ({}, {}); difference={}",
-                row, column, difference
+                "process matrix is not Hermitian at ({row}, {column}); difference={difference}"
             ),
             Self::NotPositiveSemidefinite { index, value } => write!(
                 formatter,
-                "process matrix failed positive-semidefinite validation at pivot {}: {}",
-                index, value
+                "process matrix failed positive-semidefinite validation at pivot {index}: {value}"
             ),
             Self::NotTracePreserving {
                 row,
@@ -710,13 +707,11 @@ impl fmt::Display for ProcessMatrixError {
                 expected,
             } => write!(
                 formatter,
-                "process matrix is not trace preserving at ({}, {}): actual={}, expected={}",
-                row, column, actual, expected
+                "process matrix is not trace preserving at ({row}, {column}): actual={actual}, expected={expected}"
             ),
             Self::TraceMismatch { actual, expected } => write!(
                 formatter,
-                "process matrix trace mismatch: actual={}, expected={}",
-                actual, expected
+                "process matrix trace mismatch: actual={actual}, expected={expected}"
             ),
             Self::InvalidNormalizationDimension => {
                 write!(
@@ -733,8 +728,7 @@ impl fmt::Display for ProcessMatrixError {
             Self::NumericalFailure { operation } => {
                 write!(
                     formatter,
-                    "non-finite numerical result during {}",
-                    operation
+                    "non-finite numerical result during {operation}"
                 )
             }
         }
@@ -779,6 +773,10 @@ impl ProcessMatrix {
     /// Allocation is fallible.
     ///
     /// No arbitrary maximum dimension is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the requested allocation could not be reserved; or when `checked_matrix_dimension`, `checked_square` or `try_reserve_exact` fails.
     pub fn zero(
         input_dimension: usize,
         output_dimension: usize,
@@ -817,6 +815,10 @@ impl ProcessMatrix {
     ///
     /// Those properties depend on the process being represented and are
     /// therefore checked explicitly by the corresponding validation methods.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the supplied matrix has the wrong number of elements; or when `checked_matrix_dimension`, `checked_square` or `validate_elements` fails.
     pub fn from_elements(
         input_dimension: usize,
         output_dimension: usize,
@@ -845,6 +847,10 @@ impl ProcessMatrix {
     /// Creates a process matrix from a flat slice.
     ///
     /// The slice is copied into owned storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the supplied matrix has the wrong number of elements; the requested allocation could not be reserved; or when `checked_matrix_dimension`, `checked_square`, `validate_elements` or `try_reserve_exact` fails.
     pub fn from_slice(
         input_dimension: usize,
         output_dimension: usize,
@@ -893,6 +899,10 @@ impl ProcessMatrix {
     /// ```
     ///
     /// This method intentionally does not assume `d == 2`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: input dimension was zero; the requested allocation could not be reserved; or when `checked_matrix_dimension`, `checked_square` or `try_reserve_exact` fails.
     pub fn identity_channel(dimension: usize) -> Result<Self, ProcessMatrixError> {
         if dimension == 0 {
             return Err(ProcessMatrixError::ZeroInputDimension);
@@ -945,6 +955,10 @@ impl ProcessMatrix {
     /// ```
     ///
     /// and therefore has trace one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `identity_channel` fails.
     pub fn normalized_identity_channel(dimension: usize) -> Result<Self, ProcessMatrixError> {
         let matrix = Self::identity_channel(dimension)?;
 
@@ -969,14 +983,14 @@ impl ProcessMatrix {
 
     /// Returns the side length of the materialized process matrix.
     #[must_use]
-    pub fn matrix_dimension(&self) -> usize {
+    pub const fn matrix_dimension(&self) -> usize {
         // The invariant was established during construction.
         self.input_dimension * self.output_dimension
     }
 
     /// Returns the number of stored complex elements.
     #[must_use]
-    pub fn element_count(&self) -> usize {
+    pub const fn element_count(&self) -> usize {
         self.elements.len()
     }
 
@@ -993,6 +1007,10 @@ impl ProcessMatrix {
     /// Returns an element by matrix row and column.
     ///
     /// Bounds are checked explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `flat_index` fails.
     pub fn get(&self, row: usize, column: usize) -> Result<Complex64, ProcessMatrixError> {
         let index = self.flat_index(row, column)?;
         Ok(self.elements[index])
@@ -1001,6 +1019,10 @@ impl ProcessMatrix {
     /// Sets an element by matrix row and column.
     ///
     /// The supplied value must be finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: A matrix element is not finite; or when `flat_index` fails.
     pub fn set(
         &mut self,
         row: usize,
@@ -1020,6 +1042,10 @@ impl ProcessMatrix {
     }
 
     /// Returns an element by flat row-major index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: A flat element index is outside the matrix.
     pub fn get_flat(&self, index: usize) -> Result<Complex64, ProcessMatrixError> {
         self.elements
             .get(index)
@@ -1033,18 +1059,20 @@ impl ProcessMatrix {
     /// Sets an element by flat row-major index.
     ///
     /// The supplied value must be finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: A matrix element is not finite; A flat element index is outside the matrix; or when `get_mut` fails.
     pub fn set_flat(&mut self, index: usize, value: Complex64) -> Result<(), ProcessMatrixError> {
         if !value.is_finite() {
             return Err(ProcessMatrixError::NonFiniteElement { index, value });
         }
 
-        let element =
-            self.elements
-                .get_mut(index)
-                .ok_or(ProcessMatrixError::ElementIndexOutOfBounds {
-                    index,
-                    length: self.elements.len(),
-                })?;
+        let length = self.elements.len();
+        let element = self
+            .elements
+            .get_mut(index)
+            .ok_or(ProcessMatrixError::ElementIndexOutOfBounds { index, length })?;
 
         *element = value;
 
@@ -1058,6 +1086,10 @@ impl ProcessMatrix {
     }
 
     /// Returns the matrix elements as an iterator.
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
     pub fn iter(&self) -> slice::Iter<'_, Complex64> {
         self.elements.iter()
     }
@@ -1068,6 +1100,10 @@ impl ProcessMatrix {
     /// directly mutate `Complex64`. Consequently the resulting matrix should
     /// be revalidated with `validate_finite()` before being treated as a
     /// validated process.
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
     pub fn iter_mut(&mut self) -> slice::IterMut<'_, Complex64> {
         self.elements.iter_mut()
     }
@@ -1079,6 +1115,10 @@ impl ProcessMatrix {
     /// Returns the matrix trace.
     ///
     /// The trace is the sum of diagonal elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: A numerical operation produced a non-finite result.
     pub fn trace(&self) -> Result<Complex64, ProcessMatrixError> {
         let dimension = self.matrix_dimension();
         let mut result = Complex64::ZERO;
@@ -1108,6 +1148,14 @@ impl ProcessMatrix {
     ///
     /// This is the conventional normalization that turns a trace-preserving
     /// channel's Choi matrix into a trace-one process state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: normalization would divide by zero; A numerical operation produced a non-finite result; the requested allocation could not be reserved; or when `try_reserve_exact` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn normalized(&self) -> Result<Self, ProcessMatrixError> {
         if self.input_dimension == 0 {
             return Err(ProcessMatrixError::InvalidNormalizationDimension);
@@ -1150,6 +1198,10 @@ impl ProcessMatrix {
     }
 
     /// Returns whether the matrix is trace one within the supplied tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `validate_tolerance` or `trace` fails.
     pub fn is_normalized(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1162,6 +1214,14 @@ impl ProcessMatrix {
     ///
     /// For a trace-preserving channel under the unnormalized Choi convention,
     /// this is a necessary consequence of trace preservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `validate_tolerance` or `trace` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn has_channel_trace(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1172,6 +1232,10 @@ impl ProcessMatrix {
     }
 
     /// Validates that every element is finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when validation finds a violated invariant.
     pub fn validate_finite(&self) -> Result<(), ProcessMatrixError> {
         validate_elements(&self.elements)
     }
@@ -1181,6 +1245,10 @@ impl ProcessMatrix {
     // =========================================================================
 
     /// Checks Hermiticity within an explicit tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `validate_tolerance` fails.
     pub fn is_hermitian(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1203,6 +1271,10 @@ impl ProcessMatrix {
     }
 
     /// Validates Hermiticity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the matrix is not Hermitian within the requested tolerance; or when `validate_tolerance` fails.
     pub fn validate_hermitian(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1239,6 +1311,10 @@ impl ProcessMatrix {
     /// factorization can proceed without a materially negative pivot.
     ///
     /// This method does not silently repair a matrix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the requested allocation could not be reserved; A numerical operation produced a non-finite result; or when `validate_tolerance`, `is_hermitian`, `checked_square` or `try_reserve_exact` fails.
     pub fn is_positive_semidefinite(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1341,6 +1417,10 @@ impl ProcessMatrix {
     }
 
     /// Validates positive semidefiniteness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the requested allocation could not be reserved; A numerical operation produced a non-finite result; the matrix is not positive semidefinite within the requested tolerance; or when `validate_tolerance`, `validate_hermitian`, `checked_square` or `try_reserve_exact` fails.
     pub fn validate_positive_semidefinite(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1469,6 +1549,10 @@ impl ProcessMatrix {
     ///
     /// For a raw operator-valued partial trace, use
     /// `partial_trace_output_elements`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the requested allocation could not be reserved; A numerical operation produced a non-finite result; or when `checked_square` or `try_reserve_exact` fails.
     pub fn partial_trace_output_elements(&self) -> Result<Vec<Complex64>, ProcessMatrixError> {
         let input = self.input_dimension;
         let output = self.output_dimension;
@@ -1521,6 +1605,10 @@ impl ProcessMatrix {
     /// ```text
     /// Tr_output(J) = I_input
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `validate_tolerance` or `partial_trace_output_elements` fails.
     pub fn is_trace_preserving(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1547,6 +1635,10 @@ impl ProcessMatrix {
     }
 
     /// Validates the trace-preserving condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the process does not satisfy the trace-preservation condition; or when `validate_tolerance` or `partial_trace_output_elements` fails.
     pub fn validate_trace_preserving(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1590,6 +1682,10 @@ impl ProcessMatrix {
     /// 2. Hermitian;
     /// 3. positive semidefinite;
     /// 4. trace preserving.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `validate_tolerance`, `validate_finite`, `validate_hermitian` or `validate_positive_semidefinite` fails.
     pub fn validate_channel(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1602,6 +1698,10 @@ impl ProcessMatrix {
     }
 
     /// Returns whether the process matrix satisfies the CPTP checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] when `validate_tolerance` fails.
     pub fn is_valid_channel(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1614,6 +1714,10 @@ impl ProcessMatrix {
 
     /// Validates that this matrix is a normalized process matrix and is
     /// positive semidefinite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the process matrix trace does not match the supplied expected trace; or when `validate_tolerance`, `is_normalized`, `trace` or `validate_hermitian` fails.
     pub fn validate_normalized_process(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
@@ -1639,6 +1743,10 @@ impl ProcessMatrix {
     /// Returns the conjugate transpose of this process matrix.
     ///
     /// This operation does not change input/output subsystem dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: the requested allocation could not be reserved; or when `try_reserve_exact` fails.
     pub fn adjoint(&self) -> Result<Self, ProcessMatrixError> {
         let dimension = self.matrix_dimension();
 
@@ -1671,6 +1779,10 @@ impl ProcessMatrix {
     ///
     /// This is a representation operation. It does not claim that the result
     /// remains a valid quantum channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessMatrixError`] in these cases: A numerical operation produced a non-finite result; the requested allocation could not be reserved; or when `try_reserve_exact` fails.
     pub fn scaled(&self, scalar: f64) -> Result<Self, ProcessMatrixError> {
         if !scalar.is_finite() {
             return Err(ProcessMatrixError::NumericalFailure {
@@ -1710,6 +1822,10 @@ impl ProcessMatrix {
     // Internal indexing
     // =========================================================================
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn flat_index(&self, row: usize, column: usize) -> Result<usize, ProcessMatrixError> {
         let dimension = self.matrix_dimension();
 
@@ -1778,6 +1894,10 @@ fn validate_tolerance(tolerance: f64) -> Result<(), ProcessMatrixError> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1905,7 +2025,7 @@ mod tests {
 
             let trace = matrix.trace().unwrap();
 
-            assert!((trace.re - dimension as f64).abs() <= TOLERANCE);
+            assert!((trace.re - f64::from(u32::try_from(dimension).unwrap())).abs() <= TOLERANCE);
             assert!(trace.im.abs() <= TOLERANCE);
         }
     }
@@ -2103,7 +2223,8 @@ mod tests {
 
         matrix.set(1, 2, value).expect("valid matrix location");
 
-        let flat = 1 * matrix.matrix_dimension() + 2;
+        // Row 1, column 2 in row-major order.
+        let flat = matrix.matrix_dimension() + 2;
 
         assert_eq!(matrix.get(1, 2).unwrap(), value);
         assert_eq!(matrix.get_flat(flat).unwrap(), value);

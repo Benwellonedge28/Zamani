@@ -517,6 +517,10 @@ impl FaultLocation {
     ///
     /// One resource is normalized to `FaultLocation::Qubit` rather than
     /// allocating a collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FaultLocationError`] in these cases: an explicit multi-resource location contained no resources; the same canonical resource was supplied more than once.
     pub fn qubits<I>(resources: I) -> Result<Self, FaultLocationError>
     where
         I: IntoIterator<Item = QubitRef>,
@@ -546,6 +550,10 @@ impl FaultLocation {
     }
 
     /// Creates a normalized multi-resource location from a slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FaultLocationError`] when the input is invalid.
     pub fn from_slice(resources: &[QubitRef]) -> Result<Self, FaultLocationError> {
         Self::qubits(resources.iter().copied())
     }
@@ -553,6 +561,10 @@ impl FaultLocation {
     /// Creates a normalized multi-resource location from logical qubits.
     ///
     /// This is a convenience constructor over the canonical `QubitId` type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FaultLocationError`] when the input violates this function's preconditions.
     pub fn logical_qubits<I>(qubits: I) -> Result<Self, FaultLocationError>
     where
         I: IntoIterator<Item = QubitId>,
@@ -564,6 +576,10 @@ impl FaultLocation {
     ///
     /// This is a convenience constructor over the canonical
     /// `PhysicalQubitId` type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FaultLocationError`] when the input violates this function's preconditions.
     pub fn physical_qubits<I>(qubits: I) -> Result<Self, FaultLocationError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
@@ -636,6 +652,10 @@ impl FaultLocation {
     /// For `Global`, this returns `false` because no explicit resource domain
     /// is available.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn is_logical(&self) -> bool {
         match self {
             Self::Qubit(QubitRef::Logical(_)) => true,
@@ -650,6 +670,10 @@ impl FaultLocation {
     /// For `Global`, this returns `false` because no explicit resource domain
     /// is available.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn is_physical(&self) -> bool {
         match self {
             Self::Qubit(QubitRef::Physical(_)) => true,
@@ -749,6 +773,7 @@ impl FaultLocation {
     /// `Global` produces an empty iterator.
     ///
     /// The iterator borrows the location and does not allocate.
+    #[must_use]
     pub fn resources(&self) -> FaultLocationResources<'_> {
         match self {
             Self::Qubit(resource) => FaultLocationResources::Single(Some(resource)),
@@ -831,6 +856,10 @@ impl FaultLocation {
     ///
     /// The method exists so higher-level modules can validate values at trust
     /// boundaries without knowing the internal representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FaultLocationError`] in these cases: an explicit multi-resource location contained no resources; A manually constructed/internal location is not canonically ordered.
     pub fn validate(&self) -> Result<(), FaultLocationError> {
         match self {
             Self::Qubit(_) | Self::Global => Ok(()),
@@ -852,6 +881,10 @@ impl FaultLocation {
     ///
     /// A valid location is already normalized, so this is primarily useful at
     /// an API boundary where the caller wants an explicit normalization step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FaultLocationError`] when the input violates this function's preconditions.
     pub fn normalized(&self) -> Result<Self, FaultLocationError> {
         match self {
             Self::Qubit(resource) => Ok(Self::Qubit(*resource)),
@@ -925,7 +958,7 @@ pub enum FaultLocationResources<'a> {
     Global,
 }
 
-impl<'a> Iterator for FaultLocationResources<'a> {
+impl Iterator for FaultLocationResources<'_> {
     type Item = QubitRef;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -1112,7 +1145,7 @@ mod tests {
         assert_eq!(location.kind(), FaultLocationKind::Global);
         assert_eq!(location.resource_count(), 0);
         assert!(!location.has_explicit_resources());
-        assert!(!location.contains_logical(logical(0)));
+        assert!(!location.contains(logical(0)));
         assert!(location.resources().next().is_none());
         assert!(location.validate().is_ok());
     }

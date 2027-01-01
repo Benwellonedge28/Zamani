@@ -643,7 +643,7 @@ impl fmt::Display for Complex32 {
 ///
 /// This is Zamani's default high-accuracy complex scalar.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Complex64 {
     /// Real component.
     pub real: f64,

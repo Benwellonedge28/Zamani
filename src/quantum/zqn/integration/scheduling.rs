@@ -684,6 +684,10 @@ pub enum Precision {
 
 impl Precision {
     /// Creates an approximate precision descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
     pub fn approximate(tolerance: f64) -> SchedulingResult<Self> {
         validate_non_negative_finite(tolerance, "tolerance")?;
 
@@ -691,6 +695,10 @@ impl Precision {
     }
 
     /// Creates a bounded precision descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_probability` fails.
     pub fn bounded(error_bound: f64) -> SchedulingResult<Self> {
         validate_probability(error_bound, "error_bound")?;
 
@@ -698,6 +706,10 @@ impl Precision {
     }
 
     /// Creates a statistical precision descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_probability` fails.
     pub fn statistical(confidence: f64) -> SchedulingResult<Self> {
         validate_probability(confidence, "confidence")?;
 
@@ -757,6 +769,10 @@ impl Default for NoiseObjective {
 
 impl NoiseObjective {
     /// Creates a noise objective from explicit weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
     pub fn new(
         error_weight: f64,
         idle_weight: f64,
@@ -810,6 +826,10 @@ pub struct SchedulingNoiseEstimate {
 
 impl SchedulingNoiseEstimate {
     /// Creates a validated noise estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_probability` or `validate_precision` fails.
     pub fn new(
         error_probability: f64,
         idle_error_probability: f64,
@@ -859,6 +879,14 @@ impl SchedulingNoiseEstimate {
     ///
     /// This is a scheduling objective contribution, not a claim that the
     /// underlying physical probabilities are statistically independent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn objective_contribution(self, objective: NoiseObjective) -> SchedulingResult<f64> {
         let value = self.error_probability * objective.error_weight
             + self.idle_error_probability * objective.idle_weight
@@ -907,6 +935,10 @@ impl SchedulingNoiseContext {
     /// Resources are copied into deterministic order.
     ///
     /// Duplicate resource references are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `canonical_resources` fails.
     pub fn new(
         operation_id: OperationId,
         interval: TimeInterval,
@@ -927,6 +959,7 @@ impl SchedulingNoiseContext {
     ///
     /// This does not mutate the canonical schedule. It only enriches the query
     /// context presented to ZQN.
+    #[must_use]
     pub fn with_occupied_operations(
         mut self,
         operations: impl IntoIterator<Item = ScheduledOperation>,
@@ -941,7 +974,7 @@ impl SchedulingNoiseContext {
 
     /// Associates a ZQN noise model.
     #[must_use]
-    pub fn with_noise_model(mut self, noise_model: NoiseModelId) -> Self {
+    pub const fn with_noise_model(mut self, noise_model: NoiseModelId) -> Self {
         self.noise_model = Some(noise_model);
 
         self
@@ -973,7 +1006,7 @@ impl SchedulingNoiseContext {
 
     /// Returns the proposed duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.interval.duration()
     }
 
@@ -1005,7 +1038,7 @@ impl SchedulingNoiseContext {
     ///
     /// This is a collection cardinality, not a semantic machine-size limit.
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.resources.len()
     }
 }
@@ -1047,6 +1080,10 @@ pub trait SchedulingNoiseModel: Send + Sync {
     fn model_id(&self) -> NoiseModelId;
 
     /// Estimates the noise consequences of a proposed schedule placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn estimate(
         &self,
         context: &SchedulingNoiseContext,
@@ -1109,6 +1146,10 @@ impl Default for ScheduleNoiseSummary {
 
 impl ScheduleNoiseSummary {
     /// Incorporates one validated estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] in these cases: A requested model cannot provide the requested scheduling information; or when `objective_contribution` or `validate_non_negative_finite` fails.
     pub fn record(
         &mut self,
         estimate: SchedulingNoiseEstimate,
@@ -1200,6 +1241,10 @@ where
     }
 
     /// Evaluates one proposed scheduling decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] in these cases: A noise model identity was missing where one was required.
     pub fn evaluate(
         &self,
         context: &SchedulingNoiseContext,
@@ -1219,6 +1264,10 @@ where
     /// simple deterministic execution contract. Callers that parallelize must
     /// preserve semantic operation identities and deterministic result
     /// association.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `evaluate` fails.
     pub fn evaluate_many<I>(&self, contexts: I) -> SchedulingResult<Vec<SchedulingNoiseEstimate>>
     where
         I: IntoIterator<Item = SchedulingNoiseContext>,
@@ -1233,6 +1282,10 @@ where
     }
 
     /// Evaluates a collection and returns an aggregate summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `evaluate` or `record` fails.
     pub fn summarize<I>(&self, contexts: I) -> SchedulingResult<ScheduleNoiseSummary>
     where
         I: IntoIterator<Item = SchedulingNoiseContext>,
@@ -1286,7 +1339,7 @@ impl IdleNoiseQuery {
 
     /// Returns the idle duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.interval.duration()
     }
 }
@@ -1298,6 +1351,10 @@ impl IdleNoiseQuery {
 /// estimates.
 pub trait IdleNoiseModel: SchedulingNoiseModel {
     /// Estimates noise generated by keeping one resource idle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn estimate_idle(&self, query: &IdleNoiseQuery) -> SchedulingResult<f64>;
 }
 
@@ -1319,6 +1376,10 @@ pub struct CrosstalkQuery {
 
 impl CrosstalkQuery {
     /// Creates a crosstalk query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `canonical_resources` fails.
     pub fn new(
         interval: TimeInterval,
         resources: impl IntoIterator<Item = ScheduleResource>,
@@ -1353,6 +1414,10 @@ impl CrosstalkQuery {
 /// Optional crosstalk-specific interface.
 pub trait CrosstalkNoiseModel: SchedulingNoiseModel {
     /// Estimates crosstalk contribution for simultaneous activity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn estimate_crosstalk(&self, query: &CrosstalkQuery) -> SchedulingResult<f64>;
 }
 
@@ -1375,6 +1440,10 @@ pub struct TemporalNoiseQuery {
 
 impl TemporalNoiseQuery {
     /// Creates a temporal-noise query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `canonical_resources` fails.
     pub fn new(
         operation_id: OperationId,
         interval: TimeInterval,
@@ -1409,6 +1478,10 @@ impl TemporalNoiseQuery {
 /// Optional temporal-noise interface.
 pub trait TemporalNoiseModel: SchedulingNoiseModel {
     /// Estimates time-dependent noise.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn estimate_temporal(&self, query: &TemporalNoiseQuery) -> SchedulingResult<f64>;
 }
 
@@ -1443,6 +1516,10 @@ impl CalibrationState {
 /// Optional calibration-aware scheduling interface.
 pub trait CalibrationAwareSchedulingModel: SchedulingNoiseModel {
     /// Returns the calibration state for a proposed scheduling placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn calibration_state(
         &self,
         context: &SchedulingNoiseContext,
@@ -1474,6 +1551,10 @@ pub struct NoiseScoredCandidate {
 
 impl NoiseScoredCandidate {
     /// Creates a validated scored candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
     pub fn new(
         operation_id: OperationId,
         start: TimePoint,
@@ -1600,6 +1681,10 @@ pub const fn physical_qubit_resource(qubit: PhysicalQubitId) -> ScheduleResource
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1871,7 +1956,7 @@ mod tests {
 
     #[test]
     fn crosstalk_query_has_arbitrary_resource_cardinality() {
-        let resources = (0_u64..128)
+        let resources = (0_usize..128)
             .map(QubitId::new)
             .map(logical_qubit_resource)
             .collect::<Vec<_>>();

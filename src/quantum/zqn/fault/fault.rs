@@ -489,7 +489,7 @@ pub enum FaultLocation {
     ///
     /// The vector is caller-owned and is therefore naturally bounded by
     /// available resources. There is no semantic maximum encoded here.
-    Composite(Vec<FaultLocation>),
+    Composite(Vec<Self>),
 }
 
 impl FaultLocation {
@@ -551,7 +551,11 @@ impl FaultLocation {
     ///
     /// Validation rejects an empty composite because an empty location does
     /// not identify where a fault occurred.
-    pub fn composite(locations: Vec<FaultLocation>) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
+    pub fn composite(locations: Vec<Self>) -> ZqnResult<Self> {
         if locations.is_empty() {
             return Err(ZqnError::invalid_fault_location(
                 "composite fault location cannot be empty",
@@ -587,6 +591,10 @@ impl FaultLocation {
 
     /// Returns the resource domain of this location.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn resource_domain(&self) -> FaultResourceDomain {
         match self {
             Self::LogicalQubit(_) => FaultResourceDomain::Logical,
@@ -609,6 +617,10 @@ impl FaultLocation {
     }
 
     /// Validates the structural invariants of this location.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         match self {
             Self::Composite(locations) => {
@@ -799,7 +811,7 @@ impl FaultClassification {
 
     /// Returns a stable semantic name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Preparation => "preparation",
             Self::Gate => "gate",
@@ -821,6 +833,10 @@ impl FaultClassification {
     }
 
     /// Validates the classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -928,7 +944,7 @@ pub enum FaultEffect {
 impl FaultEffect {
     /// Returns whether this effect is an actual fault rather than identity.
     #[must_use]
-    pub fn is_nontrivial(&self) -> bool {
+    pub const fn is_nontrivial(&self) -> bool {
         true
     }
 
@@ -946,7 +962,7 @@ impl FaultEffect {
 
     /// Returns a stable semantic category.
     #[must_use]
-    pub fn category(&self) -> &'static str {
+    pub const fn category(&self) -> &'static str {
         match self {
             Self::Pauli(_) => "pauli",
             Self::Coherent(_) => "coherent",
@@ -961,6 +977,10 @@ impl FaultEffect {
     }
 
     /// Validates the effect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -1009,9 +1029,10 @@ impl fmt::Display for FaultEffect {
 /// `Instant` is an absolute execution-relative timestamp.
 ///
 /// `Interval` represents `[start, end)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FaultTiming {
     /// No explicit timing information is attached.
+    #[default]
     Unspecified,
 
     /// Fault occurred at an execution-relative instant.
@@ -1037,7 +1058,11 @@ impl FaultTiming {
     /// Creates an interval.
     ///
     /// Returns an error if `end < start`.
-    pub const fn interval(start: i128, end: i128) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn interval(start: i128, end: i128) -> ZqnResult<Self> {
         if end < start {
             return Err(ZqnError::invalid_fault(
                 "fault timing interval end precedes start",
@@ -1054,7 +1079,11 @@ impl FaultTiming {
     }
 
     /// Validates timing invariants.
-    pub const fn validate(self) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    pub fn validate(self) -> ZqnResult<()> {
         match self {
             Self::Unspecified | Self::Instant(_) => Ok(()),
 
@@ -1068,12 +1097,6 @@ impl FaultTiming {
                 Ok(())
             }
         }
-    }
-}
-
-impl Default for FaultTiming {
-    fn default() -> Self {
-        Self::Unspecified
     }
 }
 
@@ -1108,6 +1131,10 @@ pub struct FaultAnnotation {
 
 impl FaultAnnotation {
     /// Creates a validated annotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(key: impl Into<String>, value: impl Into<String>) -> ZqnResult<Self> {
         let key = key.into();
         let value = value.into();
@@ -1172,6 +1199,10 @@ impl Fault {
     /// The supplied `FaultId` is an identity chosen by the owning subsystem.
     ///
     /// No global ID generation occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn new(
         id: FaultId,
         classification: FaultClassification,
@@ -1194,6 +1225,10 @@ impl Fault {
     }
 
     /// Creates a fault with explicit timing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_timing(
         id: FaultId,
         classification: FaultClassification,
@@ -1217,6 +1252,10 @@ impl Fault {
     }
 
     /// Creates a fault associated with an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_operation(
         id: FaultId,
         classification: FaultClassification,
@@ -1240,6 +1279,10 @@ impl Fault {
     }
 
     /// Creates a fully specified fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_details(
         id: FaultId,
         classification: FaultClassification,
@@ -1272,19 +1315,19 @@ impl Fault {
 
     /// Returns the fault classification.
     #[must_use]
-    pub fn classification(&self) -> &FaultClassification {
+    pub const fn classification(&self) -> &FaultClassification {
         &self.classification
     }
 
     /// Returns the fault location.
     #[must_use]
-    pub fn location(&self) -> &FaultLocation {
+    pub const fn location(&self) -> &FaultLocation {
         &self.location
     }
 
     /// Returns the fault effect.
     #[must_use]
-    pub fn effect(&self) -> &FaultEffect {
+    pub const fn effect(&self) -> &FaultEffect {
         &self.effect
     }
 
@@ -1302,7 +1345,7 @@ impl Fault {
 
     /// Returns the optional annotation.
     #[must_use]
-    pub fn annotation(&self) -> Option<&FaultAnnotation> {
+    pub const fn annotation(&self) -> Option<&FaultAnnotation> {
         self.annotation.as_ref()
     }
 
@@ -1340,14 +1383,14 @@ impl Fault {
 
     /// Returns whether this fault is a composite/multi-resource fault.
     #[must_use]
-    pub fn is_composite(&self) -> bool {
+    pub const fn is_composite(&self) -> bool {
         self.location.is_composite()
     }
 
     /// Returns whether this fault is correlated according to its
     /// classification or composite location.
     #[must_use]
-    pub fn is_correlated(&self) -> bool {
+    pub const fn is_correlated(&self) -> bool {
         self.classification.is_correlated() || self.location.is_composite()
     }
 
@@ -1359,7 +1402,7 @@ impl Fault {
 
     /// Returns whether this fault represents loss/erasure.
     #[must_use]
-    pub fn is_loss_like(&self) -> bool {
+    pub const fn is_loss_like(&self) -> bool {
         self.classification.is_loss_like() || self.effect.is_loss()
     }
 
@@ -1372,6 +1415,10 @@ impl Fault {
     /// Returns a copy with a new timing value.
     ///
     /// The original fault remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn at_time(&self, timing: FaultTiming) -> ZqnResult<Self> {
         Self::with_details(
             self.id,
@@ -1387,6 +1434,10 @@ impl Fault {
     /// Returns a copy associated with an operation.
     ///
     /// The original fault remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the value is rejected.
     pub fn associated_with(&self, operation: FaultOperationId) -> ZqnResult<Self> {
         Self::with_details(
             self.id,
@@ -1402,6 +1453,10 @@ impl Fault {
     /// Returns a copy with an annotation.
     ///
     /// The original fault remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn annotated(&self, annotation: FaultAnnotation) -> ZqnResult<Self> {
         Self::with_details(
             self.id,
@@ -1415,6 +1470,10 @@ impl Fault {
     }
 
     /// Validates all structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate`, `validate_classification_effect` or `validate_classification_location` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.classification.validate()?;
         self.location.validate()?;
@@ -1428,6 +1487,10 @@ impl Fault {
         Ok(())
     }
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn validate_classification_effect(
         classification: &FaultClassification,
         effect: &FaultEffect,
@@ -1552,26 +1615,18 @@ impl Fault {
         location: &FaultLocation,
     ) -> ZqnResult<()> {
         match classification {
-            FaultClassification::Correlated => {
-                if !location.is_composite() {
-                    return Err(ZqnError::invalid_correlated_fault(
-                        "correlated fault requires a composite location",
-                    ));
-                }
+            FaultClassification::Correlated if !location.is_composite() => {
+                Err(ZqnError::invalid_correlated_fault(
+                    "correlated fault requires a composite location",
+                ))
             }
 
-            FaultClassification::Crosstalk => {
-                if !location.is_composite() {
-                    return Err(ZqnError::invalid_fault_location(
-                        "crosstalk fault requires a composite location",
-                    ));
-                }
-            }
+            FaultClassification::Crosstalk if !location.is_composite() => Err(
+                ZqnError::invalid_fault_location("crosstalk fault requires a composite location"),
+            ),
 
-            _ => {}
+            _ => Ok(()),
         }
-
-        Ok(())
     }
 
     /// Returns a stable human-readable description.
@@ -1595,7 +1650,7 @@ impl Fault {
         }
 
         if let Some(annotation) = &self.annotation {
-            result.push_str(":");
+            result.push(':');
             result.push_str(annotation.key());
             result.push('=');
             result.push_str(annotation.value());
@@ -1617,6 +1672,10 @@ impl fmt::Display for Fault {
 
 impl Fault {
     /// Constructs a logical-qubit Pauli fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn logical_pauli(
         id: FaultId,
         classification: FaultClassification,
@@ -1632,6 +1691,10 @@ impl Fault {
     }
 
     /// Constructs a physical-qubit Pauli fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn physical_pauli(
         id: FaultId,
         classification: FaultClassification,
@@ -1647,6 +1710,10 @@ impl Fault {
     }
 
     /// Constructs a leakage fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn leakage(
         id: FaultId,
         location: FaultLocation,
@@ -1661,6 +1728,10 @@ impl Fault {
     }
 
     /// Constructs an erasure fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn erasure(id: FaultId, location: FaultLocation) -> ZqnResult<Self> {
         Self::new(
             id,
@@ -1671,11 +1742,19 @@ impl Fault {
     }
 
     /// Constructs a loss fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn loss(id: FaultId, location: FaultLocation) -> ZqnResult<Self> {
         Self::new(id, FaultClassification::Loss, location, FaultEffect::Loss)
     }
 
     /// Constructs a readout fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn readout(id: FaultId, location: FaultLocation, assigned_value: bool) -> ZqnResult<Self> {
         Self::new(
             id,
@@ -1685,8 +1764,12 @@ impl Fault {
         )
     }
 
-    /// Constructs a timing fault.
-    pub fn timing(id: FaultId, location: FaultLocation, delta: i128) -> ZqnResult<Self> {
+    /// Constructs a timing fault that shifts the operation by `delta`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn timing_shift(id: FaultId, location: FaultLocation, delta: i128) -> ZqnResult<Self> {
         Self::new(
             id,
             FaultClassification::Timing,
@@ -1696,6 +1779,10 @@ impl Fault {
     }
 
     /// Constructs a correlated fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `composite` fails.
     pub fn correlated(
         id: FaultId,
         locations: Vec<FaultLocation>,
@@ -1707,6 +1794,10 @@ impl Fault {
     }
 
     /// Constructs a crosstalk fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `composite` fails.
     pub fn crosstalk(
         id: FaultId,
         locations: Vec<FaultLocation>,
@@ -1718,6 +1809,10 @@ impl Fault {
     }
 
     /// Constructs a custom fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn custom(
         id: FaultId,
         classification: impl Into<String>,

@@ -1190,7 +1190,7 @@ impl fmt::Display for QuantumResourceRef {
 ///
 /// This helper exists primarily for generic deterministic infrastructure.
 #[must_use]
-pub const fn compare_id_values(left: ZqnIdValue, right: ZqnIdValue) -> std::cmp::Ordering {
+pub fn compare_id_values(left: ZqnIdValue, right: ZqnIdValue) -> std::cmp::Ordering {
     left.cmp(&right)
 }
 

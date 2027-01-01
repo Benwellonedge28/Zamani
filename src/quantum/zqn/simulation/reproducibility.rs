@@ -446,10 +446,7 @@
 
 use sha2::{Digest, Sha256};
 
-use crate::quantum::zqn::core::{
-    context::{ZqnContext, ZqnDeterminism},
-    errors::ZqnResult,
-};
+use crate::quantum::zqn::core::context::{ZqnContext, ZqnDeterminism};
 
 // =============================================================================
 // Stable algorithm identity
@@ -753,13 +750,19 @@ impl ReproducibilityContext {
         match context.determinism() {
             ZqnDeterminism::Deterministic { seed } => Self {
                 root_seed: seed,
-                execution_scope: context.execution_scope().id().map(|id| id.value()),
+                execution_scope: context
+                    .execution_scope()
+                    .id()
+                    .map(super::super::core::ids::ZqnObjectId::value),
                 deterministic: true,
             },
 
             ZqnDeterminism::Nondeterministic => Self {
                 root_seed: 0,
-                execution_scope: context.execution_scope().id().map(|id| id.value()),
+                execution_scope: context
+                    .execution_scope()
+                    .id()
+                    .map(super::super::core::ids::ZqnObjectId::value),
                 deterministic: false,
             },
         }

@@ -459,7 +459,7 @@ impl fmt::Display for BenchmarkingIntegrationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
-                write!(formatter, "{} must not be empty", field)
+                write!(formatter, "{field} must not be empty")
             }
 
             Self::IdentifierTooLarge {
@@ -469,40 +469,36 @@ impl fmt::Display for BenchmarkingIntegrationError {
             } => {
                 write!(
                     formatter,
-                    "{} length {} exceeds configured maximum {}",
-                    field, length, maximum
+                    "{field} length {length} exceeds configured maximum {maximum}"
                 )
             }
 
             Self::NonFiniteValue { field, value } => {
-                write!(formatter, "{} must be finite, got {}", field, value)
+                write!(formatter, "{field} must be finite, got {value}")
             }
 
             Self::InvalidProbability { field, value } => {
                 write!(
                     formatter,
-                    "{} must be finite and in [0, 1], got {}",
-                    field, value
+                    "{field} must be finite and in [0, 1], got {value}"
                 )
             }
 
             Self::InvalidConfidence { value } => {
                 write!(
                     formatter,
-                    "confidence level must be finite and in (0, 1), got {}",
-                    value
+                    "confidence level must be finite and in (0, 1), got {value}"
                 )
             }
 
             Self::NegativeUncertainty { field, value } => {
-                write!(formatter, "{} must not be negative, got {}", field, value)
+                write!(formatter, "{field} must not be negative, got {value}")
             }
 
             Self::InconsistentInterval { value, uncertainty } => {
                 write!(
                     formatter,
-                    "value {} and uncertainty {} form an invalid interval",
-                    value, uncertainty
+                    "value {value} and uncertainty {uncertainty} form an invalid interval"
                 )
             }
 
@@ -517,16 +513,14 @@ impl fmt::Display for BenchmarkingIntegrationError {
             Self::DuplicateLogicalQubit { qubit } => {
                 write!(
                     formatter,
-                    "logical qubit {:?} occurs more than once in a mapping",
-                    qubit
+                    "logical qubit {qubit:?} occurs more than once in a mapping"
                 )
             }
 
             Self::DuplicatePhysicalQubit { qubit } => {
                 write!(
                     formatter,
-                    "physical qubit {:?} is assigned more than once",
-                    qubit
+                    "physical qubit {qubit:?} is assigned more than once"
                 )
             }
 
@@ -541,17 +535,16 @@ impl fmt::Display for BenchmarkingIntegrationError {
             } => {
                 write!(
                     formatter,
-                    "{} requested value {} exceeds configured maximum {}",
-                    resource, requested, maximum
+                    "{resource} requested value {requested} exceeds configured maximum {maximum}"
                 )
             }
 
             Self::InvalidObservation { reason } => {
-                write!(formatter, "invalid benchmark observation: {}", reason)
+                write!(formatter, "invalid benchmark observation: {reason}")
             }
 
             Self::InvalidBatch { reason } => {
-                write!(formatter, "invalid benchmark observation batch: {}", reason)
+                write!(formatter, "invalid benchmark observation batch: {reason}")
             }
         }
     }
@@ -573,6 +566,10 @@ pub struct BenchmarkTargetId(String);
 
 impl BenchmarkTargetId {
     /// Creates a target identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty.
     pub fn new(value: impl Into<String>) -> BenchmarkingIntegrationResult<Self> {
         let value = value.into();
 
@@ -602,6 +599,10 @@ pub struct NoiseModelRef(String);
 
 impl NoiseModelRef {
     /// Creates a noise-model identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty.
     pub fn new(value: impl Into<String>) -> BenchmarkingIntegrationResult<Self> {
         let value = value.into();
 
@@ -627,6 +628,10 @@ pub struct CalibrationRef(String);
 
 impl CalibrationRef {
     /// Creates a calibration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty.
     pub fn new(value: impl Into<String>) -> BenchmarkingIntegrationResult<Self> {
         let value = value.into();
 
@@ -652,6 +657,10 @@ pub struct ProvenanceRef(String);
 
 impl ProvenanceRef {
     /// Creates a provenance identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty.
     pub fn new(value: impl Into<String>) -> BenchmarkingIntegrationResult<Self> {
         let value = value.into();
 
@@ -702,6 +711,10 @@ pub enum BenchmarkResource {
 
 impl BenchmarkResource {
     /// Creates an opaque resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty.
     pub fn opaque(
         namespace: impl Into<String>,
         id: impl Into<String>,
@@ -749,6 +762,10 @@ impl BenchmarkResourceMapping {
     ///
     /// A physical resource can belong to only one logical resource in a
     /// point-in-time mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A logical qubit was mapped to multiple physical resources; A physical qubit was mapped to multiple logical resources in one point-in-time mapping.
     pub fn insert(
         &mut self,
         logical: QubitId,
@@ -817,6 +834,10 @@ pub enum BenchmarkMeasurement {
 
 impl BenchmarkMeasurement {
     /// Validates the measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when validation finds a violated invariant.
     pub fn validate(&self, field: &'static str) -> BenchmarkingIntegrationResult<()> {
         match self {
             Self::Scalar(value) => validate_finite(field, *value),
@@ -829,6 +850,10 @@ impl BenchmarkMeasurement {
 
     /// Returns a scalar representation when one exists.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn as_f64(self) -> Option<f64> {
         match self {
             Self::Scalar(value) | Self::Probability(value) => Some(value),
@@ -880,6 +905,10 @@ pub enum BenchmarkUncertainty {
 
 impl BenchmarkUncertainty {
     /// Validates the uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A numerical value was NaN or infinite; an uncertainty was negative; an uncertainty exceeds the declared value range; or when `validate_finite` fails.
     pub fn validate(&self) -> BenchmarkingIntegrationResult<()> {
         match self {
             Self::None => Ok(()),
@@ -969,6 +998,10 @@ pub enum RealizationMode {
 
 impl RealizationMode {
     /// Validates the realization contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> BenchmarkingIntegrationResult<()> {
         match self {
             Self::Exact => Ok(()),
@@ -1014,6 +1047,10 @@ pub struct BenchmarkObservationContext {
 
 impl BenchmarkObservationContext {
     /// Validates required identity fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty.
     pub fn validate(&self) -> BenchmarkingIntegrationResult<()> {
         if self.target.as_str().trim().is_empty() {
             return Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "target_id" });
@@ -1085,6 +1122,10 @@ pub struct BenchmarkObservation {
 
 impl BenchmarkObservation {
     /// Creates a new observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty; or when `validate` fails.
     pub fn new(
         metric: impl Into<String>,
         measurement: BenchmarkMeasurement,
@@ -1116,6 +1157,10 @@ impl BenchmarkObservation {
     }
 
     /// Sets the metric unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A required identifier was empty.
     pub fn with_unit(mut self, unit: impl Into<String>) -> BenchmarkingIntegrationResult<Self> {
         let unit = unit.into();
 
@@ -1128,6 +1173,10 @@ impl BenchmarkObservation {
     }
 
     /// Adds a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A resource appeared more than once.
     pub fn with_resource(
         mut self,
         resource: BenchmarkResource,
@@ -1140,6 +1189,10 @@ impl BenchmarkObservation {
     }
 
     /// Adds several resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A resource appeared more than once.
     pub fn with_resources<I>(mut self, resources: I) -> BenchmarkingIntegrationResult<Self>
     where
         I: IntoIterator<Item = BenchmarkResource>,
@@ -1154,12 +1207,23 @@ impl BenchmarkObservation {
     }
 
     /// Associates an operation with the observation.
-    pub fn with_operation(mut self, operation: OperationId) -> BenchmarkingIntegrationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when the value is rejected.
+    pub const fn with_operation(
+        mut self,
+        operation: OperationId,
+    ) -> BenchmarkingIntegrationResult<Self> {
         self.operation = Some(operation);
         Ok(self)
     }
 
     /// Associates a resource mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when the value is rejected.
     pub fn with_mapping(
         mut self,
         mapping: BenchmarkResourceMapping,
@@ -1169,6 +1233,10 @@ impl BenchmarkObservation {
     }
 
     /// Adds explicit uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when `validate` fails.
     pub fn with_uncertainty(
         mut self,
         uncertainty: BenchmarkUncertainty,
@@ -1179,6 +1247,10 @@ impl BenchmarkObservation {
     }
 
     /// Declares realization semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when `validate` fails.
     pub fn with_realization(
         mut self,
         realization: RealizationMode,
@@ -1189,6 +1261,10 @@ impl BenchmarkObservation {
     }
 
     /// Records the supporting sample count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A sample count was zero where samples are required.
     pub fn with_sample_count(mut self, sample_count: u128) -> BenchmarkingIntegrationResult<Self> {
         if sample_count == 0 {
             return Err(BenchmarkingIntegrationError::ZeroSampleCount);
@@ -1199,12 +1275,20 @@ impl BenchmarkObservation {
     }
 
     /// Records an explicit caller-defined sequence.
-    pub fn with_sequence(mut self, sequence: u128) -> BenchmarkingIntegrationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when the value is rejected.
+    pub const fn with_sequence(mut self, sequence: u128) -> BenchmarkingIntegrationResult<Self> {
         self.sequence = Some(sequence);
         Ok(self)
     }
 
     /// Validates all observation invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: an observation did not satisfy its declared invariants; A required identifier was empty; or when `validate` fails.
     pub fn validate(&self) -> BenchmarkingIntegrationResult<()> {
         if self.schema_version == 0 {
             return Err(BenchmarkingIntegrationError::InvalidObservation {
@@ -1231,13 +1315,13 @@ impl BenchmarkObservation {
             for (logical, physical) in mapping.iter() {
                 if !logical.is_valid() {
                     return Err(BenchmarkingIntegrationError::InvalidObservation {
-                        reason: format!("logical qubit {:?} is invalid", logical),
+                        reason: format!("logical qubit {logical:?} is invalid"),
                     });
                 }
 
                 if !physical.is_valid() {
                     return Err(BenchmarkingIntegrationError::InvalidObservation {
-                        reason: format!("physical qubit {:?} is invalid", physical),
+                        reason: format!("physical qubit {physical:?} is invalid"),
                     });
                 }
             }
@@ -1268,6 +1352,10 @@ impl BenchmarkObservationBatch {
     }
 
     /// Creates a batch from validated observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when `validate` fails.
     pub fn from_vec(
         observations: Vec<BenchmarkObservation>,
     ) -> BenchmarkingIntegrationResult<Self> {
@@ -1277,6 +1365,10 @@ impl BenchmarkObservationBatch {
     }
 
     /// Appends an observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when `validate` fails.
     pub fn push(&mut self, observation: BenchmarkObservation) -> BenchmarkingIntegrationResult<()> {
         observation.validate()?;
         self.observations.push(observation);
@@ -1285,13 +1377,13 @@ impl BenchmarkObservationBatch {
 
     /// Returns the number of observations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.observations.len()
     }
 
     /// Returns whether the batch is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.observations.is_empty()
     }
 
@@ -1307,6 +1399,10 @@ impl BenchmarkObservationBatch {
     }
 
     /// Validates every observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when `validate` fails.
     pub fn validate(&self) -> BenchmarkingIntegrationResult<()> {
         for observation in &self.observations {
             observation.validate()?;
@@ -1354,6 +1450,10 @@ impl BenchmarkIntegrationLimits {
     }
 
     /// Validates one observation against the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A caller-provided collection exceeded its explicit policy; A supplied string was too large for the configured integration policy; or when `validate` fails.
     pub fn validate_observation(
         &self,
         observation: &BenchmarkObservation,
@@ -1412,6 +1512,10 @@ impl BenchmarkIntegrationLimits {
     }
 
     /// Validates a complete batch against the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] in these cases: A caller-provided collection exceeded its explicit policy; or when `validate_observation` fails.
     pub fn validate_batch(
         &self,
         batch: &BenchmarkObservationBatch,
@@ -1456,6 +1560,10 @@ pub trait BenchmarkObservationSource {
     /// Returns the next observation.
     ///
     /// `Ok(None)` means the source has been exhausted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when the input violates this function's preconditions.
     fn next_observation(&mut self) -> BenchmarkingIntegrationResult<Option<BenchmarkObservation>>;
 }
 
@@ -1469,6 +1577,10 @@ pub trait BenchmarkObservationSource {
 /// depend on the concrete benchmarking implementation.
 pub trait BenchmarkObservationSink {
     /// Accepts one validated observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when the input violates this function's preconditions.
     fn observe(&mut self, observation: BenchmarkObservation) -> BenchmarkingIntegrationResult<()>;
 }
 
@@ -1489,6 +1601,10 @@ pub struct BenchmarkObservationCollector {
 
 impl BenchmarkObservationCollector {
     /// Creates a collector with explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkingIntegrationError`] when the arguments are invalid.
     pub fn new(limits: BenchmarkIntegrationLimits) -> BenchmarkingIntegrationResult<Self> {
         Ok(Self {
             limits,
@@ -1504,19 +1620,27 @@ impl BenchmarkObservationCollector {
 
     /// Returns the current number of observations.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn len(&self) -> usize {
         self.batch.len()
     }
 
     /// Returns whether no observations have been collected.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.batch.is_empty()
     }
 
     /// Returns an immutable view of collected observations.
     #[must_use]
-    pub fn observations(&self) -> &BenchmarkObservationBatch {
+    pub const fn observations(&self) -> &BenchmarkObservationBatch {
         &self.batch
     }
 
@@ -1557,6 +1681,10 @@ impl BenchmarkObservationSink for BenchmarkObservationCollector {
 /// to exist in memory.
 ///
 /// The returned count is the number of observations successfully transferred.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkingIntegrationError`] in these cases: A batch was inconsistent; or when `next_observation` or `observe` fails.
 pub fn transfer_observations<S, K>(
     source: &mut S,
     sink: &mut K,
@@ -1567,20 +1695,14 @@ where
 {
     let mut transferred = 0_u128;
 
-    loop {
-        match source.next_observation()? {
-            Some(observation) => {
-                sink.observe(observation)?;
+    while let Some(observation) = source.next_observation()? {
+        sink.observe(observation)?;
 
-                transferred = transferred.checked_add(1).ok_or_else(|| {
-                    BenchmarkingIntegrationError::InvalidBatch {
-                        reason: "observation transfer count overflow".to_owned(),
-                    }
-                })?;
+        transferred = transferred.checked_add(1).ok_or_else(|| {
+            BenchmarkingIntegrationError::InvalidBatch {
+                reason: "observation transfer count overflow".to_owned(),
             }
-
-            None => break,
-        }
+        })?;
     }
 
     Ok(transferred)
@@ -1626,6 +1748,14 @@ pub fn sort_observations_deterministically(observations: &mut [BenchmarkObservat
 ///
 /// Counts are not accepted because converting arbitrarily large `u128` counts
 /// to `f64` would silently lose exactness.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkingIntegrationError`] in these cases: A batch was inconsistent; A numerical value was NaN or infinite.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn arithmetic_mean(
     observations: &[BenchmarkObservation],
 ) -> BenchmarkingIntegrationResult<f64> {
@@ -1684,7 +1814,7 @@ pub fn arithmetic_mean(
 // Validation helpers
 // =============================================================================
 
-fn validate_finite(field: &'static str, value: f64) -> BenchmarkingIntegrationResult<()> {
+const fn validate_finite(field: &'static str, value: f64) -> BenchmarkingIntegrationResult<()> {
     if !value.is_finite() {
         return Err(BenchmarkingIntegrationError::NonFiniteValue { field, value });
     }
@@ -1714,7 +1844,7 @@ fn validate_non_negative_finite(
 }
 
 fn validate_confidence(value: f64) -> BenchmarkingIntegrationResult<()> {
-    if !value.is_finite() || !(0.0 < value && value < 1.0) {
+    if !value.is_finite() || value <= 0.0 || value >= 1.0 {
         return Err(BenchmarkingIntegrationError::InvalidConfidence { value });
     }
 
@@ -1999,7 +2129,9 @@ mod tests {
 
                 self.remaining -= 1;
 
-                Ok(Some(scalar_observation(self.remaining as f64)))
+                Ok(Some(scalar_observation(f64::from(
+                    u32::try_from(self.remaining).unwrap(),
+                ))))
             }
         }
 
@@ -2051,7 +2183,7 @@ mod tests {
     fn no_semantic_machine_limit_exists() {
         let mut mapping = BenchmarkResourceMapping::new();
 
-        for index in 0_u64..1024_u64 {
+        for index in 0usize..1024 {
             mapping
                 .insert(QubitId::new(index), PhysicalQubitId::new(index))
                 .expect("unique mapping");

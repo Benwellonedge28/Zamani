@@ -504,6 +504,10 @@ impl LossFault {
     /// The supplied [`FaultId`] is caller-owned identity.
     ///
     /// This function does not allocate or register the ID globally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(id: FaultId, location: FaultLocation) -> ZqnResult<Self> {
         let fault = Fault::new(id, FaultClassification::Loss, location, FaultEffect::Loss)?;
 
@@ -513,6 +517,10 @@ impl LossFault {
     /// Creates a loss fault with explicit timing.
     ///
     /// The timing semantics remain those of the canonical `Fault`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `with_timing` fails.
     pub fn with_timing(
         id: FaultId,
         location: FaultLocation,
@@ -533,6 +541,10 @@ impl LossFault {
     ///
     /// The operation identifier is intentionally the canonical ZQN fault
     /// operation association type rather than a vendor/backend operation ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `with_operation` fails.
     pub fn with_operation(
         id: FaultId,
         location: FaultLocation,
@@ -553,6 +565,10 @@ impl LossFault {
     ///
     /// This constructor preserves the complete canonical fault metadata while
     /// enforcing loss semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `with_details` fails.
     pub fn with_details(
         id: FaultId,
         location: FaultLocation,
@@ -579,6 +595,10 @@ impl LossFault {
     /// hardware adapters, simulation, characterization, and QEC.
     ///
     /// A non-loss fault is rejected rather than silently reclassified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input is invalid.
     pub fn from_fault(fault: Fault) -> ZqnResult<Self> {
         if fault.classification() != &FaultClassification::Loss {
             return Err(ZqnError::invalid_fault(
@@ -600,7 +620,7 @@ impl LossFault {
     /// This is the preferred integration method for consumers that operate on
     /// the general ZQN fault abstraction.
     #[must_use]
-    pub fn as_fault(&self) -> &Fault {
+    pub const fn as_fault(&self) -> &Fault {
         &self.fault
     }
 
@@ -636,6 +656,10 @@ impl LossFault {
 
     /// Returns the fault location.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn location(&self) -> &FaultLocation {
         self.fault.location()
     }
@@ -654,6 +678,10 @@ impl LossFault {
 
     /// Returns the optional annotation.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn annotation(&self) -> Option<&crate::quantum::zqn::fault::fault::FaultAnnotation> {
         self.fault.annotation()
     }
@@ -702,6 +730,10 @@ impl LossFault {
     ///
     /// This re-validates the canonical fault and then verifies the two
     /// loss-specific semantic conditions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.fault.validate()?;
 
@@ -797,6 +829,10 @@ impl fmt::Display for LossFault {
 ///
 /// This helper exists only as ergonomic integration glue. It does not define
 /// another qubit identity type.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn logical_qubit_loss(id: FaultId, qubit: QubitId) -> ZqnResult<LossFault> {
     LossFault::new(id, FaultLocation::logical_qubit(qubit))
 }
@@ -805,6 +841,10 @@ pub fn logical_qubit_loss(id: FaultId, qubit: QubitId) -> ZqnResult<LossFault> {
 ///
 /// The physical identifier is the canonical
 /// `crate::quantum::ir::qubit::PhysicalQubitId`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn physical_qubit_loss(id: FaultId, qubit: PhysicalQubitId) -> ZqnResult<LossFault> {
     LossFault::new(id, FaultLocation::physical_qubit(qubit))
 }
@@ -813,6 +853,10 @@ pub fn physical_qubit_loss(id: FaultId, qubit: PhysicalQubitId) -> ZqnResult<Los
 ///
 /// This is the preferred generic constructor when the resource is not
 /// necessarily a qubit.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn resource_loss(id: FaultId, location: FaultLocation) -> ZqnResult<LossFault> {
     LossFault::new(id, location)
 }
@@ -836,6 +880,10 @@ pub fn is_loss_fault(fault: &Fault) -> bool {
 ///
 /// Unlike `is_loss_fault`, this function returns an explicit error describing
 /// the failed semantic boundary.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn validate_loss_fault(fault: &Fault) -> ZqnResult<()> {
     fault.validate()?;
 
@@ -923,16 +971,16 @@ mod tests {
 
     #[test]
     fn rejects_non_loss_classification() {
+        // A loss effect under a gate classification is already refused when
+        // the fault is built, so it can never reach a loss fault.
         let fault = Fault::new(
             fault_id(6),
             FaultClassification::Gate,
             FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Loss,
-        )
-        .expect("canonical fault should be structurally valid");
+        );
 
-        assert!(!is_loss_fault(&fault));
-        assert!(LossFault::from_fault(fault).is_err());
+        assert!(fault.is_err());
     }
 
     #[test]
@@ -942,25 +990,24 @@ mod tests {
             FaultClassification::Loss,
             FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Erasure,
-        )
-        .expect("canonical fault should be structurally valid");
+        );
 
-        assert!(!is_loss_fault(&fault));
-        assert!(LossFault::from_fault(fault).is_err());
+        assert!(fault.is_err());
     }
 
     #[test]
     fn rejects_both_wrong() {
         let fault = Fault::new(
             fault_id(8),
-            FaultClassification::Gate,
+            FaultClassification::Erasure,
             FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Erasure,
         )
-        .expect("canonical fault should be structurally valid");
+        .expect("a consistent erasure fault is valid");
 
         assert!(!is_loss_fault(&fault));
         assert!(validate_loss_fault(&fault).is_err());
+        assert!(LossFault::from_fault(fault).is_err());
     }
 
     #[test]
@@ -1025,24 +1072,24 @@ mod tests {
 
     #[test]
     fn canonical_predicate_requires_both_dimensions() {
+        // Loss needs both the classification and the effect; a fault with
+        // only one of them cannot be built at all.
         let classification_only = Fault::new(
             fault_id(13),
             FaultClassification::Loss,
             FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Erasure,
-        )
-        .expect("canonical fault should be structurally valid");
+        );
 
         let effect_only = Fault::new(
             fault_id(14),
             FaultClassification::Gate,
             FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Loss,
-        )
-        .expect("canonical fault should be structurally valid");
+        );
 
-        assert!(!is_loss_fault(&classification_only));
-        assert!(!is_loss_fault(&effect_only));
+        assert!(classification_only.is_err());
+        assert!(effect_only.is_err());
     }
 
     #[test]
@@ -1067,7 +1114,7 @@ mod tests {
         )
         .expect("loss should be valid");
 
-        assert_eq!(loss.to_string(), "loss-fault:fault:15@p21");
+        assert_eq!(loss.to_string(), "loss-fault:fault:15@physical:p21");
     }
 
     #[test]

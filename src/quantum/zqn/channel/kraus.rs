@@ -415,7 +415,6 @@
 use serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::fmt;
-use std::ops::Range;
 
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::memory::complex::{Complex64, ComplexScalar};
@@ -447,7 +446,7 @@ pub const DEFAULT_KRAUS_RELATIVE_TOLERANCE: f64 = 1.0e-10;
 // =============================================================================
 
 /// Errors produced by the Kraus representation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum KrausError {
     /// A dimension was zero where a non-empty Hilbert space was required.
     ZeroDimension {
@@ -598,6 +597,10 @@ pub enum KrausError {
 }
 
 impl fmt::Display for KrausError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroDimension { name } => {
@@ -727,7 +730,7 @@ pub type KrausResult<T> = Result<T, KrausError>;
 /// The actual process may still fail because the host cannot satisfy an
 /// allocation or because another enclosing subsystem imposes a stricter
 /// policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct KrausResourceLimits {
     /// Maximum number of Kraus operators allowed by the current policy.
     pub max_operators: Option<u64>,
@@ -740,17 +743,6 @@ pub struct KrausResourceLimits {
 
     /// Maximum number of associated logical resources.
     pub max_resources: Option<u64>,
-}
-
-impl Default for KrausResourceLimits {
-    fn default() -> Self {
-        Self {
-            max_operators: None,
-            max_elements_per_operator: None,
-            max_total_elements: None,
-            max_resources: None,
-        }
-    }
 }
 
 impl KrausResourceLimits {
@@ -770,15 +762,15 @@ impl KrausResourceLimits {
             let requested =
                 u64::try_from(count).map_err(|_| KrausError::ResourceLimitExceeded {
                     resource: "operators",
-                    requested: u64::MAX as u128,
-                    limit: u64::MAX.min(limit) as u128,
+                    requested: u128::from(u64::MAX),
+                    limit: u128::from(limit),
                 })?;
 
             if requested > limit {
                 return Err(KrausError::ResourceLimitExceeded {
                     resource: "operators",
-                    requested: requested as u128,
-                    limit: limit as u128,
+                    requested: u128::from(requested),
+                    limit: u128::from(limit),
                 });
             }
         }
@@ -786,7 +778,7 @@ impl KrausResourceLimits {
         Ok(())
     }
 
-    fn check_operator_elements(&self, elements: usize) -> KrausResult<()> {
+    const fn check_operator_elements(&self, elements: usize) -> KrausResult<()> {
         if let Some(limit) = self.max_elements_per_operator {
             let requested = elements as u128;
             if requested > limit {
@@ -801,7 +793,7 @@ impl KrausResourceLimits {
         Ok(())
     }
 
-    fn check_total_elements(&self, elements: u128) -> KrausResult<()> {
+    const fn check_total_elements(&self, elements: u128) -> KrausResult<()> {
         if let Some(limit) = self.max_total_elements {
             if elements > limit {
                 return Err(KrausError::ResourceLimitExceeded {
@@ -818,11 +810,11 @@ impl KrausResourceLimits {
     fn check_resources(&self, count: usize) -> KrausResult<()> {
         if let Some(limit) = self.max_resources {
             let requested = count as u128;
-            if requested > limit as u128 {
+            if requested > u128::from(limit) {
                 return Err(KrausError::ResourceLimitExceeded {
                     resource: "resources",
                     requested,
-                    limit: limit as u128,
+                    limit: u128::from(limit),
                 });
             }
         }
@@ -847,6 +839,10 @@ pub struct KrausTolerance {
 
 impl KrausTolerance {
     /// Creates a tolerance after validating both values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A mathematical operation could not be completed because the required result cannot be represented by this implementation.
     pub fn new(absolute: f64, relative: f64) -> KrausResult<Self> {
         if !absolute.is_finite() || !relative.is_finite() || absolute < 0.0 || relative < 0.0 {
             return Err(KrausError::NumericalFailure(
@@ -931,11 +927,11 @@ impl DenseMatrix {
                 right: columns,
             })?;
 
-        Self::new(rows, columns, vec![Complex64::zero(); count])
+        Self::new(rows, columns, vec![Complex64::ZERO; count])
     }
 
     #[inline]
-    fn index(&self, row: usize, column: usize) -> usize {
+    const fn index(&self, row: usize, column: usize) -> usize {
         row * self.columns + column
     }
 
@@ -948,11 +944,19 @@ impl DenseMatrix {
         self.data[index] = value;
     }
 
-    fn rows(&self) -> usize {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn rows(&self) -> usize {
         self.rows
     }
 
-    fn columns(&self) -> usize {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn columns(&self) -> usize {
         self.columns
     }
 
@@ -964,7 +968,7 @@ impl DenseMatrix {
         let mut result = Self {
             rows: self.columns,
             columns: self.rows,
-            data: vec![Complex64::zero(); self.data.len()],
+            data: vec![Complex64::ZERO; self.data.len()],
         };
 
         for row in 0..self.rows {
@@ -997,12 +1001,12 @@ impl DenseMatrix {
         let mut result = Self {
             rows: self.rows,
             columns: rhs.columns,
-            data: vec![Complex64::zero(); result_elements],
+            data: vec![Complex64::ZERO; result_elements],
         };
 
         for row in 0..self.rows {
             for column in 0..rhs.columns {
-                let mut sum = Complex64::zero();
+                let mut sum = Complex64::ZERO;
 
                 for inner in 0..self.columns {
                     sum += self.get(row, inner) * rhs.get(inner, column);
@@ -1051,7 +1055,7 @@ impl DenseMatrix {
         let mut result = Self::zeros(dimension, dimension)?;
 
         for index in 0..dimension {
-            result.set(index, index, Complex64::one());
+            result.set(index, index, Complex64::ONE);
         }
 
         Ok(result)
@@ -1072,9 +1076,9 @@ impl DenseMatrix {
         for row in 0..self.rows {
             for column in 0..self.columns {
                 let expected = if row == column {
-                    Complex64::one()
+                    Complex64::ONE
                 } else {
-                    Complex64::zero()
+                    Complex64::ZERO
                 };
 
                 let difference = self.get(row, column) - expected;
@@ -1141,6 +1145,10 @@ impl DenseMatrix {
         Ok(maximum_violation)
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn trace(&self) -> KrausResult<Complex64> {
         if self.rows != self.columns {
             return Err(KrausError::DimensionMismatch {
@@ -1151,7 +1159,7 @@ impl DenseMatrix {
             });
         }
 
-        let mut result = Complex64::zero();
+        let mut result = Complex64::ZERO;
 
         for index in 0..self.rows {
             result += self.get(index, index);
@@ -1183,6 +1191,10 @@ pub struct KrausOperator {
 
 impl KrausOperator {
     /// Constructs a Kraus operator from row-major matrix elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A dimension was zero where a non-empty Hilbert space was required.
     pub fn new(
         input_dimension: usize,
         output_dimension: usize,
@@ -1213,13 +1225,30 @@ impl KrausOperator {
     /// rows    = output dimension
     /// columns = input dimension
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A mathematical operation could not be completed because the required result cannot be represented by this implementation.
     pub fn from_matrix(matrix: Vec<Complex64>) -> KrausResult<Self> {
-        Err(KrausError::NumericalFailure(
-            "from_matrix requires explicit dimensions; use KrausOperator::new",
-        ))
+        // A row-major square matrix of n * n elements acts on dimension n.
+        let dimension = matrix.len().isqrt();
+
+        if dimension * dimension != matrix.len() {
+            return Err(KrausError::ElementCountMismatch {
+                rows: dimension,
+                columns: dimension,
+                actual: matrix.len(),
+            });
+        }
+
+        Self::new(dimension, dimension, matrix)
     }
 
     /// Constructs a zero operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: matrix dimensions could not be multiplied without integer overflow.
     pub fn zero(input_dimension: usize, output_dimension: usize) -> KrausResult<Self> {
         let count =
             input_dimension
@@ -1232,13 +1261,17 @@ impl KrausOperator {
         Self::new(
             input_dimension,
             output_dimension,
-            vec![Complex64::zero(); count],
+            vec![Complex64::ZERO; count],
         )
     }
 
     /// Constructs an identity operator.
     ///
     /// Input and output dimensions must match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] when `identity` fails.
     pub fn identity(dimension: usize) -> KrausResult<Self> {
         let matrix = DenseMatrix::identity(dimension)?;
 
@@ -1250,6 +1283,10 @@ impl KrausOperator {
     }
 
     /// Constructs a scalar multiple of the identity operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A matrix contains a non-finite complex number; or when `identity` fails.
     pub fn scaled_identity(dimension: usize, scalar: Complex64) -> KrausResult<Self> {
         if !scalar.is_finite() {
             return Err(KrausError::NonFiniteElement { index: 0 });
@@ -1278,7 +1315,7 @@ impl KrausOperator {
 
     /// Returns the number of matrix elements.
     #[must_use]
-    pub fn element_count(&self) -> usize {
+    pub const fn element_count(&self) -> usize {
         self.input_dimension * self.output_dimension
     }
 
@@ -1316,6 +1353,10 @@ impl KrausOperator {
     /// Returns the matrix product `self * rhs`.
     ///
     /// The right operator is applied first.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: two channels cannot be composed because their dimensions do not match; or when `multiply` fails.
     pub fn compose(&self, rhs: &Self) -> KrausResult<Self> {
         if rhs.output_dimension != self.input_dimension {
             return Err(KrausError::CompositionDimensionMismatch {
@@ -1341,6 +1382,10 @@ impl KrausOperator {
     /// input  = self.input  × rhs.input
     /// output = self.output × rhs.output
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A tensor product operation could not represent the resulting dimension; matrix dimensions could not be multiplied without integer overflow.
     pub fn tensor_product(&self, rhs: &Self) -> KrausResult<Self> {
         let input_dimension = self
             .input_dimension
@@ -1366,7 +1411,7 @@ impl KrausOperator {
                     right: output_dimension,
                 })?;
 
-        let mut data = vec![Complex64::zero(); element_count];
+        let mut data = vec![Complex64::ZERO; element_count];
 
         // Row-major Kronecker product:
         //
@@ -1392,6 +1437,14 @@ impl KrausOperator {
     }
 
     /// Applies this operator to a dense state vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A state vector has the wrong dimension; A density matrix/vector contains a non-finite element; A mathematical operation could not be completed because the required result cannot be represented by this implementation.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn apply_to_state_vector(&self, state: &[Complex64]) -> KrausResult<Vec<Complex64>> {
         if state.len() != self.input_dimension {
             return Err(KrausError::StateVectorDimensionMismatch {
@@ -1406,10 +1459,10 @@ impl KrausOperator {
             }
         }
 
-        let mut output = vec![Complex64::zero(); self.output_dimension];
+        let mut output = vec![Complex64::ZERO; self.output_dimension];
 
         for row in 0..self.output_dimension {
-            let mut value = Complex64::zero();
+            let mut value = Complex64::ZERO;
 
             for column in 0..self.input_dimension {
                 value += self.matrix.get(row, column) * state[column];
@@ -1452,6 +1505,10 @@ impl KrausResources {
     }
 
     /// Creates a resource association while rejecting duplicates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A supplied qubit/resource collection contains a duplicate identifier.
     pub fn new<I>(resources: I) -> KrausResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
@@ -1477,13 +1534,13 @@ impl KrausResources {
 
     /// Returns the number of associated resources.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns whether no resources are associated.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.logical_qubits.is_empty()
     }
 
@@ -1553,7 +1610,7 @@ impl KrausBranch {
             .state
             .iter()
             .copied()
-            .map(|value| value * Complex64::from_real(scale).unwrap_or(Complex64::zero()))
+            .map(|value| value * Complex64::from_real(scale).unwrap_or(Complex64::ZERO))
             .collect();
 
         Some(result)
@@ -1584,6 +1641,10 @@ impl KrausChannel {
     /// Creates a channel from a non-empty Kraus operator set.
     ///
     /// All operators must have the same input and output dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] when the arguments are invalid.
     pub fn new(operators: Vec<KrausOperator>) -> KrausResult<Self> {
         Self::with_limits(
             operators,
@@ -1593,6 +1654,10 @@ impl KrausChannel {
     }
 
     /// Creates a channel with explicit logical-resource association.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] when the value is rejected.
     pub fn with_resources(
         operators: Vec<KrausOperator>,
         resources: KrausResources,
@@ -1601,6 +1666,10 @@ impl KrausChannel {
     }
 
     /// Creates a channel under explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: no Kraus operators were supplied; A dimension was zero where a non-empty Hilbert space was required; the input and output dimensions do not match the supplied matrix; an allocation size cannot be represented by the host allocator; or when `check_operators`, `check_resources`, `check_operator_elements` or `check_total_elements` fails.
     pub fn with_limits(
         operators: Vec<KrausOperator>,
         resources: KrausResources,
@@ -1658,6 +1727,10 @@ impl KrausChannel {
     }
 
     /// Creates the identity channel for an arbitrary finite dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] when `identity` fails.
     pub fn identity(dimension: usize) -> KrausResult<Self> {
         let operator = KrausOperator::identity(dimension)?;
         Self::new(vec![operator])
@@ -1668,6 +1741,10 @@ impl KrausChannel {
     ///
     /// This is useful for constructing probabilistic branches and
     /// trace-nonincreasing operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] when `scaled_identity` fails.
     pub fn scaled_identity(dimension: usize, scalar: Complex64) -> KrausResult<Self> {
         Self::new(vec![KrausOperator::scaled_identity(dimension, scalar)?])
     }
@@ -1686,7 +1763,7 @@ impl KrausChannel {
 
     /// Returns the number of Kraus operators.
     #[must_use]
-    pub fn operator_count(&self) -> usize {
+    pub const fn operator_count(&self) -> usize {
         self.operators.len()
     }
 
@@ -1704,7 +1781,7 @@ impl KrausChannel {
 
     /// Returns the logical resources associated with the channel.
     #[must_use]
-    pub fn resources(&self) -> &KrausResources {
+    pub const fn resources(&self) -> &KrausResources {
         &self.resources
     }
 
@@ -1730,6 +1807,10 @@ impl KrausChannel {
     /// ```
     ///
     /// For a trace-preserving channel this equals the identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] when `zeros`, `multiply` or `add_assign` fails.
     pub fn completeness_operator(&self) -> KrausResult<Vec<Complex64>> {
         let mut result = DenseMatrix::zeros(self.input_dimension, self.input_dimension)?;
 
@@ -1750,6 +1831,10 @@ impl KrausChannel {
     /// ```text
     /// Σ K†K = I
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A mathematical operation could not be completed because the required result cannot be represented by this implementation; A channel's trace-preserving invariant is violated; or when `zeros`, `multiply`, `add_assign` or `max_identity_error` fails.
     pub fn validate_trace_preserving(&self, tolerance: KrausTolerance) -> KrausResult<()> {
         if !tolerance.absolute.is_finite()
             || !tolerance.relative.is_finite()
@@ -1810,6 +1895,10 @@ impl KrausChannel {
     ///
     /// A future numerical backend can implement a stronger PSD check without
     /// changing the Kraus representation itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A channel is not trace non-increasing; or when `zeros`, `multiply`, `add_assign` or `identity` fails.
     pub fn validate_trace_non_increasing(&self, tolerance: KrausTolerance) -> KrausResult<()> {
         let mut completeness = DenseMatrix::zeros(self.input_dimension, self.input_dimension)?;
 
@@ -1868,6 +1957,10 @@ impl KrausChannel {
     /// ```text
     /// self ∘ before : A → C
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: two channels cannot be composed because their dimensions do not match; an allocation size cannot be represented by the host allocator; or when `compose` fails.
     pub fn compose(&self, before: &Self) -> KrausResult<Self> {
         if before.output_dimension != self.input_dimension {
             return Err(KrausError::CompositionDimensionMismatch {
@@ -1908,6 +2001,10 @@ impl KrausChannel {
     ///
     /// The resulting Kraus set contains every pairwise tensor product of the
     /// two input Kraus sets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: an allocation size cannot be represented by the host allocator; or when `tensor_product` fails.
     pub fn tensor_product(&self, rhs: &Self) -> KrausResult<Self> {
         let operator_count = self
             .operator_count()
@@ -1942,6 +2039,10 @@ impl KrausChannel {
     /// input_dimension × input_dimension
     /// output_dimension × output_dimension
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: matrix dimensions could not be multiplied without integer overflow; A density matrix has the wrong dimensions; A density matrix/vector contains a non-finite element; or when `zeros`, `multiply` or `add_assign` fails.
     pub fn apply_to_density_matrix(
         &self,
         density_matrix: &[Complex64],
@@ -1999,6 +2100,10 @@ impl KrausChannel {
     ///
     /// For a trace-preserving channel and a normalized input state, the sum of
     /// all branch probabilities is one within numerical tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A state vector has the wrong dimension; A density matrix/vector contains a non-finite element; A branch probability is outside the valid numerical range; or when `apply_to_state_vector` fails.
     pub fn apply_to_state_vector(&self, state: &[Complex64]) -> KrausResult<Vec<KrausBranch>> {
         if state.len() != self.input_dimension {
             return Err(KrausError::StateVectorDimensionMismatch {
@@ -2047,6 +2152,10 @@ impl KrausChannel {
 
     /// Returns the sum of the probabilities of all Kraus branches for a pure
     /// state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: A branch probability is outside the valid numerical range; or when `apply_to_state_vector` fails.
     pub fn branch_probability_sum(&self, state: &[Complex64]) -> KrausResult<f64> {
         let branches = self.apply_to_state_vector(state)?;
 
@@ -2064,12 +2173,20 @@ impl KrausChannel {
     }
 
     /// Serializes the channel to JSON using the repository's Serde contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: serialization/deserialization failed.
     pub fn to_json(&self) -> KrausResult<String> {
         serde_json::to_string(self).map_err(|error| KrausError::Serialization(error.to_string()))
     }
 
     /// Deserializes a channel from JSON and validates the reconstructed
     /// representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KrausError`] in these cases: serialization/deserialization failed.
     pub fn from_json(json: &str) -> KrausResult<Self> {
         let channel: Self = serde_json::from_str(json)
             .map_err(|error| KrausError::Serialization(error.to_string()))?;
@@ -2078,7 +2195,7 @@ impl KrausChannel {
         // metadata.
         Self::with_limits(
             channel.operators.clone(),
-            channel.resources.clone(),
+            channel.resources,
             KrausResourceLimits::unrestricted(),
         )
     }
@@ -2109,6 +2226,10 @@ impl KrausChannel {
 ///
 /// A caller requesting a dimension that cannot be represented by `usize`
 /// receives an error instead of an overflow.
+///
+/// # Errors
+///
+/// Returns a [`KrausError`] in these cases: A tensor product operation could not represent the resulting dimension.
 pub fn qubit_dimension(qubits: usize) -> KrausResult<usize> {
     let mut dimension = 1usize;
 
@@ -2129,6 +2250,10 @@ pub fn qubit_dimension(qubits: usize) -> KrausResult<usize> {
 ///
 /// The identifiers themselves do not determine the dimension; the number of
 /// resources does.
+///
+/// # Errors
+///
+/// Returns a [`KrausError`] when the input violates this function's preconditions.
 pub fn dimension_for_qubits(qubits: &[QubitId]) -> KrausResult<usize> {
     qubit_dimension(qubits.len())
 }
@@ -2137,7 +2262,7 @@ pub fn dimension_for_qubits(qubits: &[QubitId]) -> KrausResult<usize> {
 ///
 /// Returns `None` when the dimension is zero or is not an exact power of two.
 #[must_use]
-pub fn qubit_count_for_dimension(dimension: usize) -> Option<usize> {
+pub const fn qubit_count_for_dimension(dimension: usize) -> Option<usize> {
     if dimension == 0 || !dimension.is_power_of_two() {
         return None;
     }
@@ -2150,6 +2275,10 @@ pub fn qubit_count_for_dimension(dimension: usize) -> Option<usize> {
 // =============================================================================
 
 /// Constructs a one-branch identity channel on the supplied logical qubits.
+///
+/// # Errors
+///
+/// Returns a [`KrausError`] when `dimension_for_qubits` or `identity` fails.
 pub fn identity_for_qubits(qubits: &[QubitId]) -> KrausResult<KrausChannel> {
     let resources = KrausResources::new(qubits.iter().copied())?;
     let dimension = dimension_for_qubits(qubits)?;
@@ -2162,6 +2291,10 @@ pub fn identity_for_qubits(qubits: &[QubitId]) -> KrausResult<KrausChannel> {
 ///
 /// The resource count is metadata only; the operator dimension remains the
 /// authoritative mathematical dimension.
+///
+/// # Errors
+///
+/// Returns a [`KrausError`] when the input violates this function's preconditions.
 pub fn channel_for_qubits(
     qubits: &[QubitId],
     operators: Vec<KrausOperator>,
@@ -2175,6 +2308,10 @@ pub fn channel_for_qubits(
 // Internal utilities
 // =============================================================================
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn approximately_equal(left: f64, right: f64, tolerance: KrausTolerance) -> bool {
     if !left.is_finite() || !right.is_finite() {
         return false;
@@ -2199,8 +2336,8 @@ mod tests {
     }
 
     fn basis_zero(dimension: usize) -> Vec<Complex64> {
-        let mut state = vec![Complex64::zero(); dimension];
-        state[0] = Complex64::one();
+        let mut state = vec![Complex64::ZERO; dimension];
+        state[0] = Complex64::ONE;
         state
     }
 
@@ -2353,7 +2490,7 @@ mod tests {
 
     #[test]
     fn invalid_matrix_element_count_is_rejected() {
-        let result = KrausOperator::new(2, 2, vec![Complex64::zero(); 3]);
+        let result = KrausOperator::new(2, 2, vec![Complex64::ZERO; 3]);
 
         assert!(matches!(
             result,
@@ -2363,7 +2500,14 @@ mod tests {
 
     #[test]
     fn non_finite_matrix_elements_are_rejected() {
-        let result = KrausOperator::new(1, 1, vec![Complex64::new(f64::NAN, 0.0)]);
+        let result = KrausOperator::new(
+            1,
+            1,
+            vec![Complex64 {
+                real: f64::NAN,
+                imaginary: 0.0,
+            }],
+        );
 
         assert!(matches!(result, Err(KrausError::NonFiniteElement { .. })));
     }
@@ -2455,7 +2599,7 @@ mod tests {
     fn state_vector_dimension_mismatch_is_rejected() {
         let channel = KrausChannel::identity(2).unwrap();
 
-        let result = channel.apply_to_state_vector(&[Complex64::one()]);
+        let result = channel.apply_to_state_vector(&[Complex64::ONE]);
 
         assert!(matches!(
             result,
@@ -2467,7 +2611,7 @@ mod tests {
     fn density_matrix_dimension_mismatch_is_rejected() {
         let channel = KrausChannel::identity(2).unwrap();
 
-        let result = channel.apply_to_density_matrix(&[Complex64::one()]);
+        let result = channel.apply_to_density_matrix(&[Complex64::ONE]);
 
         assert!(matches!(
             result,
@@ -2506,7 +2650,7 @@ mod tests {
         let normalized = branches[0].normalized_state().unwrap();
 
         assert!(normalized[0].approx_eq(
-            Complex64::one(),
+            Complex64::ONE,
             DEFAULT_KRAUS_ABSOLUTE_TOLERANCE,
             DEFAULT_KRAUS_RELATIVE_TOLERANCE,
         ));
@@ -2666,12 +2810,12 @@ mod tests {
             2,
             3,
             vec![
-                Complex64::zero(),
-                Complex64::one(),
-                Complex64::zero(),
-                Complex64::zero(),
-                Complex64::zero(),
-                Complex64::one(),
+                Complex64::ZERO,
+                Complex64::ONE,
+                Complex64::ZERO,
+                Complex64::ZERO,
+                Complex64::ZERO,
+                Complex64::ONE,
             ],
         )
         .unwrap();

@@ -261,6 +261,7 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+use crate::quantum::zqn::core::numeric::CheckedFloat;
 use core::fmt;
 
 use super::distribution::{Distribution, DistributionError};
@@ -432,6 +433,10 @@ impl WeightedStatistics {
     }
 
     /// Returns the weighted mean.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `require_non_empty` fails.
     pub fn mean(&self) -> Result<f64, StatisticsError> {
         self.require_non_empty()?;
         finite_statistic("mean", self.mean)
@@ -442,6 +447,10 @@ impl WeightedStatistics {
     /// This is:
     ///
     /// `Σ wᵢ(xᵢ - μ)² / Σwᵢ`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: A calculated statistic is not finite; variance is materially negative; or when `require_non_empty` fails.
     pub fn variance(&self) -> Result<f64, StatisticsError> {
         self.require_non_empty()?;
 
@@ -479,6 +488,10 @@ impl WeightedStatistics {
     }
 
     /// Returns the weighted population standard deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `variance` fails.
     pub fn standard_deviation(&self) -> Result<f64, StatisticsError> {
         let variance = self.variance()?;
         let deviation = variance.sqrt();
@@ -489,6 +502,14 @@ impl WeightedStatistics {
     /// Returns the second raw moment:
     ///
     /// `E[X²]`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `mean` or `variance` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn second_moment(&self) -> Result<f64, StatisticsError> {
         let mean = self.mean()?;
         let variance = self.variance()?;
@@ -499,12 +520,20 @@ impl WeightedStatistics {
     }
 
     /// Returns the smallest observed value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `require_non_empty` fails.
     pub fn min(&self) -> Result<f64, StatisticsError> {
         self.require_non_empty()?;
         finite_statistic("min", self.min)
     }
 
     /// Returns the largest observed value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `require_non_empty` fails.
     pub fn max(&self) -> Result<f64, StatisticsError> {
         self.require_non_empty()?;
         finite_statistic("max", self.max)
@@ -513,6 +542,10 @@ impl WeightedStatistics {
     /// Returns the effective sample size:
     ///
     /// `ESS = (Σw)² / Σw²`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: A calculated statistic is not finite; or when `require_non_empty` fails.
     pub fn effective_sample_size(&self) -> Result<f64, StatisticsError> {
         self.require_non_empty()?;
 
@@ -540,6 +573,14 @@ impl WeightedStatistics {
     /// Adds one observation.
     ///
     /// A zero weight is valid and contributes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: weight accumulation exceeded finite `f64` representation; A calculated statistic is not finite; the observation count overflowed; or when `validate_observation` or `validate_weight` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn add(&mut self, value: f64, weight: f64) -> Result<(), StatisticsError> {
         validate_observation(value)?;
         validate_weight(weight)?;
@@ -665,6 +706,14 @@ impl WeightedStatistics {
     /// Consumes an iterator of `(value, weight)` observations.
     ///
     /// The iterator is consumed exactly once.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `add` fails.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(iter: I) -> Result<Self, StatisticsError>
     where
         I: IntoIterator<Item = (f64, f64)>,
@@ -679,6 +728,10 @@ impl WeightedStatistics {
     }
 
     /// Finalizes the accumulator and rejects empty positive-weight input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `require_non_empty` fails.
     pub fn finish(self) -> Result<Self, StatisticsError> {
         self.require_non_empty()?;
         Ok(self)
@@ -698,6 +751,14 @@ impl WeightedStatistics {
     /// ```
     ///
     /// `other` is copied; neither accumulator is mutated through aliasing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: weight accumulation exceeded finite `f64` representation; A calculated statistic is not finite; the observation count overflowed; or when `validate_internal_state` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn merge(&mut self, other: &Self) -> Result<(), StatisticsError> {
         if other.count == 0 {
             return Ok(());
@@ -871,6 +932,10 @@ impl DistributionStatistics {
     ///
     /// The distribution is validated with the caller-supplied tolerance.
     /// No implicit renormalization occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: A probability value is invalid; A calculated statistic is not finite; or when `validate_tolerance`, `validate`, `add` or `finish` fails.
     pub fn from_distribution<T>(
         distribution: &Distribution<T>,
         tolerance: f64,
@@ -943,31 +1008,55 @@ impl DistributionStatistics {
     }
 
     /// Returns the expectation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn expectation(&self) -> Result<f64, StatisticsError> {
         self.weighted.mean()
     }
 
     /// Returns the population variance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn variance(&self) -> Result<f64, StatisticsError> {
         self.weighted.variance()
     }
 
     /// Returns the standard deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn standard_deviation(&self) -> Result<f64, StatisticsError> {
         self.weighted.standard_deviation()
     }
 
     /// Returns the second raw moment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn second_moment(&self) -> Result<f64, StatisticsError> {
         self.weighted.second_moment()
     }
 
     /// Returns the smallest numeric outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn min(&self) -> Result<f64, StatisticsError> {
         self.weighted.min()
     }
 
     /// Returns the largest numeric outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn max(&self) -> Result<f64, StatisticsError> {
         self.weighted.max()
     }
@@ -979,6 +1068,10 @@ impl DistributionStatistics {
     }
 
     /// Returns Shannon entropy in bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn entropy_bits(&self) -> Result<f64, StatisticsError> {
         let bits = self.entropy_nats / core::f64::consts::LN_2;
 
@@ -986,6 +1079,10 @@ impl DistributionStatistics {
     }
 
     /// Returns effective sample size of the distribution weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn effective_sample_size(&self) -> Result<f64, StatisticsError> {
         self.weighted.effective_sample_size()
     }
@@ -994,6 +1091,10 @@ impl DistributionStatistics {
 /// Computes Shannon entropy in nats from validated `Probability` values.
 ///
 /// Zero is valid and contributes zero entropy.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] in these cases: A probability value is invalid; A calculated statistic is not finite; no positive-weight observations were supplied.
 pub fn entropy_nats<I>(probabilities: I) -> Result<f64, StatisticsError>
 where
     I: IntoIterator<Item = Probability>,
@@ -1039,6 +1140,10 @@ where
 }
 
 /// Computes Shannon entropy in bits from validated probabilities.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `entropy_nats` fails.
 pub fn entropy_bits<I>(probabilities: I) -> Result<f64, StatisticsError>
 where
     I: IntoIterator<Item = Probability>,
@@ -1049,6 +1154,10 @@ where
 }
 
 /// Computes a weighted mean from a streaming observation source.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `from_iter` fails.
 pub fn weighted_mean<I>(observations: I) -> Result<f64, StatisticsError>
 where
     I: IntoIterator<Item = (f64, f64)>,
@@ -1057,6 +1166,10 @@ where
 }
 
 /// Computes weighted population variance from a streaming source.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `from_iter` fails.
 pub fn weighted_variance<I>(observations: I) -> Result<f64, StatisticsError>
 where
     I: IntoIterator<Item = (f64, f64)>,
@@ -1065,6 +1178,10 @@ where
 }
 
 /// Computes weighted population standard deviation.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `from_iter` fails.
 pub fn weighted_standard_deviation<I>(observations: I) -> Result<f64, StatisticsError>
 where
     I: IntoIterator<Item = (f64, f64)>,
@@ -1073,6 +1190,10 @@ where
 }
 
 /// Computes the weighted second raw moment.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `from_iter` fails.
 pub fn weighted_second_moment<I>(observations: I) -> Result<f64, StatisticsError>
 where
     I: IntoIterator<Item = (f64, f64)>,
@@ -1081,6 +1202,10 @@ where
 }
 
 /// Computes effective sample size from a streaming weighted source.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `from_iter` fails.
 pub fn effective_sample_size<I>(observations: I) -> Result<f64, StatisticsError>
 where
     I: IntoIterator<Item = (f64, f64)>,
@@ -1089,6 +1214,10 @@ where
 }
 
 /// Validates a numerical tolerance supplied by a caller.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] in these cases: A supplied tolerance is invalid.
 pub fn validate_tolerance(tolerance: f64) -> Result<(), StatisticsError> {
     if !tolerance.is_finite() || tolerance < 0.0 {
         return Err(StatisticsError::InvalidTolerance { tolerance });
@@ -1097,7 +1226,7 @@ pub fn validate_tolerance(tolerance: f64) -> Result<(), StatisticsError> {
     Ok(())
 }
 
-fn validate_observation(value: f64) -> Result<(), StatisticsError> {
+const fn validate_observation(value: f64) -> Result<(), StatisticsError> {
     if !value.is_finite() {
         return Err(StatisticsError::NonFiniteObservation { value });
     }
@@ -1117,7 +1246,7 @@ fn validate_weight(weight: f64) -> Result<(), StatisticsError> {
     Ok(())
 }
 
-fn finite_statistic(name: &'static str, value: f64) -> Result<f64, StatisticsError> {
+const fn finite_statistic(name: &'static str, value: f64) -> Result<f64, StatisticsError> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -1126,6 +1255,10 @@ fn finite_statistic(name: &'static str, value: f64) -> Result<f64, StatisticsErr
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1365,7 +1498,7 @@ mod tests {
     #[test]
     fn streaming_generated_input_does_not_materialize_samples() {
         let statistics =
-            WeightedStatistics::from_iter((0_u64..10_000).map(|value| (value as f64, 1.0)))
+            WeightedStatistics::from_iter((0_u32..10_000).map(|value| (f64::from(value), 1.0)))
                 .expect("generated stream");
 
         assert_eq!(statistics.count(), 10_000);

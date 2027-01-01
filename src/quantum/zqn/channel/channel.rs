@@ -1206,14 +1206,23 @@ pub trait QuantumChannel: fmt::Debug + Send + Sync {
     /// Returns a [`ChannelError`] in these cases: the requested error bound is invalid; or when `validate` fails.
     fn validate(&self) -> ChannelResult<()> {
         self.support().validate()?;
+        self.validate_accuracy()
+    }
 
-        if let Some(bound) = self.accuracy().bound() {
-            if !bound.is_finite() || bound < 0.0 {
-                return Err(ChannelError::InvalidErrorBound);
+    /// Validates the accuracy contract: an error bound must be finite and
+    /// non-negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChannelError::InvalidErrorBound`] when the bound is negative,
+    /// infinite or NaN.
+    fn validate_accuracy(&self) -> ChannelResult<()> {
+        match self.accuracy().bound() {
+            Some(bound) if !bound.is_finite() || bound < 0.0 => {
+                Err(ChannelError::InvalidErrorBound)
             }
+            _ => Ok(()),
         }
-
-        Ok(())
     }
 
     /// Validates that the channel is physically usable under the current

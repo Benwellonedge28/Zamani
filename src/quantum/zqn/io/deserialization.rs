@@ -362,13 +362,10 @@ use std::fmt;
 use std::io::{self, Read};
 
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::schema::{
-    SchemaError, SchemaExpectation, ZqnDocument, ZqnDocumentId, ZqnDocumentKind,
-    ZqnDocumentMetadata, ZqnDocumentPayload,
-};
+use super::schema::{SchemaError, SchemaExpectation, ZqnDocument};
 use super::serialization::{
     deserialize_canonical, inspect, DecodeLimits, SerializationError, DIGEST_LEN, FORMAT_VERSION,
     HEADER_LEN, MAGIC,
@@ -434,7 +431,7 @@ impl<T> ZqnDecoded<T> {
 
     /// Returns the decoded semantic value.
     #[must_use]
-    pub fn value(&self) -> &T {
+    pub const fn value(&self) -> &T {
         &self.value
     }
 
@@ -464,6 +461,10 @@ impl<T> ZqnDecoded<T> {
 /// Keeping this structure local prevents the serializer's implementation type
 /// from becoming part of the public semantic API.
 #[derive(Debug, Deserialize)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct VersionedPayload {
     semantic_version: ZqnVersion,
     schema_version: ZqnSchemaVersion,
@@ -621,6 +622,10 @@ impl From<SchemaError> for DeserializationError {
 /// For untrusted or externally supplied artifacts, callers should normally use
 /// [`deserialize_with_limits`] and provide an explicit policy inherited from
 /// the application's resource-governance layer.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] when deserialization fails.
 pub fn deserialize<T>(document: &[u8]) -> Result<ZqnDecoded<T>, DeserializationError>
 where
     T: DeserializeOwned,
@@ -643,6 +648,10 @@ where
 /// - resource-limit violations are rejected.
 ///
 /// No semantic machine-size ceiling is introduced.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] in these cases: low-level serialization/framing failure; the decoded versioned payload had an invalid structural shape; or when `validate`, `inspect`, `decode_versioned_payload` or `validate_artifact_version` fails.
 pub fn deserialize_with_limits<T>(
     document: &[u8],
     limits: DecodeLimits,
@@ -690,6 +699,10 @@ where
 /// This is the preferred API for long-lived tooling, migration systems and
 /// heterogeneous deployments where the consumer contract should not be
 /// implicitly taken from the currently running binary.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] in these cases: the artifact version is not accepted by the selected consumer contract; or when `deserialize_with_limits` fails.
 pub fn deserialize_with_version_requirement<T>(
     document: &[u8],
     limits: DecodeLimits,
@@ -720,6 +733,10 @@ where
 ///
 /// Use a higher-level transport framing layer when a stream contains multiple
 /// ZQN artifacts.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] in these cases: low-level serialization/framing failure; or when `validate`, `read_exact`, `validate_header` or `validate_payload_size` fails.
 pub fn deserialize_from_reader<T, R>(
     reader: &mut R,
     limits: DecodeLimits,
@@ -749,7 +766,7 @@ where
 
     let payload_len_usize = checked_usize(payload_len, "ZQN payload length")?;
 
-    let total_len = HEADER_LEN.checked_add(payload_len_usize).ok_or_else(|| {
+    let total_len = HEADER_LEN.checked_add(payload_len_usize).ok_or({
         DeserializationError::Serialization(SerializationError::ArithmeticOverflow {
             context: "ZQN framed reader document length",
         })
@@ -774,15 +791,17 @@ where
 
     document.resize(total_len, 0);
 
-    if let Err(error) = read_exact(reader, &mut document[old_len..]) {
-        return Err(error);
-    }
+    read_exact(reader, &mut document[old_len..])?;
 
     deserialize_with_limits(&document, limits)
 }
 
 /// Deserializes one framed ZQN artifact from a reader and applies an explicit
 /// version requirement.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] in these cases: the artifact version is not accepted by the selected consumer contract; or when `deserialize_from_reader` fails.
 pub fn deserialize_from_reader_with_version_requirement<T, R>(
     reader: &mut R,
     limits: DecodeLimits,
@@ -813,6 +832,10 @@ where
 ///
 /// Version metadata is not inferred because canonical JSON alone does not
 /// establish a ZQN artifact version.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] in these cases: low-level serialization/framing failure.
 pub fn deserialize_canonical_payload<T>(
     payload: &[u8],
     limits: DecodeLimits,
@@ -834,6 +857,10 @@ where
 ///
 /// The generic binary serializer remains independent from the schema module;
 /// this function is the explicit integration boundary.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] when `deserialize_with_limits`, `validate` or `validate_embedded_version_consistency` fails.
 pub fn deserialize_schema_document(
     document: &[u8],
     limits: DecodeLimits,
@@ -852,19 +879,22 @@ pub fn deserialize_schema_document(
 ///
 /// This is the recommended API for applications that intentionally support
 /// multiple schema versions.
+///
+/// # Errors
+///
+/// Returns a [`DeserializationError`] when `validate_against` or `validate_embedded_version_consistency` fails.
 pub fn deserialize_schema_document_with_expectation(
     document: &[u8],
     limits: DecodeLimits,
     expectation: SchemaExpectation,
 ) -> Result<ZqnDecoded<ZqnDocument>, DeserializationError> {
-    let decoded = deserialize_with_version_requirement(
+    let decoded: ZqnDecoded<ZqnDocument> = deserialize_with_version_requirement(
         document,
         limits,
         ZqnVersionMetadata::new(
             expectation
                 .semantic_requirement
-                .map(|_| ZqnVersion::new(0, 0, 0))
-                .unwrap_or(ZqnVersion::new(0, 0, 0)),
+                .map_or(ZqnVersion::new(0, 0, 0), |_| ZqnVersion::new(0, 0, 0)),
             expectation.schema_version,
             expectation.compatibility_version,
         ),
@@ -994,7 +1024,9 @@ where
 ///
 /// This deliberately delegates the compatibility decision to
 /// `ZqnVersionMetadata::accepts`.
-fn validate_artifact_version(version: ZqnVersionMetadata) -> Result<(), DeserializationError> {
+const fn validate_artifact_version(
+    version: ZqnVersionMetadata,
+) -> Result<(), DeserializationError> {
     let consumer = ZqnVersionMetadata::current();
 
     if consumer.accepts(version) {
@@ -1121,7 +1153,7 @@ fn validate_value_limits(
                 ));
             }
 
-            let next_depth = depth.checked_add(1).ok_or_else(|| {
+            let next_depth = depth.checked_add(1).ok_or({
                 DeserializationError::Serialization(SerializationError::ArithmeticOverflow {
                     context: "ZQN JSON array nesting depth",
                 })
@@ -1147,7 +1179,7 @@ fn validate_value_limits(
                 ));
             }
 
-            let next_depth = depth.checked_add(1).ok_or_else(|| {
+            let next_depth = depth.checked_add(1).ok_or({
                 DeserializationError::Serialization(SerializationError::ArithmeticOverflow {
                     context: "ZQN JSON object nesting depth",
                 })
@@ -1178,7 +1210,11 @@ fn validate_value_limits(
 // Checked arithmetic
 // =============================================================================
 
-fn checked_usize(value: u64, context: &'static str) -> Result<usize, DeserializationError> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+const fn checked_usize(value: u64, context: &'static str) -> Result<usize, DeserializationError> {
     if value > usize::MAX as u64 {
         return Err(DeserializationError::Serialization(
             SerializationError::LengthOverflow { context, value },
@@ -1212,7 +1248,7 @@ where
             ));
         }
 
-        offset = offset.checked_add(count).ok_or_else(|| {
+        offset = offset.checked_add(count).ok_or({
             DeserializationError::Serialization(SerializationError::ArithmeticOverflow {
                 context: "ZQN reader offset",
             })
@@ -1692,12 +1728,12 @@ mod tests {
 
     #[test]
     fn no_quantum_resource_identity_is_defined_here() {
-        // This is a compile-time architectural property:
-        //
-        // deserialization.rs contains no QubitId or PhysicalQubitId
-        // definition. Semantic ZQN payloads retain the canonical identities
-        // owned by quantum::ir::qubit.
-        assert!(true);
+        // Payloads keep the canonical identities owned by quantum::ir::qubit,
+        // so this module must not define its own.
+        let source = include_str!("deserialization.rs");
+
+        assert!(!source.contains(concat!("struct ", "QubitId")));
+        assert!(!source.contains(concat!("struct ", "PhysicalQubitId")));
     }
 
     #[test]

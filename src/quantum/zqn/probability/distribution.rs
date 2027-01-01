@@ -396,6 +396,7 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+use crate::quantum::zqn::core::numeric::CheckedFloat;
 use core::fmt;
 use std::collections::BTreeMap;
 use std::convert::TryFrom;
@@ -427,6 +428,10 @@ impl ProbabilityWeight {
     /// Constructs a probability weight.
     ///
     /// Valid values are finite values in the closed interval `[0, 1]`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the probability is NaN or infinite; A probability lies outside `[0, 1]`.
     pub fn new(value: f64) -> Result<Self, DistributionError> {
         if !value.is_finite() {
             return Err(DistributionError::NonFiniteProbability { value });
@@ -453,6 +458,10 @@ impl ProbabilityWeight {
 
     /// Returns whether this probability is exactly one.
     #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub const fn is_one(self) -> bool {
         self.0 == 1.0
     }
@@ -646,6 +655,10 @@ impl<T> Distribution<T> {
     /// Zero-weight outcomes are discarded.
     ///
     /// `tolerance` controls normalization validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: A caller requested an operation that would overflow; A requested probability is not finite; no outcomes were supplied where a normalized distribution was required; or when `validate_tolerance` or `validate_probability` fails.
     pub fn from_weighted<I>(entries: I, tolerance: f64) -> Result<Self, DistributionError>
     where
         I: IntoIterator<Item = (T, f64)>,
@@ -693,6 +706,10 @@ impl<T> Distribution<T> {
     ///
     /// This constructor expects the caller to provide unique outcomes.
     /// Probabilities must be non-zero and the total must satisfy `tolerance`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the requested collection length cannot be represented by the host collection index type; the outcomes and probabilities have different lengths; no outcomes were supplied where a normalized distribution was required; the probability is NaN or infinite; A probability lies outside `[0, 1]`; or when `validate_tolerance` or `try_fold` fails.
     pub fn from_parts(
         outcomes: Vec<T>,
         probabilities: Vec<ProbabilityWeight>,
@@ -763,19 +780,19 @@ impl<T> Distribution<T> {
 
     /// Returns the number of non-zero-probability outcomes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.outcomes.len()
     }
 
     /// Returns the number of outcomes as a portable resource count.
     #[must_use]
-    pub fn count(&self) -> DistributionCount {
+    pub const fn count(&self) -> DistributionCount {
         self.outcomes.len() as DistributionCount
     }
 
     /// Returns true when there are no outcomes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.outcomes.is_empty()
     }
 
@@ -807,14 +824,17 @@ impl<T> Distribution<T> {
         self.outcomes
             .iter()
             .position(|candidate| candidate == outcome)
-            .map(|index| self.probabilities[index].get())
-            .unwrap_or(0.0)
+            .map_or(0.0, |index| self.probabilities[index].get())
     }
 
     /// Returns the cumulative probability of all outcomes up to and including
     /// the first occurrence of `outcome`.
     ///
     /// This method uses the distribution's deterministic storage order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: A caller requested an operation that would overflow; A cumulative probability could not be represented safely.
     pub fn cumulative_probability_until(&self, outcome: &T) -> Result<f64, DistributionError>
     where
         T: PartialEq,
@@ -841,6 +861,10 @@ impl<T> Distribution<T> {
     /// Returns the cumulative distribution function at `index`.
     ///
     /// This is useful for deterministic sampling and statistical analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the requested collection length cannot be represented by the host collection index type; A caller requested an operation that would overflow; A cumulative probability could not be represented safely.
     pub fn cumulative_probability_at(&self, index: usize) -> Result<f64, DistributionError> {
         if index >= self.len() {
             return Err(DistributionError::LengthOverflow {
@@ -869,6 +893,10 @@ impl<T> Distribution<T> {
     ///
     /// A valid distribution should return a value very close to one. The
     /// method does not silently force the result to exactly `1.0`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: A caller requested an operation that would overflow; A cumulative probability could not be represented safely; or when `try_fold` fails.
     pub fn total_probability(&self) -> Result<f64, DistributionError> {
         let total = self
             .probabilities
@@ -889,6 +917,10 @@ impl<T> Distribution<T> {
     }
 
     /// Returns whether the distribution is normalized within `tolerance`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] when `validate_tolerance` or `total_probability` fails.
     pub fn is_normalized(&self, tolerance: f64) -> Result<bool, DistributionError> {
         validate_tolerance(tolerance)?;
 
@@ -901,6 +933,10 @@ impl<T> Distribution<T> {
     ///
     /// This operation is explicit. Construction never silently performs this
     /// operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: A requested probability is not finite; the probability sum is zero; or when `total_probability` fails.
     pub fn normalized(&self) -> Result<Self, DistributionError>
     where
         T: Clone,
@@ -934,13 +970,21 @@ impl<T> Distribution<T> {
     }
 
     /// Returns Shannon entropy in nats.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the distribution contains invalid internal state; A requested probability is not finite.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn entropy(&self) -> Result<f64, DistributionError> {
         let mut entropy = 0.0;
 
         for probability in &self.probabilities {
             let p = probability.get();
 
-            if !(p > 0.0) || !p.is_finite() {
+            if !p.is_finite() || p <= 0.0 {
                 return Err(DistributionError::InvalidInternalState);
             }
 
@@ -955,11 +999,19 @@ impl<T> Distribution<T> {
     }
 
     /// Returns Shannon entropy in bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] when `entropy` fails.
     pub fn entropy_bits(&self) -> Result<f64, DistributionError> {
         Ok(self.entropy()? / core::f64::consts::LN_2)
     }
 
     /// Computes the expectation of numeric outcomes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: A requested probability is not finite; A caller requested an operation that would overflow.
     pub fn expectation(&self) -> Result<f64, DistributionError>
     where
         T: Copy + Into<f64>,
@@ -994,6 +1046,10 @@ impl<T> Distribution<T> {
     }
 
     /// Computes the second raw moment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: A requested probability is not finite; A caller requested an operation that would overflow.
     pub fn second_moment(&self) -> Result<f64, DistributionError>
     where
         T: Copy + Into<f64>,
@@ -1034,6 +1090,14 @@ impl<T> Distribution<T> {
     ///
     /// A tiny negative floating-point residual is clamped to zero only when
     /// caused by rounding at the representable precision boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: A requested probability is not finite; or when `expectation` or `second_moment` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn variance(&self) -> Result<f64, DistributionError>
     where
         T: Copy + Into<f64>,
@@ -1066,6 +1130,10 @@ impl<T> Distribution<T> {
     /// Samples one outcome using the caller-owned RNG.
     ///
     /// The RNG is never stored by the distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the requested sample cannot be produced because the distribution is empty; A requested probability is not finite; A cumulative probability could not be represented safely.
     pub fn sample<R>(&self, rng: &mut R) -> Result<&T, DistributionError>
     where
         R: Rng + ?Sized,
@@ -1111,6 +1179,10 @@ impl<T> Distribution<T> {
     ///
     /// The caller controls the allocation and therefore controls the resource
     /// policy for the returned sample set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the requested sample cannot be produced because the distribution is empty; the requested collection length cannot be represented by the host collection index type; A caller requested an operation that would overflow; or when `sample` fails.
     pub fn sample_into<R>(
         &self,
         rng: &mut R,
@@ -1153,6 +1225,10 @@ impl<T> Distribution<T> {
     ///
     /// This is useful before hashing, serialization or deterministic
     /// cross-process interchange.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] when the input violates this function's preconditions.
     pub fn canonicalized(&self) -> Result<Self, DistributionError>
     where
         T: Clone + Ord,
@@ -1177,6 +1253,10 @@ impl<T> Distribution<T> {
     }
 
     /// Checks whether the internal representation satisfies all invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the outcomes and probabilities have different lengths; no outcomes were supplied where a normalized distribution was required; the distribution contains invalid internal state; the probability sum is not sufficiently close to one; or when `validate_tolerance` or `total_probability` fails.
     pub fn validate(&self, tolerance: f64) -> Result<(), DistributionError> {
         validate_tolerance(tolerance)?;
 
@@ -1213,12 +1293,16 @@ impl<T> Distribution<T> {
     /// This does not estimate bytes because `T` may have arbitrary layout and
     /// allocator overhead.
     #[must_use]
-    pub fn resource_entry_count(&self) -> DistributionCount {
+    pub const fn resource_entry_count(&self) -> DistributionCount {
         self.outcomes.len() as DistributionCount
     }
 
     /// Checks whether a proposed entry count can be represented as a Rust
     /// collection length on this host.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] in these cases: the requested collection length cannot be represented by the host collection index type.
     pub fn validate_entry_count(requested: DistributionCount) -> Result<usize, DistributionError> {
         usize::try_from(requested).map_err(|_| DistributionError::LengthOverflow { requested })
     }
@@ -1228,6 +1312,10 @@ impl<T> Distribution<T> {
     ///
     /// This is useful to callers that receive distribution sizes from an
     /// external model or serialized representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] when `validate_entry_count` fails.
     pub fn with_capacity_checked(
         requested: DistributionCount,
     ) -> Result<Vec<(T, f64)>, DistributionError> {
@@ -1242,6 +1330,10 @@ where
 {
     /// Constructs a distribution from weighted outcomes and retains canonical
     /// outcome ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributionError`] when the input is invalid.
     pub fn from_weighted_canonical<I>(entries: I, tolerance: f64) -> Result<Self, DistributionError>
     where
         I: IntoIterator<Item = (T, f64)>,
@@ -1285,6 +1377,10 @@ fn validate_tolerance(tolerance: f64) -> Result<(), DistributionError> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
     use rand::rngs::StdRng;
@@ -1458,8 +1554,8 @@ mod tests {
 
     #[test]
     fn expectation_is_correct() {
-        let distribution = Distribution::from_weighted(vec![(0.0_f64, 0.25), (2.0_f64, 0.75)], 0.0)
-            .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![(0_u32, 0.25), (2_u32, 0.75)], 0.0).expect("valid");
 
         let expectation = distribution.expectation().expect("valid");
 
@@ -1469,7 +1565,7 @@ mod tests {
     #[test]
     fn variance_is_correct() {
         let distribution =
-            Distribution::from_weighted(vec![(0.0_f64, 0.5), (2.0_f64, 0.5)], 0.0).expect("valid");
+            Distribution::from_weighted(vec![(0_u32, 0.5), (2_u32, 0.5)], 0.0).expect("valid");
 
         let variance = distribution.variance().expect("valid");
 

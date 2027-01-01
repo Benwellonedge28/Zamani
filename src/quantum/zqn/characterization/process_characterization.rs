@@ -584,6 +584,10 @@ pub enum ApproximationPolicy {
 
 impl ApproximationPolicy {
     /// Validates the approximation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: A numerical value violates a declared range.
     pub fn validate(self) -> ProcessCharacterizationResult<()> {
         match self {
             Self::ExactOnly => Ok(()),
@@ -601,7 +605,7 @@ impl ApproximationPolicy {
             }
 
             Self::StatisticalConfidence(value) => {
-                if !value.is_finite() || !(0.0 < value && value < 1.0) {
+                if !value.is_finite() || value <= 0.0 || value >= 1.0 {
                     return Err(ProcessCharacterizationError::InvalidNumericValue {
                         field: "statistical confidence",
                     });
@@ -613,6 +617,7 @@ impl ApproximationPolicy {
     }
 
     /// Whether statistical estimation is permitted.
+    #[must_use]
     pub const fn allows_statistical_estimation(self) -> bool {
         !matches!(self, Self::ExactOnly)
     }
@@ -643,6 +648,10 @@ pub enum ProcessResource {
 
 impl ProcessResource {
     /// Validates the resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: A process scope is invalid.
     pub fn validate(&self) -> ProcessCharacterizationResult<()> {
         match self {
             Self::LogicalQubit(_) | Self::PhysicalQubit(_) => Ok(()),
@@ -680,6 +689,10 @@ pub struct ProcessScope {
 
 impl ProcessScope {
     /// Creates an explicitly enumerated scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] when `validate` fails.
     pub fn explicit(
         inputs: Vec<ProcessResource>,
         outputs: Vec<ProcessResource>,
@@ -697,7 +710,8 @@ impl ProcessScope {
     }
 
     /// Creates a target-defined scope.
-    pub fn target_defined() -> Self {
+    #[must_use]
+    pub const fn target_defined() -> Self {
         Self {
             inputs: Vec::new(),
             outputs: Vec::new(),
@@ -707,12 +721,17 @@ impl ProcessScope {
     }
 
     /// Marks the scope as distributed.
-    pub fn distributed(mut self) -> Self {
+    #[must_use]
+    pub const fn distributed(mut self) -> Self {
         self.distributed = true;
         self
     }
 
     /// Validates the scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: A process scope is invalid; or when `validate` fails.
     pub fn validate(&self) -> ProcessCharacterizationResult<()> {
         if !self.target_defined && self.inputs.is_empty() && self.outputs.is_empty() {
             return Err(ProcessCharacterizationError::InvalidScope);
@@ -728,7 +747,8 @@ impl ProcessScope {
     /// Returns the explicitly enumerated input arity.
     ///
     /// `None` means that the target defines the arity dynamically.
-    pub fn input_arity(&self) -> Option<usize> {
+    #[must_use]
+    pub const fn input_arity(&self) -> Option<usize> {
         if self.target_defined {
             None
         } else {
@@ -737,7 +757,8 @@ impl ProcessScope {
     }
 
     /// Returns the explicitly enumerated output arity.
-    pub fn output_arity(&self) -> Option<usize> {
+    #[must_use]
+    pub const fn output_arity(&self) -> Option<usize> {
         if self.target_defined {
             None
         } else {
@@ -770,6 +791,10 @@ pub struct ProcessSetting {
 
 impl ProcessSetting {
     /// Creates a process setting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: A numerical value is NaN or infinite.
     pub fn new(index: u64, parameters: Vec<f64>) -> ProcessCharacterizationResult<Self> {
         for value in &parameters {
             if !value.is_finite() {
@@ -787,6 +812,10 @@ impl ProcessSetting {
     }
 
     /// Adds an explicit identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: an identifier was malformed.
     pub fn with_identifier(
         mut self,
         identifier: impl Into<String>,
@@ -851,6 +880,10 @@ pub struct ProcessObservation {
 
 impl ProcessObservation {
     /// Validates the observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: an observation has an invalid count; A numerical value is NaN or infinite; A numerical value violates a declared range.
     pub fn validate(&self) -> ProcessCharacterizationResult<()> {
         if self.shots == 0 {
             return Err(ProcessCharacterizationError::InvalidCount);
@@ -915,6 +948,10 @@ pub struct ProcessParameterEstimate {
 
 impl ProcessParameterEstimate {
     /// Creates a parameter estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: an identifier was malformed; A numerical value is NaN or infinite.
     pub fn new(
         name: impl Into<String>,
         value: f64,
@@ -946,6 +983,10 @@ impl ProcessParameterEstimate {
     }
 
     /// Adds a standard error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: A numerical value violates a declared range.
     pub fn with_standard_error(mut self, value: f64) -> ProcessCharacterizationResult<Self> {
         if !value.is_finite() || value < 0.0 {
             return Err(ProcessCharacterizationError::InvalidNumericValue {
@@ -958,6 +999,10 @@ impl ProcessParameterEstimate {
     }
 
     /// Adds an interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: A numerical value violates a declared range.
     pub fn with_bounds(mut self, lower: f64, upper: f64) -> ProcessCharacterizationResult<Self> {
         if !lower.is_finite() || !upper.is_finite() || lower > upper {
             return Err(ProcessCharacterizationError::InvalidNumericValue {
@@ -1059,9 +1104,10 @@ impl Default for ProcessDiagnostics {
 ///
 /// This avoids making process characterization depend on a particular
 /// channel/tomography representation.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub enum ProcessRepresentation {
     /// No reconstructed process representation was produced.
+    #[default]
     None,
 
     /// A channel representation exists elsewhere.
@@ -1075,12 +1121,6 @@ pub enum ProcessRepresentation {
 
     /// A target-specific representation is stored elsewhere.
     TargetReference(String),
-}
-
-impl Default for ProcessRepresentation {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 // ============================================================================
@@ -1143,7 +1183,7 @@ pub struct ProcessCharacterizationLimits {
 }
 
 impl ProcessCharacterizationLimits {
-    fn check_observations(&self, value: u64) -> ProcessCharacterizationResult<()> {
+    const fn check_observations(&self, value: u64) -> ProcessCharacterizationResult<()> {
         if let Some(limit) = self.max_observations {
             if value > limit {
                 return Err(ProcessCharacterizationError::ResourceLimitExceeded {
@@ -1155,7 +1195,7 @@ impl ProcessCharacterizationLimits {
         Ok(())
     }
 
-    fn check_shots(&self, value: u64) -> ProcessCharacterizationResult<()> {
+    const fn check_shots(&self, value: u64) -> ProcessCharacterizationResult<()> {
         if let Some(limit) = self.max_shots {
             if value > limit {
                 return Err(ProcessCharacterizationError::ResourceLimitExceeded {
@@ -1201,6 +1241,10 @@ pub struct ProcessCharacterizationSpec {
 
 impl ProcessCharacterizationSpec {
     /// Validates the entire characterization specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: the supplied characterization configuration is inconsistent; A caller-selected resource limit was exceeded; or when `validate` fails.
     pub fn validate(&self) -> ProcessCharacterizationResult<()> {
         self.method.validate()?;
         self.approximation.validate()?;
@@ -1280,7 +1324,8 @@ pub struct ProcessAccumulator {
 
 impl ProcessAccumulator {
     /// Creates an empty accumulator.
-    pub fn new(limits: ProcessCharacterizationLimits) -> Self {
+    #[must_use]
+    pub const fn new(limits: ProcessCharacterizationLimits) -> Self {
         Self {
             observations: 0,
             shots: 0,
@@ -1292,6 +1337,10 @@ impl ProcessAccumulator {
     }
 
     /// Adds one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: integer arithmetic overflow occurred; A numerical value is NaN or infinite; or when `validate`, `check_observations` or `check_shots` fails.
     pub fn push(&mut self, observation: &ProcessObservation) -> ProcessCharacterizationResult<()> {
         observation.validate()?;
 
@@ -1362,6 +1411,10 @@ impl ProcessAccumulator {
     ///
     /// The caller controls merge order. This method performs no parallel
     /// scheduling itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: integer arithmetic overflow occurred; A numerical value is NaN or infinite; or when `check_observations` or `check_shots` fails.
     pub fn merge(&mut self, other: &Self) -> ProcessCharacterizationResult<()> {
         let observations = self.observations.checked_add(other.observations).ok_or(
             ProcessCharacterizationError::ArithmeticOverflow {
@@ -1398,21 +1451,28 @@ impl ProcessAccumulator {
     }
 
     /// Number of observations.
+    #[must_use]
     pub const fn observations(&self) -> u64 {
         self.observations
     }
 
     /// Number of shots.
+    #[must_use]
     pub const fn shots(&self) -> u64 {
         self.shots
     }
 
     /// Total weight.
+    #[must_use]
     pub const fn weight_sum(&self) -> f64 {
         self.weight_sum
     }
 
     /// Returns the weighted mean.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: more observations are required; A numerical value is NaN or infinite.
     pub fn mean(&self) -> ProcessCharacterizationResult<f64> {
         if self.observations == 0 || self.weight_sum <= 0.0 {
             return Err(ProcessCharacterizationError::InsufficientObservations);
@@ -1430,6 +1490,14 @@ impl ProcessAccumulator {
     }
 
     /// Returns the population-style weighted variance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: more observations are required; A numerical value is NaN or infinite; A process result failed validation; or when `mean` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn variance(&self) -> ProcessCharacterizationResult<f64> {
         if self.observations == 0 || self.weight_sum <= 0.0 {
             return Err(ProcessCharacterizationError::InsufficientObservations);
@@ -1470,6 +1538,10 @@ impl ProcessAccumulator {
     }
 
     /// Converts the accumulated statistics into diagnostics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] when `mean` or `variance` fails.
     pub fn diagnostics(&self) -> ProcessCharacterizationResult<ProcessDiagnostics> {
         if self.observations == 0 {
             return Ok(ProcessDiagnostics {
@@ -1534,6 +1606,10 @@ pub struct ProcessCharacterizationResultData {
 
 impl ProcessCharacterizationResultData {
     /// Validates the complete result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: an identifier was malformed; A numerical value is NaN or infinite; A numerical value violates a declared range; or when `validate` fails.
     pub fn validate(&self) -> ProcessCharacterizationResult<()> {
         self.scope.validate()?;
         self.approximation.validate()?;
@@ -1606,6 +1682,10 @@ pub struct ProcessCharacterizationBuilder {
 
 impl ProcessCharacterizationBuilder {
     /// Creates a builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] when `validate` fails.
     pub fn new(specification: ProcessCharacterizationSpec) -> ProcessCharacterizationResult<Self> {
         specification.validate()?;
 
@@ -1620,18 +1700,24 @@ impl ProcessCharacterizationBuilder {
     }
 
     /// Assigns the characterization identity.
-    pub fn with_characterization_id(mut self, id: CharacterizationId) -> Self {
+    #[must_use]
+    pub const fn with_characterization_id(mut self, id: CharacterizationId) -> Self {
         self.characterization_id = Some(id);
         self
     }
 
     /// Assigns provenance.
+    #[must_use]
     pub fn with_provenance(mut self, provenance: ProcessCharacterizationProvenance) -> Self {
         self.provenance = provenance;
         self
     }
 
     /// Adds one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] when capacity is exhausted or the item is rejected.
     pub fn push_observation(
         &mut self,
         observation: &ProcessObservation,
@@ -1640,6 +1726,10 @@ impl ProcessCharacterizationBuilder {
     }
 
     /// Adds a parameter estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: integer arithmetic overflow occurred; A caller-selected resource limit was exceeded.
     pub fn add_parameter(
         &mut self,
         parameter: ProcessParameterEstimate,
@@ -1671,18 +1761,24 @@ impl ProcessCharacterizationBuilder {
     }
 
     /// Attaches a reconstructed representation reference.
+    #[must_use]
     pub fn with_representation(mut self, representation: ProcessRepresentation) -> Self {
         self.representation = representation;
         self
     }
 
     /// Returns the current accumulator.
-    pub fn accumulator(&self) -> &ProcessAccumulator {
+    #[must_use]
+    pub const fn accumulator(&self) -> &ProcessAccumulator {
         &self.accumulator
     }
 
     /// Consumes the builder and produces a validated result.
-    pub fn finish(mut self) -> ProcessCharacterizationResult<ProcessCharacterizationResultData> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] in these cases: required identifier is missing; or when `diagnostics` or `validate` fails.
+    pub fn finish(self) -> ProcessCharacterizationResult<ProcessCharacterizationResultData> {
         let characterization_id =
             self.characterization_id
                 .ok_or(ProcessCharacterizationError::MissingIdentifier {
@@ -1754,10 +1850,18 @@ pub trait ProcessObservationSource {
     /// Returns the next process observation.
     ///
     /// `Ok(None)` indicates end-of-stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] when the input violates this function's preconditions.
     fn next_observation(&mut self) -> ProcessCharacterizationResult<Option<ProcessObservation>>;
 }
 
 /// Characterizes a stream without materializing the entire observation set.
+///
+/// # Errors
+///
+/// Returns a [`ProcessCharacterizationError`] when `next_observation` or `push_observation` fails.
 pub fn characterize_stream<S>(
     specification: ProcessCharacterizationSpec,
     characterization_id: CharacterizationId,
@@ -1787,6 +1891,10 @@ where
 /// or how observations are represented internally.
 pub trait ProcessCharacterizer: Send + Sync {
     /// Validates the requested characterization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] when validation finds a violated invariant.
     fn validate(
         &self,
         specification: &ProcessCharacterizationSpec,
@@ -1796,6 +1904,10 @@ pub trait ProcessCharacterizer: Send + Sync {
     ///
     /// Implementations may use streaming, iterative, distributed, or
     /// materialized algorithms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProcessCharacterizationError`] when the input violates this function's preconditions.
     fn characterize<S>(
         &self,
         specification: &ProcessCharacterizationSpec,
@@ -1822,6 +1934,7 @@ pub struct StreamingProcessCharacterizer;
 
 impl StreamingProcessCharacterizer {
     /// Creates the default characterizer.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -1855,7 +1968,11 @@ impl ProcessCharacterizer for StreamingProcessCharacterizer {
 // ============================================================================
 
 /// Validates a finite floating-point value.
-pub fn validate_finite(value: f64, field: &'static str) -> ProcessCharacterizationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ProcessCharacterizationError`] in these cases: A numerical value is NaN or infinite.
+pub const fn validate_finite(value: f64, field: &'static str) -> ProcessCharacterizationResult<()> {
     if !value.is_finite() {
         return Err(ProcessCharacterizationError::NonFiniteValue { field });
     }
@@ -1868,6 +1985,10 @@ pub fn validate_finite(value: f64, field: &'static str) -> ProcessCharacterizati
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1931,6 +2052,53 @@ mod tests {
         assert_eq!(
             scope.validate(),
             Err(ProcessCharacterizationError::InvalidScope)
+        );
+    }
+
+    fn observation(setting_index: u64, response: f64) -> ProcessObservation {
+        ProcessObservation {
+            observation_id: unsafe_placeholder_observation_id(),
+            experiment_id: unsafe_placeholder_experiment_id(),
+            setting_index,
+            shots: 100,
+            response,
+            variance: None,
+            weight: None,
+        }
+    }
+
+    #[test]
+    fn stream_characterization_consumes_every_observation() {
+        let mut source = VecSource {
+            observations: vec![observation(0, 0.25), observation(1, 0.75)],
+            index: 0,
+        };
+
+        let result = characterize_stream(specification(), CharacterizationId::new(7), &mut source)
+            .expect("stream should characterize");
+
+        assert_eq!(result.characterization_id, CharacterizationId::new(7));
+        assert_eq!(result.diagnostics.observations, 2);
+        assert_eq!(result.diagnostics.shots, 200);
+        assert_eq!(source.index, 2);
+
+        let mean = result
+            .diagnostics
+            .weighted_mean_response
+            .expect("mean should exist");
+
+        assert!((mean - 0.5).abs() < 1.0e-12);
+    }
+
+    #[test]
+    fn stream_characterization_rejects_invalid_observation() {
+        let mut source = VecSource {
+            observations: vec![observation(0, f64::NAN)],
+            ..VecSource::default()
+        };
+
+        assert!(
+            characterize_stream(specification(), CharacterizationId::new(7), &mut source).is_err()
         );
     }
 

@@ -319,7 +319,6 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeSet;
 use std::fmt;
 
 use super::super::core::capabilities::{
@@ -420,11 +419,15 @@ impl TargetCapabilities {
 
     /// Creates a target profile from an existing ZQN capability set.
     #[must_use]
-    pub fn from_capabilities(capabilities: CapabilitySet) -> Self {
+    pub const fn from_capabilities(capabilities: CapabilitySet) -> Self {
         Self { capabilities }
     }
 
     /// Creates a target profile from an iterator of capability declarations.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
@@ -494,8 +497,8 @@ impl TargetCapabilities {
     #[must_use]
     pub fn find(&self, id: &CapabilityId, scope: &CapabilityScope) -> Option<&Capability> {
         self.capabilities
-            .by_id(id)
-            .find(|capability| capability.scope() == scope)
+            .iter()
+            .find(|capability| capability.id() == id && capability.scope() == scope)
     }
 
     /// Returns whether a requirement is satisfied under the requirement's own
@@ -594,7 +597,7 @@ impl TargetCapabilities {
     ///
     /// Existing identical declarations remain deduplicated by the underlying
     /// `BTreeSet`.
-    pub fn extend(&mut self, other: &TargetCapabilities) {
+    pub fn extend(&mut self, other: &Self) {
         for capability in other.iter() {
             self.insert(capability.clone());
         }
@@ -602,7 +605,7 @@ impl TargetCapabilities {
 
     /// Creates a new profile containing the union of two profiles.
     #[must_use]
-    pub fn union(&self, other: &TargetCapabilities) -> Self {
+    pub fn union(&self, other: &Self) -> Self {
         let mut result = self.clone();
         result.extend(other);
         result
@@ -613,7 +616,7 @@ impl TargetCapabilities {
 // Policy evaluation
 // =============================================================================
 
-fn policy_accepts(
+const fn policy_accepts(
     policy: TargetCapabilityPolicy,
     requirement: SupportRequirement,
     actual: SupportLevel,
@@ -791,7 +794,10 @@ pub struct TargetCompatibility {
 }
 
 impl TargetCompatibility {
-    fn from_results(policy: TargetCapabilityPolicy, results: Vec<TargetCapabilityMatch>) -> Self {
+    const fn from_results(
+        policy: TargetCapabilityPolicy,
+        results: Vec<TargetCapabilityMatch>,
+    ) -> Self {
         Self { policy, results }
     }
 
@@ -843,13 +849,13 @@ impl TargetCompatibility {
 
     /// Returns the number of requirements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.results.len()
     }
 
     /// Returns whether there were no requirements.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -998,8 +1004,7 @@ impl fmt::Display for TargetCapabilityError {
             Self::ConflictingDeclarations { id, scope } => {
                 write!(
                     formatter,
-                    "conflicting capability declarations for {} @ {}",
-                    id, scope
+                    "conflicting capability declarations for {id} @ {scope}"
                 )
             }
         }
@@ -1023,6 +1028,10 @@ impl TargetCapabilities {
     /// ```
     ///
     /// is contradictory and therefore rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetCapabilityError`] in these cases: the profile contains contradictory declarations for the same capability and scope.
     pub fn validate(&self) -> Result<(), TargetCapabilityError> {
         let mut previous: Option<&Capability> = None;
 
@@ -1106,6 +1115,10 @@ impl TargetCapabilitiesBuilder {
     }
 
     /// Finishes construction after validating the resulting profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetCapabilityError`] when `validate` fails.
     pub fn build(self) -> Result<TargetCapabilities, TargetCapabilityError> {
         self.capabilities.validate()?;
         Ok(self.capabilities)
@@ -1419,11 +1432,11 @@ mod tests {
         let mut target = TargetCapabilities::new();
 
         for index in 0usize..1024 {
-            let id = capability(&format!("zqn.test.generated.{}", index));
+            let id = capability(&format!("zqn.test.generated.{index}"));
 
             target.insert(Capability::native(
                 id,
-                CapabilityScope::Resource(format!("resource:{}", index)),
+                CapabilityScope::Resource(format!("resource:{index}")),
             ));
         }
 

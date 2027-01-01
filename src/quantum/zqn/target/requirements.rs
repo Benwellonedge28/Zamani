@@ -291,7 +291,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::capabilities::CapabilityId;
+use crate::quantum::zqn::core::capabilities::{
+    CapabilityId, CapabilityRequirement, CapabilityScope, SupportRequirement,
+};
 
 // =============================================================================
 // Requirement identifiers
@@ -332,9 +334,10 @@ impl fmt::Display for TargetRequirementsId {
 // =============================================================================
 
 /// Specifies how strictly a requirement must be satisfied.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum RequirementStrength {
     /// The target must satisfy the semantic requirement exactly.
+    #[default]
     Exact,
 
     /// An approximation is allowed only when the declared tolerance is met.
@@ -347,20 +350,19 @@ pub enum RequirementStrength {
     Statistical,
 }
 
-impl Default for RequirementStrength {
-    fn default() -> Self {
-        Self::Exact
-    }
-}
-
 // =============================================================================
 // Approximation policy
 // =============================================================================
 
 /// Defines whether and how semantic approximation may be used.
-#[derive(Clone, Copy, Debug, PartialEq)]
+///
+/// Equality, ordering and hashing compare tolerances by their IEEE-754 total
+/// order (`f64::total_cmp`), so the policy can key ordered and hashed
+/// collections. Validated policies never hold NaN.
+#[derive(Clone, Copy, Debug, Default)]
 pub enum ApproximationPolicy {
     /// No approximation is permitted.
+    #[default]
     Exact,
 
     /// Approximation is allowed up to an absolute tolerance.
@@ -379,14 +381,63 @@ pub enum ApproximationPolicy {
     StatisticalConfidence { confidence: f64 },
 }
 
-impl Default for ApproximationPolicy {
-    fn default() -> Self {
-        Self::Exact
+impl ApproximationPolicy {
+    const fn rank(self) -> u8 {
+        match self {
+            Self::Exact => 0,
+            Self::AbsoluteTolerance(_) => 1,
+            Self::RelativeTolerance(_) => 2,
+            Self::ErrorBound(_) => 3,
+            Self::StatisticalConfidence { .. } => 4,
+        }
+    }
+
+    const fn parameter(self) -> f64 {
+        match self {
+            Self::Exact => 0.0,
+            Self::AbsoluteTolerance(value)
+            | Self::RelativeTolerance(value)
+            | Self::ErrorBound(value)
+            | Self::StatisticalConfidence { confidence: value } => value,
+        }
+    }
+}
+
+impl PartialEq for ApproximationPolicy {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for ApproximationPolicy {}
+
+impl PartialOrd for ApproximationPolicy {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ApproximationPolicy {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.rank()
+            .cmp(&other.rank())
+            .then_with(|| self.parameter().total_cmp(&other.parameter()))
+    }
+}
+
+impl std::hash::Hash for ApproximationPolicy {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.rank().hash(state);
+        self.parameter().to_bits().hash(state);
     }
 }
 
 impl ApproximationPolicy {
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] in these cases: A tolerance is negative or non-finite; A statistical confidence value is outside `[0, 1]`.
     pub fn validate(self) -> Result<(), TargetRequirementsError> {
         match self {
             Self::Exact => Ok(()),
@@ -462,6 +513,10 @@ impl NumericalRequirements {
     }
 
     /// Validates all numerical constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `validate_optional_non_negative` fails.
     pub fn validate(self) -> Result<(), TargetRequirementsError> {
         validate_optional_non_negative(self.absolute_tolerance, "absolute numerical tolerance")?;
 
@@ -521,7 +576,11 @@ impl ResourceRequirements {
     }
 
     /// Validates internal consistency.
-    pub fn validate(self) -> Result<(), TargetRequirementsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] in these cases: logical and physical resource requirements contradict each other.
+    pub const fn validate(self) -> Result<(), TargetRequirementsError> {
         if let (Some(logical), Some(physical)) = (self.logical_resources, self.physical_resources) {
             if physical < logical {
                 return Err(TargetRequirementsError::InconsistentResources { logical, physical });
@@ -547,6 +606,10 @@ pub struct ModalityRequirement {
 
 impl ModalityRequirement {
     /// Creates a modality requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] in these cases: A modality name is empty; A modality contains an invalid control character.
     pub fn new<S>(name: S) -> Result<Self, TargetRequirementsError>
     where
         S: Into<String>,
@@ -557,7 +620,7 @@ impl ModalityRequirement {
             return Err(TargetRequirementsError::EmptyModality);
         }
 
-        if name.chars().any(|character| character.is_control()) {
+        if name.chars().any(char::is_control) {
             return Err(TargetRequirementsError::InvalidModality);
         }
 
@@ -578,9 +641,10 @@ impl ModalityRequirement {
 /// Scope to which a target requirement applies.
 ///
 /// Canonical IR qubit identifiers are used directly.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum RequirementScope {
     /// Applies to the complete target.
+    #[default]
     Global,
 
     /// Applies to a logical qubit.
@@ -590,9 +654,15 @@ pub enum RequirementScope {
     PhysicalQubit(PhysicalQubitId),
 }
 
-impl Default for RequirementScope {
-    fn default() -> Self {
-        Self::Global
+impl RequirementScope {
+    /// The matching core capability scope.
+    #[must_use]
+    pub const fn to_capability_scope(self) -> CapabilityScope {
+        match self {
+            Self::Global => CapabilityScope::Global,
+            Self::LogicalQubit(qubit) => CapabilityScope::LogicalQubit(qubit),
+            Self::PhysicalQubit(qubit) => CapabilityScope::PhysicalQubit(qubit),
+        }
     }
 }
 
@@ -612,7 +682,7 @@ pub struct RequiredCapability {
 impl RequiredCapability {
     /// Creates an exact global capability requirement.
     #[must_use]
-    pub fn exact(capability: CapabilityId) -> Self {
+    pub const fn exact(capability: CapabilityId) -> Self {
         Self {
             capability,
             scope: RequirementScope::Global,
@@ -623,7 +693,7 @@ impl RequiredCapability {
 
     /// Creates a scoped capability requirement.
     #[must_use]
-    pub fn scoped(
+    pub const fn scoped(
         capability: CapabilityId,
         scope: RequirementScope,
         strength: RequirementStrength,
@@ -637,9 +707,39 @@ impl RequiredCapability {
         }
     }
 
+    /// The capability identifier this requirement names.
+    #[must_use]
+    pub const fn id(&self) -> &CapabilityId {
+        &self.capability
+    }
+
+    /// The realization level a target must provide.
+    ///
+    /// An exact strength with an exact approximation policy needs an exact
+    /// (native or emulated) realization; any tolerance, bound or statistical
+    /// acceptance admits an approximate one.
+    #[must_use]
+    pub const fn support_requirement(&self) -> SupportRequirement {
+        match (self.strength, self.approximation) {
+            (RequirementStrength::Exact, ApproximationPolicy::Exact) => SupportRequirement::Exact,
+            _ => SupportRequirement::Approximate,
+        }
+    }
+
+    /// Converts this target requirement into the core capability requirement
+    /// that target capability sets evaluate.
+    #[must_use]
+    pub fn to_capability_requirement(&self) -> CapabilityRequirement {
+        CapabilityRequirement::new(
+            self.capability.clone(),
+            self.scope.to_capability_scope(),
+            self.support_requirement(),
+        )
+    }
+
     /// Returns the capability.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityId {
+    pub const fn capability(&self) -> &CapabilityId {
         &self.capability
     }
 
@@ -662,6 +762,10 @@ impl RequiredCapability {
     }
 
     /// Validates this requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), TargetRequirementsError> {
         self.approximation.validate()
     }
@@ -687,7 +791,7 @@ pub struct RepresentationRequirement {
 impl RepresentationRequirement {
     /// Creates an exact representation requirement.
     #[must_use]
-    pub fn exact(capability: CapabilityId) -> Self {
+    pub const fn exact(capability: CapabilityId) -> Self {
         Self {
             capability,
             strength: RequirementStrength::Exact,
@@ -696,6 +800,10 @@ impl RepresentationRequirement {
     }
 
     /// Validates this requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), TargetRequirementsError> {
         self.approximation.validate()
     }
@@ -707,6 +815,10 @@ impl RepresentationRequirement {
 
 /// Required correlation semantics.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CorrelationRequirements {
     /// Spatial correlation must be representable.
     pub spatial: bool,
@@ -730,6 +842,10 @@ pub struct CorrelationRequirements {
 
 /// Required temporal behavior of the target/noise realization.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TemporalRequirements {
     /// Time-dependent noise must be supported.
     pub time_dependent: bool,
@@ -750,6 +866,10 @@ pub struct TemporalRequirements {
 
 /// Required calibration semantics.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CalibrationRequirements {
     /// Calibration data is required.
     pub required: bool,
@@ -773,6 +893,10 @@ pub struct CalibrationRequirements {
 
 /// Required characterization functionality.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CharacterizationRequirements {
     /// Characterization data must be available.
     pub required: bool,
@@ -813,6 +937,10 @@ pub struct DeterminismRequirements {
 
 /// Required scientific/reproducibility provenance.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ProvenanceRequirements {
     /// Provenance is required.
     pub required: bool,
@@ -836,6 +964,10 @@ pub struct ProvenanceRequirements {
 
 /// Runtime-level requirements that are relevant to ZQN realization.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ExecutionRequirements {
     /// Cancellation must be supported.
     pub cancellation: bool,
@@ -940,7 +1072,7 @@ impl TargetRequirements {
 
     /// Assigns an application-level requirement identifier.
     #[must_use]
-    pub fn with_id(mut self, id: TargetRequirementsId) -> Self {
+    pub const fn with_id(mut self, id: TargetRequirementsId) -> Self {
         self.id = Some(id);
         self
     }
@@ -952,6 +1084,10 @@ impl TargetRequirements {
     }
 
     /// Adds a required capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `validate` fails.
     pub fn require_capability(
         &mut self,
         requirement: RequiredCapability,
@@ -962,6 +1098,10 @@ impl TargetRequirements {
     }
 
     /// Builder-style capability requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `require_capability` fails.
     pub fn requiring_capability(
         mut self,
         requirement: RequiredCapability,
@@ -971,6 +1111,10 @@ impl TargetRequirements {
     }
 
     /// Adds an exact global capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when the input violates this function's preconditions.
     pub fn require_exact_capability(
         &mut self,
         capability: CapabilityId,
@@ -980,11 +1124,15 @@ impl TargetRequirements {
 
     /// Returns required capabilities.
     #[must_use]
-    pub fn capabilities(&self) -> &BTreeSet<RequiredCapability> {
+    pub const fn capabilities(&self) -> &BTreeSet<RequiredCapability> {
         &self.capabilities
     }
 
     /// Adds a required channel representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `validate` fails.
     pub fn require_representation(
         &mut self,
         requirement: RepresentationRequirement,
@@ -996,11 +1144,15 @@ impl TargetRequirements {
 
     /// Returns representation requirements.
     #[must_use]
-    pub fn representations(&self) -> &BTreeSet<RepresentationRequirement> {
+    pub const fn representations(&self) -> &BTreeSet<RepresentationRequirement> {
         &self.representations
     }
 
     /// Adds a required modality.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when the input violates this function's preconditions.
     pub fn require_modality(
         &mut self,
         modality: ModalityRequirement,
@@ -1011,11 +1163,15 @@ impl TargetRequirements {
 
     /// Returns required modalities.
     #[must_use]
-    pub fn modalities(&self) -> &BTreeSet<ModalityRequirement> {
+    pub const fn modalities(&self) -> &BTreeSet<ModalityRequirement> {
         &self.modalities
     }
 
     /// Sets resource requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `validate` fails.
     pub fn set_resources(
         &mut self,
         resources: ResourceRequirements,
@@ -1032,7 +1188,7 @@ impl TargetRequirements {
     }
 
     /// Sets correlation requirements.
-    pub fn set_correlations(&mut self, correlations: CorrelationRequirements) {
+    pub const fn set_correlations(&mut self, correlations: CorrelationRequirements) {
         self.correlations = correlations;
     }
 
@@ -1043,7 +1199,7 @@ impl TargetRequirements {
     }
 
     /// Sets temporal requirements.
-    pub fn set_temporal(&mut self, temporal: TemporalRequirements) {
+    pub const fn set_temporal(&mut self, temporal: TemporalRequirements) {
         self.temporal = temporal;
     }
 
@@ -1054,7 +1210,7 @@ impl TargetRequirements {
     }
 
     /// Sets calibration requirements.
-    pub fn set_calibration(&mut self, calibration: CalibrationRequirements) {
+    pub const fn set_calibration(&mut self, calibration: CalibrationRequirements) {
         self.calibration = calibration;
     }
 
@@ -1065,7 +1221,7 @@ impl TargetRequirements {
     }
 
     /// Sets characterization requirements.
-    pub fn set_characterization(&mut self, characterization: CharacterizationRequirements) {
+    pub const fn set_characterization(&mut self, characterization: CharacterizationRequirements) {
         self.characterization = characterization;
     }
 
@@ -1076,7 +1232,7 @@ impl TargetRequirements {
     }
 
     /// Sets determinism requirements.
-    pub fn set_determinism(&mut self, determinism: DeterminismRequirements) {
+    pub const fn set_determinism(&mut self, determinism: DeterminismRequirements) {
         self.determinism = determinism;
     }
 
@@ -1087,7 +1243,7 @@ impl TargetRequirements {
     }
 
     /// Sets provenance requirements.
-    pub fn set_provenance(&mut self, provenance: ProvenanceRequirements) {
+    pub const fn set_provenance(&mut self, provenance: ProvenanceRequirements) {
         self.provenance = provenance;
     }
 
@@ -1098,7 +1254,7 @@ impl TargetRequirements {
     }
 
     /// Sets execution requirements.
-    pub fn set_execution(&mut self, execution: ExecutionRequirements) {
+    pub const fn set_execution(&mut self, execution: ExecutionRequirements) {
         self.execution = execution;
     }
 
@@ -1109,6 +1265,10 @@ impl TargetRequirements {
     }
 
     /// Sets numerical requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `validate` fails.
     pub fn set_numerical(
         &mut self,
         numerical: NumericalRequirements,
@@ -1125,6 +1285,10 @@ impl TargetRequirements {
     }
 
     /// Sets the global approximation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `validate` fails.
     pub fn set_approximation(
         &mut self,
         approximation: ApproximationPolicy,
@@ -1162,6 +1326,10 @@ impl TargetRequirements {
     ///
     /// This validates only target-requirement invariants. It does not discover
     /// or inspect any target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] in these cases: A modality name is empty; or when `validate` fails.
     pub fn validate(&self) -> Result<(), TargetRequirementsError> {
         self.approximation.validate()?;
         self.numerical.validate()?;
@@ -1212,6 +1380,10 @@ impl TargetRequirements {
     /// ```
     ///
     /// Existing requirements are never removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `validate`, `merge_resource_requirements`, `merge_numerical_requirements` or `merge_approximation_policy` fails.
     pub fn merge(&mut self, other: &Self) -> Result<(), TargetRequirementsError> {
         other.validate()?;
 
@@ -1281,6 +1453,10 @@ impl TargetRequirements {
     }
 
     /// Returns a merged copy without mutating either input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetRequirementsError`] when `merge` fails.
     pub fn merged(&self, other: &Self) -> Result<Self, TargetRequirementsError> {
         let mut result = self.clone();
         result.merge(other)?;
@@ -1456,7 +1632,7 @@ fn merge_numerical_requirements(
     Ok(result)
 }
 
-fn stricter_optional_tolerance(left: Option<f64>, right: Option<f64>) -> Option<f64> {
+const fn stricter_optional_tolerance(left: Option<f64>, right: Option<f64>) -> Option<f64> {
     match (left, right) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (Some(a), None) => Some(a),
@@ -1465,7 +1641,7 @@ fn stricter_optional_tolerance(left: Option<f64>, right: Option<f64>) -> Option<
     }
 }
 
-fn merge_approximation_policy(
+const fn merge_approximation_policy(
     left: ApproximationPolicy,
     right: ApproximationPolicy,
 ) -> Result<ApproximationPolicy, TargetRequirementsError> {

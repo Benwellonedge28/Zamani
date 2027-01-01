@@ -554,6 +554,10 @@ impl Erasure {
     /// Structural validation is delegated to the canonical `Fault::erasure`
     /// constructor so that there is exactly one owner of canonical fault
     /// validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `erasure` fails.
     pub fn new(id: FaultId, location: FaultLocation) -> ZqnResult<Self> {
         let fault = Fault::erasure(id, location)?;
         Self::from_validated_fault(fault)
@@ -563,6 +567,10 @@ impl Erasure {
     ///
     /// The supplied `QubitId` is the authoritative Quantum IR logical-qubit
     /// identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn logical_qubit(id: FaultId, qubit: QubitId) -> ZqnResult<Self> {
         Self::new(id, FaultLocation::logical_qubit(qubit))
     }
@@ -571,6 +579,10 @@ impl Erasure {
     ///
     /// The supplied `PhysicalQubitId` is the authoritative Quantum IR
     /// physical-qubit identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn physical_qubit(id: FaultId, qubit: PhysicalQubitId) -> ZqnResult<Self> {
         Self::new(id, FaultLocation::physical_qubit(qubit))
     }
@@ -583,6 +595,10 @@ impl Erasure {
     ///
     /// Use this for correlated or multi-resource erasures when the canonical
     /// fault semantics require a composite location.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn composite(id: FaultId, locations: Vec<FaultLocation>) -> ZqnResult<Self> {
         Self::new(id, FaultLocation::Composite(locations))
     }
@@ -604,6 +620,10 @@ impl Erasure {
     /// classification == Erasure
     /// effect == Erasure
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn from_fault(fault: Fault) -> ZqnResult<Self> {
         fault.validate()?;
         Self::from_validated_fault(fault)
@@ -638,6 +658,10 @@ impl Erasure {
     ///
     /// This method is deterministic and does not allocate additional
     /// structures.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.fault.validate()?;
 
@@ -685,6 +709,10 @@ impl Erasure {
 
     /// Returns the canonical fault location.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn location(&self) -> &FaultLocation {
         self.fault.location()
     }
@@ -694,6 +722,10 @@ impl Erasure {
     /// For a valid `Erasure`, this is always
     /// `FaultClassification::Erasure`.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn classification(&self) -> &FaultClassification {
         self.fault.classification()
     }
@@ -702,6 +734,10 @@ impl Erasure {
     ///
     /// For a valid `Erasure`, this is always `FaultEffect::Erasure`.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn effect(&self) -> &FaultEffect {
         self.fault.effect()
     }
@@ -776,6 +812,10 @@ impl Erasure {
     /// predicate is expected to remain `true` for a successfully constructed
     /// value.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_erasure(&self) -> bool {
         matches!(
             (self.fault.classification(), self.fault.effect()),

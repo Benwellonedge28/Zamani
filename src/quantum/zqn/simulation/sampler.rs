@@ -692,6 +692,10 @@ impl SampleIndex {
     }
 
     /// Returns the next index, or an explicit overflow error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] in these cases: the requested execution index cannot be represented by the chosen numeric type.
     pub fn checked_next(self) -> Result<Self, SamplingError> {
         self.0
             .checked_add(1)
@@ -816,7 +820,7 @@ impl<R> Sampler<R> {
     ///
     /// This is intentionally explicit so callers understand that changing RNG
     /// state changes subsequent stochastic observations.
-    pub fn rng_mut(&mut self) -> &mut R {
+    pub const fn rng_mut(&mut self) -> &mut R {
         &mut self.rng
     }
 }
@@ -826,6 +830,10 @@ where
     R: Rng,
 {
     /// Samples one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] when `sample_distribution` or `checked_next` fails.
     pub fn sample<T>(&mut self, distribution: &Distribution<T>) -> Result<Sample<T>, SamplingError>
     where
         T: Clone,
@@ -843,6 +851,10 @@ where
     /// This is the bounded/materialized interface.
     ///
     /// For very large executions use [`Self::stream`] instead.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] in these cases: the requested sample count is zero while the policy forbids zero; materialization was requested while policy allows only streaming; the requested count cannot be represented by the host collection type; or when `sample` fails.
     pub fn sample_n<T>(
         &mut self,
         distribution: &Distribution<T>,
@@ -899,7 +911,11 @@ where
     /// - Monte Carlo simulation;
     /// - distributed execution;
     /// - resource-constrained environments.
-    pub fn stream<'a, T>(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] in these cases: the requested sample count is zero while the policy forbids zero.
+    pub const fn stream<'a, T>(
         &'a mut self,
         distribution: &'a Distribution<T>,
         count: u128,
@@ -923,6 +939,10 @@ where
     ///
     /// This is useful when the caller has already performed resource admission
     /// and wants to reuse a buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] in these cases: the requested sample count is zero while the policy forbids zero; or when `sample` fails.
     pub fn sample_into<T>(
         &mut self,
         distribution: &Distribution<T>,
@@ -1026,6 +1046,10 @@ impl SeededSampler {
     }
 
     /// Samples one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] when the input violates this function's preconditions.
     pub fn sample<T>(&mut self, distribution: &Distribution<T>) -> Result<Sample<T>, SamplingError>
     where
         T: Clone,
@@ -1034,6 +1058,10 @@ impl SeededSampler {
     }
 
     /// Samples a materialized batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] when the input violates this function's preconditions.
     pub fn sample_n<T>(
         &mut self,
         distribution: &Distribution<T>,
@@ -1046,6 +1074,14 @@ impl SeededSampler {
     }
 
     /// Creates a lazy stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SamplingError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn stream<'a, T>(
         &'a mut self,
         distribution: &'a Distribution<T>,
@@ -1059,7 +1095,7 @@ impl SeededSampler {
 
     /// Consumes the wrapper and returns the generic sampler.
     #[must_use]
-    pub fn into_sampler(self) -> Sampler<StdRng> {
+    pub const fn into_sampler(self) -> Sampler<StdRng> {
         self.sampler
     }
 }
@@ -1082,7 +1118,7 @@ pub struct SampleStream<'a, R, T> {
     _marker: PhantomData<&'a T>,
 }
 
-impl<'a, R, T> SampleStream<'a, R, T>
+impl<R, T> SampleStream<'_, R, T>
 where
     R: Rng,
     T: Clone,
@@ -1094,7 +1130,7 @@ where
     }
 }
 
-impl<'a, R, T> Iterator for SampleStream<'a, R, T>
+impl<R, T> Iterator for SampleStream<'_, R, T>
 where
     R: Rng,
     T: Clone,
@@ -1111,6 +1147,10 @@ where
         Some(self.sampler.sample(self.distribution))
     }
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn size_hint(&self) -> (usize, Option<usize>) {
         let upper = usize::try_from(self.remaining).ok();
 
@@ -1131,6 +1171,10 @@ where
 /// and simulation layers.
 ///
 /// It intentionally delegates mathematical sampling to `Distribution<T>`.
+///
+/// # Errors
+///
+/// Returns a [`SamplingError`] in these cases: the supplied distribution is invalid for sampling.
 pub fn sample_distribution<T, R>(
     distribution: &Distribution<T>,
     rng: &mut R,
@@ -1150,6 +1194,7 @@ where
      */
     distribution
         .sample(rng)
+        .cloned()
         .map_err(SamplingError::Distribution)
 }
 
@@ -1168,6 +1213,10 @@ where
 /// The caller should include the complete semantic identity in the domain and
 /// index inputs when constructing distributed execution streams.
 #[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "splits each 128-bit input into its low and high 64-bit halves on purpose"
+)]
 pub fn derive_stream_seed(parent_seed: [u8; 32], domain: u128, index: u128) -> [u8; 32] {
     /*
      * SplitMix-style integer mixing is used solely to produce deterministic,
@@ -1178,7 +1227,7 @@ pub fn derive_stream_seed(parent_seed: [u8; 32], domain: u128, index: u128) -> [
      * The implementation is intentionally allocation-free and independent of
      * process/thread identity.
      */
-    fn mix(mut value: u64) -> u64 {
+    const fn mix(mut value: u64) -> u64 {
         value ^= value >> 30;
         value = value.wrapping_mul(0xbf58_476d_1ce4_e5b9);
         value ^= value >> 27;
@@ -1318,6 +1367,10 @@ impl SampleCount {
     ///
     /// `None` means that no observations have been recorded.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn frequency(&self) -> Option<f64> {
         if self.observations == 0 {
             return None;
@@ -1373,11 +1426,11 @@ mod tests {
 
         let mut sampler = SeededSampler::from_seed([1_u8; 32]);
 
-        let samples = sampler
+        let drawn = sampler
             .sample_n(&distribution, 32)
             .expect("sampling should succeed");
 
-        for (expected, sample) in samples.iter().enumerate() {
+        for (expected, sample) in drawn.iter().enumerate() {
             assert_eq!(sample.index, SampleIndex::new(expected as u128));
         }
     }
@@ -1388,11 +1441,11 @@ mod tests {
 
         let mut sampler = SeededSampler::from_seed([2_u8; 32]);
 
-        let samples = sampler
+        let drawn = sampler
             .sample_n(&distribution, 0)
-            .expect("zero samples are allowed by default");
+            .expect("zero drawn are allowed by default");
 
-        assert!(samples.is_empty());
+        assert!(drawn.is_empty());
         assert_eq!(sampler.next_index(), SampleIndex::new(0));
     }
 
@@ -1537,13 +1590,13 @@ mod tests {
 
         let mut sampler = SeededSampler::from_seed([14_u8; 32]);
 
-        let samples = sampler
+        let drawn = sampler
             .sample_n(&distribution, 1_000)
             .expect("sampling should succeed");
 
         let mut count = SampleCount::new();
 
-        for sample in &samples {
+        for sample in &drawn {
             count.observe(sample, &true);
         }
 
@@ -1659,7 +1712,7 @@ mod tests {
 
         assert_eq!(first_sample, second_sample);
 
-        first.reset_index();
+        first.set_next_index(SampleIndex::new(0));
 
         let repeated = first
             .sample(&distribution)

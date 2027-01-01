@@ -326,9 +326,7 @@
 use core::fmt;
 use std::collections::BTreeMap;
 
-use crate::quantum::zqn::fault::fault::{
-    Fault, FaultClassification, FaultEffect, FaultLocation, FaultResourceDomain,
-};
+use crate::quantum::zqn::fault::fault::{Fault, FaultClassification, FaultEffect, FaultLocation};
 
 // ============================================================================
 // Classification extension trait
@@ -783,6 +781,10 @@ impl DomainMask {
 ///
 /// This makes it suitable for streaming analysis.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct FaultClassificationReport {
     classification: FaultClassification,
     effect: FaultEffectKind,
@@ -825,7 +827,7 @@ impl FaultClassificationReport {
 
     /// Returns the canonical classification.
     #[must_use]
-    pub fn classification(&self) -> &FaultClassification {
+    pub const fn classification(&self) -> &FaultClassification {
         &self.classification
     }
 
@@ -891,6 +893,10 @@ impl FaultClassificationReport {
 
     /// Returns the stable primary classification name.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn classification_name(&self) -> &str {
         self.classification.as_str()
     }
@@ -946,6 +952,10 @@ impl FaultClassifier {
 
     /// Returns the canonical classification directly.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn classification<'a>(&self, fault: &'a Fault) -> &'a FaultClassification {
         fault.classification()
     }
@@ -1030,7 +1040,7 @@ impl Default for ClassificationHistogram {
 impl ClassificationHistogram {
     /// Creates an empty deterministic histogram.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             counts: BTreeMap::new(),
             total: 0,
@@ -1038,6 +1048,10 @@ impl ClassificationHistogram {
     }
 
     /// Adds one canonical fault classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassificationAggregationError`] in these cases: the counter would exceed its representable range.
     pub fn observe(
         &mut self,
         classification: &FaultClassification,
@@ -1061,19 +1075,27 @@ impl ClassificationHistogram {
     }
 
     /// Observes one fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassificationAggregationError`] when the input violates this function's preconditions.
     pub fn observe_fault(&mut self, fault: &Fault) -> Result<(), ClassificationAggregationError> {
         self.observe(fault.classification())
     }
 
     /// Observes an iterator of faults without requiring the entire iterator to
     /// be materialized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassificationAggregationError`] when `observe_fault` fails.
     pub fn observe_faults<I>(&mut self, faults: I) -> Result<(), ClassificationAggregationError>
     where
         I: IntoIterator,
         I::Item: std::borrow::Borrow<Fault>,
     {
         for fault in faults {
-            self.observe_fault(fault.borrow())?;
+            self.observe_fault(std::borrow::Borrow::<Fault>::borrow(&fault))?;
         }
 
         Ok(())
@@ -1082,6 +1104,10 @@ impl ClassificationHistogram {
     /// Merges another histogram into this histogram.
     ///
     /// The merge is deterministic and does not depend on thread scheduling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassificationAggregationError`] in these cases: the counter would exceed its representable range.
     pub fn merge(&mut self, other: &Self) -> Result<(), ClassificationAggregationError> {
         for (classification, count) in &other.counts {
             let entry = self.counts.entry(classification.clone()).or_insert(0);
@@ -1170,6 +1196,10 @@ where
 /// Returns a deterministic histogram for a borrowed fault iterator.
 ///
 /// The caller controls the lifetime and storage of the input iterator.
+///
+/// # Errors
+///
+/// Returns a [`ClassificationAggregationError`] when `observe_faults` fails.
 pub fn histogram<I>(faults: I) -> Result<ClassificationHistogram, ClassificationAggregationError>
 where
     I: IntoIterator,
@@ -1228,6 +1258,10 @@ pub fn is_calibration_related(fault: &Fault) -> bool {
 
 /// Returns whether a fault is correlated.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn is_correlated(fault: &Fault) -> bool {
     fault.is_correlated()
 }
@@ -1240,36 +1274,44 @@ pub fn is_leakage(fault: &Fault) -> bool {
 
 /// Returns whether a fault is loss/erasure-related.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn is_loss_like(fault: &Fault) -> bool {
     fault.is_loss_like()
 }
 
 /// Returns whether a fault has explicit timing.
 #[must_use]
-pub fn has_explicit_timing(fault: &Fault) -> bool {
+pub const fn has_explicit_timing(fault: &Fault) -> bool {
     fault.has_timing()
 }
 
 /// Returns whether a fault has an operation association.
 #[must_use]
-pub fn has_operation_association(fault: &Fault) -> bool {
+pub const fn has_operation_association(fault: &Fault) -> bool {
     fault.operation().is_some()
 }
 
 /// Returns whether the fault is directly logical.
 #[must_use]
-pub fn is_logical(fault: &Fault) -> bool {
+pub const fn is_logical(fault: &Fault) -> bool {
     fault.is_logical()
 }
 
 /// Returns whether the fault is directly physical.
 #[must_use]
-pub fn is_physical(fault: &Fault) -> bool {
+pub const fn is_physical(fault: &Fault) -> bool {
     fault.is_physical()
 }
 
 /// Returns whether the fault is explicitly composite.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn is_composite(fault: &Fault) -> bool {
     fault.is_composite()
 }
@@ -1293,6 +1335,10 @@ pub fn classification_effect_kind(fault: &Fault) -> FaultEffectKind {
 
 /// Returns whether a fault represents a standard built-in classification.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn is_standard(fault: &Fault) -> bool {
     fault.classification().is_standard()
 }
@@ -1339,7 +1385,7 @@ mod tests {
 
     #[test]
     fn effect_classification_is_independent_from_fault_classification() {
-        let effect = FaultEffect::Coherent(crate::quantum::zqn::core::ids::ZqnIdValue::new(7));
+        let effect = FaultEffect::Coherent(7);
 
         assert_eq!(FaultEffectKind::from(&effect), FaultEffectKind::Coherent);
     }
@@ -1413,9 +1459,7 @@ mod tests {
         let measurement = Fault::new(
             fault_id(11),
             FaultClassification::Measurement,
-            FaultLocation::Measurement(crate::quantum::zqn::fault::fault::FaultOperationId::new(
-                crate::quantum::zqn::core::ids::ZqnIdValue::new(1),
-            )),
+            FaultLocation::Measurement(crate::quantum::zqn::fault::fault::FaultOperationId::new(1)),
             FaultEffect::Readout {
                 assigned_value: true,
             },
@@ -1444,9 +1488,10 @@ mod tests {
 
         assert_eq!(
             ordered,
+            // Classifications are kept in their canonical (declaration) order.
             vec![
-                &FaultClassification::Logical,
                 &FaultClassification::Measurement,
+                &FaultClassification::Logical,
             ]
         );
     }

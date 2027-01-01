@@ -1264,7 +1264,7 @@ impl ProtocolCatalogEntry {
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1457,14 +1457,6 @@ mod tests {
 
     #[test]
     fn randomized_protocol_requires_replayability() {
-        let contract = RandomnessContract {
-            required: true,
-            domain: String::from("test"),
-            replayable: false,
-        };
-
-        let protocol = ExampleProtocol;
-
         struct NonReplayableProtocol(RandomnessContract);
 
         impl CharacterizationProtocol for NonReplayableProtocol {
@@ -1490,7 +1482,7 @@ mod tests {
             }
 
             fn randomness_contract(&self) -> RandomnessContract {
-                contract.clone()
+                self.0.clone()
             }
 
             fn validate(&self, _limits: &CharacterizationLimits) -> ProtocolResult<()> {
@@ -1501,6 +1493,12 @@ mod tests {
                 Err(ProtocolError::MissingDeterminismContract)
             }
         }
+
+        let contract = RandomnessContract {
+            required: true,
+            domain: String::from("test"),
+            replayable: false,
+        };
 
         assert_eq!(
             validate_protocol(&NonReplayableProtocol(contract)),

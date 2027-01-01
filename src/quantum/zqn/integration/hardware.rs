@@ -561,13 +561,13 @@ pub enum HardwareIntegrationError {
     /// A physical resource was used where a valid resource was required.
     InvalidPhysicalResource {
         /// Resource index.
-        index: u64,
+        index: usize,
     },
 
     /// A logical resource was used where a valid resource was required.
     InvalidLogicalResource {
         /// Resource index.
-        index: u64,
+        index: usize,
     },
 
     /// A numerical observation is invalid.
@@ -798,6 +798,10 @@ pub enum HardwareResource {
 
 impl HardwareResource {
     /// Creates a validated opaque resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: A required identifier is empty.
     pub fn opaque(value: impl Into<String>) -> HardwareIntegrationResult<Self> {
         let value = value.into();
 
@@ -833,6 +837,10 @@ impl HardwareResource {
     }
 
     /// Validates the resource identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: A logical resource was used where a valid resource was required; A physical resource was used where a valid resource was required; A required identifier is empty.
     pub fn validate(&self) -> HardwareIntegrationResult<()> {
         match self {
             Self::LogicalQubit(id) => {
@@ -878,7 +886,14 @@ pub struct QubitAssociation {
 
 impl QubitAssociation {
     /// Creates a validated logical-to-physical association.
-    pub fn new(logical: QubitId, physical: PhysicalQubitId) -> HardwareIntegrationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: A logical resource was used where a valid resource was required; A physical resource was used where a valid resource was required.
+    pub const fn new(
+        logical: QubitId,
+        physical: PhysicalQubitId,
+    ) -> HardwareIntegrationResult<Self> {
         if !logical.is_valid() {
             return Err(HardwareIntegrationError::InvalidLogicalResource {
                 index: logical.index(),
@@ -940,6 +955,10 @@ impl QubitAssociations {
     ///
     /// This is intentionally a mapping invariant rather than a machine-size
     /// limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: A resource association is contradictory; A physical resource is already assigned to another logical resource in a mapping that requires injectivity.
     pub fn insert(&mut self, association: QubitAssociation) -> HardwareIntegrationResult<bool> {
         let logical = association.logical();
         let physical = association.physical();
@@ -1005,6 +1024,10 @@ impl QubitAssociations {
     }
 
     /// Validates all associations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: A provider-neutral snapshot is internally inconsistent; A logical resource was used where a valid resource was required; A physical resource was used where a valid resource was required.
     pub fn validate(&self) -> HardwareIntegrationResult<()> {
         if self.logical_to_physical.len() != self.physical_to_logical.len() {
             return Err(HardwareIntegrationError::InvalidSnapshot {
@@ -1052,6 +1075,10 @@ pub struct HardwareCalibrationReference {
 
 impl HardwareCalibrationReference {
     /// Creates a calibration reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate_required_identifier` fails.
     pub fn new(snapshot_id: impl Into<String>) -> HardwareIntegrationResult<Self> {
         let snapshot_id = snapshot_id.into();
 
@@ -1162,6 +1189,10 @@ impl HardwareNoiseObservation {
     /// Creates a validated noise observation.
     ///
     /// The value must be finite and within `[0, 1]`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: an observation has inconsistent exactness metadata; or when `validate_probability` fails.
     pub fn probability(value: f64, quality: ObservationQuality) -> HardwareIntegrationResult<Self> {
         validate_probability("noise_observation", value)?;
 
@@ -1177,6 +1208,10 @@ impl HardwareNoiseObservation {
     }
 
     /// Adds an explicit non-negative absolute uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: an error bound is negative; or when `validate_finite` fails.
     pub fn with_absolute_error(mut self, error: f64) -> HardwareIntegrationResult<Self> {
         validate_finite("absolute_error", error)?;
 
@@ -1227,6 +1262,10 @@ pub struct ResourceNoiseObservation {
 
 impl ResourceNoiseObservation {
     /// Creates an observation for a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate` fails.
     pub fn new(resource: HardwareResource) -> HardwareIntegrationResult<Self> {
         resource.validate()?;
 
@@ -1245,62 +1284,62 @@ impl ResourceNoiseObservation {
 
     /// Returns the resource.
     #[must_use]
-    pub fn resource(&self) -> &HardwareResource {
+    pub const fn resource(&self) -> &HardwareResource {
         &self.resource
     }
 
     /// Sets gate error.
     #[must_use]
-    pub fn with_gate_error(mut self, observation: HardwareNoiseObservation) -> Self {
+    pub const fn with_gate_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.gate_error = Some(observation);
         self
     }
 
     /// Sets preparation error.
     #[must_use]
-    pub fn with_preparation_error(mut self, observation: HardwareNoiseObservation) -> Self {
+    pub const fn with_preparation_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.preparation_error = Some(observation);
         self
     }
 
     /// Sets measurement error.
     #[must_use]
-    pub fn with_measurement_error(mut self, observation: HardwareNoiseObservation) -> Self {
+    pub const fn with_measurement_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.measurement_error = Some(observation);
         self
     }
 
     /// Sets reset error.
     #[must_use]
-    pub fn with_reset_error(mut self, observation: HardwareNoiseObservation) -> Self {
+    pub const fn with_reset_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.reset_error = Some(observation);
         self
     }
 
     /// Sets idle error.
     #[must_use]
-    pub fn with_idle_error(mut self, observation: HardwareNoiseObservation) -> Self {
+    pub const fn with_idle_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.idle_error = Some(observation);
         self
     }
 
     /// Sets leakage probability.
     #[must_use]
-    pub fn with_leakage(mut self, observation: HardwareNoiseObservation) -> Self {
+    pub const fn with_leakage(mut self, observation: HardwareNoiseObservation) -> Self {
         self.leakage = Some(observation);
         self
     }
 
     /// Sets loss probability.
     #[must_use]
-    pub fn with_loss(mut self, observation: HardwareNoiseObservation) -> Self {
+    pub const fn with_loss(mut self, observation: HardwareNoiseObservation) -> Self {
         self.loss = Some(observation);
         self
     }
 
     /// Sets timing information.
     #[must_use]
-    pub fn with_timing(mut self, observation: HardwareTimingObservation) -> Self {
+    pub const fn with_timing(mut self, observation: HardwareTimingObservation) -> Self {
         self.timing = Some(observation);
         self
     }
@@ -1373,6 +1412,10 @@ pub struct HardwareOperationObservation {
 
 impl HardwareOperationObservation {
     /// Creates an operation observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate_required_identifier` fails.
     pub fn new(operation_id: impl Into<String>) -> HardwareIntegrationResult<Self> {
         let operation_id = operation_id.into();
 
@@ -1388,6 +1431,10 @@ impl HardwareOperationObservation {
     }
 
     /// Adds a resource used by the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate` fails.
     pub fn add_resource(&mut self, resource: HardwareResource) -> HardwareIntegrationResult<bool> {
         resource.validate()?;
         Ok(self.resources.insert(resource))
@@ -1397,6 +1444,10 @@ impl HardwareOperationObservation {
     ///
     /// The iterator is consumed incrementally; this method does not impose a
     /// semantic maximum on operation arity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: A provider-neutral snapshot is internally inconsistent; or when `add_resource` fails.
     pub fn add_resources<I>(&mut self, resources: I) -> HardwareIntegrationResult<usize>
     where
         I: IntoIterator<Item = HardwareResource>,
@@ -1419,14 +1470,14 @@ impl HardwareOperationObservation {
 
     /// Sets duration.
     #[must_use]
-    pub fn with_duration(mut self, duration: HardwareTimingObservation) -> Self {
+    pub const fn with_duration(mut self, duration: HardwareTimingObservation) -> Self {
         self.duration = Some(duration);
         self
     }
 
     /// Sets operation error.
     #[must_use]
-    pub fn with_error(mut self, error: HardwareNoiseObservation) -> Self {
+    pub const fn with_error(mut self, error: HardwareNoiseObservation) -> Self {
         self.error = Some(error);
         self
     }
@@ -1463,11 +1514,15 @@ impl HardwareOperationObservation {
 
     /// Returns calibration reference.
     #[must_use]
-    pub fn calibration(&self) -> Option<&HardwareCalibrationReference> {
+    pub const fn calibration(&self) -> Option<&HardwareCalibrationReference> {
         self.calibration.as_ref()
     }
 
     /// Validates the observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: an error bound is negative; or when `validate_required_identifier`, `validate`, `validate_probability` or `validate_finite` fails.
     pub fn validate(&self) -> HardwareIntegrationResult<()> {
         validate_required_identifier("operation_id", &self.operation_id)?;
 
@@ -1506,6 +1561,10 @@ pub struct HardwareTargetIdentity {
 
 impl HardwareTargetIdentity {
     /// Creates a target identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate_required_identifier` fails.
     pub fn new(target_id: impl Into<String>) -> HardwareIntegrationResult<Self> {
         let target_id = target_id.into();
 
@@ -1563,6 +1622,7 @@ pub struct HardwareSnapshot {
 
 impl HardwareSnapshot {
     /// Creates an empty hardware snapshot.
+    #[must_use]
     pub fn new(target: HardwareTargetIdentity) -> Self {
         Self {
             target,
@@ -1576,17 +1636,25 @@ impl HardwareSnapshot {
 
     /// Returns target identity.
     #[must_use]
-    pub fn target(&self) -> &HardwareTargetIdentity {
+    pub const fn target(&self) -> &HardwareTargetIdentity {
         &self.target
     }
 
     /// Adds a hardware resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate` fails.
     pub fn add_resource(&mut self, resource: HardwareResource) -> HardwareIntegrationResult<bool> {
         resource.validate()?;
         Ok(self.resources.insert(resource))
     }
 
     /// Adds many resources incrementally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: A provider-neutral snapshot is internally inconsistent; or when `add_resource` fails.
     pub fn add_resources<I>(&mut self, resources: I) -> HardwareIntegrationResult<usize>
     where
         I: IntoIterator<Item = HardwareResource>,
@@ -1608,6 +1676,10 @@ impl HardwareSnapshot {
     }
 
     /// Adds a logical-to-physical association.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `insert` fails.
     pub fn add_association(
         &mut self,
         association: QubitAssociation,
@@ -1623,6 +1695,10 @@ impl HardwareSnapshot {
     }
 
     /// Adds an operation observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate` fails.
     pub fn add_operation(
         &mut self,
         operation: HardwareOperationObservation,
@@ -1649,6 +1725,10 @@ impl HardwareSnapshot {
     }
 
     /// Adds resource-level noise information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate` fails.
     pub fn add_resource_noise(
         &mut self,
         observation: ResourceNoiseObservation,
@@ -1668,6 +1748,10 @@ impl HardwareSnapshot {
     }
 
     /// Adds a calibration reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate_required_identifier` fails.
     pub fn add_calibration(
         &mut self,
         calibration: HardwareCalibrationReference,
@@ -1679,7 +1763,7 @@ impl HardwareSnapshot {
 
     /// Returns logical/physical associations.
     #[must_use]
-    pub fn associations(&self) -> &QubitAssociations {
+    pub const fn associations(&self) -> &QubitAssociations {
         &self.associations
     }
 
@@ -1722,6 +1806,10 @@ impl HardwareSnapshot {
     }
 
     /// Validates the complete snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate`, `validate_optional_noise` or `validate_required_identifier` fails.
     pub fn validate(&self) -> HardwareIntegrationResult<()> {
         self.associations.validate()?;
 
@@ -1775,11 +1863,19 @@ impl HardwareSnapshot {
 /// snapshot.
 pub trait HardwareObservationSource {
     /// Returns the provider-neutral target identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when the input violates this function's preconditions.
     fn target_identity(&self) -> HardwareIntegrationResult<HardwareTargetIdentity>;
 
     /// Returns an immutable snapshot of currently known hardware facts.
     ///
     /// Implementations MUST NOT expose credentials through the snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when the input violates this function's preconditions.
     fn snapshot(&self) -> HardwareIntegrationResult<HardwareSnapshot>;
 
     /// Returns true when the source can provide a fresh snapshot without
@@ -1802,6 +1898,10 @@ pub struct StaticHardwareObservationSource {
 
 impl StaticHardwareObservationSource {
     /// Creates a source from a validated snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate` fails.
     pub fn new(snapshot: HardwareSnapshot) -> HardwareIntegrationResult<Self> {
         snapshot.validate()?;
 
@@ -1810,7 +1910,7 @@ impl StaticHardwareObservationSource {
 
     /// Returns the contained snapshot.
     #[must_use]
-    pub fn snapshot_ref(&self) -> &HardwareSnapshot {
+    pub const fn snapshot_ref(&self) -> &HardwareSnapshot {
         &self.snapshot
     }
 }
@@ -1832,12 +1932,13 @@ impl HardwareObservationSource for StaticHardwareObservationSource {
 /// Policy controlling how hardware observations may be consumed.
 ///
 /// This policy does not change the observation itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum HardwareObservationPolicy {
     /// Accept only exact observations.
     ExactOnly,
 
     /// Accept exact or directly measured observations.
+    #[default]
     ExactOrMeasured,
 
     /// Accept measured and estimated observations.
@@ -1848,12 +1949,6 @@ pub enum HardwareObservationPolicy {
 
     /// Accept all available observations, preserving their quality metadata.
     AnyAvailable,
-}
-
-impl Default for HardwareObservationPolicy {
-    fn default() -> Self {
-        Self::ExactOrMeasured
-    }
 }
 
 impl HardwareObservationPolicy {
@@ -1907,6 +2002,10 @@ pub struct HardwareIntegrationView {
 
 impl HardwareIntegrationView {
     /// Creates a validated integration view.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] when `validate` fails.
     pub fn new(
         snapshot: HardwareSnapshot,
         policy: HardwareObservationPolicy,
@@ -1924,7 +2023,7 @@ impl HardwareIntegrationView {
 
     /// Returns the immutable snapshot.
     #[must_use]
-    pub fn snapshot(&self) -> &HardwareSnapshot {
+    pub const fn snapshot(&self) -> &HardwareSnapshot {
         &self.snapshot
     }
 
@@ -1935,6 +2034,10 @@ impl HardwareIntegrationView {
     }
 
     /// Returns an accepted operation observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: an observation has inconsistent exactness metadata.
     pub fn operation(
         &self,
         operation_id: &str,
@@ -1959,6 +2062,10 @@ impl HardwareIntegrationView {
     }
 
     /// Returns an accepted resource noise observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareIntegrationError`] in these cases: an observation has inconsistent exactness metadata.
     pub fn resource_noise(
         &self,
         resource: &HardwareResource,
@@ -2000,6 +2107,10 @@ impl HardwareIntegrationView {
 /// Validates and snapshots a hardware source.
 ///
 /// This is the principal entry point for hardware adapters entering ZQN.
+///
+/// # Errors
+///
+/// Returns a [`HardwareIntegrationError`] in these cases: A provider-neutral snapshot is internally inconsistent; or when `target_identity`, `snapshot` or `validate` fails.
 pub fn import_hardware_source(
     source: &dyn HardwareObservationSource,
 ) -> HardwareIntegrationResult<HardwareSnapshot> {
@@ -2018,6 +2129,10 @@ pub fn import_hardware_source(
 }
 
 /// Imports a source under an explicit observation policy.
+///
+/// # Errors
+///
+/// Returns a [`HardwareIntegrationError`] when `import_hardware_source` fails.
 pub fn import_hardware_view(
     source: &dyn HardwareObservationSource,
     policy: HardwareObservationPolicy,
@@ -2039,7 +2154,7 @@ fn validate_required_identifier(field: &'static str, value: &str) -> HardwareInt
     Ok(())
 }
 
-fn validate_finite(field: &'static str, value: f64) -> HardwareIntegrationResult<()> {
+const fn validate_finite(field: &'static str, value: f64) -> HardwareIntegrationResult<()> {
     if !value.is_finite() {
         return Err(HardwareIntegrationError::InvalidNumericValue { field });
     }
@@ -2369,7 +2484,7 @@ mod tests {
 
         let mut snapshot = HardwareSnapshot::new(target);
 
-        for index in 0_u64..4096 {
+        for index in 0usize..4096 {
             snapshot
                 .add_resource(HardwareResource::PhysicalQubit(PhysicalQubitId::new(index)))
                 .expect("resource");

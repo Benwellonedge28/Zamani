@@ -341,39 +341,30 @@
 // -----------------------------------------------------------------------------
 
 /// Immutable calibration snapshots and their validity/provenance state.
-#[cfg(feature = "full")]
 pub mod snapshot;
 
 /// Generic calibrated parameters, units, uncertainty and validity.
-#[cfg(feature = "full")]
 pub mod parameter;
 
 /// Device/resource-scoped calibration.
-#[cfg(feature = "full")]
 pub mod device;
 
 /// Gate-operation calibration.
-#[cfg(feature = "full")]
 pub mod gate;
 
 /// Readout-specific calibration.
-#[cfg(feature = "full")]
 pub mod readout;
 
 /// Measurement-specific calibration.
-#[cfg(feature = "full")]
 pub mod measurement;
 
 /// Deterministic analytic calibration drift models.
-#[cfg(feature = "full")]
 pub mod drift;
 
 /// Interpolation of discrete calibration observations.
-#[cfg(feature = "full")]
 pub mod interpolation;
 
 /// Cross-object and cross-snapshot calibration validation.
-#[cfg(feature = "full")]
 pub mod validation;
 
 // -----------------------------------------------------------------------------
@@ -414,6 +405,7 @@ pub struct CalibrationDomain;
 /// This function is deliberately independent of runtime state and therefore
 /// safe to use in diagnostics, logging and schema metadata.
 #[inline]
+#[must_use]
 pub const fn domain_name() -> &'static str {
     "zqn.calibration"
 }
@@ -423,6 +415,7 @@ pub const fn domain_name() -> &'static str {
 /// This is descriptive metadata, not a version number and must not be used as
 /// a compatibility check.
 #[inline]
+#[must_use]
 pub const fn domain_description() -> &'static str {
     "Zamani Quantum Noise calibration and physical-state characterization"
 }

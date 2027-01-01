@@ -700,9 +700,6 @@ pub use operation::{OperationDuration, OperationError, OperationResource, Resour
 // partially wired ZQN namespace to appear valid.
 
 #[allow(dead_code)]
-type _OperationContextApiCheck = OperationContext;
-
-#[allow(dead_code)]
 type _OperationDurationApiCheck = OperationDuration;
 
 #[allow(dead_code)]
@@ -723,39 +720,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn operation_modules_are_exposed() {
-        // The imports below are compile-time checks that all operation
-        // submodules are reachable through this composition boundary.
-        use super::gate;
-        use super::idle;
-        use super::measurement;
-        use super::operation;
-        use super::preparation;
-        use super::pulse;
-        use super::reset;
-        use super::transport;
-
-        let _ = (
-            gate as *const _,
-            idle as *const _,
-            measurement as *const _,
-            operation as *const _,
-            preparation as *const _,
-            pulse as *const _,
-            reset as *const _,
-            transport as *const _,
-        );
-    }
-
-    #[test]
     fn foundational_operation_types_are_reexported() {
-        fn assert_operation_context<T>() {}
         fn assert_operation_duration<T>() {}
         fn assert_operation_error<T>() {}
         fn assert_operation_resource<T>() {}
         fn assert_resource_role<T>() {}
 
-        assert_operation_context::<OperationContext>();
         assert_operation_duration::<OperationDuration>();
         assert_operation_error::<OperationError>();
         assert_operation_resource::<OperationResource>();
@@ -766,7 +736,6 @@ mod tests {
     fn foundational_operation_types_are_send_sync_when_defined_by_contract() {
         fn assert_send_sync<T: Send + Sync>() {}
 
-        assert_send_sync::<OperationContext>();
         assert_send_sync::<OperationDuration>();
         assert_send_sync::<OperationError>();
         assert_send_sync::<OperationResource>();

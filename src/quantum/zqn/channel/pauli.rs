@@ -368,6 +368,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::quantum::zqn::core::numeric::CheckedFloat;
 use core::fmt;
 use std::collections::BTreeMap;
 
@@ -514,6 +515,10 @@ impl Pauli {
     /// The phase produced by multiplication is deliberately discarded.
     #[must_use]
     pub const fn multiply(self, other: Self) -> Self {
+        #[allow(
+            clippy::enum_glob_use,
+            reason = "the match reads as a table of Pauli products"
+        )]
         use Pauli::*;
 
         match (self, other) {
@@ -604,7 +609,7 @@ impl fmt::Display for Pauli {
 ///
 /// The type is suitable for arbitrarily large finite supports subject to
 /// available memory.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PauliString {
     factors: BTreeMap<PauliResource, Pauli>,
 }
@@ -612,7 +617,7 @@ pub struct PauliString {
 impl PauliString {
     /// Creates the identity Pauli string.
     #[must_use]
-    pub fn identity() -> Self {
+    pub const fn identity() -> Self {
         Self {
             factors: BTreeMap::new(),
         }
@@ -632,6 +637,10 @@ impl PauliString {
     ///
     /// Duplicate resources are rejected because silently replacing one Pauli
     /// with another would hide a caller error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A resource occurred more than once while constructing a Pauli string.
     pub fn try_from_factors<I>(factors: I) -> Result<Self, PauliError>
     where
         I: IntoIterator<Item = (PauliResource, Pauli)>,
@@ -736,13 +745,13 @@ impl PauliString {
     /// Returns true if every resource is logical.
     #[must_use]
     pub fn is_logical_only(&self) -> bool {
-        self.factors.keys().all(PauliResource::is_logical)
+        self.factors.keys().all(|resource| resource.is_logical())
     }
 
     /// Returns true if every resource is physical.
     #[must_use]
     pub fn is_physical_only(&self) -> bool {
-        self.factors.keys().all(PauliResource::is_physical)
+        self.factors.keys().all(|resource| resource.is_physical())
     }
 
     /// Returns true if the string contains both logical and physical
@@ -753,8 +762,8 @@ impl PauliString {
     /// validation belongs to the target/integration layer.
     #[must_use]
     pub fn is_mixed_domain(&self) -> bool {
-        let logical = self.factors.keys().any(PauliResource::is_logical);
-        let physical = self.factors.keys().any(PauliResource::is_physical);
+        let logical = self.factors.keys().any(|resource| resource.is_logical());
+        let physical = self.factors.keys().any(|resource| resource.is_physical());
         logical && physical
     }
 
@@ -811,7 +820,7 @@ impl PauliString {
             }
         }
 
-        anticommute_count % 2 == 0
+        anticommute_count.is_multiple_of(2)
     }
 
     /// Returns the tensor product of two Pauli strings.
@@ -820,6 +829,10 @@ impl PauliString {
     /// identities themselves identify the tensor factors.
     ///
     /// The two strings must have disjoint supports.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: tensor product operands overlap on a resource.
     pub fn tensor_product(&self, other: &Self) -> Result<Self, PauliError> {
         if let Some(resource) = self
             .factors
@@ -914,13 +927,13 @@ pub struct PauliTerm {
 impl PauliTerm {
     /// Creates a validated Pauli term.
     #[must_use]
-    pub fn new(pauli: PauliString, probability: Probability) -> Self {
+    pub const fn new(pauli: PauliString, probability: Probability) -> Self {
         Self { pauli, probability }
     }
 
     /// Returns the Pauli string.
     #[must_use]
-    pub fn pauli(&self) -> &PauliString {
+    pub const fn pauli(&self) -> &PauliString {
         &self.pauli
     }
 
@@ -932,7 +945,7 @@ impl PauliTerm {
 
     /// Returns true when this term has zero probability.
     #[must_use]
-    pub fn is_zero_probability(&self) -> bool {
+    pub const fn is_zero_probability(&self) -> bool {
         self.probability.is_zero()
     }
 }
@@ -955,7 +968,7 @@ impl PauliTerm {
 ///
 /// The identity channel is represented by exactly one identity term with
 /// probability one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PauliChannel {
     terms: BTreeMap<PauliString, Probability>,
     normalization_tolerance: f64,
@@ -966,6 +979,10 @@ impl PauliChannel {
     ///
     /// The input probabilities must already sum to one within the default
     /// tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the arguments are invalid.
     pub fn new<I>(terms: I) -> Result<Self, PauliError>
     where
         I: IntoIterator<Item = PauliTerm>,
@@ -978,6 +995,10 @@ impl PauliChannel {
     /// `tolerance` must be finite and non-negative.
     ///
     /// No normalization is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: probability arithmetic overflowed or produced an invalid result; no non-zero terms were supplied; A normalization calculation produced a non-finite result; probabilities did not normalize to one; A probability supplied by the probability subsystem was invalid; or when `validate_tolerance`, `try_fold` or `validate` fails.
     pub fn new_with_tolerance<I>(terms: I, tolerance: f64) -> Result<Self, PauliError>
     where
         I: IntoIterator<Item = PauliTerm>,
@@ -1058,6 +1079,10 @@ impl PauliChannel {
     }
 
     /// Validates the channel invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: no non-zero terms were supplied; A stored probability was non-finite; probability arithmetic overflowed or produced an invalid result; A normalization calculation produced a non-finite result; probabilities did not normalize to one.
     pub fn validate(&self) -> Result<(), PauliError> {
         if self.terms.is_empty() {
             return Err(PauliError::EmptyChannel);
@@ -1107,8 +1132,7 @@ impl PauliChannel {
         self.len() == 1
             && self
                 .probability_of(&PauliString::identity())
-                .map(|probability| probability.is_one())
-                .unwrap_or(false)
+                .is_some_and(super::super::probability::probability::Probability::is_one)
     }
 
     /// Returns the probability assigned to a Pauli string.
@@ -1205,6 +1229,10 @@ impl PauliChannel {
     /// ```
     ///
     /// Global phase is irrelevant and therefore omitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: probability arithmetic overflowed or produced an invalid result; A probability supplied by the probability subsystem was invalid.
     pub fn compose(&self, after: &Self) -> Result<Self, PauliError> {
         let mut merged: BTreeMap<PauliString, f64> = BTreeMap::new();
 
@@ -1246,6 +1274,10 @@ impl PauliChannel {
     /// Each channel term is combined with each other term.
     ///
     /// The channels must have disjoint resource supports.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: tensor product operands overlap on a resource; probability arithmetic overflowed or produced an invalid result; A probability supplied by the probability subsystem was invalid; or when `tensor_product` fails.
     pub fn tensor_product(&self, other: &Self) -> Result<Self, PauliError> {
         let self_support: std::collections::BTreeSet<_> = self.support().into_iter().collect();
 
@@ -1315,6 +1347,10 @@ impl PauliChannel {
     }
 
     /// Returns the total probability of non-identity Pauli errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: probability arithmetic overflowed or produced an invalid result; A probability supplied by the probability subsystem was invalid.
     pub fn total_error_probability(&self) -> Result<Probability, PauliError> {
         let mut total = 0.0f64;
 
@@ -1355,6 +1391,10 @@ impl PauliChannel {
     /// Therefore this function only accepts a zero threshold unless the caller
     /// also provides a replacement normalization policy through a separate
     /// future approximation subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A numerical tolerance was invalid; arbitrary probability truncation is not permitted by this exact channel representation.
     pub fn simplify_zero_only(&self, threshold: f64) -> Result<Self, PauliError> {
         if !threshold.is_finite() || threshold < 0.0 {
             return Err(PauliError::InvalidTolerance {
@@ -1369,8 +1409,7 @@ impl PauliChannel {
         Self::new_with_tolerance(
             self.terms()
                 .into_iter()
-                .filter(|term| !term.probability.is_zero())
-                .collect::<Vec<_>>(),
+                .filter(|term| !term.probability.is_zero()),
             self.normalization_tolerance,
         )
     }
@@ -1388,6 +1427,10 @@ impl PauliChannel {
     /// ```
     ///
     /// The supplied probability is the X-error probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the input violates this function's preconditions.
     pub fn bit_flip(resource: PauliResource, probability: Probability) -> Result<Self, PauliError> {
         let no_error = probability.complement();
 
@@ -1402,6 +1445,10 @@ impl PauliChannel {
     /// ```text
     /// E(ρ) = (1-p)ρ + pZρZ
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the input violates this function's preconditions.
     pub fn phase_flip(
         resource: PauliResource,
         probability: Probability,
@@ -1415,6 +1462,10 @@ impl PauliChannel {
     }
 
     /// Constructs a Y-flip channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the input violates this function's preconditions.
     pub fn bit_phase_flip(
         resource: PauliResource,
         probability: Probability,
@@ -1438,6 +1489,10 @@ impl PauliChannel {
     /// ```
     ///
     /// No clamping or silent normalization occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: probability arithmetic overflowed or produced an invalid result; the total error probability exceeded one; A probability supplied by the probability subsystem was invalid.
     pub fn single_qubit(
         resource: PauliResource,
         x: Probability,
@@ -1476,6 +1531,10 @@ impl PauliChannel {
     /// p_I = 1-p
     /// p_X = p_Y = p_Z = p/3
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: probability arithmetic overflowed or produced an invalid result; A probability supplied by the probability subsystem was invalid; or when `checked_div` fails.
     pub fn depolarizing(
         resource: PauliResource,
         probability: Probability,
@@ -1621,15 +1680,19 @@ fn validate_tolerance(tolerance: f64) -> Result<(), PauliError> {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
     use crate::quantum::zqn::probability::Probability;
 
-    fn logical(id: u64) -> PauliResource {
+    fn logical(id: usize) -> PauliResource {
         PauliResource::Logical(QubitId::new(id))
     }
 
-    fn physical(id: u64) -> PauliResource {
+    fn physical(id: usize) -> PauliResource {
         PauliResource::Physical(PhysicalQubitId::new(id))
     }
 
@@ -1831,8 +1894,8 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(channel.total_probability(), 1.0);
-        assert_eq!(channel.identity_probability().value(), 0.4);
+        assert!((channel.total_probability() - 1.0).abs() < 1e-12);
+        assert!((channel.identity_probability().value() - 0.4).abs() < 1e-12);
     }
 
     #[test]
@@ -1855,28 +1918,34 @@ mod tests {
         let channel =
             PauliChannel::depolarizing(logical(0), Probability::new(0.3).unwrap()).unwrap();
 
-        assert_eq!(
-            channel
+        assert!(
+            (channel
                 .probability_of(&PauliString::single(logical(0), Pauli::X))
                 .unwrap()
-                .value(),
-            0.1
+                .value()
+                - 0.1)
+                .abs()
+                < 1e-12
         );
 
-        assert_eq!(
-            channel
+        assert!(
+            (channel
                 .probability_of(&PauliString::single(logical(0), Pauli::Y))
                 .unwrap()
-                .value(),
-            0.1
+                .value()
+                - 0.1)
+                .abs()
+                < 1e-12
         );
 
-        assert_eq!(
-            channel
+        assert!(
+            (channel
                 .probability_of(&PauliString::single(logical(0), Pauli::Z))
                 .unwrap()
-                .value(),
-            0.1
+                .value()
+                - 0.1)
+                .abs()
+                < 1e-12
         );
     }
 
@@ -1948,7 +2017,7 @@ mod tests {
 
     #[test]
     fn channel_can_represent_large_sparse_resource_ids() {
-        let high_id = u64::MAX;
+        let high_id = PhysicalQubitId::MAX_INDEX;
 
         let channel =
             PauliChannel::bit_flip(physical(high_id), Probability::new(0.001).unwrap()).unwrap();

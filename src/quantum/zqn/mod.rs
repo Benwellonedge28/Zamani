@@ -878,7 +878,6 @@ pub mod channel;
 ///
 /// Owns fault classification, locations, correlations, leakage, loss, erasure,
 /// and fault batching.
-#[cfg(feature = "full")]
 pub mod fault;
 
 /// Declarative and executable quantum-noise semantics.
@@ -892,14 +891,12 @@ pub mod noise;
 ///
 /// Owns operation-level noise semantics for gates, preparation, reset,
 /// measurement, idle time, pulses and transport.
-#[cfg(feature = "full")]
 pub mod operations;
 
 /// Calibration state and calibration-derived uncertainty.
 ///
 /// Owns calibration snapshots, parameters, device/gate/readout calibration,
 /// drift, interpolation and validation.
-#[cfg(feature = "full")]
 pub mod calibration;
 
 /// Experimental characterization of physical noise.

@@ -715,6 +715,7 @@
 
 use core::cmp::Ordering;
 use core::fmt;
+use core::hash::Hash;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
@@ -827,6 +828,10 @@ impl CorrelationStrength {
     /// Creates a correlation strength.
     ///
     /// The value must be finite and lie in `[-1, 1]`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(value: f64) -> ZqnResult<Self> {
         if !value.is_finite() {
             return Err(ZqnError::invalid_correlation(
@@ -869,7 +874,7 @@ impl CorrelationStrength {
 
     /// Returns the absolute magnitude.
     #[must_use]
-    pub fn magnitude(self) -> f64 {
+    pub const fn magnitude(self) -> f64 {
         self.0.abs()
     }
 }
@@ -981,6 +986,10 @@ pub enum CorrelationAccuracy {
 
 impl CorrelationAccuracy {
     /// Creates an absolute-tolerance accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_non_negative_finite` fails.
     pub fn absolute_tolerance(tolerance: f64) -> ZqnResult<Self> {
         validate_non_negative_finite(
             tolerance,
@@ -991,6 +1000,10 @@ impl CorrelationAccuracy {
     }
 
     /// Creates a statistical confidence contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn statistical(confidence: f64) -> ZqnResult<Self> {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
             return Err(ZqnError::invalid_correlation(
@@ -1002,6 +1015,10 @@ impl CorrelationAccuracy {
     }
 
     /// Creates a bounded-error contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_non_negative_finite` fails.
     pub fn bounded(absolute_error: f64) -> ZqnResult<Self> {
         validate_non_negative_finite(
             absolute_error,
@@ -1076,7 +1093,7 @@ impl Ord for CorrelationAccuracy {
     }
 }
 
-fn accuracy_tag(value: &CorrelationAccuracy) -> u8 {
+const fn accuracy_tag(value: &CorrelationAccuracy) -> u8 {
     match value {
         CorrelationAccuracy::Exact => 0,
         CorrelationAccuracy::AbsoluteTolerance(_) => 1,
@@ -1085,7 +1102,7 @@ fn accuracy_tag(value: &CorrelationAccuracy) -> u8 {
     }
 }
 
-fn accuracy_bits(value: &CorrelationAccuracy) -> u64 {
+const fn accuracy_bits(value: &CorrelationAccuracy) -> u64 {
     match value {
         CorrelationAccuracy::Exact => 0,
         CorrelationAccuracy::AbsoluteTolerance(v) => v.to_bits(),
@@ -1114,6 +1131,10 @@ impl PairCorrelation {
     /// Creates a pairwise correlation.
     ///
     /// Self-correlation is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(
         first: CorrelationResource,
         second: CorrelationResource,
@@ -1123,6 +1144,10 @@ impl PairCorrelation {
     }
 
     /// Creates a pairwise correlation with an explicit accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_accuracy` fails.
     pub fn with_accuracy(
         first: CorrelationResource,
         second: CorrelationResource,
@@ -1173,13 +1198,13 @@ impl PairCorrelation {
 
     /// Returns true when the supplied resource is an endpoint.
     #[must_use]
-    pub const fn contains(self, resource: CorrelationResource) -> bool {
+    pub fn contains(self, resource: CorrelationResource) -> bool {
         self.first == resource || self.second == resource
     }
 
     /// Returns the opposite endpoint.
     #[must_use]
-    pub const fn other(self, resource: CorrelationResource) -> Option<CorrelationResource> {
+    pub fn other(self, resource: CorrelationResource) -> Option<CorrelationResource> {
         if self.first == resource {
             Some(self.second)
         } else if self.second == resource {
@@ -1213,7 +1238,7 @@ impl fmt::Display for PairCorrelation {
 ///
 /// `External` provides an identity for a richer correlation law implemented by
 /// another subsystem.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CorrelationRelation {
     /// Pairwise correlation.
     Pair(PairCorrelation),
@@ -1245,6 +1270,10 @@ pub enum CorrelationRelation {
 
 impl CorrelationRelation {
     /// Creates a collective group relation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn group(
         resources: Vec<CorrelationResource>,
         strength: Option<CorrelationStrength>,
@@ -1253,6 +1282,10 @@ impl CorrelationRelation {
     }
 
     /// Creates a collective group relation with explicit accuracy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `canonicalize_resources` or `validate_accuracy` fails.
     pub fn group_with_accuracy(
         mut resources: Vec<CorrelationResource>,
         strength: Option<CorrelationStrength>,
@@ -1275,6 +1308,10 @@ impl CorrelationRelation {
     }
 
     /// Creates an external correlation relation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `canonicalize_resources` or `validate_accuracy` fails.
     pub fn external(
         model_id: ZqnObjectId,
         resources: Vec<CorrelationResource>,
@@ -1339,7 +1376,7 @@ impl CorrelationRelation {
 
     /// Returns the number of participating resources.
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         match self {
             Self::Pair(_) => 2,
             Self::Group { resources, .. } | Self::External { resources, .. } => resources.len(),
@@ -1384,6 +1421,10 @@ pub struct CorrelationEdge {
 
 impl CorrelationEdge {
     /// Creates a canonical undirected correlation edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(
         first: CorrelationResource,
         second: CorrelationResource,
@@ -1424,7 +1465,7 @@ impl CorrelationEdge {
 
     /// Returns the opposite endpoint.
     #[must_use]
-    pub const fn other(self, resource: CorrelationResource) -> Option<CorrelationResource> {
+    pub fn other(self, resource: CorrelationResource) -> Option<CorrelationResource> {
         if self.first == resource {
             Some(self.second)
         } else if self.second == resource {
@@ -1449,6 +1490,10 @@ impl CorrelationDomain {
     /// Constructs a domain from an owned resource collection.
     ///
     /// The collection is consumed and canonicalized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `canonicalize_resources` fails.
     pub fn new(mut resources: Vec<CorrelationResource>) -> ZqnResult<Self> {
         canonicalize_resources(&mut resources)?;
 
@@ -1462,6 +1507,14 @@ impl CorrelationDomain {
     }
 
     /// Constructs a domain from an iterator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input is invalid.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(resources: I) -> ZqnResult<Self>
     where
         I: IntoIterator<Item = CorrelationResource>,
@@ -1477,7 +1530,7 @@ impl CorrelationDomain {
 
     /// Returns the number of resources.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.resources.len()
     }
 
@@ -1485,7 +1538,7 @@ impl CorrelationDomain {
     ///
     /// A valid domain is never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.resources.is_empty()
     }
 
@@ -1503,11 +1556,15 @@ impl CorrelationDomain {
 
     /// Returns true when the domain contains at least two resources.
     #[must_use]
-    pub fn is_multi_resource(&self) -> bool {
+    pub const fn is_multi_resource(&self) -> bool {
         self.resources.len() >= 2
     }
 
     /// Returns an iterator over resources.
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
     pub fn iter(&self) -> core::slice::Iter<'_, CorrelationResource> {
         self.resources.iter()
     }
@@ -1531,6 +1588,10 @@ pub struct CorrelationModel {
 
 impl CorrelationModel {
     /// Creates a validated correlation model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `canonicalize` or `validate` fails.
     pub fn new(
         correlation_id: CorrelationId,
         kind: CorrelationKind,
@@ -1551,6 +1612,10 @@ impl CorrelationModel {
     }
 
     /// Constructs a model from a resource iterator and relation collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `from_iter` fails.
     pub fn from_iter<I>(
         correlation_id: CorrelationId,
         kind: CorrelationKind,
@@ -1594,7 +1659,7 @@ impl CorrelationModel {
 
     /// Returns the number of relations.
     #[must_use]
-    pub fn relation_count(&self) -> usize {
+    pub const fn relation_count(&self) -> usize {
         self.relations.len()
     }
 
@@ -1681,6 +1746,10 @@ impl CorrelationModel {
     }
 
     /// Validates all model invariants without mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_relation` or `validate_kind` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.domain.is_empty() {
             return Err(ZqnError::invalid_correlation_domain(
@@ -1706,7 +1775,7 @@ impl CorrelationModel {
             }
         }
 
-        validate_kind(&self.kind, &self.domain, &self.relations)?;
+        validate_kind(self.kind, &self.domain, &self.relations)?;
 
         Ok(())
     }
@@ -1761,6 +1830,10 @@ impl CorrelationModel {
         output
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn canonicalize(&mut self) -> ZqnResult<()> {
         self.relations.sort_by(compare_relations_canonically);
 
@@ -1834,17 +1907,21 @@ impl CorrelationBuilder {
 
     /// Returns the number of currently accepted resources.
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.resources.len()
     }
 
     /// Returns the number of currently accepted relations.
     #[must_use]
-    pub fn relation_count(&self) -> usize {
+    pub const fn relation_count(&self) -> usize {
         self.relations.len()
     }
 
     /// Adds one resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the item cannot be added, for example because it is already present.
     pub fn add_resource(&mut self, resource: CorrelationResource) -> ZqnResult<()> {
         if self.resources.contains(&resource) {
             return Err(ZqnError::invalid_correlation(
@@ -1860,6 +1937,10 @@ impl CorrelationBuilder {
     /// Adds resources from an iterator.
     ///
     /// Previously accepted resources remain if a later resource fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `add_resource` fails.
     pub fn extend_resources<I>(&mut self, resources: I) -> ZqnResult<()>
     where
         I: IntoIterator<Item = CorrelationResource>,
@@ -1872,6 +1953,10 @@ impl CorrelationBuilder {
     }
 
     /// Adds a relation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_relation_shape` fails.
     pub fn add_relation(&mut self, relation: CorrelationRelation) -> ZqnResult<()> {
         validate_relation_shape(&relation)?;
 
@@ -1881,6 +1966,10 @@ impl CorrelationBuilder {
     }
 
     /// Adds multiple relations from an iterator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `add_relation` fails.
     pub fn extend_relations<I>(&mut self, relations: I) -> ZqnResult<()>
     where
         I: IntoIterator<Item = CorrelationRelation>,
@@ -1905,6 +1994,10 @@ impl CorrelationBuilder {
     }
 
     /// Finalizes the builder into a validated canonical model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the built value is invalid.
     pub fn finish(self) -> ZqnResult<CorrelationModel> {
         CorrelationModel::from_iter(
             self.correlation_id,
@@ -1930,7 +2023,7 @@ fn canonical_pair(
     }
 }
 
-fn canonicalize_resources(resources: &mut Vec<CorrelationResource>) -> ZqnResult<()> {
+fn canonicalize_resources(resources: &mut [CorrelationResource]) -> ZqnResult<()> {
     resources.sort_unstable();
 
     if resources.windows(2).any(|window| window[0] == window[1]) {
@@ -2021,7 +2114,7 @@ fn validate_relation(domain: &CorrelationDomain, relation: &CorrelationRelation)
 }
 
 fn validate_kind(
-    kind: &CorrelationKind,
+    kind: CorrelationKind,
     domain: &CorrelationDomain,
     relations: &[CorrelationRelation],
 ) -> ZqnResult<()> {
@@ -2125,7 +2218,7 @@ fn compare_relations_canonically(
         .then_with(|| left.cmp(right))
 }
 
-fn relation_tag(relation: &CorrelationRelation) -> u8 {
+const fn relation_tag(relation: &CorrelationRelation) -> u8 {
     match relation {
         CorrelationRelation::Pair(_) => 0,
         CorrelationRelation::Group { .. } => 1,
@@ -2143,7 +2236,7 @@ fn relation_resources_key(relation: &CorrelationRelation) -> Vec<CorrelationReso
     }
 }
 
-fn relation_strength_key(relation: &CorrelationRelation) -> Option<CorrelationStrength> {
+const fn relation_strength_key(relation: &CorrelationRelation) -> Option<CorrelationStrength> {
     match relation {
         CorrelationRelation::Pair(pair) => Some(pair.strength()),
         CorrelationRelation::Group { strength, .. } => *strength,
@@ -2167,11 +2260,11 @@ mod tests {
         CorrelationId::new(value)
     }
 
-    fn logical(value: ZqnIdValue) -> CorrelationResource {
+    fn logical(value: usize) -> CorrelationResource {
         CorrelationResource::LogicalQubit(QubitId::new(value))
     }
 
-    fn physical(value: ZqnIdValue) -> CorrelationResource {
+    fn physical(value: usize) -> CorrelationResource {
         CorrelationResource::PhysicalQubit(PhysicalQubitId::new(value))
     }
 
@@ -2579,7 +2672,7 @@ mod tests {
     fn pair_edges_are_linear_in_explicit_pair_relations() {
         let mut relations = Vec::new();
 
-        for index in 0_u64..32 {
+        for index in 0_usize..32 {
             let first = logical(index);
             let second = logical(index + 1);
 
@@ -2595,7 +2688,7 @@ mod tests {
 
         let mut resources = Vec::new();
 
-        for index in 0_u64..=32 {
+        for index in 0_usize..=32 {
             resources.push(logical(index));
         }
 

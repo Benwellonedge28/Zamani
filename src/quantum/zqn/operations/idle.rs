@@ -610,6 +610,10 @@ impl IdleOperation {
     /// - have a non-zero duration.
     ///
     /// The constructor does not impose a maximum resource count or duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] in these cases: A non-idle operation context was supplied; the idle operation has no resources; A zero-duration idle was rejected by an API that explicitly requires elapsed idle time.
     pub fn new(operation: Operation) -> IdleNoiseLocalResult<Self> {
         if operation.class() != OperationClass::Idle {
             return Err(IdleNoiseError::WrongOperationClass);
@@ -630,6 +634,10 @@ impl IdleOperation {
     /// Creates a logical-qubit idle operation.
     ///
     /// The supplied duration must be finite, non-negative and non-zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] in these cases: A requested logical and physical target representation was inconsistent; or when `named`, `with_resource` or `with_duration` fails.
     pub fn logical_qubit(
         operation_id: OperationId,
         qubit: QubitId,
@@ -650,6 +658,10 @@ impl IdleOperation {
     /// Resource count is determined entirely by the supplied iterator.
     ///
     /// No fixed arity is assumed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] in these cases: A requested logical and physical target representation was inconsistent; or when `named`, `with_resources` or `with_duration` fails.
     pub fn logical_qubits<I>(
         operation_id: OperationId,
         qubits: I,
@@ -679,6 +691,10 @@ impl IdleOperation {
     ///
     /// The physical identity is preserved separately from the logical identity
     /// domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] in these cases: A requested logical and physical target representation was inconsistent; or when `named`, `with_resource` or `with_duration` fails.
     pub fn physical_qubit(
         operation_id: OperationId,
         physical_qubit: PhysicalQubitId,
@@ -705,6 +721,14 @@ impl IdleOperation {
     ///
     /// This is intentionally iterator-based so callers can stream resources
     /// rather than requiring a fixed machine-size representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] in these cases: A requested logical and physical target representation was inconsistent; or when `named`, `with_resources` or `with_duration` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn physical_qubits<I>(
         operation_id: OperationId,
         qubits: I,
@@ -756,6 +780,10 @@ impl IdleOperation {
 
     /// Returns the number of idle resources.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn resource_count(&self) -> usize {
         self.operation.resource_count()
     }
@@ -780,6 +808,10 @@ impl IdleOperation {
     }
 
     /// Validates all idle invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] in these cases: A non-idle operation context was supplied; the idle operation has no resources; A zero-duration idle was rejected by an API that explicitly requires elapsed idle time.
     pub fn validate(&self) -> IdleNoiseLocalResult<()> {
         if self.class() != OperationClass::Idle {
             return Err(IdleNoiseError::WrongOperationClass);
@@ -807,6 +839,10 @@ impl IdleOperation {
     /// deliberately remains independent of operation-resource internals.
     ///
     /// This method does not select or execute noise.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn request(&self) -> ZqnResult<NoiseApplicationRequest> {
         self.validate()
             .map_err(|error| match error {
@@ -836,15 +872,11 @@ impl IdleOperation {
                     )
                 }
             })
-            .and_then(|_| {
-                let mut request =
-                    NoiseApplicationRequest::new().with_operation(self.operation_id());
-
-                for qubit in self.qubits() {
-                    request = request.with_target(NoiseTarget::logical_qubit(qubit));
-                }
-
-                Ok(request)
+            .map(|()| {
+                self.qubits().fold(
+                    NoiseApplicationRequest::new().with_operation(self.operation_id()),
+                    |request, qubit| request.with_target(NoiseTarget::logical_qubit(qubit)),
+                )
             })
     }
 
@@ -862,6 +894,10 @@ impl IdleOperation {
     /// - schedule the idle interval.
     ///
     /// The caller remains responsible for realizing the returned selection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `request` fails.
     pub fn select(
         &self,
         model: &dyn NoiseModel,
@@ -895,12 +931,20 @@ pub struct IdleNoiseBinding {
 
 impl IdleNoiseBinding {
     /// Creates a validated idle-noise binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] when `validate` fails.
     pub fn new(idle: IdleOperation) -> IdleNoiseLocalResult<Self> {
         idle.validate()?;
         Ok(Self { idle })
     }
 
     /// Creates a logical-qubit idle binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] when `logical_qubit` fails.
     pub fn for_qubit(
         operation_id: OperationId,
         qubit: QubitId,
@@ -910,6 +954,10 @@ impl IdleNoiseBinding {
     }
 
     /// Creates a multi-logical-qubit idle binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] when `logical_qubits` fails.
     pub fn for_qubits<I>(
         operation_id: OperationId,
         qubits: I,
@@ -926,6 +974,10 @@ impl IdleNoiseBinding {
     }
 
     /// Creates a physical-qubit idle binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] when `physical_qubit` fails.
     pub fn for_physical_qubit(
         operation_id: OperationId,
         qubit: PhysicalQubitId,
@@ -939,6 +991,10 @@ impl IdleNoiseBinding {
     }
 
     /// Creates a multi-physical-qubit idle binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] when `physical_qubits` fails.
     pub fn for_physical_qubits<I>(
         operation_id: OperationId,
         qubits: I,
@@ -992,6 +1048,10 @@ impl IdleNoiseBinding {
     }
 
     /// Validates the complete idle binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleNoiseError`] when validation finds a violated invariant.
     pub fn validate(&self) -> IdleNoiseLocalResult<()> {
         self.idle.validate()
     }
@@ -1000,11 +1060,19 @@ impl IdleNoiseBinding {
     ///
     /// The returned request contains the canonical operation identity and
     /// logical resource targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn request(&self) -> ZqnResult<NoiseApplicationRequest> {
         self.idle.request()
     }
 
     /// Selects noise through the canonical ZQN `NoiseModel` contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn select(
         &self,
         model: &dyn NoiseModel,
@@ -1027,6 +1095,10 @@ impl IdleNoiseBinding {
 /// Creates a logical-qubit idle binding.
 ///
 /// This is equivalent to [`IdleNoiseBinding::for_qubit`].
+///
+/// # Errors
+///
+/// Returns an [`IdleNoiseError`] when the input violates this function's preconditions.
 pub fn logical_idle(
     operation_id: OperationId,
     qubit: QubitId,
@@ -1039,6 +1111,10 @@ pub fn logical_idle(
 ///
 /// Physical identity is preserved through the canonical
 /// `PhysicalQubitId` type.
+///
+/// # Errors
+///
+/// Returns an [`IdleNoiseError`] when the input violates this function's preconditions.
 pub fn physical_idle(
     operation_id: OperationId,
     qubit: PhysicalQubitId,
@@ -1052,6 +1128,10 @@ pub fn physical_idle(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 

@@ -584,6 +584,10 @@ impl NoiseApplication {
     ///
     /// Prefer [`NoiseApplication::from_model`] when constructing an
     /// application from a live `NoiseModel`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `validate_selection` fails.
     pub fn new(
         id: NoiseApplicationId,
         model_id: NoiseModelId,
@@ -614,6 +618,10 @@ impl NoiseApplication {
     /// before it is attached to the application.
     ///
     /// No channel or fault is executed by this function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `select_noise` fails.
     pub fn from_model(
         id: NoiseApplicationId,
         model: &dyn NoiseModel,
@@ -653,13 +661,13 @@ impl NoiseApplication {
 
     /// Returns the original immutable application request.
     #[must_use]
-    pub fn request(&self) -> &NoiseApplicationRequest {
+    pub const fn request(&self) -> &NoiseApplicationRequest {
         &self.request
     }
 
     /// Returns the selected immutable noise semantics.
     #[must_use]
-    pub fn selection(&self) -> &NoiseSelection {
+    pub const fn selection(&self) -> &NoiseSelection {
         &self.selection
     }
 
@@ -671,7 +679,7 @@ impl NoiseApplication {
 
     /// Returns the application status.
     #[must_use]
-    pub const fn status(&self) -> NoiseApplicationStatus {
+    pub fn status(&self) -> NoiseApplicationStatus {
         if self.selection.is_none() {
             NoiseApplicationStatus::NoEffect
         } else {
@@ -693,6 +701,10 @@ impl NoiseApplication {
 
     /// Returns the number of selected effect references.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn effect_count(&self) -> usize {
         self.selection.len()
     }
@@ -731,6 +743,10 @@ impl NoiseApplication {
     ///
     /// This function is intentionally cheap and deterministic. It does not
     /// query hardware, registries, calibration, or execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `validate_selection` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.request.validate()?;
         validate_selection(&self.selection)?;
@@ -855,6 +871,10 @@ impl NoiseApplicationSummary {
 /// It exists so downstream integrations can depend on a function rather than
 /// directly coupling themselves to the construction details of
 /// `NoiseApplication`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the change cannot be applied.
 pub fn apply(
     id: NoiseApplicationId,
     model: &dyn NoiseModel,
@@ -875,6 +895,10 @@ pub fn apply(
 /// ZQN → QEC
 /// ZQN → benchmarking
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when validation finds a violated invariant.
 pub fn validate_application(application: &NoiseApplication) -> ZqnResult<()> {
     application.validate()
 }
@@ -895,6 +919,10 @@ pub fn validate_application(application: &NoiseApplication) -> ZqnResult<()> {
 ///
 /// This explicit behavior prevents an approximate model from silently becoming
 /// an exact execution merely because a caller forgot to check its guarantee.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn require_exact(application: &NoiseApplication) -> ZqnResult<()> {
     application.validate()?;
 
@@ -919,6 +947,10 @@ pub fn require_exact(application: &NoiseApplication) -> ZqnResult<()> {
 ///
 /// `RequiresCompatibilityDecision` is never silently accepted because it
 /// explicitly means that another compatibility decision is required.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn validate_semantic_policy(
     application: &NoiseApplication,
     allow_approximate: bool,
@@ -982,6 +1014,10 @@ pub fn validate_semantic_policy(
 /// Mathematical channel composition belongs to `zqn::channel::composition`.
 ///
 /// Fault combination semantics belong to `zqn::fault`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `reserve_effect_capacity` fails.
 pub fn compose(
     id: NoiseApplicationId,
     first: &NoiseApplication,
@@ -1040,6 +1076,10 @@ pub fn compose(
 /// collection allocation when either application contains no effects.
 ///
 /// This remains an immutable semantic operation.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn compose_if_needed(
     id: NoiseApplicationId,
     first: &NoiseApplication,

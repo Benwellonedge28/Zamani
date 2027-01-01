@@ -345,7 +345,7 @@
 //! 2. raw observations remain owned by observation.rs;
 //! 3. generic estimation remains owned by estimator.rs;
 //! 4. uncertainty remains owned by uncertainty.rs;
-//! 5. no second QubitId exists;
+//! 5. no second `QubitId` exists;
 //! 6. no fixed Hilbert-space dimension exists;
 //! 7. no fixed qubit count exists;
 //! 8. dense numerical work is resource-governed;
@@ -543,7 +543,7 @@ pub type TomographyResult<T> = Result<T, TomographyError>;
 ///
 /// These are implementation/resource limits, never semantic limits on
 /// quantum-machine size.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct TomographyLimits {
     /// Maximum number of matrix elements materialized by a dense solver.
     pub max_matrix_elements: Option<u128>,
@@ -559,18 +559,6 @@ pub struct TomographyLimits {
 
     /// Maximum workspace bytes.
     pub max_workspace_bytes: Option<u128>,
-}
-
-impl Default for TomographyLimits {
-    fn default() -> Self {
-        Self {
-            max_matrix_elements: None,
-            max_equations: None,
-            max_parameters: None,
-            max_arithmetic_operations: None,
-            max_workspace_bytes: None,
-        }
-    }
 }
 
 impl TomographyLimits {
@@ -643,6 +631,9 @@ impl Default for TomographyNumericalPolicy {
 }
 
 impl TomographyNumericalPolicy {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: the requested numerical tolerance is invalid.
     pub fn validate(&self) -> TomographyResult<()> {
         if !self.tolerance.is_finite() || self.tolerance <= 0.0 {
             return Err(TomographyError::InvalidTolerance(self.tolerance));
@@ -653,22 +644,16 @@ impl TomographyNumericalPolicy {
 }
 
 /// Complete reconstruction policy.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct TomographyPolicy {
     pub limits: TomographyLimits,
     pub numerical: TomographyNumericalPolicy,
 }
 
-impl Default for TomographyPolicy {
-    fn default() -> Self {
-        Self {
-            limits: TomographyLimits::default(),
-            numerical: TomographyNumericalPolicy::default(),
-        }
-    }
-}
-
 impl TomographyPolicy {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when validation finds a violated invariant.
     pub fn validate(&self) -> TomographyResult<()> {
         self.numerical.validate()
     }
@@ -714,6 +699,9 @@ pub enum TomographyResource {
 }
 
 impl TomographyResource {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid.
     pub fn validate(&self) -> TomographyResult<()> {
         if let Self::Named(name) = self {
             if name.trim().is_empty() {
@@ -733,6 +721,9 @@ pub struct TomographyScope {
 }
 
 impl TomographyScope {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid; or when `validate` fails.
     pub fn validate(&self) -> TomographyResult<()> {
         for resource in &self.resources {
             resource.validate()?;
@@ -771,7 +762,10 @@ impl Complex64 {
         imaginary: 0.0,
     };
 
-    pub fn new(real: f64, imaginary: f64) -> TomographyResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A floating-point input is non-finite.
+    pub const fn new(real: f64, imaginary: f64) -> TomographyResult<Self> {
         if !real.is_finite() {
             return Err(TomographyError::NonFiniteValue {
                 field: "complex.real",
@@ -789,6 +783,7 @@ impl Complex64 {
         Ok(Self { real, imaginary })
     }
 
+    #[must_use]
     pub fn conjugate(self) -> Self {
         Self {
             real: self.real,
@@ -796,10 +791,18 @@ impl Complex64 {
         }
     }
 
+    #[must_use]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn norm_squared(self) -> f64 {
         self.real * self.real + self.imaginary * self.imaginary
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when the input violates this function's preconditions.
     pub fn scale(self, factor: f64) -> TomographyResult<Self> {
         let real = self.real * factor;
         let imaginary = self.imaginary * factor;
@@ -807,14 +810,39 @@ impl Complex64 {
         Self::new(real, imaginary)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when the item cannot be added, for example because it is already present.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn add(self, other: Self) -> TomographyResult<Self> {
         Self::new(self.real + other.real, self.imaginary + other.imaginary)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn sub(self, other: Self) -> TomographyResult<Self> {
         Self::new(self.real - other.real, self.imaginary - other.imaginary)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn mul(self, other: Self) -> TomographyResult<Self> {
         Self::new(
             self.real * other.real - self.imaginary * other.imaginary,
@@ -822,6 +850,9 @@ impl Complex64 {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A floating-point calculation became non-finite.
     pub fn div_real(self, divisor: f64) -> TomographyResult<Self> {
         if !divisor.is_finite() || divisor == 0.0 {
             return Err(TomographyError::NumericalFailure("complex division"));
@@ -847,6 +878,9 @@ pub struct RealMatrix {
 }
 
 impl RealMatrix {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: an arithmetic conversion or count overflow occurred; A resource policy would be exceeded; or when `check_elements` fails.
     pub fn zeros(rows: usize, columns: usize, limits: &TomographyLimits) -> TomographyResult<Self> {
         let elements = TomographyLimits::check_elements(rows, columns, limits.max_matrix_elements)?;
 
@@ -877,6 +911,9 @@ impl RealMatrix {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid; A matrix/vector dimension is inconsistent; or when `zeros` or `set` fails.
     pub fn from_rows(rows: &[Vec<f64>], limits: &TomographyLimits) -> TomographyResult<Self> {
         if rows.is_empty() {
             return Err(TomographyError::InvalidInput("empty matrix"));
@@ -907,11 +944,13 @@ impl RealMatrix {
         Ok(matrix)
     }
 
-    pub fn rows(&self) -> usize {
+    #[must_use]
+    pub const fn rows(&self) -> usize {
         self.rows
     }
 
-    pub fn columns(&self) -> usize {
+    #[must_use]
+    pub const fn columns(&self) -> usize {
         self.columns
     }
 
@@ -929,11 +968,17 @@ impl RealMatrix {
             .ok_or(TomographyError::IntegerOverflow("matrix index"))
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when `index` fails.
     pub fn get(&self, row: usize, column: usize) -> TomographyResult<f64> {
         let index = self.index(row, column)?;
         Ok(self.data[index])
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A floating-point input is non-finite; or when `index` fails.
     pub fn set(&mut self, row: usize, column: usize, value: f64) -> TomographyResult<()> {
         if !value.is_finite() {
             return Err(TomographyError::NonFiniteValue {
@@ -947,6 +992,9 @@ impl RealMatrix {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid; or when `index` fails.
     pub fn swap_rows(&mut self, first: usize, second: usize) -> TomographyResult<()> {
         if first >= self.rows || second >= self.rows {
             return Err(TomographyError::InvalidInput("matrix row out of bounds"));
@@ -965,6 +1013,9 @@ impl RealMatrix {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A floating-point input is non-finite; A floating-point calculation became non-finite; or when `index` fails.
     pub fn scale_row(&mut self, row: usize, factor: f64) -> TomographyResult<()> {
         if !factor.is_finite() {
             return Err(TomographyError::NonFiniteValue {
@@ -987,6 +1038,13 @@ impl RealMatrix {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A floating-point input is non-finite; A floating-point calculation became non-finite; or when `index` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn subtract_scaled_row(
         &mut self,
         target: usize,
@@ -1039,6 +1097,9 @@ pub struct TomographyDatum {
 }
 
 impl TomographyDatum {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid; A floating-point input is non-finite.
     pub fn new(coefficients: Vec<f64>, value: f64) -> TomographyResult<Self> {
         if coefficients.is_empty() {
             return Err(TomographyError::InvalidInput(
@@ -1069,6 +1130,9 @@ impl TomographyDatum {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: the supplied weight is invalid.
     pub fn with_weight(mut self, weight: f64) -> TomographyResult<Self> {
         if !weight.is_finite() || weight < 0.0 {
             return Err(TomographyError::InvalidWeight(weight));
@@ -1117,6 +1181,9 @@ pub struct TomographyProblem {
 }
 
 impl TomographyProblem {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid; A matrix/vector dimension is inconsistent; the supplied weight is invalid; or when `check_u64` or `validate` fails.
     pub fn validate(&self, limits: &TomographyLimits) -> TomographyResult<()> {
         if self.parameter_count == 0 {
             return Err(TomographyError::InvalidInput("zero tomography parameters"));
@@ -1173,7 +1240,7 @@ pub enum TomographyMethod {
 }
 
 impl TomographyMethod {
-    fn requires_square_system(self) -> bool {
+    const fn requires_square_system(self) -> bool {
         matches!(self, Self::LinearInversion)
     }
 }
@@ -1188,6 +1255,20 @@ pub enum SystemShape {
     ExactlyDetermined,
     Overdetermined,
     Underdetermined,
+}
+
+impl SystemShape {
+    /// Classifies a system of `equations` equations in `parameters` unknowns.
+    #[must_use]
+    pub const fn of(equations: usize, parameters: usize) -> Self {
+        if equations < parameters {
+            Self::Underdetermined
+        } else if equations == parameters {
+            Self::ExactlyDetermined
+        } else {
+            Self::Overdetermined
+        }
+    }
 }
 
 /// Numerical diagnostics from reconstruction.
@@ -1277,6 +1358,9 @@ pub struct TomographyResultData {
 }
 
 impl TomographyResultData {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid; the requested numerical tolerance is invalid; A floating-point input is non-finite; or when `validate` fails.
     pub fn validate(&self) -> TomographyResult<()> {
         if self.schema_id != TOMOGRAPHY_SCHEMA_ID {
             return Err(TomographyError::InvalidInput("invalid tomography schema"));
@@ -1325,17 +1409,25 @@ pub struct TomographyReconstructor {
 }
 
 impl TomographyReconstructor {
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] when `validate` fails.
     pub fn new(policy: TomographyPolicy) -> TomographyResult<Self> {
         policy.validate()?;
 
         Ok(Self { policy })
     }
 
-    pub fn policy(&self) -> TomographyPolicy {
+    #[must_use]
+    pub const fn policy(&self) -> TomographyPolicy {
         self.policy
     }
 
     /// Reconstructs the supplied tomography problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TomographyError`] in these cases: the problem is underdetermined and the selected method does not define a unique reconstruction; the requested method is not supported by this implementation; A resource policy would be exceeded; or when `validate`, `estimate_operations`, `solve_linear_inversion` or `solve_weighted_least_squares` fails.
     pub fn reconstruct(
         &self,
         problem: &TomographyProblem,
@@ -1345,14 +1437,6 @@ impl TomographyReconstructor {
 
         let equations = problem.data.len();
         let parameters = problem.parameter_count;
-
-        let shape = if equations < parameters {
-            SystemShape::Underdetermined
-        } else if equations == parameters {
-            SystemShape::ExactlyDetermined
-        } else {
-            SystemShape::Overdetermined
-        };
 
         if method.requires_square_system() && equations != parameters {
             return if equations < parameters {
@@ -1546,6 +1630,14 @@ impl TomographyReconstructor {
         Ok((solution, diagnostics))
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn gaussian_solve(
         matrix: &mut RealMatrix,
         tolerance: f64,
@@ -1561,7 +1653,7 @@ impl TomographyReconstructor {
         }
 
         let mut minimum_pivot = f64::INFINITY;
-        let mut maximum_pivot = 0.0;
+        let mut maximum_pivot = 0.0_f64;
 
         for pivot in 0..n {
             let mut best_row = pivot;
@@ -1634,6 +1726,14 @@ impl TomographyReconstructor {
         Ok((solution, minimum_pivot, maximum_pivot))
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn diagnostics_from_solution(
         problem: &TomographyProblem,
         solution: &[f64],
@@ -1643,16 +1743,10 @@ impl TomographyReconstructor {
         let equations = problem.data.len();
         let parameters = problem.parameter_count;
 
-        let shape = if equations < parameters {
-            SystemShape::Underdetermined
-        } else if equations == parameters {
-            SystemShape::ExactlyDetermined
-        } else {
-            SystemShape::Overdetermined
-        };
+        let shape = SystemShape::of(equations, parameters);
 
         let mut residual_squared = 0.0;
-        let mut residual_max = 0.0;
+        let mut residual_max = 0.0_f64;
 
         for datum in &problem.data {
             let mut predicted = 0.0;
@@ -1713,6 +1807,10 @@ impl TomographyReconstructor {
 /// This helper is intentionally limited to diagonal real density matrices.
 /// General Hermitian/PSD matrix validation requires the declared matrix
 /// representation and is therefore not silently assumed here.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: physical-state validation failed; the requested numerical tolerance is invalid; A floating-point input is non-finite; A floating-point calculation became non-finite.
 pub fn validate_diagonal_density_matrix(
     probabilities: &[f64],
     tolerance: f64,
@@ -1766,6 +1864,14 @@ pub fn validate_diagonal_density_matrix(
 ///
 /// The implementation is deterministic and requires O(n log n) temporary
 /// storage.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] in these cases: A required identifier or field is invalid; the requested numerical tolerance is invalid; A floating-point input is non-finite; an explicitly requested projection cannot be performed; or when `validate_diagonal_density_matrix` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn project_to_probability_simplex(
     values: &[f64],
     tolerance: f64,
@@ -1857,6 +1963,10 @@ pub fn project_to_probability_simplex(
 
 /// Builds a tomography problem from an iterator without forcing callers to
 /// materialize an intermediate observation-specific representation.
+///
+/// # Errors
+///
+/// Returns a [`TomographyError`] when `validate` fails.
 pub fn problem_from_iter<I>(
     kind: TomographyKind,
     parameter_count: usize,

@@ -243,7 +243,6 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use core::cmp::Ordering;
 use core::fmt;
 use core::str::FromStr;
 
@@ -334,7 +333,7 @@ impl ZqnVersion {
 
     /// Determines whether `self` is compatible with the supplied requirement.
     #[must_use]
-    pub const fn satisfies(self, requirement: VersionRequirement) -> bool {
+    pub fn satisfies(self, requirement: VersionRequirement) -> bool {
         requirement.matches(self)
     }
 }
@@ -510,9 +509,13 @@ impl ZqnVersionMetadata {
     /// The semantic version itself is not sufficient to establish serialized
     /// compatibility. Schema and compatibility contracts are checked
     /// independently.
+    ///
+    /// A different semantic major version is a breaking change, so it is
+    /// refused whatever the schema and compatibility versions say.
     #[must_use]
     pub const fn accepts(self, candidate: Self) -> bool {
-        candidate.schema.compatible_with(self.schema)
+        candidate.semantic.major() == self.semantic.major()
+            && candidate.schema.compatible_with(self.schema)
             && self.compatibility.satisfies(candidate.compatibility)
     }
 }
@@ -539,7 +542,7 @@ pub enum VersionRequirement {
 impl VersionRequirement {
     /// Returns whether the supplied version satisfies this requirement.
     #[must_use]
-    pub const fn matches(self, version: ZqnVersion) -> bool {
+    pub fn matches(self, version: ZqnVersion) -> bool {
         match self {
             Self::CompatibleWith(required) => {
                 version.major == required.major && version >= required
@@ -595,7 +598,7 @@ impl Compatibility {
 ///
 /// `supported` is the version understood by the consumer.
 #[must_use]
-pub const fn compatibility(candidate: ZqnVersion, supported: ZqnVersion) -> Compatibility {
+pub fn compatibility(candidate: ZqnVersion, supported: ZqnVersion) -> Compatibility {
     if candidate == supported {
         return Compatibility::Exact;
     }

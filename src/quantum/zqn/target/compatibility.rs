@@ -333,10 +333,8 @@ use std::fmt;
 
 use super::capabilities::{TargetCapabilities, TargetCapabilityMatch, TargetCapabilityPolicy};
 use super::requirements::{
-    ApproximationPolicy, CalibrationRequirements, CharacterizationRequirements,
-    CorrelationRequirements, DeterminismRequirements, ExecutionRequirements, ModalityRequirement,
-    NumericalRequirements, RepresentationRequirement, RequiredCapability, ResourceRequirements,
-    TargetRequirements, TemporalRequirements,
+    CalibrationRequirements, CharacterizationRequirements, ModalityRequirement,
+    NumericalRequirements, RepresentationRequirement, RequiredCapability, TargetRequirements,
 };
 
 // =============================================================================
@@ -405,7 +403,7 @@ impl fmt::Display for CompatibilityPolicy {
 // =============================================================================
 
 /// Overall status of compatibility evaluation.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum CompatibilityStatus {
     /// All evaluated requirements are exactly satisfied.
     Compatible,
@@ -418,6 +416,10 @@ pub enum CompatibilityStatus {
     Incompatible,
 
     /// One or more required facts were not available for evaluation.
+    ///
+    /// This is the default, so a report that was never evaluated never
+    /// claims compatibility.
+    #[default]
     ///
     /// `Undetermined` is deliberately not treated as compatible.
     Undetermined,
@@ -719,6 +721,7 @@ impl TargetFacts {
     }
 
     /// Sets the supported modality collection.
+    #[must_use]
     pub fn with_modalities<I, S>(mut self, modalities: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -1041,7 +1044,7 @@ pub struct CompatibilityReport {
 }
 
 impl CompatibilityReport {
-    fn new(policy: CompatibilityPolicy) -> Self {
+    const fn new(policy: CompatibilityPolicy) -> Self {
         Self {
             policy,
             status: CompatibilityStatus::Compatible,
@@ -1234,8 +1237,12 @@ impl CompatibilityEngine {
         report
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_capabilities(
-        &self,
+        self,
         requirements: &TargetRequirements,
         target: &TargetCapabilities,
         policy: CompatibilityPolicy,
@@ -1253,8 +1260,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_representations(
-        &self,
+        self,
         requirements: &TargetRequirements,
         target: &TargetCapabilities,
         policy: CompatibilityPolicy,
@@ -1292,8 +1303,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_modalities(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1316,8 +1331,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_resources(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1374,8 +1393,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_correlations(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1423,8 +1446,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_temporal(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1464,8 +1491,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_calibration(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1477,8 +1508,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_characterization(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1490,8 +1525,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_determinism(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1523,8 +1562,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_provenance(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1572,8 +1615,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_execution(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1613,8 +1660,12 @@ impl CompatibilityEngine {
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_numerical(
-        &self,
+        self,
         requirements: &TargetRequirements,
         context: &CompatibilityContext,
         report: &mut CompatibilityReport,
@@ -1643,8 +1694,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evaluate_global_approximation(
-        &self,
+        self,
         requirements: &TargetRequirements,
         report: &mut CompatibilityReport,
     ) {
@@ -1924,6 +1979,7 @@ fn evaluate_characterization_requirements(
 #[cfg(test)]
 mod tests {
     use super::super::capabilities::TargetCapabilities;
+    use super::super::requirements::{ApproximationPolicy, ResourceRequirements};
     use super::super::requirements::{
         ModalityRequirement, RequiredCapability, RequirementScope, TargetRequirements,
     };
@@ -2199,7 +2255,7 @@ mod tests {
         let mut requirements = TargetRequirements::new();
 
         requirements
-            .require_modality(modality.clone())
+            .require_modality(modality)
             .expect("valid modality requirement");
 
         let report = check_compatibility(&requirements, &TargetCapabilities::new());

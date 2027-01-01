@@ -348,6 +348,10 @@ impl ChannelResourceBinding {
     ///
     /// Duplicate resource identities are rejected because one execution
     /// location cannot unambiguously bind the same semantic qubit twice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] in these cases: A duplicate canonical qubit was supplied.
     pub fn new(qubits: Vec<QubitId>) -> Result<Self, ChannelEngineError> {
         for index in 1..qubits.len() {
             if qubits[..index].contains(&qubits[index]) {
@@ -368,13 +372,13 @@ impl ChannelResourceBinding {
 
     /// Returns the number of bound qubits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns whether no qubits are bound.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_empty()
     }
 }
@@ -424,7 +428,11 @@ impl Default for ChannelEngineConfig {
 
 impl ChannelEngineConfig {
     /// Validates the execution policy.
-    pub fn validate(&self) -> Result<(), ChannelEngineError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] in these cases: configuration is invalid.
+    pub const fn validate(&self) -> Result<(), ChannelEngineError> {
         if self.cancellation_check_interval == 0 {
             return Err(ChannelEngineError::InvalidConfiguration(
                 "cancellation_check_interval must be greater than zero",
@@ -440,6 +448,7 @@ impl ChannelEngineConfig {
 // =============================================================================
 
 /// Context supplied to one channel execution.
+#[derive(Default)]
 pub struct ChannelExecutionContext<'a> {
     /// Optional canonical resource binding.
     pub resources: Option<&'a ChannelResourceBinding>,
@@ -452,16 +461,6 @@ pub struct ChannelExecutionContext<'a> {
     /// This value is metadata only. It is not a qubit index and is not a
     /// machine-size limit.
     pub operation_id: Option<u128>,
-}
-
-impl<'a> Default for ChannelExecutionContext<'a> {
-    fn default() -> Self {
-        Self {
-            resources: None,
-            cancellation: None,
-            operation_id: None,
-        }
-    }
 }
 
 // =============================================================================
@@ -498,6 +497,10 @@ pub enum ChannelState {
 
 impl ChannelState {
     /// Creates a state-vector state after validating finiteness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] in these cases: A dimension is zero; or when `validate_complex_slice` fails.
     pub fn state_vector(amplitudes: Vec<Complex64>) -> Result<Self, ChannelEngineError> {
         validate_complex_slice(&amplitudes)?;
 
@@ -510,6 +513,10 @@ impl ChannelState {
 
     /// Creates a density-matrix state after validating its dimensions and
     /// elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] when `validate_square_matrix` or `validate_complex_slice` fails.
     pub fn density_matrix(
         dimension: usize,
         elements: Vec<Complex64>,
@@ -525,7 +532,7 @@ impl ChannelState {
 
     /// Returns the state dimension.
     #[must_use]
-    pub fn dimension(&self) -> usize {
+    pub const fn dimension(&self) -> usize {
         match self {
             Self::StateVector { amplitudes } => amplitudes.len(),
             Self::DensityMatrix { dimension, .. } => *dimension,
@@ -534,13 +541,13 @@ impl ChannelState {
 
     /// Returns whether this is a pure state-vector representation.
     #[must_use]
-    pub fn is_state_vector(&self) -> bool {
+    pub const fn is_state_vector(&self) -> bool {
         matches!(self, Self::StateVector { .. })
     }
 
     /// Returns whether this is a density-matrix representation.
     #[must_use]
-    pub fn is_density_matrix(&self) -> bool {
+    pub const fn is_density_matrix(&self) -> bool {
         matches!(self, Self::DensityMatrix { .. })
     }
 
@@ -589,6 +596,10 @@ pub struct ChannelExecutionResult {
 impl ChannelExecutionResult {
     /// Returns the output Hilbert-space dimension.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn dimension(&self) -> usize {
         self.state.dimension()
     }
@@ -764,6 +775,10 @@ pub struct ChannelEngine {
 
 impl ChannelEngine {
     /// Creates an engine from an explicit execution policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] when `validate` fails.
     pub fn new(config: ChannelEngineConfig) -> Result<Self, ChannelEngineError> {
         config.validate()?;
 
@@ -791,6 +806,10 @@ impl ChannelEngine {
     ///
     /// This is the canonical deterministic execution path for a general
     /// channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] when `validate_context`, `check_cancelled`, `validate_square_matrix` or `validate_complex_slice` fails.
     pub fn apply_kraus_to_density_matrix(
         &self,
         channel: &KrausChannel,
@@ -834,6 +853,10 @@ impl ChannelEngine {
     /// A general channel may map a pure state to a mixed state. Therefore this
     /// method constructs the input density matrix and executes the channel
     /// deterministically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] in these cases: A state dimension does not match a channel's input dimension; or when `validate_context`, `check_cancelled`, `validate_complex_slice` or `check_matrix_resources` fails.
     pub fn apply_kraus_to_state_vector(
         &self,
         channel: &KrausChannel,
@@ -865,6 +888,10 @@ impl ChannelEngine {
     ///
     /// State vectors are converted to density matrices because deterministic
     /// general-channel evolution cannot in general remain a pure state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] in these cases: A state dimension does not match a channel's input dimension.
     pub fn apply_kraus(
         &self,
         channel: &KrausChannel,
@@ -897,14 +924,18 @@ impl ChannelEngine {
     /// The intermediate state is streamed through the channel sequence; the
     /// caller does not need to construct a second list of channels or a second
     /// list of states.
-    pub fn apply_kraus_sequence<I>(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] in these cases: arithmetic overflow occurred while calculating an execution size; A resource policy would be exceeded; A state dimension does not match a channel's input dimension; configuration is invalid; or when `validate_context`, `infer_square_dimension`, `check_cancelled` or `apply_kraus_to_density_matrix` fails.
+    pub fn apply_kraus_sequence<'a, I>(
         &self,
         channels: I,
         initial_density_matrix: &[Complex64],
         context: &ChannelExecutionContext<'_>,
     ) -> Result<ChannelExecutionResult, ChannelEngineError>
     where
-        I: IntoIterator<Item = &'_ KrausChannel>,
+        I: IntoIterator<Item = &'a KrausChannel>,
     {
         self.validate_context(context)?;
 
@@ -932,7 +963,7 @@ impl ChannelEngine {
                 }
             }
 
-            if operations % self.config.cancellation_check_interval == 0 {
+            if operations.is_multiple_of(self.config.cancellation_check_interval) {
                 self.check_cancelled(context)?;
             }
 
@@ -1005,6 +1036,10 @@ impl ChannelEngine {
 
     /// Converts a pure state vector to a density matrix without applying a
     /// channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelEngineError`] in these cases: A dimension is zero; or when `validate_complex_slice`, `check_matrix_resources` or `pure_state_to_density_matrix` fails.
     pub fn state_vector_to_density_matrix(
         &self,
         amplitudes: &[Complex64],
@@ -1048,6 +1083,10 @@ impl ChannelEngine {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_cancelled(
         &self,
         context: &ChannelExecutionContext<'_>,
@@ -1075,13 +1114,13 @@ impl ChannelEngine {
             }
         }
 
-        let bytes = elements.checked_mul(COMPLEX64_BYTES).ok_or(
+        let bytes = elements.checked_mul(COMPLEX64_BYTES as u128).ok_or(
             ChannelEngineError::ArithmeticOverflow {
                 operation: "matrix byte-size calculation",
             },
         )?;
 
-        let bytes_u128 = bytes as u128;
+        let bytes_u128 = bytes;
 
         if let Some(limit) = self.config.max_allocation_bytes {
             if bytes_u128 > limit {
@@ -1113,7 +1152,7 @@ pub struct ChannelExecutionStream<'a, I> {
     finished: bool,
 }
 
-impl<'a, I> Iterator for ChannelExecutionStream<'a, I>
+impl<I> Iterator for ChannelExecutionStream<'_, I>
 where
     I: Iterator<Item = ChannelState>,
 {
@@ -1136,26 +1175,25 @@ where
             }
         }
 
-        let state = match self.states.next() {
-            Some(state) => state,
-            None => {
-                self.finished = true;
-                return None;
-            }
+        let Some(state) = self.states.next() else {
+            self.finished = true;
+            return None;
         };
 
-        self.processed = match self.processed.checked_add(1) {
-            Some(value) => value,
-            None => {
-                self.finished = true;
+        self.processed = if let Some(value) = self.processed.checked_add(1) {
+            value
+        } else {
+            self.finished = true;
 
-                return Some(Err(ChannelEngineError::ArithmeticOverflow {
-                    operation: "stream operation count",
-                }));
-            }
+            return Some(Err(ChannelEngineError::ArithmeticOverflow {
+                operation: "stream operation count",
+            }));
         };
 
-        if self.processed % self.engine.config.cancellation_check_interval == 0 {
+        if self
+            .processed
+            .is_multiple_of(self.engine.config.cancellation_check_interval)
+        {
             if let Err(error) = self.engine.check_cancelled(self.context) {
                 self.finished = true;
                 return Some(Err(error));
@@ -1216,7 +1254,7 @@ fn validate_square_matrix(
 ///
 /// Integer arithmetic is used rather than floating-point square roots so that
 /// no rounding ambiguity can turn an invalid matrix into a valid one.
-fn infer_square_dimension(elements: usize) -> Result<usize, ChannelEngineError> {
+const fn infer_square_dimension(elements: usize) -> Result<usize, ChannelEngineError> {
     if elements == 0 {
         return Err(ChannelEngineError::ZeroDimension);
     }
@@ -1451,7 +1489,13 @@ mod tests {
         let engine = ChannelEngine::unrestricted();
         let channel = identity_channel(2);
 
-        let invalid = vec![Complex64::new(f64::NAN, 0.0), Complex64::ZERO];
+        let invalid = vec![
+            Complex64 {
+                real: f64::NAN,
+                imaginary: 0.0,
+            },
+            Complex64::ZERO,
+        ];
 
         let context = ChannelExecutionContext::default();
 

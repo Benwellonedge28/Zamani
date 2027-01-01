@@ -327,14 +327,12 @@ pub mod bounds;
 pub mod categorical;
 
 /// Generic finite discrete probability distributions.
-#[cfg(feature = "full")]
 pub mod distribution;
 
 /// Continuous scalar probability distributions.
 pub mod continuous;
 
 /// Streaming and descriptive probability statistics.
-#[cfg(feature = "full")]
 pub mod statistics;
 
 // =============================================================================
@@ -352,12 +350,10 @@ pub use continuous::{
     Normal, Support, Uniform,
 };
 
-#[cfg(feature = "full")]
 pub use distribution::{Distribution, DistributionCount, DistributionError, ProbabilityWeight};
 
 pub use probability::{Probability, ProbabilityError, MAX_PROBABILITY, MIN_PROBABILITY};
 
-#[cfg(feature = "full")]
 pub use statistics::{
     DistributionStatistics, ObservationCount, StatisticsError, WeightedStatistics,
 };

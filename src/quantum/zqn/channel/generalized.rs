@@ -490,6 +490,30 @@ impl GeneralizedChannelConfig {
         physicality: ChannelPhysicality,
         accuracy: ChannelAccuracy,
     ) -> ChannelResult<Self> {
+        Self::with_capabilities(id, kind, support, representation, physicality, accuracy, [])
+    }
+
+    /// Creates a validated configuration that declares its required
+    /// capabilities up front.
+    ///
+    /// Structural properties must be declared explicitly: a non-square
+    /// support needs [`ChannelCapability::NonSquare`], more than one
+    /// subsystem needs [`ChannelCapability::ArbitraryArity`] and an inexact
+    /// accuracy needs [`ChannelCapability::Approximation`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the support is invalid, a capability
+    /// is duplicated or a structural capability is missing.
+    pub fn with_capabilities(
+        id: ChannelId,
+        kind: GeneralizedChannelKind,
+        support: ChannelSupport,
+        representation: ChannelRepresentation,
+        physicality: ChannelPhysicality,
+        accuracy: ChannelAccuracy,
+        required_capabilities: impl IntoIterator<Item = ChannelCapability>,
+    ) -> ChannelResult<Self> {
         let config = Self {
             id,
             name: None,
@@ -498,7 +522,7 @@ impl GeneralizedChannelConfig {
             representation,
             physicality,
             accuracy,
-            required_capabilities: Vec::new(),
+            required_capabilities: required_capabilities.into_iter().collect(),
             resources: ChannelResourceRequirements::unknown(),
         };
 
@@ -841,6 +865,29 @@ fn validate_capabilities(capabilities: &[ChannelCapability]) -> ChannelResult<()
     Ok(())
 }
 
+/// The structural capabilities that a channel's support and accuracy imply;
+/// `from_qubits` declares exactly these.
+fn implied_capabilities(
+    support: &ChannelSupport,
+    accuracy: ChannelAccuracy,
+) -> Vec<ChannelCapability> {
+    let mut capabilities = Vec::new();
+
+    if !support.is_square() {
+        capabilities.push(ChannelCapability::NonSquare);
+    }
+
+    if support.input_arity() > 1 || support.output_arity() > 1 {
+        capabilities.push(ChannelCapability::ArbitraryArity);
+    }
+
+    if !accuracy.is_exact() {
+        capabilities.push(ChannelCapability::Approximation);
+    }
+
+    capabilities
+}
+
 /// Ensures required capabilities correctly describe structural properties.
 ///
 /// This prevents a generalized channel from advertising a structure while
@@ -917,26 +964,17 @@ pub fn from_qubits(
             .collect::<ChannelResult<Vec<_>>>()?,
     )?;
 
-    let mut config = GeneralizedChannelConfig::new(
+    let capabilities = implied_capabilities(&support, accuracy);
+
+    let config = GeneralizedChannelConfig::with_capabilities(
         id,
         GeneralizedChannelKind::QuantumProcess,
         support,
         representation,
         physicality,
         accuracy,
+        capabilities,
     )?;
-
-    if config.support.input_arity() > 1 {
-        config
-            .required_capabilities
-            .push(ChannelCapability::ArbitraryArity);
-    }
-
-    if !config.accuracy.is_exact() {
-        config
-            .required_capabilities
-            .push(ChannelCapability::Approximation);
-    }
 
     GeneralizedChannel::new(config)
 }
@@ -956,15 +994,15 @@ pub fn from_support(
     accuracy: ChannelAccuracy,
     required_capabilities: impl IntoIterator<Item = ChannelCapability>,
 ) -> ChannelResult<GeneralizedChannel> {
-    let config = GeneralizedChannelConfig::new(
+    let config = GeneralizedChannelConfig::with_capabilities(
         id,
         GeneralizedChannelKind::QuantumProcess,
         support,
         representation,
         physicality,
         accuracy,
-    )?
-    .with_required_capabilities(required_capabilities);
+        required_capabilities,
+    )?;
 
     GeneralizedChannel::new(config)
 }
@@ -973,15 +1011,15 @@ pub fn from_support(
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    fn qubit(id: u64) -> QubitId {
+    fn qubit(id: usize) -> QubitId {
         QubitId::new(id)
     }
 
-    fn one_qubit_support(id: u64) -> ChannelSupport {
+    fn one_qubit_support(id: usize) -> ChannelSupport {
         ChannelSupport::square(vec![super::super::channel::ChannelSubsystem::new(
             super::super::channel::ChannelSubsystemId::Qubit(qubit(id)),
             2,

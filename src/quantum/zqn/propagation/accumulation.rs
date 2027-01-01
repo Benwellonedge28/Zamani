@@ -527,6 +527,7 @@ pub enum AccumulationRule {
 
 impl AccumulationRule {
     /// Returns the identity value for the rule.
+    #[must_use]
     pub const fn identity(self) -> f64 {
         match self {
             Self::Additive
@@ -539,6 +540,7 @@ impl AccumulationRule {
     }
 
     /// Returns whether this rule requires non-negative terms.
+    #[must_use]
     pub const fn requires_non_negative_terms(self) -> bool {
         matches!(
             self,
@@ -548,6 +550,7 @@ impl AccumulationRule {
 
     /// Returns whether this rule interprets the input as a multiplicative
     /// factor rather than an additive contribution.
+    #[must_use]
     pub const fn is_multiplicative(self) -> bool {
         matches!(self, Self::Multiplicative)
     }
@@ -576,6 +579,7 @@ impl Default for AccumulationLimits {
 
 impl AccumulationLimits {
     /// Creates an unlimited resource policy.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_terms: None,
@@ -584,6 +588,10 @@ impl AccumulationLimits {
     }
 
     /// Validates this policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccumulationError`] in these cases: A resource limit was invalid.
     pub fn validate(&self) -> AccumulationResult<()> {
         if self.max_terms == Some(0) {
             return Err(AccumulationError::InvalidLimit {
@@ -648,6 +656,7 @@ pub struct AccumulationTerm {
 
 impl AccumulationTerm {
     /// Creates an unweighted term.
+    #[must_use]
     pub const fn new(value: f64) -> Self {
         Self {
             value,
@@ -656,6 +665,7 @@ impl AccumulationTerm {
     }
 
     /// Creates a weighted term.
+    #[must_use]
     pub const fn weighted(value: f64, weight: f64) -> Self {
         Self {
             value,
@@ -689,7 +699,7 @@ impl AccumulationTerm {
 }
 
 /// Diagnostics describing an accumulation.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AccumulationDiagnostics {
     /// Number of accepted terms.
     pub term_count: u64,
@@ -716,16 +726,19 @@ pub struct AccumulationSummary {
 
 impl AccumulationSummary {
     /// Returns the accumulated value.
+    #[must_use]
     pub const fn value(self) -> f64 {
         self.value
     }
 
     /// Returns the number of terms.
+    #[must_use]
     pub const fn term_count(self) -> u64 {
         self.diagnostics.term_count
     }
 
     /// Returns the accumulation rule.
+    #[must_use]
     pub const fn rule(self) -> AccumulationRule {
         self.diagnostics.rule
     }
@@ -748,6 +761,10 @@ pub struct Accumulator {
 
 impl Accumulator {
     /// Creates an accumulator with the supplied rule and resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccumulationError`] when `validate` fails.
     pub fn new(rule: AccumulationRule, limits: AccumulationLimits) -> AccumulationResult<Self> {
         limits.validate()?;
 
@@ -761,37 +778,56 @@ impl Accumulator {
     }
 
     /// Creates an unlimited accumulator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccumulationError`] when the input violates this function's preconditions.
     pub fn unlimited(rule: AccumulationRule) -> AccumulationResult<Self> {
         Self::new(rule, AccumulationLimits::unlimited())
     }
 
     /// Returns the selected rule.
+    #[must_use]
     pub const fn rule(&self) -> AccumulationRule {
         self.rule
     }
 
     /// Returns the number of accepted terms.
+    #[must_use]
     pub const fn term_count(&self) -> u64 {
         self.terms
     }
 
     /// Returns the current value.
+    #[must_use]
     pub const fn value(&self) -> f64 {
         self.value
     }
 
     /// Adds one unweighted contribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccumulationError`] when the item cannot be added, for example because it is already present.
     pub fn add(&mut self, value: f64) -> AccumulationResult<()> {
         self.add_term(AccumulationTerm::new(value))
     }
 
     /// Adds one weighted contribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccumulationError`] when the item cannot be added, for example because it is already present.
     pub fn add_weighted(&mut self, value: f64, weight: f64) -> AccumulationResult<()> {
         self.weighted = true;
         self.add_term(AccumulationTerm::weighted(value, weight))
     }
 
     /// Adds a contribution according to the selected rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccumulationError`] in these cases: integer arithmetic would overflow; or when `validate`, `check_term`, `compose_builtin` or `validate_finite` fails.
     pub fn add_term(&mut self, term: AccumulationTerm) -> AccumulationResult<()> {
         term.validate(self.rule)?;
         self.limits.check_term(self.terms)?;
@@ -812,6 +848,10 @@ impl Accumulator {
     }
 
     /// Finalizes the accumulation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AccumulationError`] when `validate_finite` fails.
     pub fn finish(self) -> AccumulationResult<AccumulationSummary> {
         validate_finite("accumulation.result", self.value)?;
 
@@ -828,6 +868,10 @@ impl Accumulator {
 }
 
 /// Accumulates an iterator of terms without materializing it.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when `add_term` fails.
 pub fn accumulate<I>(
     rule: AccumulationRule,
     terms: I,
@@ -846,6 +890,10 @@ where
 }
 
 /// Accumulates scalar values without requiring callers to construct terms.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn accumulate_values<I>(
     rule: AccumulationRule,
     values: I,
@@ -860,6 +908,10 @@ where
 /// Accumulates weighted values.
 ///
 /// The input tuple is `(value, weight)`.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn accumulate_weighted<I>(
     rule: AccumulationRule,
     values: I,
@@ -890,6 +942,10 @@ where
 /// It must return the next accumulated value.
 ///
 /// The callback must be deterministic if deterministic results are required.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: A caller supplied an invalid composition result; integer arithmetic would overflow; or when `validate`, `validate_finite` or `check_term` fails.
 pub fn accumulate_with<I, F>(
     initial: f64,
     values: I,
@@ -941,6 +997,10 @@ where
 /// ```text
 /// Σ x_i
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn sum<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<AccumulationSummary>
 where
     I: IntoIterator<Item = f64>,
@@ -958,6 +1018,10 @@ where
 ///
 /// It is appropriate for quantities such as survival/reliability factors when
 /// the factors have that physical meaning.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn product<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<AccumulationSummary>
 where
     I: IntoIterator<Item = f64>,
@@ -975,6 +1039,10 @@ where
 ///
 /// It should only be used when the caller's statistical/physical assumptions
 /// justify independent quadratic accumulation.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn root_sum_square<I>(
     values: I,
     limits: AccumulationLimits,
@@ -992,6 +1060,10 @@ where
 /// ```text
 /// Σ |x_i|
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when `validate_finite` or `add` fails.
 pub fn worst_case<I>(
     values: I,
     limits: AccumulationLimits,
@@ -1018,6 +1090,10 @@ where
 /// ```
 ///
 /// with non-negative weights.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn weighted_sum<I>(
     values: I,
     limits: AccumulationLimits,
@@ -1037,6 +1113,10 @@ where
 /// ```
 ///
 /// with non-negative weights.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn weighted_root_sum_square<I>(
     values: I,
     limits: AccumulationLimits,
@@ -1053,6 +1133,10 @@ where
 ///
 /// General chain-rule/Jacobian propagation belongs to `sensitivity.rs` and
 /// `uncertainty.rs`.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] when the input violates this function's preconditions.
 pub fn accumulate_sensitivity<I>(
     sensitivities: I,
     limits: AccumulationLimits,
@@ -1074,6 +1158,10 @@ where
 ///
 /// This is a conservative first-order bound and is not an exact nonlinear
 /// propagation result.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: floating-point arithmetic produced an invalid result; or when `validate_finite` or `add` fails.
 pub fn first_order_worst_case<I>(
     contributions: I,
     limits: AccumulationLimits,
@@ -1121,6 +1209,10 @@ where
 ///
 /// This function assumes the supplied contributions are independent. It does
 /// not attempt to detect or infer correlation.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: floating-point arithmetic produced an invalid result; or when `validate_finite` or `add` fails.
 pub fn first_order_independent_uncertainty<I>(
     contributions: I,
     limits: AccumulationLimits,
@@ -1162,6 +1254,10 @@ where
 ///
 /// This is useful when the relevant quantity is a maximum local sensitivity,
 /// maximum local error, or maximum local contribution rather than a sum.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: integer arithmetic would overflow; or when `validate`, `validate_finite` or `check_term` fails.
 pub fn maximum_absolute<I>(
     values: I,
     limits: AccumulationLimits,
@@ -1206,6 +1302,14 @@ where
 ///
 /// Returns an error for an empty input because there is no unique semantic
 /// mean for an empty sequence.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: floating-point arithmetic produced an invalid result; or when `validate`, `add`, `finish` or `validate_finite` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn mean<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<f64>
 where
     I: IntoIterator<Item = f64>,
@@ -1220,13 +1324,13 @@ where
 
     let summary = accumulator.finish()?;
 
-    if summary.term_count == 0 {
+    if summary.term_count() == 0 {
         return Err(AccumulationError::NumericalFailure {
             context: "mean of empty sequence",
         });
     }
 
-    let count = summary.term_count as f64;
+    let count = summary.term_count() as f64;
     let result = summary.value / count;
 
     validate_finite("mean", result)?;
@@ -1243,6 +1347,10 @@ where
 /// ```
 ///
 /// Zero total weight is rejected.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: A weight was negative or otherwise invalid; floating-point arithmetic produced an invalid result; or when `validate`, `validate_finite` or `add_weighted` fails.
 pub fn weighted_mean<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<f64>
 where
     I: IntoIterator<Item = (f64, f64)>,
@@ -1289,7 +1397,11 @@ where
 ///
 /// This function is intentionally strict. Numerical invalidity is never
 /// repaired silently.
-pub fn validate_finite(field: &'static str, value: f64) -> AccumulationResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: A floating-point value was not finite.
+pub const fn validate_finite(field: &'static str, value: f64) -> AccumulationResult<()> {
     if !value.is_finite() {
         return Err(AccumulationError::NonFinite { field, value });
     }
@@ -1298,6 +1410,10 @@ pub fn validate_finite(field: &'static str, value: f64) -> AccumulationResult<()
 }
 
 /// Validates a numerical tolerance.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: A tolerance was invalid; or when `validate_finite` fails.
 pub fn validate_tolerance(value: f64) -> AccumulationResult<()> {
     validate_finite("tolerance", value)?;
 
@@ -1312,6 +1428,10 @@ pub fn validate_tolerance(value: f64) -> AccumulationResult<()> {
 ///
 /// A small negative value caused by floating-point roundoff is not silently
 /// converted to zero here; the caller must supply a valid non-negative value.
+///
+/// # Errors
+///
+/// Returns an [`AccumulationError`] in these cases: floating-point arithmetic produced an invalid result; or when `validate_finite` fails.
 pub fn checked_sqrt(value: f64) -> AccumulationResult<f64> {
     validate_finite("square-root input", value)?;
 
@@ -1454,6 +1574,10 @@ fn compose_builtin(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1548,7 +1672,7 @@ mod tests {
 
     #[test]
     fn streaming_does_not_require_materializing_terms() {
-        let values = (1_u64..=10_000).map(|value| value as f64);
+        let values = (1_u32..=10_000).map(f64::from);
 
         let result = sum(values, unlimited()).expect("valid streaming accumulation");
 

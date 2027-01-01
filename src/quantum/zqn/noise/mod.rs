@@ -737,17 +737,14 @@
 /// Applies noise semantics to quantum operations, resources, execution
 /// scopes, measurements, resets, timing intervals, and other supported
 /// locations.
-#[cfg(feature = "full")]
 pub mod application;
 
 /// Composes noise semantics while preserving their declared mathematical and
 /// physical meaning.
-#[cfg(feature = "full")]
 pub mod composition;
 
 /// Represents arbitrary spatial and resource correlations between noise
 /// processes.
-#[cfg(feature = "full")]
 pub mod correlation;
 
 /// Represents unwanted interactions between otherwise distinct quantum
@@ -759,27 +756,22 @@ pub mod crosstalk;
 pub mod drift;
 
 /// Defines the canonical backend-independent noise-model abstraction.
-#[cfg(feature = "full")]
 pub mod model;
 
 /// Represents noise processes with memory or history dependence.
-#[cfg(feature = "full")]
 pub mod non_markovian;
 
 /// Defines declarative, backend-independent descriptions of noise.
-#[cfg(feature = "full")]
 pub mod specification;
 
 /// Represents spatially dependent noise using externally supplied resource
 /// topology/context.
-#[cfg(feature = "full")]
 pub mod spatial;
 
 /// Represents explicitly time-dependent noise behavior.
 pub mod temporal;
 
 /// This module defines the ZQN boundary for conditional noise semantics.
-#[cfg(feature = "full")]
 pub mod conditional;
 
 // ============================================================================

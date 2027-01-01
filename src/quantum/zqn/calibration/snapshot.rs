@@ -461,6 +461,10 @@ impl CalibrationTime {
     /// Creates an explicit calibration time.
     ///
     /// The nanosecond component must be less than one second.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: A timestamp contains an invalid nanosecond component.
     pub const fn new(seconds: i64, nanoseconds: u32) -> Result<Self, SnapshotError> {
         if nanoseconds >= Self::NANOS_PER_SECOND {
             return Err(SnapshotError::InvalidTimestamp {
@@ -476,6 +480,7 @@ impl CalibrationTime {
     }
 
     /// Creates an integral-second calibration time.
+    #[must_use]
     pub const fn from_seconds(seconds: i64) -> Self {
         Self {
             seconds,
@@ -529,7 +534,11 @@ pub struct CalibrationValidity {
 
 impl CalibrationValidity {
     /// Creates a finite validity interval.
-    pub const fn finite(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: A validity interval has an invalid ordering.
+    pub fn finite(
         valid_from: CalibrationTime,
         valid_until: CalibrationTime,
     ) -> Result<Self, SnapshotError> {
@@ -544,6 +553,7 @@ impl CalibrationValidity {
     }
 
     /// Creates an open-ended validity interval.
+    #[must_use]
     pub const fn open_ended(valid_from: CalibrationTime) -> Self {
         Self {
             valid_from,
@@ -565,7 +575,11 @@ impl CalibrationValidity {
 
     /// Returns whether the supplied explicit time lies inside the interval.
     #[must_use]
-    pub const fn contains(self, time: CalibrationTime) -> bool {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn contains(self, time: CalibrationTime) -> bool {
         if time < self.valid_from {
             return false;
         }
@@ -578,7 +592,7 @@ impl CalibrationValidity {
 
     /// Returns whether this interval overlaps another interval.
     #[must_use]
-    pub const fn overlaps(self, other: Self) -> bool {
+    pub fn overlaps(self, other: Self) -> bool {
         match (self.valid_until, other.valid_until) {
             (Some(a_end), Some(b_end)) => self.valid_from < b_end && other.valid_from < a_end,
 
@@ -851,8 +865,7 @@ impl fmt::Display for SnapshotError {
             } => {
                 write!(
                     formatter,
-                    "invalid calibration timestamp {}.{:09}s",
-                    seconds, nanoseconds
+                    "invalid calibration timestamp {seconds}.{nanoseconds:09}s"
                 )
             }
 
@@ -975,6 +988,14 @@ impl CalibrationSnapshot {
     /// `resources` and `calibration_objects` are consumed so construction does
     /// not require an unnecessary second allocation merely to copy the caller's
     /// data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: A lineage relationship points back to the snapshot itself; or when `validate_non_empty` or `ensure_unique_resources` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         id: CalibrationId,
         target_id: impl Into<String>,
@@ -1007,7 +1028,7 @@ impl CalibrationSnapshot {
         ensure_unique_resources(&resources)?;
 
         if let Some(lineage_value) = lineage {
-            if lineage_value_references(&lineage_value, &id) {
+            if lineage_value_references(&lineage_value, id) {
                 return Err(SnapshotError::SelfLineage);
             }
         }
@@ -1089,14 +1110,14 @@ impl CalibrationSnapshot {
     /// Returns whether the snapshot is temporally valid at the supplied
     /// explicit time.
     #[must_use]
-    pub const fn is_temporally_valid_at(&self, time: CalibrationTime) -> bool {
+    pub fn is_temporally_valid_at(&self, time: CalibrationTime) -> bool {
         self.validity.contains(time)
     }
 
     /// Returns whether the snapshot can be used at the supplied explicit time
     /// under the basic ZQN lifecycle policy.
     #[must_use]
-    pub const fn is_usable_at(&self, time: CalibrationTime) -> bool {
+    pub fn is_usable_at(&self, time: CalibrationTime) -> bool {
         self.status.is_usable() && self.validity.contains(time)
     }
 
@@ -1120,26 +1141,26 @@ impl CalibrationSnapshot {
 
     /// Returns the number of explicitly scoped resources.
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.resources.len()
     }
 
     /// Returns the number of calibration-object references.
     #[must_use]
-    pub fn calibration_object_count(&self) -> usize {
+    pub const fn calibration_object_count(&self) -> usize {
         self.calibration_objects.len()
     }
 
     /// Returns whether the snapshot has an explicit physical-resource scope.
     #[must_use]
     pub fn has_physical_scope(&self) -> bool {
-        self.resources.iter().any(CalibrationResource::is_physical)
+        self.resources.iter().any(|resource| resource.is_physical())
     }
 
     /// Returns whether the snapshot has a logical-resource scope.
     #[must_use]
     pub fn has_logical_scope(&self) -> bool {
-        self.resources.iter().any(CalibrationResource::is_logical)
+        self.resources.iter().any(|resource| resource.is_logical())
     }
 
     /// Validates this snapshot under an explicit resource policy.
@@ -1154,6 +1175,10 @@ impl CalibrationSnapshot {
     /// - the calibration is current;
     /// - the caller is authorized;
     /// - the target supports the calibration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: snapshot schema is newer than this implementation supports; too many scoped resources were supplied; too many lineage references were supplied; A lineage relationship points back to the snapshot itself; or when `validate_non_empty`, `validate_optional_string_limit` or `ensure_unique_resources` fails.
     pub fn validate(&self, limits: SnapshotValidationLimits) -> Result<(), SnapshotError> {
         if self.schema_version > CALIBRATION_SNAPSHOT_SCHEMA_VERSION {
             return Err(SnapshotError::UnsupportedSchemaVersion {
@@ -1205,7 +1230,7 @@ impl CalibrationSnapshot {
         ensure_unique_resources(&self.resources)?;
 
         if let Some(lineage) = self.lineage {
-            if lineage_value_references(&lineage, &self.id) {
+            if lineage_value_references(&lineage, self.id) {
                 return Err(SnapshotError::SelfLineage);
             }
         }
@@ -1224,6 +1249,7 @@ impl CalibrationSnapshot {
     /// Valid → Superseded
     /// Valid → Invalidated
     /// ```
+    #[must_use]
     pub fn with_status(&self, status: CalibrationSnapshotStatus) -> Self {
         let mut replacement = self.clone();
         replacement.status = status;
@@ -1233,6 +1259,10 @@ impl CalibrationSnapshot {
     /// Creates a new snapshot with a replacement revision.
     ///
     /// The original snapshot remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_revision(&self, revision: Option<String>) -> Result<Self, SnapshotError> {
         if let Some(value) = revision.as_ref() {
             validate_non_empty(value, SnapshotField::RevisionLabel)?;
@@ -1246,6 +1276,7 @@ impl CalibrationSnapshot {
     /// Creates a new snapshot with a replacement validity interval.
     ///
     /// The original snapshot remains unchanged.
+    #[must_use]
     pub fn with_validity(&self, validity: CalibrationValidity) -> Self {
         let mut replacement = self.clone();
         replacement.validity = validity;
@@ -1349,7 +1380,7 @@ fn validate_non_empty(value: &str, field: SnapshotField) -> Result<(), SnapshotE
     Ok(())
 }
 
-fn validate_optional_string_limit(
+const fn validate_optional_string_limit(
     field: &'static str,
     value: &str,
     maximum: Option<usize>,
@@ -1385,11 +1416,11 @@ fn ensure_unique_resources(resources: &[CalibrationResource]) -> Result<(), Snap
     Ok(())
 }
 
-fn lineage_value_references(lineage: &CalibrationLineage, id: &CalibrationId) -> bool {
+fn lineage_value_references(lineage: &CalibrationLineage, id: CalibrationId) -> bool {
     match lineage {
         CalibrationLineage::Supersedes(reference)
         | CalibrationLineage::DerivedFrom(reference)
-        | CalibrationLineage::Replaces(reference) => reference == id,
+        | CalibrationLineage::Replaces(reference) => *reference == id,
     }
 }
 

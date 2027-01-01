@@ -354,6 +354,10 @@ impl LeakageDestination {
     ///
     /// Zero is a valid opaque identity. The identity domain, rather than the
     /// numeric value, determines its meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub const fn validate(self) -> ZqnResult<()> {
         Ok(())
     }
@@ -393,6 +397,10 @@ impl From<LeakageDestination> for ZqnIdValue {
 /// The caller remains responsible for deciding what a leakage fault means for
 /// its own subsystem.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn is_leakage(fault: &Fault) -> bool {
     matches!(fault.effect(), FaultEffect::Leakage { .. })
 }
@@ -401,6 +409,10 @@ pub fn is_leakage(fault: &Fault) -> bool {
 ///
 /// Returns `None` when the supplied fault is not a leakage fault.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn destination(fault: &Fault) -> Option<LeakageDestination> {
     match fault.effect() {
         FaultEffect::Leakage { destination } => Some(LeakageDestination::new(*destination)),
@@ -412,6 +424,10 @@ pub fn destination(fault: &Fault) -> Option<LeakageDestination> {
 ///
 /// Generic structural validation remains owned by `Fault::validate()`.
 /// This function adds leakage-specific validation only.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn validate(fault: &Fault) -> ZqnResult<()> {
     fault.validate()?;
 
@@ -454,6 +470,10 @@ pub fn validate(fault: &Fault) -> ZqnResult<()> {
 ///     ├── runtime
 ///     └── benchmarking
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn make_logical(
     id: crate::quantum::zqn::core::ids::FaultId,
     qubit: QubitId,
@@ -463,8 +483,8 @@ pub fn make_logical(
 
     let fault = Fault::new(
         id,
-        FaultLocation::logical_qubit(qubit),
         crate::quantum::zqn::fault::fault::FaultClassification::Leakage,
+        FaultLocation::logical_qubit(qubit),
         FaultEffect::Leakage {
             destination: leakage_destination.value(),
         },
@@ -478,6 +498,10 @@ pub fn make_logical(
 ///
 /// The physical qubit identity comes directly from
 /// `quantum::ir::qubit::PhysicalQubitId`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn make_physical(
     id: crate::quantum::zqn::core::ids::FaultId,
     qubit: PhysicalQubitId,
@@ -487,8 +511,8 @@ pub fn make_physical(
 
     let fault = Fault::new(
         id,
-        FaultLocation::physical_qubit(qubit),
         crate::quantum::zqn::fault::fault::FaultClassification::Leakage,
+        FaultLocation::physical_qubit(qubit),
         FaultEffect::Leakage {
             destination: leakage_destination.value(),
         },
@@ -502,6 +526,10 @@ pub fn make_physical(
 ///
 /// This is the most general constructor and should be preferred by technology
 /// integrations that are not naturally represented as a qubit.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn make_at(
     id: crate::quantum::zqn::core::ids::FaultId,
     location: FaultLocation,
@@ -512,8 +540,8 @@ pub fn make_at(
 
     let fault = Fault::new(
         id,
-        location,
         crate::quantum::zqn::fault::fault::FaultClassification::Leakage,
+        location,
         FaultEffect::Leakage {
             destination: leakage_destination.value(),
         },
@@ -618,8 +646,8 @@ mod tests {
     fn non_leakage_fault_is_not_classified_as_leakage() {
         let fault = Fault::new(
             fault_id(),
-            FaultLocation::logical_qubit(QubitId::new(1)),
             FaultClassification::Gate,
+            FaultLocation::logical_qubit(QubitId::new(1)),
             FaultEffect::Custom("test".to_owned()),
         )
         .expect("test fault should be valid");
@@ -640,8 +668,8 @@ mod tests {
     fn leakage_validation_rejects_non_leakage_fault() {
         let fault = Fault::new(
             fault_id(),
-            FaultLocation::logical_qubit(QubitId::new(1)),
             FaultClassification::Gate,
+            FaultLocation::logical_qubit(QubitId::new(1)),
             FaultEffect::Custom("test".to_owned()),
         )
         .expect("test fault should be valid");

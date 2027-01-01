@@ -462,7 +462,6 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use core::fmt;
 use core::slice;
 
 use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
@@ -530,6 +529,10 @@ impl FaultBatch {
     /// Each fault is then structurally validated.
     ///
     /// The input vector is consumed and reused where possible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` or `validate` fails.
     pub fn from_vec(mut faults: Vec<Fault>, limits: &ZqnLimits) -> ZqnResult<Self> {
         check_fault_count(limits, faults.len())?;
 
@@ -556,6 +559,10 @@ impl FaultBatch {
     ///
     /// On any semantic or policy failure, no partially constructed batch is
     /// returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `push` fails.
     pub fn try_from_iter<I>(iter: I, limits: &ZqnLimits) -> ZqnResult<Self>
     where
         I: IntoIterator<Item = Fault>,
@@ -579,6 +586,10 @@ impl FaultBatch {
     ///
     /// This method is useful for producers that already know their exact
     /// cardinality without materializing the faults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` or `push` fails.
     pub fn try_from_exact_iter<I>(
         iter: I,
         expected_len: usize,
@@ -619,6 +630,10 @@ impl FaultBatch {
     /// The fault is validated before mutation.
     ///
     /// No fault is silently replaced or deduplicated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn push(&self, fault: &Fault, limits: &ZqnLimits) -> ZqnResult<()> {
         fault.validate()?;
 
@@ -634,6 +649,10 @@ impl FaultBatch {
     /// Appends one validated fault using an owned value.
     ///
     /// This is the preferred incremental construction operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `check_fault_count` fails.
     pub fn push_owned(&mut self, fault: Fault, limits: &ZqnLimits) -> ZqnResult<()> {
         fault.validate()?;
 
@@ -656,6 +675,10 @@ impl FaultBatch {
     ///
     /// This preserves the invariant that a failed call does not partially
     /// mutate the existing batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` or `validate` fails.
     pub fn try_extend<I>(&mut self, iter: I, limits: &ZqnLimits) -> ZqnResult<()>
     where
         I: IntoIterator<Item = Fault>,
@@ -684,6 +707,10 @@ impl FaultBatch {
     /// This method does not change the batch length.
     ///
     /// Actual allocator capacity remains an implementation/resource concern.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` fails.
     pub fn try_reserve(&mut self, additional: usize, limits: &ZqnLimits) -> ZqnResult<()> {
         let requested = self
             .faults
@@ -699,13 +726,13 @@ impl FaultBatch {
 
     /// Returns the number of stored faults.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.faults.len()
     }
 
     /// Returns true when no faults are stored.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.faults.is_empty()
     }
 
@@ -714,14 +741,14 @@ impl FaultBatch {
     /// Capacity is an implementation/resource detail and MUST NOT be
     /// interpreted as semantic batch size.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.faults.capacity()
     }
 
     /// Returns the number of additional elements that can be inserted without
     /// reallocating the underlying vector.
     #[must_use]
-    pub fn spare_capacity(&self) -> usize {
+    pub const fn spare_capacity(&self) -> usize {
         self.faults.capacity().saturating_sub(self.faults.len())
     }
 
@@ -750,7 +777,6 @@ impl FaultBatch {
     }
 
     /// Returns an allocation-free iterator over faults in event/insertion order.
-    #[must_use]
     pub fn iter(&self) -> slice::Iter<'_, Fault> {
         self.faults.iter()
     }
@@ -797,6 +823,10 @@ impl FaultBatch {
     /// Validates every stored fault.
     ///
     /// The operation is deterministic and allocation-free.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         for fault in &self.faults {
             fault.validate()?;
@@ -808,6 +838,10 @@ impl FaultBatch {
     /// Validates that this batch can be admitted under `limits`.
     ///
     /// This checks cardinality and individual fault structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` fails.
     pub fn validate_with_limits(&self, limits: &ZqnLimits) -> ZqnResult<()> {
         check_fault_count(limits, self.len())?;
         self.validate()
@@ -824,6 +858,7 @@ impl FaultBatch {
     /// pretending that a normal slice iterator can be sorted without storage.
     ///
     /// The returned values are references to the original faults.
+    #[must_use]
     pub fn canonical_iter(&self) -> CanonicalFaultIter<'_> {
         CanonicalFaultIter::new(&self.faults)
     }
@@ -834,6 +869,7 @@ impl FaultBatch {
     ///
     /// Canonicalization uses `Fault`'s existing total ordering. It does not
     /// assign semantic meaning to that order.
+    #[must_use]
     pub fn canonicalized(&self) -> Self {
         let mut faults = self.faults.clone();
         faults.sort_unstable();
@@ -855,6 +891,11 @@ impl FaultBatch {
     // ------------------------------------------------------------------------
 
     /// Consumes the batch and returns an iterator in stored event order.
+    #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn into_iter(self) -> std::vec::IntoIter<Fault> {
         self.faults.into_iter()
     }
@@ -883,6 +924,10 @@ impl FaultBatch {
     ///
     /// This conversion cannot fail because `usize` always fits into `u128`.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn resource_count(&self) -> u128 {
         self.len() as u128
     }
@@ -891,6 +936,10 @@ impl FaultBatch {
     /// count.
     ///
     /// This is useful to callers performing multi-stage planning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn checked_len_plus(&self, additional: u128) -> ZqnResult<u128> {
         (self.len() as u128)
             .checked_add(additional)
@@ -996,13 +1045,13 @@ impl<'a> CanonicalFaultIter<'a> {
 
     /// Returns the number of remaining canonical elements.
     #[must_use]
-    pub fn remaining(&self) -> usize {
+    pub const fn remaining(&self) -> usize {
         self.order.len().saturating_sub(self.position)
     }
 
     /// Returns true when no canonical elements remain.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.position >= self.order.len()
     }
 }

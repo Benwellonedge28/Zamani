@@ -313,7 +313,6 @@
 #![deny(unused_must_use)]
 
 use std::collections::{btree_map, BTreeMap, BTreeSet};
-use std::fmt;
 
 use crate::quantum::ir::qubit::PhysicalQubitId;
 use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
@@ -511,6 +510,14 @@ impl CalibrationScope {
     ///
     /// This method does not validate whether a physical qubit actually exists
     /// on a target. Existence belongs to hardware capabilities/topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_text` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn validate(&self, limits: &DeviceCalibrationLimits) -> ZqnResult<()> {
         match self {
             Self::Device => Ok(()),
@@ -729,7 +736,7 @@ impl DeviceCalibrationLimits {
 
     /// Returns the number of records allowed by the policy.
     #[must_use]
-    pub fn allows_record_count(&self, count: usize) -> bool {
+    pub const fn allows_record_count(&self, count: usize) -> bool {
         match self.max_records {
             Some(maximum) => count <= maximum,
             None => true,
@@ -738,7 +745,7 @@ impl DeviceCalibrationLimits {
 
     /// Returns the number of physical qubits allowed by the policy.
     #[must_use]
-    pub fn allows_physical_qubit_count(&self, count: usize) -> bool {
+    pub const fn allows_physical_qubit_count(&self, count: usize) -> bool {
         match self.max_physical_qubits {
             Some(maximum) => count <= maximum,
             None => true,
@@ -775,6 +782,10 @@ pub struct CalibrationBinding {
 
 impl CalibrationBinding {
     /// Creates a calibration binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn new(
         calibration: CalibrationId,
         scope: CalibrationScope,
@@ -793,7 +804,7 @@ impl CalibrationBinding {
 
     /// Returns the resource scope.
     #[must_use]
-    pub fn scope(&self) -> &CalibrationScope {
+    pub const fn scope(&self) -> &CalibrationScope {
         &self.scope
     }
 
@@ -871,6 +882,10 @@ impl DeviceCalibration {
     /// Creates an empty device-calibration index.
     ///
     /// No hardware existence check occurs here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(device_reference: impl Into<String>) -> ZqnResult<Self> {
         let limits = DeviceCalibrationLimits::conservative();
 
@@ -879,6 +894,14 @@ impl DeviceCalibration {
 
     /// Creates an empty device-calibration index using an explicit resource
     /// policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_text` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn with_limits(
         device_reference: impl Into<String>,
         limits: DeviceCalibrationLimits,
@@ -910,6 +933,10 @@ impl DeviceCalibration {
     /// The provider reference is metadata only.
     ///
     /// It must not contain credentials.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_text` fails.
     pub fn with_provider_reference(
         mut self,
         provider_reference: impl Into<String>,
@@ -968,6 +995,10 @@ impl DeviceCalibration {
     /// Duplicate scopes are rejected rather than silently overwritten.
     ///
     /// Use [`Self::replace`] when replacement is intentional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn insert(
         &mut self,
         scope: CalibrationScope,
@@ -1008,6 +1039,18 @@ impl DeviceCalibration {
     ///
     /// It therefore prevents accidental creation when a caller intended a
     /// replacement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn replace(
         &mut self,
         scope: CalibrationScope,
@@ -1034,6 +1077,10 @@ impl DeviceCalibration {
     }
 
     /// Inserts a binding or replaces an existing binding explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `insert` fails.
     pub fn insert_or_replace(
         &mut self,
         scope: CalibrationScope,
@@ -1105,6 +1152,7 @@ impl DeviceCalibration {
     /// Returns the calibration IDs associated with a physical qubit.
     ///
     /// The result is deterministic and contains no duplicate calibration IDs.
+    #[must_use]
     pub fn calibration_ids_for_physical_qubit(&self, qubit: PhysicalQubitId) -> Vec<CalibrationId> {
         let mut result = BTreeSet::new();
 
@@ -1148,6 +1196,10 @@ impl DeviceCalibration {
     ///
     /// This validates the ZQN index itself. It does not prove that the
     /// referenced device or physical qubits exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_text` or `validate` fails.
     pub fn validate(&self, limits: &DeviceCalibrationLimits) -> ZqnResult<()> {
         validate_text(
             "device reference",
@@ -1179,10 +1231,9 @@ impl DeviceCalibration {
 
         if !limits.allows_physical_qubit_count(physical_qubit_count) {
             return Err(limit_exceeded(format!(
-                "device calibration references {} \
+                "device calibration references {physical_qubit_count} \
                  distinct physical qubits, exceeding \
-                 the configured maximum",
-                physical_qubit_count
+                 the configured maximum"
             )));
         }
 
@@ -1194,6 +1245,10 @@ impl DeviceCalibration {
     /// Conflicting scopes are rejected.
     ///
     /// The original indexes remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `with_limits`, `insert` or `validate` fails.
     pub fn merged(&self, other: &Self, limits: &DeviceCalibrationLimits) -> ZqnResult<Self> {
         if self.device_reference != other.device_reference {
             return Err(ZqnError::new(
@@ -1259,7 +1314,7 @@ impl DeviceCalibration {
     ///
     /// The returned map cannot mutate the index.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<CalibrationScope, CalibrationId> {
+    pub const fn as_map(&self) -> &BTreeMap<CalibrationScope, CalibrationId> {
         &self.bindings
     }
 }

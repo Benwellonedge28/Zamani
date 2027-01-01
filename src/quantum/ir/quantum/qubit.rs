@@ -206,6 +206,25 @@ use std::ops::Range;
 pub struct QubitId(usize);
 
 impl QubitId {
+    /// The largest valid index.
+    ///
+    /// `usize::MAX` is reserved so that the width of a register holding this
+    /// qubit, `index + 1`, can never overflow.
+    pub const MAX_INDEX: usize = usize::MAX - 1;
+
+    /// Returns whether the index is at most [`Self::MAX_INDEX`].
+    #[must_use]
+    pub const fn is_valid(self) -> bool {
+        self.0 <= Self::MAX_INDEX
+    }
+
+    /// The width of the smallest register that contains this qubit
+    /// (`index + 1`), or `None` for the reserved index.
+    #[must_use]
+    pub const fn register_width(self) -> Option<usize> {
+        self.0.checked_add(1)
+    }
+
     /// Creates a logical-qubit identifier.
     ///
     /// This does not establish membership in any register.
@@ -267,6 +286,25 @@ impl fmt::Display for QubitId {
 pub struct PhysicalQubitId(usize);
 
 impl PhysicalQubitId {
+    /// The largest valid index.
+    ///
+    /// `usize::MAX` is reserved so that the width of a register holding this
+    /// qubit, `index + 1`, can never overflow.
+    pub const MAX_INDEX: usize = usize::MAX - 1;
+
+    /// Returns whether the index is at most [`Self::MAX_INDEX`].
+    #[must_use]
+    pub const fn is_valid(self) -> bool {
+        self.0 <= Self::MAX_INDEX
+    }
+
+    /// The width of the smallest register that contains this qubit
+    /// (`index + 1`), or `None` for the reserved index.
+    #[must_use]
+    pub const fn register_width(self) -> Option<usize> {
+        self.0.checked_add(1)
+    }
+
     /// Creates a physical-qubit identifier.
     #[must_use]
     pub const fn new(index: usize) -> Self {
@@ -1229,6 +1267,11 @@ mod tests {
 
     #[test]
     fn checked_next_prevents_overflow() {
+        assert!(QubitId::new(QubitId::MAX_INDEX).is_valid());
+        assert!(!QubitId::new(usize::MAX).is_valid());
+        assert!(!PhysicalQubitId::new(usize::MAX).is_valid());
+        assert_eq!(QubitId::new(4).register_width(), Some(5));
+        assert_eq!(PhysicalQubitId::new(usize::MAX).register_width(), None);
         assert_eq!(QubitId::new(usize::MAX).checked_next(), None);
 
         assert_eq!(PhysicalQubitId::new(usize::MAX).checked_next(), None);

@@ -607,7 +607,7 @@ impl ResetNoiseRequest {
     /// Validation is performed by [`Self::validate`] and by
     /// [`Self::into_noise_request`].
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operation: None,
             targets: Vec::new(),
@@ -633,6 +633,10 @@ impl ResetNoiseRequest {
     /// immutable with respect to the caller's original collection.
     ///
     /// Duplicate targets are rejected by [`Self::validate`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn from_targets<I>(targets: I) -> ZqnResult<Self>
     where
         I: IntoIterator<Item = ResetTarget>,
@@ -695,19 +699,23 @@ impl ResetNoiseRequest {
     /// This is descriptive data and must not be interpreted as a machine-size
     /// limit.
     #[must_use]
-    pub fn target_count(&self) -> usize {
+    pub const fn target_count(&self) -> usize {
         self.targets.len()
     }
 
     /// Returns true if the request has no targets.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.targets.is_empty()
     }
 
     /// Validates the reset request's structural invariants.
     ///
     /// Validation does not check hardware or IR existence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.targets.is_empty() {
             return Err(ZqnError::new(
@@ -743,6 +751,10 @@ impl ResetNoiseRequest {
     /// application request.
     ///
     /// This is the primary integration boundary with `noise::model`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn into_noise_request(self) -> ZqnResult<NoiseApplicationRequest> {
         self.validate()?;
 
@@ -766,6 +778,10 @@ impl ResetNoiseRequest {
     ///
     /// This method avoids requiring callers to clone their semantic request
     /// merely to construct a model request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn to_noise_request(&self) -> ZqnResult<NoiseApplicationRequest> {
         self.clone().into_noise_request()
     }
@@ -775,6 +791,10 @@ impl ResetNoiseRequest {
     /// No channel, fault, or quantum state is executed here.
     ///
     /// The selected `NoiseModel` determines the actual reset-noise semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `to_noise_request` fails.
     pub fn apply_model(
         &self,
         id: NoiseApplicationId,
@@ -793,7 +813,7 @@ impl ResetNoiseRequest {
     /// This convenience function still uses the canonical IR identities and
     /// canonical `OperationId`.
     #[must_use]
-    pub const fn logical(operation: OperationId, qubit: QubitId) -> Self {
+    pub fn logical(operation: OperationId, qubit: QubitId) -> Self {
         Self {
             operation: Some(operation),
             targets: vec![ResetTarget::Logical(qubit)],
@@ -804,7 +824,7 @@ impl ResetNoiseRequest {
     ///
     /// This is useful after placement/lowering.
     #[must_use]
-    pub const fn physical(operation: OperationId, qubit: PhysicalQubitId) -> Self {
+    pub fn physical(operation: OperationId, qubit: PhysicalQubitId) -> Self {
         Self {
             operation: Some(operation),
             targets: vec![ResetTarget::Physical(qubit)],
@@ -847,6 +867,10 @@ impl ResetNoiseApplication {
     /// ZQN application.
     ///
     /// The application must have the same semantic targets as `request`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `to_noise_request` fails.
     pub fn new(request: ResetNoiseRequest, application: NoiseApplication) -> ZqnResult<Self> {
         request.validate()?;
 
@@ -867,6 +891,10 @@ impl ResetNoiseApplication {
     }
 
     /// Constructs reset noise by evaluating a canonical ZQN noise model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `apply_model` fails.
     pub fn from_model(
         request: ResetNoiseRequest,
         id: NoiseApplicationId,
@@ -880,13 +908,13 @@ impl ResetNoiseApplication {
 
     /// Returns the reset request.
     #[must_use]
-    pub fn request(&self) -> &ResetNoiseRequest {
+    pub const fn request(&self) -> &ResetNoiseRequest {
         &self.request
     }
 
     /// Returns the canonical ZQN noise application.
     #[must_use]
-    pub fn application(&self) -> &NoiseApplication {
+    pub const fn application(&self) -> &NoiseApplication {
         &self.application
     }
 
@@ -916,7 +944,7 @@ impl ResetNoiseApplication {
 
     /// Returns the canonical ZQN application status.
     #[must_use]
-    pub const fn status(&self) -> crate::quantum::zqn::noise::application::NoiseApplicationStatus {
+    pub fn status(&self) -> crate::quantum::zqn::noise::application::NoiseApplicationStatus {
         self.application.status()
     }
 }

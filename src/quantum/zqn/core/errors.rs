@@ -467,6 +467,13 @@ pub enum ZqnErrorCode {
     /// Sampling configuration is invalid.
     InvalidSamplingConfiguration,
 
+    /// A numerical value that must be finite is NaN or infinite.
+    NonFiniteValue,
+
+    /// A numerical computation failed (no convergence, cancellation or an
+    /// ill-conditioned input).
+    NumericalFailure,
+
     // ------------------------------------------------------------------------
     // Statistics
     // ------------------------------------------------------------------------
@@ -542,6 +549,9 @@ pub enum ZqnErrorCode {
 
     /// Erasure specification is invalid.
     InvalidErasure,
+
+    /// The effect a fault has on its resources is invalid.
+    InvalidFaultEffect,
 
     /// Loss specification is invalid.
     InvalidLoss,
@@ -882,6 +892,8 @@ impl ZqnErrorCode {
             Self::DistributionNotNormalized => "ZQN-PROB-004",
             Self::InvalidDistribution => "ZQN-PROB-005",
             Self::InvalidSamplingConfiguration => "ZQN-PROB-006",
+            Self::NonFiniteValue => "ZQN-PROB-007",
+            Self::NumericalFailure => "ZQN-PROB-008",
 
             Self::InvalidObservation => "ZQN-STAT-001",
             Self::InvalidEstimate => "ZQN-STAT-002",
@@ -908,6 +920,7 @@ impl ZqnErrorCode {
             Self::InvalidLeakage => "ZQN-FAULT-005",
             Self::InvalidErasure => "ZQN-FAULT-006",
             Self::InvalidLoss => "ZQN-FAULT-007",
+            Self::InvalidFaultEffect => "ZQN-FAULT-008",
 
             Self::InvalidNoiseModel => "ZQN-NOISE-001",
             Self::InvalidNoiseSpecification => "ZQN-NOISE-002",
@@ -1808,6 +1821,74 @@ impl ZqnError {
             ZqnErrorCode::InvalidCorrelation,
             message,
         )
+    }
+
+    /// Creates an invalid-correlation-domain error.
+    pub fn invalid_correlation_domain<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Correlation,
+            ZqnErrorCode::InvalidCorrelationDomain,
+            message,
+        )
+    }
+
+    /// Creates an invalid-fault-classification error.
+    pub fn invalid_fault_classification<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Fault,
+            ZqnErrorCode::InvalidFaultClassification,
+            message,
+        )
+    }
+
+    /// Creates an invalid-fault-effect error.
+    pub fn invalid_fault_effect<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Fault,
+            ZqnErrorCode::InvalidFaultEffect,
+            message,
+        )
+    }
+
+    /// Creates a non-finite-value error.
+    pub fn non_finite_value<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Probability,
+            ZqnErrorCode::NonFiniteValue,
+            message,
+        )
+    }
+
+    /// Creates a numerical-failure error.
+    pub fn numerical_failure<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Probability,
+            ZqnErrorCode::NumericalFailure,
+            message,
+        )
+    }
+
+    /// Creates a resource-limit error; the same as [`Self::limit_exceeded`].
+    pub fn resource_limit_exceeded<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::limit_exceeded(message)
     }
 
     // ========================================================================

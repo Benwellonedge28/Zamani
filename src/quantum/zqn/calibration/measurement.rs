@@ -355,12 +355,13 @@ pub const MEASUREMENT_CALIBRATION_SCHEMA_VERSION: u16 = 1;
 // ============================================================================
 
 /// Operational status of a measurement calibration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum MeasurementCalibrationStatus {
     /// Calibration has passed validation and may be used.
     Valid,
 
     /// Calibration exists but has not completed validation.
+    #[default]
     Unvalidated,
 
     /// Calibration is outside its declared validity period or otherwise known
@@ -375,12 +376,6 @@ pub enum MeasurementCalibrationStatus {
 
     /// Calibration has been replaced by another revision.
     Superseded,
-}
-
-impl Default for MeasurementCalibrationStatus {
-    fn default() -> Self {
-        Self::Unvalidated
-    }
 }
 
 impl fmt::Display for MeasurementCalibrationStatus {
@@ -477,6 +472,10 @@ impl MeasurementCalibrationValidity {
     ///
     /// Returns an error if both bounds are present and the end is not strictly
     /// after the beginning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(not_before_ns: Option<i128>, not_after_ns: Option<i128>) -> ZqnResult<Self> {
         if let (Some(start), Some(end)) = (not_before_ns, not_after_ns) {
             if start >= end {
@@ -516,7 +515,7 @@ impl MeasurementCalibrationValidity {
 
     /// Returns whether the supplied timestamp belongs to this interval.
     #[must_use]
-    pub fn contains(&self, timestamp_ns: i128) -> bool {
+    pub const fn contains(&self, timestamp_ns: i128) -> bool {
         if let Some(start) = self.not_before_ns {
             if timestamp_ns < start {
                 return false;
@@ -560,6 +559,10 @@ pub struct MeasurementIdentity {
 
 impl MeasurementIdentity {
     /// Creates a measurement identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> ZqnResult<Self> {
         let name = name.into();
 
@@ -576,6 +579,10 @@ impl MeasurementIdentity {
     }
 
     /// Creates an identity with an explicit variant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the value is rejected.
     pub fn with_variant(name: impl Into<String>, variant: impl Into<String>) -> ZqnResult<Self> {
         let name = name.into();
         let variant = variant.into();
@@ -611,6 +618,10 @@ impl MeasurementIdentity {
     }
 
     /// Validates the identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.name.trim().is_empty() {
             return Err(ZqnError::invalid_calibration(
@@ -635,7 +646,7 @@ impl fmt::Display for MeasurementIdentity {
         formatter.write_str(&self.name)?;
 
         if let Some(variant) = self.variant.as_deref() {
-            write!(formatter, "::{}", variant)?;
+            write!(formatter, "::{variant}")?;
         }
 
         Ok(())
@@ -658,6 +669,10 @@ pub struct MeasurementOutcome {
 
 impl MeasurementOutcome {
     /// Creates an outcome label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(label: impl Into<String>) -> ZqnResult<Self> {
         let label = label.into();
 
@@ -693,6 +708,10 @@ impl MeasurementOutcomeDomain {
     /// Creates an outcome domain.
     ///
     /// At least one outcome is required. Duplicate outcomes are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(outcomes: Vec<MeasurementOutcome>) -> ZqnResult<Self> {
         if outcomes.is_empty() {
             return Err(ZqnError::invalid_calibration(
@@ -718,7 +737,7 @@ impl MeasurementOutcomeDomain {
 
     /// Returns the number of outcomes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.outcomes.len()
     }
 
@@ -727,7 +746,7 @@ impl MeasurementOutcomeDomain {
     /// This can never be true for a successfully constructed domain, but the
     /// method is useful for generic collection APIs.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.outcomes.is_empty()
     }
 
@@ -738,6 +757,10 @@ impl MeasurementOutcomeDomain {
     }
 
     /// Validates the domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.outcomes.is_empty() {
             return Err(ZqnError::invalid_calibration(
@@ -798,6 +821,10 @@ impl MeasurementArity {
     /// Validates the arity.
     ///
     /// Zero is rejected when an explicit arity is supplied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(self) -> ZqnResult<()> {
         if let Some(value) = self.0 {
             if value == 0 {
@@ -842,6 +869,10 @@ pub struct MeasurementParameterRole(String);
 
 impl MeasurementParameterRole {
     /// Creates a parameter role.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ZqnResult<Self> {
         let value = value.into();
 
@@ -888,7 +919,7 @@ impl MeasurementParameterBinding {
 
     /// Returns the semantic role.
     #[must_use]
-    pub fn role(&self) -> &MeasurementParameterRole {
+    pub const fn role(&self) -> &MeasurementParameterRole {
         &self.role
     }
 
@@ -943,13 +974,13 @@ impl MeasurementTransition {
 
     /// Returns the actual/prepared outcome.
     #[must_use]
-    pub fn actual(&self) -> &MeasurementOutcome {
+    pub const fn actual(&self) -> &MeasurementOutcome {
         &self.actual
     }
 
     /// Returns the observed outcome.
     #[must_use]
-    pub fn observed(&self) -> &MeasurementOutcome {
+    pub const fn observed(&self) -> &MeasurementOutcome {
         &self.observed
     }
 
@@ -992,7 +1023,7 @@ impl MeasurementBackaction {
 // ============================================================================
 
 /// Explicit caller-controlled resource policy for measurement calibration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct MeasurementCalibrationLimits {
     /// Maximum number of declared outcomes.
     pub max_outcomes: Option<u64>,
@@ -1007,19 +1038,12 @@ pub struct MeasurementCalibrationLimits {
     pub max_arity: Option<u64>,
 }
 
-impl Default for MeasurementCalibrationLimits {
-    fn default() -> Self {
-        Self {
-            max_outcomes: None,
-            max_parameter_bindings: None,
-            max_transitions: None,
-            max_arity: None,
-        }
-    }
-}
-
 impl MeasurementCalibrationLimits {
     /// Validates the calibration against this explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self, calibration: &MeasurementCalibration) -> ZqnResult<()> {
         if let Some(limit) = self.max_outcomes {
             if calibration.outcome_domain.len() as u128 > u128::from(limit) {
@@ -1095,6 +1119,10 @@ impl MeasurementCalibration {
     ///
     /// It does not verify that referenced parameter IDs actually exist. That
     /// lookup belongs to the calibration snapshot/registry layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn new(
         calibration_id: CalibrationId,
         identity: MeasurementIdentity,
@@ -1132,13 +1160,13 @@ impl MeasurementCalibration {
 
     /// Returns the measurement semantic identity.
     #[must_use]
-    pub fn identity(&self) -> &MeasurementIdentity {
+    pub const fn identity(&self) -> &MeasurementIdentity {
         &self.identity
     }
 
     /// Returns the measurement scope.
     #[must_use]
-    pub fn scope(&self) -> &CalibrationScope {
+    pub const fn scope(&self) -> &CalibrationScope {
         &self.scope
     }
 
@@ -1150,7 +1178,7 @@ impl MeasurementCalibration {
 
     /// Returns the outcome domain.
     #[must_use]
-    pub fn outcome_domain(&self) -> &MeasurementOutcomeDomain {
+    pub const fn outcome_domain(&self) -> &MeasurementOutcomeDomain {
         &self.outcome_domain
     }
 
@@ -1168,7 +1196,7 @@ impl MeasurementCalibration {
 
     /// Returns optional measurement backaction information.
     #[must_use]
-    pub fn backaction(&self) -> Option<&MeasurementBackaction> {
+    pub const fn backaction(&self) -> Option<&MeasurementBackaction> {
         self.backaction.as_ref()
     }
 
@@ -1203,6 +1231,10 @@ impl MeasurementCalibration {
     }
 
     /// Returns a copy with an explicit arity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_arity(&self, arity: usize) -> ZqnResult<Self> {
         let arity = MeasurementArity::exact(arity);
         arity.validate()?;
@@ -1215,6 +1247,10 @@ impl MeasurementCalibration {
     }
 
     /// Returns a copy with a validity interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_validity(&self, validity: MeasurementCalibrationValidity) -> ZqnResult<Self> {
         let mut result = self.clone();
         result.validity = validity;
@@ -1248,6 +1284,10 @@ impl MeasurementCalibration {
     }
 
     /// Returns a copy with a human-readable description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_description(&self, description: impl Into<String>) -> ZqnResult<Self> {
         let description = description.into();
 
@@ -1268,6 +1308,10 @@ impl MeasurementCalibration {
     ///
     /// Parameter IDs are references only. The referenced parameter must be
     /// resolved by the calibration snapshot/registry layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_parameter_binding(&self, binding: MeasurementParameterBinding) -> ZqnResult<Self> {
         if self
             .parameter_bindings
@@ -1290,6 +1334,10 @@ impl MeasurementCalibration {
     /// Adds a calibrated transition.
     ///
     /// The same actual/observed pair may not occur twice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_transition(&self, transition: MeasurementTransition) -> ZqnResult<Self> {
         if self.transitions.iter().any(|existing| {
             existing.actual == transition.actual && existing.observed == transition.observed
@@ -1308,6 +1356,10 @@ impl MeasurementCalibration {
     }
 
     /// Returns a copy with calibrated measurement backaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_backaction(&self, backaction: MeasurementBackaction) -> ZqnResult<Self> {
         let mut result = self.clone();
         result.backaction = Some(backaction);
@@ -1328,6 +1380,10 @@ impl MeasurementCalibration {
 
     /// Returns whether the calibration applies to the supplied timestamp.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn applies_at(&self, timestamp_ns: i128) -> bool {
         self.validity.contains(timestamp_ns)
             && matches!(
@@ -1356,6 +1412,10 @@ impl MeasurementCalibration {
     /// Validates all local semantic invariants.
     ///
     /// This does not resolve parameter references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.identity.validate()?;
 
@@ -1426,6 +1486,10 @@ impl MeasurementCalibration {
     }
 
     /// Validates against explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate_with_limits(&self, limits: &MeasurementCalibrationLimits) -> ZqnResult<()> {
         self.validate()?;
         limits.validate(self)
@@ -1433,13 +1497,13 @@ impl MeasurementCalibration {
 
     /// Returns the number of declared calibrated transitions.
     #[must_use]
-    pub fn transition_count(&self) -> usize {
+    pub const fn transition_count(&self) -> usize {
         self.transitions.len()
     }
 
     /// Returns the number of parameter bindings.
     #[must_use]
-    pub fn parameter_binding_count(&self) -> usize {
+    pub const fn parameter_binding_count(&self) -> usize {
         self.parameter_bindings.len()
     }
 
@@ -1457,6 +1521,10 @@ impl MeasurementCalibration {
     /// For enormous outcome domains this is intentionally an explicit
     /// potentially-expensive operation. Callers should use resource limits
     /// before invoking it on untrusted data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn has_complete_transition_relation(&self) -> ZqnResult<bool> {
         let outcome_count = self.outcome_domain.len();
 
@@ -1520,6 +1588,10 @@ impl MeasurementCalibration {
 
 impl MeasurementCalibrationValidity {
     /// Validates the interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if let (Some(start), Some(end)) = (self.not_before_ns, self.not_after_ns) {
             if start >= end {

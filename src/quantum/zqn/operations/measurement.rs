@@ -515,7 +515,7 @@ pub type MeasurementNoiseResult<T> = Result<T, MeasurementNoiseError>;
 ///
 /// These values describe semantic boundaries, not a required hardware
 /// implementation sequence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum MeasurementNoisePhase {
     /// Noise occurring before the measurement process begins.
     ///
@@ -538,13 +538,8 @@ pub enum MeasurementNoisePhase {
     ///
     /// This is appropriate when the noise model itself owns the distinction
     /// between physical stages.
+    #[default]
     WholeOperation,
-}
-
-impl Default for MeasurementNoisePhase {
-    fn default() -> Self {
-        Self::WholeOperation
-    }
 }
 
 impl fmt::Display for MeasurementNoisePhase {
@@ -565,7 +560,7 @@ impl fmt::Display for MeasurementNoisePhase {
 /// Semantic category of measurement-related noise.
 ///
 /// This is deliberately broader than classical readout error.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum MeasurementNoiseScope {
     /// Noise affecting the quantum state immediately before measurement.
     PreMeasurement,
@@ -581,13 +576,8 @@ pub enum MeasurementNoiseScope {
     Assignment,
 
     /// Noise covering the complete measurement operation.
+    #[default]
     WholeMeasurement,
-}
-
-impl Default for MeasurementNoiseScope {
-    fn default() -> Self {
-        Self::WholeMeasurement
-    }
 }
 
 impl MeasurementNoiseScope {
@@ -688,7 +678,7 @@ impl MeasurementNoiseTarget {
         matches!(self, Self::Physical(_))
     }
 
-    fn as_noise_target(self) -> NoiseTarget {
+    const fn as_noise_target(self) -> NoiseTarget {
         match self {
             Self::Logical(qubit) => NoiseTarget::logical_qubit(qubit),
             Self::Physical(qubit) => NoiseTarget::physical_qubit(qubit),
@@ -768,6 +758,10 @@ impl MeasurementNoiseBinding {
     /// At least one quantum target is required.
     ///
     /// No machine-size limit is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] when the arguments are invalid.
     pub fn new(
         operation_id: OperationId,
         targets: Vec<MeasurementNoiseTarget>,
@@ -783,6 +777,10 @@ impl MeasurementNoiseBinding {
     /// Creates a binding with an explicit noise scope.
     ///
     /// The phase defaults to the natural phase for the selected scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] in these cases: no quantum measurement resource was supplied; or when `validate_targets` fails.
     pub fn with_scope(
         operation_id: OperationId,
         targets: Vec<MeasurementNoiseTarget>,
@@ -804,7 +802,10 @@ impl MeasurementNoiseBinding {
     }
 
     /// Creates a logical-qubit measurement binding.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] when the input violates this function's preconditions.
     pub fn logical(
         operation_id: OperationId,
         qubits: Vec<QubitId>,
@@ -818,7 +819,10 @@ impl MeasurementNoiseBinding {
     }
 
     /// Creates a physical-qubit measurement binding.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] when the input violates this function's preconditions.
     pub fn physical(
         operation_id: OperationId,
         qubits: Vec<PhysicalQubitId>,
@@ -832,7 +836,10 @@ impl MeasurementNoiseBinding {
     }
 
     /// Creates a logical readout-noise binding.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] when the input violates this function's preconditions.
     pub fn logical_readout(
         operation_id: OperationId,
         qubits: Vec<QubitId>,
@@ -849,7 +856,10 @@ impl MeasurementNoiseBinding {
     }
 
     /// Creates a physical readout-noise binding.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] when the input violates this function's preconditions.
     pub fn physical_readout(
         operation_id: OperationId,
         qubits: Vec<PhysicalQubitId>,
@@ -891,20 +901,20 @@ impl MeasurementNoiseBinding {
 
     /// Returns the number of measurement resources.
     #[must_use]
-    pub fn target_count(&self) -> usize {
+    pub const fn target_count(&self) -> usize {
         self.targets.len()
     }
 
     /// Returns whether all targets are logical.
     #[must_use]
     pub fn is_logical(&self) -> bool {
-        self.targets.iter().all(MeasurementNoiseTarget::is_logical)
+        self.targets.iter().all(|target| target.is_logical())
     }
 
     /// Returns whether all targets are physical.
     #[must_use]
     pub fn is_physical(&self) -> bool {
-        self.targets.iter().all(MeasurementNoiseTarget::is_physical)
+        self.targets.iter().all(|target| target.is_physical())
     }
 
     /// Returns whether this binding describes readout/assignment noise.
@@ -920,6 +930,10 @@ impl MeasurementNoiseBinding {
     }
 
     /// Validates this binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] in these cases: no quantum measurement resource was supplied.
     pub fn validate(&self) -> MeasurementNoiseResult<()> {
         if self.targets.is_empty() {
             return Err(MeasurementNoiseError::EmptyTargets);
@@ -936,6 +950,10 @@ impl MeasurementNoiseBinding {
     /// The measurement scope and phase remain available through the binding
     /// itself. They are deliberately not encoded as vendor-specific strings
     /// in the generic request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementNoiseError`] when `validate` fails.
     pub fn to_request(&self) -> MeasurementNoiseResult<NoiseApplicationRequest> {
         self.validate()?;
 
@@ -955,6 +973,10 @@ impl MeasurementNoiseBinding {
     ///
     /// No channel, fault, simulator state, hardware operation, or RNG is
     /// executed here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the change cannot be applied.
     pub fn apply(
         &self,
         application_id: NoiseApplicationId,
@@ -994,9 +1016,9 @@ fn validate_targets(targets: &[MeasurementNoiseTarget]) -> MeasurementNoiseResul
         return Err(MeasurementNoiseError::EmptyTargets);
     }
 
-    let logical = targets.iter().any(MeasurementNoiseTarget::is_logical);
+    let logical = targets.iter().any(|target| target.is_logical());
 
-    let physical = targets.iter().any(MeasurementNoiseTarget::is_physical);
+    let physical = targets.iter().any(|target| target.is_physical());
 
     if logical && physical {
         return Err(MeasurementNoiseError::MixedTargetDomains);

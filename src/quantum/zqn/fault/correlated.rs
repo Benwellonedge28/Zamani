@@ -579,6 +579,10 @@ impl CorrelatedFault {
     /// The iterator is consumed exactly once.
     ///
     /// The resulting object owns the collected members.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input is invalid.
     pub fn from_iter<I>(correlation_id: CorrelationId, members: I) -> ZqnResult<Self>
     where
         I: IntoIterator<Item = Fault>,
@@ -607,7 +611,7 @@ impl CorrelatedFault {
 
     /// Returns the number of member faults.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.members.len()
     }
 
@@ -616,7 +620,7 @@ impl CorrelatedFault {
     /// A valid `CorrelatedFault` can never be empty. This method is provided
     /// for generic collection-style APIs and future-proofing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -626,7 +630,7 @@ impl CorrelatedFault {
     /// This is the predicate to use when a caller specifically requires
     /// multi-resource correlation.
     #[must_use]
-    pub fn is_multi_resource(&self) -> bool {
+    pub const fn is_multi_resource(&self) -> bool {
         self.members.len() >= 2
     }
 
@@ -635,7 +639,7 @@ impl CorrelatedFault {
     ///
     /// Construction guarantees that this equals [`Self::len`].
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.members.len()
     }
 
@@ -720,6 +724,10 @@ impl CorrelatedFault {
     /// Validates all correlation invariants.
     ///
     /// This method performs no mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_members` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         validate_members(&self.members)?;
         validate_canonical_members(&self.members)
@@ -847,13 +855,13 @@ impl CorrelatedFaultBuilder {
 
     /// Returns the number of currently accumulated members.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.members.len()
     }
 
     /// Returns true when no members have been added.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -862,6 +870,10 @@ impl CorrelatedFaultBuilder {
     /// The fault is validated immediately.
     ///
     /// Duplicate locations are rejected before the fault is retained.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_member` fails.
     pub fn push(&mut self, fault: Fault) -> ZqnResult<()> {
         validate_member(&fault)?;
 
@@ -886,6 +898,10 @@ impl CorrelatedFaultBuilder {
     ///
     /// If an error occurs, previously accepted members remain in the builder.
     /// The caller may either continue using the builder or discard it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `push` fails.
     pub fn extend<I>(&mut self, faults: I) -> ZqnResult<()>
     where
         I: IntoIterator<Item = Fault>,
@@ -906,6 +922,10 @@ impl CorrelatedFaultBuilder {
     /// Finalizes the builder into a canonical correlation group.
     ///
     /// Members are deterministically ordered during finalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the built value is invalid.
     pub fn finish(self) -> ZqnResult<CorrelatedFault> {
         CorrelatedFault::new(self.correlation_id, self.members)
     }
@@ -1035,7 +1055,7 @@ mod tests {
         FaultId::new(value)
     }
 
-    fn logical_x(id: ZqnIdValue, qubit: ZqnIdValue) -> Fault {
+    fn logical_x(id: ZqnIdValue, qubit: usize) -> Fault {
         Fault::logical_pauli(
             fault_id(id),
             FaultClassification::Gate,
@@ -1045,7 +1065,7 @@ mod tests {
         .expect("valid logical X fault")
     }
 
-    fn logical_z(id: ZqnIdValue, qubit: ZqnIdValue) -> Fault {
+    fn logical_z(id: ZqnIdValue, qubit: usize) -> Fault {
         Fault::logical_pauli(
             fault_id(id),
             FaultClassification::Gate,
@@ -1055,7 +1075,7 @@ mod tests {
         .expect("valid logical Z fault")
     }
 
-    fn physical_x(id: ZqnIdValue, qubit: ZqnIdValue) -> Fault {
+    fn physical_x(id: ZqnIdValue, qubit: usize) -> Fault {
         Fault::physical_pauli(
             fault_id(id),
             FaultClassification::Gate,
@@ -1188,9 +1208,7 @@ mod tests {
 
         let mut builder = CorrelatedFaultBuilder::new(correlation_id(100));
 
-        builder
-            .extend(faults.into_iter())
-            .expect("iterator should be accepted");
+        builder.extend(faults).expect("iterator should be accepted");
 
         let correlated = builder.finish().expect("builder should finish");
 

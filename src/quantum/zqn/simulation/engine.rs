@@ -434,7 +434,11 @@ impl SimulationConfig {
     /// Validates the local configuration.
     ///
     /// A zero-shot execution is valid.
-    pub fn validate(&self) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> ZqnResult<()> {
         Ok(())
     }
 }
@@ -480,7 +484,7 @@ impl SimulationOperation {
     /// Creates a simulation operation from a canonical operation ID and ZQN
     /// noise request.
     #[must_use]
-    pub fn new(operation_id: OperationId, noise_request: NoiseApplicationRequest) -> Self {
+    pub const fn new(operation_id: OperationId, noise_request: NoiseApplicationRequest) -> Self {
         Self {
             operation_id,
             noise_request,
@@ -495,11 +499,15 @@ impl SimulationOperation {
 
     /// Returns the ZQN noise-application request.
     #[must_use]
-    pub fn noise_request(&self) -> &NoiseApplicationRequest {
+    pub const fn noise_request(&self) -> &NoiseApplicationRequest {
         &self.noise_request
     }
 
     /// Validates the operation at the ZQN structural boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         self.noise_request.validate()
     }
@@ -783,6 +791,10 @@ pub trait SimulationExecutor {
     ///
     /// This is where a concrete executor can reject unsupported state
     /// representations or semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     fn validate(&self, context: &ZqnContext, config: &SimulationConfig) -> ZqnResult<()>;
 
     /// Begins a simulation shot.
@@ -791,6 +803,10 @@ pub trait SimulationExecutor {
     ///
     /// An executor that maintains a mutable state must reset/initialize that
     /// state here according to its own state contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn begin_shot(&mut self, _context: &ZqnContext, _shot_index: u64) -> ZqnResult<()> {
         Ok(())
     }
@@ -799,6 +815,10 @@ pub trait SimulationExecutor {
     ///
     /// `coordinates` are stable semantic coordinates suitable for deterministic
     /// stochastic implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn execute(
         &mut self,
         operation: &SimulationOperation,
@@ -813,6 +833,10 @@ pub trait SimulationExecutor {
     ///
     /// An executor may use this hook to finalize shot-local measurements,
     /// checkpoints, or result publication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn end_shot(&mut self, _context: &ZqnContext, _shot_index: u64) -> ZqnResult<()> {
         Ok(())
     }
@@ -823,6 +847,10 @@ pub trait SimulationExecutor {
     /// operation has failed or cancellation has been detected.
     ///
     /// The default implementation does nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn abort(&mut self, _context: &ZqnContext) -> ZqnResult<()> {
         Ok(())
     }
@@ -854,14 +882,24 @@ impl SimulationEngine {
     ///
     /// The context and configuration are copied, making the engine independent
     /// of subsequent caller-side mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn new(context: ZqnContext, config: SimulationConfig) -> ZqnResult<Self> {
-        context.preflight()?;
+        // Cancellation is checked when the engine runs, so a context can be
+        // cancelled between construction and execution.
+        context.validate()?;
         config.validate()?;
 
         Ok(Self { context, config })
     }
 
     /// Creates an engine with the default simulation configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the value is rejected.
     pub fn with_context(context: ZqnContext) -> ZqnResult<Self> {
         Self::new(context, SimulationConfig::default())
     }
@@ -890,6 +928,14 @@ impl SimulationEngine {
     ///
     /// For multi-shot simulations where operations are generated lazily,
     /// use [`SimulationEngine::run_with_factory`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when a pass fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn run<I, E>(
         &self,
         operations: I,
@@ -917,6 +963,10 @@ impl SimulationEngine {
     ///
     /// The factory must not use hidden global state if deterministic execution
     /// is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `preflight`, `check_cancellation`, `begin_shot` or `end_shot` fails.
     pub fn run_with_factory<F, I, E>(
         &self,
         mut operation_factory: F,
@@ -962,6 +1012,10 @@ impl SimulationEngine {
     }
 
     /// Validates engine, noise-model, and executor contracts before execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `preflight`, `validate`, `validate_deterministic_context` or `check_limit` fails.
     pub fn preflight<E>(&self, noise_model: &dyn NoiseModel, executor: &E) -> ZqnResult<()>
     where
         E: SimulationExecutor + ?Sized,
@@ -1049,6 +1103,10 @@ fn simulation_overflow(what: &'static str) -> ZqnError {
     )
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn limit_error_to_zqn(error: crate::quantum::zqn::core::limits::LimitError) -> ZqnError {
     ZqnError::new(
         ZqnErrorKind::Limits,
@@ -1353,21 +1411,74 @@ mod tests {
         descriptor: crate::quantum::zqn::noise::model::NoiseModelDescriptor,
     }
 
-    impl SimulationExecutor for SingleChannelModel {
-        fn validate(&self, _context: &ZqnContext, _config: &SimulationConfig) -> ZqnResult<()> {
+    impl SingleChannelModel {
+        fn new() -> Self {
+            use crate::quantum::zqn::noise::model::{
+                NoiseModelCapabilities, NoiseModelDescriptor, NoiseModelRevision, NoiseModelScope,
+                NoiseSemanticGuarantee,
+            };
+
+            let descriptor = NoiseModelDescriptor::new(
+                NoiseModelId::new(6),
+                "single-channel",
+                NoiseModelRevision::default(),
+                NoiseModelScope::Global,
+                NoiseSemanticGuarantee::Exact,
+                NoiseModelCapabilities::default(),
+            )
+            .expect("descriptor should be valid");
+
+            Self { descriptor }
+        }
+    }
+
+    impl crate::quantum::zqn::noise::model::NoiseModel for SingleChannelModel {
+        fn descriptor(&self) -> &crate::quantum::zqn::noise::model::NoiseModelDescriptor {
+            &self.descriptor
+        }
+
+        fn validate(&self, _context: &ZqnContext) -> ZqnResult<()> {
             Ok(())
         }
 
-        fn execute(
-            &mut self,
-            _operation: &SimulationOperation,
-            selection: &NoiseSelection,
-            _coordinates: SimulationCoordinates,
-            _context: &ZqnContext,
-        ) -> ZqnResult<SimulationStepOutcome> {
-            assert_eq!(selection.len(), 1);
-            Ok(SimulationStepOutcome::new(1, 0, true))
+        fn applies_to(
+            &self,
+            _request: &crate::quantum::zqn::noise::model::NoiseApplicationRequest,
+        ) -> ZqnResult<bool> {
+            Ok(true)
         }
+
+        fn select(
+            &self,
+            _request: &crate::quantum::zqn::noise::model::NoiseApplicationRequest,
+            _context: &ZqnContext,
+        ) -> ZqnResult<NoiseSelection> {
+            Ok(NoiseSelection::single(NoiseEffect::Channel(
+                ChannelId::new(11),
+            )))
+        }
+    }
+
+    #[test]
+    fn selected_channel_reaches_executor() {
+        let context = ZqnContext::new();
+        let config = SimulationConfig::new(2);
+
+        let engine = SimulationEngine::new(context, config).expect("engine should be valid");
+
+        let mut executor = CountingExecutor::default();
+
+        let report = engine
+            .run(
+                vec![operation(0), operation(1)],
+                &mut executor,
+                &SingleChannelModel::new(),
+            )
+            .expect("simulation should succeed");
+
+        // Two shots of two operations, one selected channel each.
+        assert_eq!(executor.executed_operations, 4);
+        assert_eq!(report.applied_effects(), 4);
     }
 
     #[test]

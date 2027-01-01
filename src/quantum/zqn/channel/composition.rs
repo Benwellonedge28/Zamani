@@ -404,12 +404,16 @@ impl SequentialChannel {
     /// pipelines build composition lists incrementally.
     ///
     /// The channels are interpreted in application order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate_sequential_chain`, `sequential_support` or `combine_accuracy` fails.
     pub fn new(id: ChannelId, channels: Vec<Box<dyn QuantumChannel>>) -> ChannelResult<Self> {
         if channels.is_empty() {
             return Err(ChannelError::EmptySupport);
         }
 
-        validate_sequential_chain(&channels)?;
+        validate_sequential_chain(&channels.iter().map(AsRef::as_ref).collect::<Vec<_>>())?;
 
         let support = sequential_support(&channels)?;
 
@@ -491,12 +495,13 @@ impl SequentialChannel {
     /// Returns the composition plan represented by this channel.
     ///
     /// This is useful to representation-specific lowering layers.
+    #[must_use]
     pub fn plan(&self) -> CompositionPlan<'_> {
         CompositionPlan::Sequential {
             channels: self
                 .channels
                 .iter()
-                .map(|channel| channel.as_ref())
+                .map(std::convert::AsRef::as_ref)
                 .collect(),
         }
     }
@@ -573,12 +578,16 @@ impl TensorProductChannel {
     /// Constructs a tensor-product composition.
     ///
     /// At least one channel is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate_tensor_chain`, `tensor_support` or `combine_accuracy` fails.
     pub fn new(id: ChannelId, channels: Vec<Box<dyn QuantumChannel>>) -> ChannelResult<Self> {
         if channels.is_empty() {
             return Err(ChannelError::EmptySupport);
         }
 
-        validate_tensor_chain(&channels)?;
+        validate_tensor_chain(&channels.iter().map(AsRef::as_ref).collect::<Vec<_>>())?;
 
         let support = tensor_support(&channels)?;
 
@@ -631,12 +640,13 @@ impl TensorProductChannel {
     }
 
     /// Returns the tensor-product composition plan.
+    #[must_use]
     pub fn plan(&self) -> CompositionPlan<'_> {
         CompositionPlan::TensorProduct {
             channels: self
                 .channels
                 .iter()
-                .map(|channel| channel.as_ref())
+                .map(std::convert::AsRef::as_ref)
                 .collect(),
         }
     }
@@ -734,6 +744,10 @@ impl<'a> CompositionPlan<'a> {
     }
 
     /// Validates the composition plan without constructing a composed channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate_sequential_chain` or `validate_tensor_chain` fails.
     pub fn validate(&self) -> ChannelResult<()> {
         match self {
             Self::Sequential { channels } => {
@@ -771,6 +785,10 @@ pub enum CompositionKind {
 ///
 /// This is the preferred convenience API when a compiler/runtime has already
 /// determined the semantic composition.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
 pub fn sequential(
     id: ChannelId,
     channels: Vec<Box<dyn QuantumChannel>>,
@@ -779,6 +797,10 @@ pub fn sequential(
 }
 
 /// Creates a tensor-product composition from owned channels.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
 pub fn tensor_product(
     id: ChannelId,
     channels: Vec<Box<dyn QuantumChannel>>,
@@ -789,6 +811,10 @@ pub fn tensor_product(
 /// Validates a borrowed sequential composition.
 ///
 /// The channels are interpreted in application order.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate` or `validate_sequential_composition` fails.
 pub fn validate_sequential_chain(channels: &[&dyn QuantumChannel]) -> ChannelResult<()> {
     if channels.is_empty() {
         return Err(ChannelError::EmptySupport);
@@ -806,6 +832,10 @@ pub fn validate_sequential_chain(channels: &[&dyn QuantumChannel]) -> ChannelRes
 }
 
 /// Validates a borrowed tensor-product composition.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate` or `validate_tensor_product` fails.
 pub fn validate_tensor_chain(channels: &[&dyn QuantumChannel]) -> ChannelResult<()> {
     if channels.is_empty() {
         return Err(ChannelError::EmptySupport);
@@ -918,6 +948,10 @@ fn combine_physicality(channels: &[Box<dyn QuantumChannel>]) -> ChannelPhysicali
 /// Statistical contracts are preserved only when all statistical channels agree
 /// on a confidence level. Otherwise the composition remains bounded/unknown
 /// rather than inventing a confidence claim.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn combine_accuracy(channels: &[Box<dyn QuantumChannel>]) -> ChannelResult<ChannelAccuracy> {
     let mut maximum_bound = 0.0f64;
     let mut has_bound = false;
@@ -1155,7 +1189,7 @@ mod tests {
         }
     }
 
-    fn qubit(id: u64) -> super::super::channel::ChannelSubsystem {
+    fn qubit(id: usize) -> super::super::channel::ChannelSubsystem {
         super::super::channel::qubit_subsystem(QubitId::new(id))
     }
 
@@ -1469,10 +1503,11 @@ mod tests {
 
         assert_eq!(
             composed.required_capabilities(),
+            // Capabilities are listed in their canonical (declaration) order.
             &[
                 ChannelCapability::CorrelatedNoise,
-                ChannelCapability::Stochastic,
                 ChannelCapability::TimeDependent,
+                ChannelCapability::Stochastic,
             ]
         );
     }

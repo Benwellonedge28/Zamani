@@ -1145,6 +1145,7 @@ impl Jacobian {
         elements: Vec<f64>,
         limits: PropagationLimits,
     ) -> PropagationResult<Self> {
+        limits.check_output_values(outputs)?;
         limits.check_matrix_elements(outputs, inputs)?;
 
         let expected =
@@ -1183,6 +1184,11 @@ impl Jacobian {
         inputs: usize,
         limits: PropagationLimits,
     ) -> PropagationResult<Self> {
+        // Check the policy before allocating, so a refused size never
+        // allocates.
+        limits.check_output_values(outputs)?;
+        limits.check_matrix_elements(outputs, inputs)?;
+
         let count =
             outputs
                 .checked_mul(inputs)
@@ -1887,7 +1893,11 @@ fn validate_tolerance(value: f64) -> PropagationResult<()> {
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1974,7 +1984,7 @@ mod tests {
         )
         .expect("valid propagation");
 
-        let expected = (4.0 * 0.25 + 9.0).sqrt();
+        let expected = 4.0_f64.mul_add(0.25, 9.0).sqrt();
 
         assert!((result.standard_uncertainty.unwrap() - expected).abs() < 1.0e-12);
     }

@@ -327,7 +327,7 @@ const NANOS_PER_SECOND: i128 = 1_000_000_000;
 // ============================================================================
 
 /// Deterministic interpolation method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum InterpolationMethod {
     /// Selects the observation whose timestamp is closest to the target.
     ///
@@ -346,6 +346,7 @@ pub enum InterpolationMethod {
     ///
     /// For vectors/matrices/complex values the operation is performed
     /// component-wise.
+    #[default]
     Linear,
 
     /// Holds the most recent observation at or before the target.
@@ -371,12 +372,6 @@ pub enum InterpolationMethod {
     CubicHermite,
 }
 
-impl Default for InterpolationMethod {
-    fn default() -> Self {
-        Self::Linear
-    }
-}
-
 impl fmt::Display for InterpolationMethod {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -394,9 +389,10 @@ impl fmt::Display for InterpolationMethod {
 // ============================================================================
 
 /// Policy for targets outside the observed sample interval.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ExtrapolationPolicy {
     /// Reject targets outside the sample interval.
+    #[default]
     Reject,
 
     /// Use the nearest endpoint.
@@ -409,12 +405,6 @@ pub enum ExtrapolationPolicy {
 
     /// Extend the cubic Hermite endpoint tangent.
     CubicHermite,
-}
-
-impl Default for ExtrapolationPolicy {
-    fn default() -> Self {
-        Self::Reject
-    }
 }
 
 impl fmt::Display for ExtrapolationPolicy {
@@ -437,7 +427,7 @@ impl fmt::Display for ExtrapolationPolicy {
 /// The timestamp is represented as signed Unix nanoseconds.
 ///
 /// A sample is immutable after construction.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationSample {
     timestamp_ns: i128,
     value: CalibrationValue,
@@ -447,6 +437,10 @@ impl CalibrationSample {
     /// Creates a calibration sample.
     ///
     /// All numerical values inside `value` must be finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_calibration_value` fails.
     pub fn new(timestamp_ns: i128, value: CalibrationValue) -> ZqnResult<Self> {
         validate_calibration_value(&value)?;
 
@@ -464,7 +458,7 @@ impl CalibrationSample {
 
     /// Returns the sampled calibration value.
     #[must_use]
-    pub fn value(&self) -> &CalibrationValue {
+    pub const fn value(&self) -> &CalibrationValue {
         &self.value
     }
 }
@@ -503,6 +497,10 @@ impl InterpolationLimits {
     }
 
     /// Validates one value against the configured limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate_value(&self, value: &CalibrationValue) -> ZqnResult<()> {
         let elements = value.element_count() as u128;
 
@@ -518,6 +516,10 @@ impl InterpolationLimits {
     }
 
     /// Validates a sample count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate_sample_count(&self, count: usize) -> ZqnResult<()> {
         if let Some(limit) = self.max_samples {
             if (count as u128) > u128::from(limit) {
@@ -587,7 +589,7 @@ impl fmt::Display for InterpolationResultKind {
 // ============================================================================
 
 /// Result of one interpolation evaluation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InterpolationResult {
     parameter_id: NoiseParameterId,
     target_timestamp_ns: i128,
@@ -614,7 +616,7 @@ impl InterpolationResult {
 
     /// Returns the resulting calibration value.
     #[must_use]
-    pub fn value(&self) -> &CalibrationValue {
+    pub const fn value(&self) -> &CalibrationValue {
         &self.value
     }
 
@@ -661,7 +663,7 @@ impl InterpolationResult {
 /// The interpolator owns no mutable calibration registry and therefore can be
 /// safely shared by concurrent readers when the contained `CalibrationValue`
 /// types are used in thread-safe contexts.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationInterpolator {
     parameter_id: NoiseParameterId,
     samples: Vec<CalibrationSample>,
@@ -676,6 +678,10 @@ impl CalibrationInterpolator {
     ///
     /// Input ordering is not semantically significant; the constructor creates
     /// deterministic timestamp order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_sample_count`, `validate_value`, `validate_calibration_value` or `ensure_compatible_values` fails.
     pub fn new(
         parameter_id: NoiseParameterId,
         mut samples: Vec<CalibrationSample>,
@@ -752,7 +758,7 @@ impl CalibrationInterpolator {
 
     /// Returns the number of observations.
     #[must_use]
-    pub fn sample_count(&self) -> usize {
+    pub const fn sample_count(&self) -> usize {
         self.samples.len()
     }
 
@@ -775,6 +781,10 @@ impl CalibrationInterpolator {
     }
 
     /// Evaluates the calibration at an explicit timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_value` or `interpolate_between` fails.
     pub fn evaluate(
         &self,
         target_timestamp_ns: i128,
@@ -1051,6 +1061,10 @@ impl CalibrationInterpolator {
         }
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn cubic_hermite_between(
         &self,
         lower: &CalibrationSample,
@@ -1097,6 +1111,10 @@ impl CalibrationInterpolator {
         )
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn cubic_hermite_extrapolate(
         &self,
         target_timestamp_ns: i128,
@@ -1216,6 +1234,10 @@ impl CalibrationInterpolator {
 // NUMERICAL VALUE OPERATIONS
 // ============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn interpolate_values(
     lower: &CalibrationValue,
     upper: &CalibrationValue,
@@ -1343,6 +1365,18 @@ fn interpolate_values(
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn hermite_values(
     lower: &CalibrationValue,
     upper: &CalibrationValue,
@@ -1683,6 +1717,10 @@ fn linear_extrapolate(
     interpolate_values(lower.value(), upper.value(), alpha, limits)
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn interpolate_scalar(lower: f64, upper: f64, alpha: f64) -> ZqnResult<f64> {
     ensure_finite(lower, "lower interpolation value")?;
     ensure_finite(upper, "upper interpolation value")?;
@@ -1793,6 +1831,10 @@ fn ensure_compatible_values(left: &CalibrationValue, right: &CalibrationValue) -
 // TIME ARITHMETIC
 // ============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn timestamp_delta_seconds(start_ns: i128, end_ns: i128) -> ZqnResult<f64> {
     let delta = end_ns
         .checked_sub(start_ns)
@@ -1812,7 +1854,7 @@ fn timestamp_delta_seconds(start_ns: i128, end_ns: i128) -> ZqnResult<f64> {
 fn absolute_timestamp_distance(left_ns: i128, right_ns: i128) -> ZqnResult<i128> {
     left_ns
         .checked_sub(right_ns)
-        .map(|value| value.abs())
+        .map(i128::abs)
         .ok_or_else(|| numerical_failure("absolute calibration timestamp distance overflowed"))
 }
 
@@ -1876,6 +1918,10 @@ fn ensure_finite(value: f64, context: &str) -> ZqnResult<()> {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1893,7 +1939,7 @@ mod tests {
         extrapolation: ExtrapolationPolicy,
     ) -> CalibrationInterpolator {
         CalibrationInterpolator::new(
-            NoiseParameterId::new(0, 1),
+            NoiseParameterId::new(1),
             samples,
             method,
             extrapolation,
@@ -2008,7 +2054,7 @@ mod tests {
     #[test]
     fn duplicate_timestamps_are_rejected() {
         let result = CalibrationInterpolator::new(
-            NoiseParameterId::new(0, 1),
+            NoiseParameterId::new(1),
             vec![scalar_sample(1_000, 1.0), scalar_sample(1_000, 2.0)],
             InterpolationMethod::Linear,
             ExtrapolationPolicy::Reject,
@@ -2146,7 +2192,7 @@ mod tests {
         };
 
         let result = CalibrationInterpolator::new(
-            NoiseParameterId::new(0, 1),
+            NoiseParameterId::new(1),
             vec![scalar_sample(0, 1.0), scalar_sample(1, 2.0)],
             InterpolationMethod::Linear,
             ExtrapolationPolicy::Reject,

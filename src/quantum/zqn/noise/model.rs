@@ -582,6 +582,10 @@ impl fmt::Display for NoiseModelScope {
 ///
 /// A target may later reject a model even when the model itself is valid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct NoiseModelCapabilities {
     correlated: bool,
     temporal: bool,
@@ -771,6 +775,10 @@ impl NoiseModelDescriptor {
     /// Creates a validated descriptor.
     ///
     /// The name must be non-empty and must not contain control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(
         id: NoiseModelId,
         name: impl Into<String>,
@@ -914,7 +922,7 @@ impl NoiseApplicationRequest {
     ///
     /// An empty request is useful for execution-wide/global models.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operation: None,
             targets: Vec::new(),
@@ -924,7 +932,7 @@ impl NoiseApplicationRequest {
 
     /// Associates the request with a canonical IR operation.
     #[must_use]
-    pub fn with_operation(mut self, operation: OperationId) -> Self {
+    pub const fn with_operation(mut self, operation: OperationId) -> Self {
         self.operation = Some(operation);
         self
     }
@@ -963,11 +971,19 @@ impl NoiseApplicationRequest {
 
     /// Returns whether the request has no operation and no targets.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operation.is_none() && self.targets.is_empty()
     }
 
     /// Validates structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate(&self) -> ZqnResult<()> {
         if self.is_empty() {
             // Empty requests are valid for global models.
@@ -1078,7 +1094,7 @@ impl NoiseSelection {
 
     /// Returns the number of selected effect references.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         match self {
             Self::None => 0,
             Self::Single(_) => 1,
@@ -1088,6 +1104,10 @@ impl NoiseSelection {
 
     /// Returns true if no effect references are present.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -1151,6 +1171,10 @@ pub trait NoiseModel {
     /// Validates the model against the supplied ZQN execution context.
     ///
     /// Implementations must not mutate global state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     fn validate(&self, context: &ZqnContext) -> ZqnResult<()>;
 
     /// Determines whether this model can semantically consider the request.
@@ -1160,6 +1184,10 @@ pub trait NoiseModel {
     /// This is different from an error: malformed model state should return an
     /// error from `validate`, while a valid model that simply does not apply
     /// to one request may return `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn applies_to(&self, request: &NoiseApplicationRequest) -> ZqnResult<bool>;
 
     /// Selects abstract noise effects for the requested scope.
@@ -1170,6 +1198,10 @@ pub trait NoiseModel {
     /// A stochastic implementation may delegate actual random realization to
     /// the explicit ZQN sampling subsystem. It must not silently create hidden
     /// RNG state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn select(
         &self,
         request: &NoiseApplicationRequest,
@@ -1210,6 +1242,10 @@ pub trait NoiseModel {
 /// This function is intentionally outside the trait implementation so the
 /// same validation sequence is available to registries, application adapters,
 /// simulation, routing, scheduling, and hardware integration.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn validate_model_request(
     model: &dyn NoiseModel,
     request: &NoiseApplicationRequest,
@@ -1224,6 +1260,10 @@ pub fn validate_model_request(
 ///
 /// This function is the preferred entry point for downstream integrations that
 /// do not need to implement their own validation ordering.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate_model_request`, `select` or `validate_selection` fails.
 pub fn select_noise(
     model: &dyn NoiseModel,
     request: &NoiseApplicationRequest,
@@ -1241,6 +1281,10 @@ pub fn select_noise(
 }
 
 /// Validates structural invariants of a selected noise effect.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate_effect` fails.
 pub fn validate_selection(selection: &NoiseSelection) -> ZqnResult<()> {
     match selection {
         NoiseSelection::None => Ok(()),
@@ -1257,7 +1301,15 @@ pub fn validate_selection(selection: &NoiseSelection) -> ZqnResult<()> {
     }
 }
 
-fn validate_effect(effect: NoiseEffect) -> ZqnResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn validate_effect(effect: NoiseEffect) -> ZqnResult<()> {
     match effect {
         NoiseEffect::None => Ok(()),
 
@@ -1284,6 +1336,10 @@ pub struct NoNoiseModel {
 
 impl NoNoiseModel {
     /// Creates an explicit no-noise model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(id: NoiseModelId) -> ZqnResult<Self> {
         let descriptor = NoiseModelDescriptor::new(
             id,

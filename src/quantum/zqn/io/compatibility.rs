@@ -311,13 +311,11 @@ pub enum CompatibilityDirection {
 impl CompatibilityDirection {
     /// Determines the direction between two versions.
     #[must_use]
-    pub const fn between(source: SchemaVersion, target: SchemaVersion) -> Self {
-        if source == target {
-            Self::Identity
-        } else if source < target {
-            Self::Forward
-        } else {
-            Self::Backward
+    pub fn between(source: SchemaVersion, target: SchemaVersion) -> Self {
+        match source.cmp(&target) {
+            std::cmp::Ordering::Equal => Self::Identity,
+            std::cmp::Ordering::Less => Self::Forward,
+            std::cmp::Ordering::Greater => Self::Backward,
         }
     }
 }
@@ -449,6 +447,10 @@ pub struct MigrationId(String);
 
 impl MigrationId {
     /// Creates a migration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: migration identifier is empty or invalid.
     pub fn new<S>(id: S) -> Result<Self, CompatibilityError>
     where
         S: Into<String>,
@@ -607,7 +609,7 @@ impl CompatibilityReport {
 
     /// Returns the number of executed migrations.
     #[must_use]
-    pub fn step_count(&self) -> usize {
+    pub const fn step_count(&self) -> usize {
         self.steps.len()
     }
 
@@ -619,7 +621,7 @@ impl CompatibilityReport {
 }
 
 /// Migrated document and its compatibility report.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MigrationResult {
     /// The migrated document.
     pub document: Value,
@@ -882,6 +884,10 @@ impl MigrationRegistry {
     /// - identity migrations;
     /// - empty identifiers;
     /// - duplicate directed transitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the requested migration already exists; migration identifier is empty or invalid.
     pub fn register(&mut self, migration: Migration) -> Result<(), CompatibilityError> {
         if migration.source == migration.target {
             return Err(CompatibilityError::DuplicateMigration {
@@ -911,6 +917,10 @@ impl MigrationRegistry {
     ///
     /// If any migration is invalid or duplicated, none of the supplied
     /// migrations are added.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the requested migration already exists; migration identifier is empty or invalid.
     pub fn register_all<I>(&mut self, migrations: I) -> Result<(), CompatibilityError>
     where
         I: IntoIterator<Item = Migration>,
@@ -969,6 +979,10 @@ impl MigrationRegistry {
     ///
     /// This verifies structural properties only. It does not execute migration
     /// functions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the requested migration already exists; migration identifier is empty or invalid.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         for migration in self.migrations.values() {
             if migration.source == migration.target {
@@ -987,6 +1001,14 @@ impl MigrationRegistry {
     }
 
     /// Determines the migration path without executing migrations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the registry contains too many migrations for the supplied limits; migration graph search exceeded its configured budget; migration path exceeded the configured length; no compatible migration path exists; or when `validate` fails.
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     pub fn find_path(
         &self,
         source: SchemaVersion,
@@ -1117,6 +1139,10 @@ impl MigrationRegistry {
     /// 4. deterministic migration execution;
     /// 5. output resource validation;
     /// 6. result reporting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when the migration fails.
     pub fn migrate(
         &self,
         document: Value,
@@ -1134,6 +1160,10 @@ impl MigrationRegistry {
     }
 
     /// Migrates a document under an explicit compatibility policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: A migration is forbidden by the requested policy; migration execution exceeded its configured step budget; the requested migration does not exist; A migration function failed; or when `validate_document_limits`, `find_path`, `apply` or `validate_migration_output` fails.
     pub fn migrate_with_policy(
         &self,
         document: Value,
@@ -1226,6 +1256,10 @@ impl MigrationRegistry {
 /// `schema.rs` may use a richer schema envelope, but when a generic JSON
 /// document is passed through compatibility infrastructure, this helper gives
 /// the compatibility layer a stable convention.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: A migration function failed; or when `as_u64` fails.
 pub fn extract_schema_version(document: &Value) -> Result<SchemaVersion, CompatibilityError> {
     let object = document
         .as_object()
@@ -1262,6 +1296,10 @@ pub fn extract_schema_version(document: &Value) -> Result<SchemaVersion, Compati
 /// A migration should normally use this function as its final operation.
 ///
 /// It intentionally does not mutate qubit identities or other semantic fields.
+///
+/// # Errors
+///
+/// Returns a [`MigrationError`] in these cases: the input document did not contain the structure required by the migration.
 pub fn set_schema_version(
     document: &mut Value,
     version: SchemaVersion,
@@ -1306,6 +1344,10 @@ pub fn versioned_migration(
      * undesirable in production.
      */
 
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn unsupported(_document: Value) -> Result<Value, MigrationError> {
         Err(MigrationError::Rejected(
             "versioned_migration requires an explicit migration function; \
@@ -1349,9 +1391,9 @@ fn validate_document_limits(
     limits: &CompatibilityLimits,
 ) -> Result<(), CompatibilityError> {
     if let Some(limit) = limits.max_document_bytes {
-        let actual = serde_json::to_vec(document)
-            .map(|bytes| u64::try_from(bytes.len()).unwrap_or(u64::MAX))
-            .unwrap_or(u64::MAX);
+        let actual = serde_json::to_vec(document).map_or(u64::MAX, |bytes| {
+            u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+        });
 
         if actual > limit {
             return Err(CompatibilityError::DocumentTooLarge { actual, limit });
@@ -1369,14 +1411,18 @@ fn validate_document_limits(
     Ok(())
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn validate_output_size(
     document: &Value,
     limits: &CompatibilityLimits,
 ) -> Result<(), CompatibilityError> {
     if let Some(limit) = limits.max_output_bytes {
-        let actual = serde_json::to_vec(document)
-            .map(|bytes| u64::try_from(bytes.len()).unwrap_or(u64::MAX))
-            .unwrap_or(u64::MAX);
+        let actual = serde_json::to_vec(document).map_or(u64::MAX, |bytes| {
+            u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+        });
 
         if actual > limit {
             return Err(CompatibilityError::OutputTooLarge { actual, limit });
@@ -1407,6 +1453,10 @@ fn json_depth(value: &Value) -> u64 {
 }
 
 /// Validates a compatibility report against the requested transition.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: no compatible migration path exists.
 pub fn validate_report(report: &CompatibilityReport) -> Result<(), CompatibilityError> {
     if report.source == report.target {
         if !report.steps.is_empty() || report.direction != CompatibilityDirection::Identity {
@@ -1458,19 +1508,19 @@ pub fn validate_report(report: &CompatibilityReport) -> Result<(), Compatibility
 
 /// Determines whether two schema versions are identical.
 #[must_use]
-pub const fn is_same_schema(left: SchemaVersion, right: SchemaVersion) -> bool {
+pub fn is_same_schema(left: SchemaVersion, right: SchemaVersion) -> bool {
     left == right
 }
 
 /// Determines whether a source schema is older than a target schema.
 #[must_use]
-pub const fn is_forward_compatible(source: SchemaVersion, target: SchemaVersion) -> bool {
+pub fn is_forward_compatible(source: SchemaVersion, target: SchemaVersion) -> bool {
     source <= target
 }
 
 /// Determines whether a source schema is newer than a target schema.
 #[must_use]
-pub const fn is_backward_compatible(source: SchemaVersion, target: SchemaVersion) -> bool {
+pub fn is_backward_compatible(source: SchemaVersion, target: SchemaVersion) -> bool {
     source >= target
 }
 

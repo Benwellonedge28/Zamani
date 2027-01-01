@@ -200,8 +200,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::quantum::zqn::calibration::parameter::CalibrationParameter;
 use crate::quantum::zqn::calibration::snapshot::{
-    CalibrationLineage, CalibrationResource, CalibrationSnapshot, CalibrationSnapshotStatus,
-    SnapshotValidationLimits,
+    CalibrationLineage, CalibrationSnapshot, CalibrationSnapshotStatus, SnapshotValidationLimits,
 };
 use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 use crate::quantum::zqn::core::ids::{CalibrationId, ZqnObjectId};
@@ -221,13 +220,14 @@ pub const CALIBRATION_VALIDATION_SCHEMA_VERSION: u16 = 1;
 
 /// Policy for handling temporal overlap between snapshots that describe the
 /// same target, schema and exact resource scope.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum TemporalOverlapPolicy {
     /// Overlap is allowed.
     ///
     /// This is the least opinionated policy and is the default because staged
     /// calibration, concurrent revisions, and future selection policies may
     /// legitimately require overlapping records.
+    #[default]
     Allow,
 
     /// Reject overlapping intervals when target, calibration schema and exact
@@ -238,14 +238,12 @@ pub enum TemporalOverlapPolicy {
     RejectEquivalentActiveOverlap,
 }
 
-impl Default for TemporalOverlapPolicy {
-    fn default() -> Self {
-        Self::Allow
-    }
-}
-
 /// Caller-selected policy controlling cross-artifact validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CalibrationValidationPolicy {
     /// Validation limits for each individual snapshot.
     pub snapshot_limits: SnapshotValidationLimits,
@@ -353,12 +351,16 @@ pub trait CalibrationValidationParticipant {
     fn object_id(&self) -> ZqnObjectId;
 
     /// Validates all invariants owned by the artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     fn validate_calibration(&self) -> ZqnResult<()>;
 }
 
 impl CalibrationValidationParticipant for CalibrationParameter {
     fn object_id(&self) -> ZqnObjectId {
-        self.id()
+        ZqnObjectId::new(self.id().value())
     }
 
     fn validate_calibration(&self) -> ZqnResult<()> {
@@ -423,6 +425,10 @@ impl CalibrationValidator {
 
     /// Validates one snapshot without requiring it to resolve lineage against
     /// an external collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate`, `validate_snapshot_ordering` or `validate_object_references` fails.
     pub fn validate_snapshot(&self, snapshot: &CalibrationSnapshot) -> ZqnResult<()> {
         snapshot
             .validate(self.policy.snapshot_limits)
@@ -450,6 +456,10 @@ impl CalibrationValidator {
     /// is usable for a particular execution instant.
     ///
     /// It never reads the current wall clock.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_snapshot` fails.
     pub fn validate_at(
         &self,
         snapshot: &CalibrationSnapshot,
@@ -481,6 +491,10 @@ impl CalibrationValidator {
     /// checks.
     ///
     /// The supplied slice is never mutated or reordered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_count_limit`, `validate_snapshot`, `validate_lineage_resolution` or `validate_equivalent_active_overlap` fails.
     pub fn validate_snapshots(
         &self,
         snapshots: &[CalibrationSnapshot],
@@ -574,6 +588,10 @@ impl CalibrationValidator {
     ///
     /// This function deliberately does not impose an artifact hierarchy. A
     /// future calibration module can participate without changing this file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_calibration` fails.
     pub fn validate_participants(
         &self,
         participants: &[&dyn CalibrationValidationParticipant],
@@ -589,7 +607,7 @@ impl CalibrationValidator {
                 return Err(ZqnError::new(
                     ZqnErrorKind::Calibration,
                     ZqnErrorCode::DuplicateIdentifier,
-                    format!("duplicate calibration artifact identity: {:?}", id),
+                    format!("duplicate calibration artifact identity: {id:?}"),
                 ));
             }
         }
@@ -597,6 +615,10 @@ impl CalibrationValidator {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_count_limit(
         &self,
         label: &'static str,
@@ -696,7 +718,11 @@ fn validate_object_references(
     Ok(())
 }
 
-fn lineage_parent(lineage: CalibrationLineage) -> Option<CalibrationId> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn lineage_parent(lineage: CalibrationLineage) -> Option<CalibrationId> {
     Some(match lineage {
         CalibrationLineage::Supersedes(id)
         | CalibrationLineage::DerivedFrom(id)
@@ -714,9 +740,8 @@ fn validate_lineage_resolution(
                 ZqnErrorKind::Calibration,
                 ZqnErrorCode::UnknownResource,
                 format!(
-                    "calibration snapshot {:?} has unresolved \
-                     lineage parent {:?}",
-                    child, parent,
+                    "calibration snapshot {child:?} has unresolved \
+                     lineage parent {parent:?}",
                 ),
             ));
         }
@@ -734,8 +759,7 @@ fn validate_lineage_resolution(
             if !visited.insert(current) {
                 return Err(invalid_calibration(format!(
                     "calibration snapshot lineage contains a cycle \
-                     involving {:?}",
-                    current,
+                     involving {current:?}",
                 )));
             }
 
@@ -816,24 +840,26 @@ fn checked_add(current: u64, increment: u64, label: &'static str) -> ZqnResult<u
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::zqn::calibration::snapshot::CalibrationResource;
 
     use crate::quantum::zqn::calibration::snapshot::{
         CalibrationSnapshot, CalibrationSnapshotStatus, CalibrationTime, CalibrationValidity,
     };
 
-    fn calibration_id(value: u128) -> CalibrationId {
-        ZqnObjectId::new("calibration", value)
+    fn calibration_id(value: u64) -> CalibrationId {
+        CalibrationId::new(value)
     }
 
-    fn snapshot(id: u128, from: i64, until: Option<i64>) -> CalibrationSnapshot {
+    fn snapshot(id: u64, from: i64, until: Option<i64>) -> CalibrationSnapshot {
         let start = CalibrationTime::from_seconds(from);
 
-        let validity = match until {
-            Some(end) => CalibrationValidity::finite(start, CalibrationTime::from_seconds(end))
-                .expect("test interval must be valid"),
-
-            None => CalibrationValidity::open_ended(start),
-        };
+        let validity = until.map_or_else(
+            || CalibrationValidity::open_ended(start),
+            |end| {
+                CalibrationValidity::finite(start, CalibrationTime::from_seconds(end))
+                    .expect("test interval must be valid")
+            },
+        );
 
         CalibrationSnapshot::new(
             calibration_id(id),

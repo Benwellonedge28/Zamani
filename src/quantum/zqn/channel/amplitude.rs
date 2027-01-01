@@ -362,7 +362,7 @@
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::memory::complex::Complex64;
 use crate::quantum::zqn::channel::kraus::{
-    channel_for_qubits, KrausChannel, KrausError, KrausOperator, KrausResult,
+    channel_for_qubits, KrausChannel, KrausError, KrausOperator,
 };
 use crate::quantum::zqn::probability::probability::{Probability, ProbabilityError};
 
@@ -387,6 +387,14 @@ pub enum AmplitudeDampingError {
     /// A qubit was required for a bound channel but none was supplied.
     QubitRequired,
 
+    /// The channel is bound to one qubit and was asked for another.
+    QubitMismatch {
+        /// The qubit the channel is bound to.
+        bound: QubitId,
+        /// The qubit that was requested.
+        requested: QubitId,
+    },
+
     /// The generated square-root parameter was not finite.
     NonFiniteCoefficient,
 
@@ -410,6 +418,12 @@ impl std::fmt::Display for AmplitudeDampingError {
             Self::QubitRequired => {
                 write!(f, "a canonical QubitId is required to bind this channel")
             }
+            Self::QubitMismatch { bound, requested } => write!(
+                f,
+                "amplitude-damping channel is bound to qubit {} but qubit {} was requested",
+                bound.index(),
+                requested.index()
+            ),
             Self::NonFiniteCoefficient => {
                 write!(f, "amplitude-damping Kraus coefficient is not finite")
             }
@@ -452,14 +466,14 @@ pub type AmplitudeDampingResult<T> = Result<T, AmplitudeDampingError>;
 /// # Examples
 ///
 /// ```
-/// use crate::quantum::zqn::channel::amplitude::AmplitudeDamping;
+/// use zamani_compiler::quantum::zqn::channel::amplitude::AmplitudeDamping;
 ///
 /// let channel = AmplitudeDamping::new(0.10).expect("valid damping probability");
 ///
 /// assert_eq!(channel.probability().value(), 0.10);
 /// assert!(channel.qubit().is_none());
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AmplitudeDamping {
     probability: Probability,
     qubit: Option<QubitId>,
@@ -490,6 +504,10 @@ impl AmplitudeDamping {
     /// canonical logical qubit.
     ///
     /// No alternate ZQN qubit identity is introduced.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AmplitudeDampingError`] when the value is rejected.
     pub fn with_qubit(qubit: QubitId, probability: f64) -> AmplitudeDampingResult<Self> {
         Ok(Self {
             probability: Probability::new(probability)?,
@@ -561,6 +579,10 @@ impl AmplitudeDamping {
     ///
     /// The result is guaranteed to be finite and within `[0, 1]` for every
     /// valid probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AmplitudeDampingError`] when `validate_coefficient` fails.
     pub fn survival_amplitude(&self) -> AmplitudeDampingResult<f64> {
         let value = (1.0 - self.probability.value()).sqrt();
 
@@ -576,6 +598,10 @@ impl AmplitudeDamping {
     /// ```
     ///
     /// The result is guaranteed to be finite and within `[0, 1]`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AmplitudeDampingError`] when `validate_coefficient` fails.
     pub fn relaxation_amplitude(&self) -> AmplitudeDampingResult<f64> {
         let value = self.probability.value().sqrt();
 
@@ -592,6 +618,10 @@ impl AmplitudeDamping {
     ///
     /// The returned operators are suitable for consumption by the generic ZQN
     /// Kraus representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AmplitudeDampingError`] when `survival_amplitude` or `relaxation_amplitude` fails.
     pub fn kraus_operators(&self) -> AmplitudeDampingResult<Vec<KrausOperator>> {
         let survival = self.survival_amplitude()?;
         let relaxation = self.relaxation_amplitude()?;
@@ -633,12 +663,14 @@ impl AmplitudeDamping {
     /// This method deliberately constructs a one-qubit Kraus channel. Scaling
     /// the same noise model across many resources belongs to the generic ZQN
     /// composition/noise-application layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AmplitudeDampingError`] in these cases: the channel is bound to one qubit and was asked for another; A qubit was required for a bound channel but none was supplied; or when `kraus_operators` or `channel_for_qubits` fails.
     pub fn kraus_channel(&self, qubit: Option<QubitId>) -> AmplitudeDampingResult<KrausChannel> {
         let selected_qubit = match (self.qubit, qubit) {
             (Some(bound), Some(requested)) if bound != requested => {
-                return Err(AmplitudeDampingError::Kraus(
-                    KrausError::IncompatibleResources,
-                ));
+                return Err(AmplitudeDampingError::QubitMismatch { bound, requested });
             }
             (Some(bound), _) => bound,
             (None, Some(requested)) => requested,
@@ -654,6 +686,10 @@ impl AmplitudeDamping {
     ///
     /// This is a convenience API for callers that already have a bound
     /// amplitude-damping channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AmplitudeDampingError`] when the input violates this function's preconditions.
     pub fn bound_kraus_channel(&self) -> AmplitudeDampingResult<KrausChannel> {
         self.kraus_channel(None)
     }
@@ -667,7 +703,7 @@ impl AmplitudeDamping {
     /// K₁ = 0
     /// ```
     #[must_use]
-    pub fn is_identity(&self) -> bool {
+    pub const fn is_identity(&self) -> bool {
         self.probability.is_zero()
     }
 
@@ -680,7 +716,7 @@ impl AmplitudeDamping {
     /// K₁ = |0><1|
     /// ```
     #[must_use]
-    pub fn is_complete_relaxation(&self) -> bool {
+    pub const fn is_complete_relaxation(&self) -> bool {
         self.probability.is_one()
     }
 

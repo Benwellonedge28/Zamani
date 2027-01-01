@@ -538,7 +538,7 @@ impl fmt::Display for RoutingNoiseGuarantee {
 // ============================================================================
 
 /// Policy controlling how routing handles missing physical-noise information.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum UnknownNoisePolicy {
     /// Reject a request if required noise information is unavailable.
     Reject,
@@ -551,13 +551,8 @@ pub enum UnknownNoisePolicy {
     ///
     /// The actual conservative penalty is supplied by the caller rather than
     /// hard-coded by this integration layer.
+    #[default]
     Conservative,
-}
-
-impl Default for UnknownNoisePolicy {
-    fn default() -> Self {
-        Self::Conservative
-    }
 }
 
 // ============================================================================
@@ -682,6 +677,10 @@ impl RoutingNoiseRequest {
     /// The constructor performs structural validation but does not require
     /// logical and physical operands to have equal cardinality because routing
     /// may be evaluating a partially specified candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(operation: OperationId, operands: Vec<RoutingNoiseResource>) -> ZqnResult<Self> {
         let mut logical = Vec::new();
         let mut physical = Vec::new();
@@ -703,6 +702,10 @@ impl RoutingNoiseRequest {
     }
 
     /// Creates a request with explicit logical and physical projections.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn from_parts(
         operation: RoutingNoiseOperation,
         operands: Vec<RoutingNoiseResource>,
@@ -759,6 +762,10 @@ impl RoutingNoiseRequest {
     }
 
     /// Sets a physical-duration context without changing operation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_duration(mut self, duration: Duration) -> ZqnResult<Self> {
         self.duration = Some(duration);
         self.validate()?;
@@ -766,6 +773,10 @@ impl RoutingNoiseRequest {
     }
 
     /// Validates the structural request invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         let mut logical = BTreeSet::new();
         let mut physical = BTreeSet::new();
@@ -817,7 +828,11 @@ pub struct ProbabilityPpb(u64);
 
 impl ProbabilityPpb {
     /// Creates a probability from parts-per-billion units.
-    pub const fn new(value: u64) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
+    pub fn new(value: u64) -> ZqnResult<Self> {
         if value > MAX_PROBABILITY_PPB {
             return Err(ZqnError::new(
                 ZqnErrorKind::Integration,
@@ -866,7 +881,11 @@ pub struct FidelityPpb(u64);
 
 impl FidelityPpb {
     /// Creates fidelity from parts-per-billion units.
-    pub const fn new(value: u64) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
+    pub fn new(value: u64) -> ZqnResult<Self> {
         if value > MAX_PROBABILITY_PPB {
             return Err(ZqnError::new(
                 ZqnErrorKind::Integration,
@@ -1016,6 +1035,10 @@ pub struct RoutingNoiseEstimate {
 
 impl RoutingNoiseEstimate {
     /// Creates a fully specified estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn new(
         guarantee: RoutingNoiseGuarantee,
         error_probability: ProbabilityPpb,
@@ -1042,7 +1065,7 @@ impl RoutingNoiseEstimate {
     /// those numbers are not intended to be consumed as if they were actual
     /// physical measurements. Consumers MUST inspect `guarantee`/`is_unknown`.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self {
             guarantee: RoutingNoiseGuarantee::Unknown,
             error_probability: ProbabilityPpb::zero(),
@@ -1090,6 +1113,10 @@ impl RoutingNoiseEstimate {
     }
 
     /// Validates the estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.unknown && !self.guarantee.is_unknown() {
             return Err(invariant_error(
@@ -1172,9 +1199,13 @@ impl RoutingNoisePolicy {
     }
 
     /// Validates a request against the configured resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate_request(&self, request: &RoutingNoiseRequest) -> ZqnResult<()> {
         if let Some(limit) = self.max_operands {
-            if request.operands().len() as u128 > limit as u128 {
+            if request.operands().len() as u128 > u128::from(limit) {
                 return Err(ZqnError::new(
                     ZqnErrorKind::Limits,
                     ZqnErrorCode::LimitExceeded,
@@ -1187,9 +1218,13 @@ impl RoutingNoisePolicy {
     }
 
     /// Validates an estimate against the configured interpretation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate_estimate(&self, estimate: &RoutingNoiseEstimate) -> ZqnResult<()> {
         if let Some(limit) = self.max_contributions {
-            if estimate.contributions().len() as u128 > limit as u128 {
+            if estimate.contributions().len() as u128 > u128::from(limit) {
                 return Err(ZqnError::new(
                     ZqnErrorKind::Limits,
                     ZqnErrorCode::LimitExceeded,
@@ -1270,6 +1305,10 @@ impl RoutingNoiseCost {
     /// Converts an estimate into a routing-noise cost.
     ///
     /// Contributions are classified deterministically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `duration_to_u64` or `checked_add_u64` fails.
     pub fn from_estimate(estimate: &RoutingNoiseEstimate) -> ZqnResult<Self> {
         let mut cost = Self {
             error_ppb: estimate.error_probability().ppb(),
@@ -1313,37 +1352,47 @@ impl RoutingNoiseCost {
     ///
     /// The caller supplies weights so this integration layer does not
     /// hard-code a routing objective.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `checked_add_u128` fails.
     pub fn weighted_score(self, weights: RoutingNoiseWeights) -> ZqnResult<u128> {
         let mut score = 0u128;
 
         score = checked_add_u128(
             score,
-            checked_mul_u128(self.error_ppb as u128, weights.error_weight as u128)?,
-        )?;
-
-        score = checked_add_u128(
-            score,
-            checked_mul_u128(self.duration_ns as u128, weights.duration_weight as u128)?,
-        )?;
-
-        score = checked_add_u128(
-            score,
-            checked_mul_u128(self.crosstalk_ppb as u128, weights.crosstalk_weight as u128)?,
+            checked_mul_u128(u128::from(self.error_ppb), u128::from(weights.error_weight))?,
         )?;
 
         score = checked_add_u128(
             score,
             checked_mul_u128(
-                self.correlation_ppb as u128,
-                weights.correlation_weight as u128,
+                u128::from(self.duration_ns),
+                u128::from(weights.duration_weight),
             )?,
         )?;
 
         score = checked_add_u128(
             score,
             checked_mul_u128(
-                self.uncertainty_ppb as u128,
-                weights.uncertainty_weight as u128,
+                u128::from(self.crosstalk_ppb),
+                u128::from(weights.crosstalk_weight),
+            )?,
+        )?;
+
+        score = checked_add_u128(
+            score,
+            checked_mul_u128(
+                u128::from(self.correlation_ppb),
+                u128::from(weights.correlation_weight),
+            )?,
+        )?;
+
+        score = checked_add_u128(
+            score,
+            checked_mul_u128(
+                u128::from(self.uncertainty_ppb),
+                u128::from(weights.uncertainty_weight),
             )?,
         )?;
 
@@ -1351,6 +1400,10 @@ impl RoutingNoiseCost {
     }
 
     /// Adds two costs using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `checked_add_u64` fails.
     pub fn checked_add(self, other: Self) -> ZqnResult<Self> {
         Ok(Self {
             error_ppb: checked_add_u64(self.error_ppb, other.error_ppb)?,
@@ -1450,6 +1503,10 @@ impl RoutingNoiseWeights {
 /// thread identity or hidden global state.
 pub trait RoutingNoiseProvider: Send + Sync {
     /// Estimates physical noise for one routing candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn estimate(&self, request: &RoutingNoiseRequest) -> ZqnResult<RoutingNoiseEstimate>;
 
     /// Returns a stable provider identity.
@@ -1542,6 +1599,10 @@ where
 /// operations.
 ///
 /// Aggregation is intentionally independent of routing algorithms.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `checked_add_u64` fails.
 pub fn aggregate_estimates<'a, I>(estimates: I) -> ZqnResult<RoutingNoiseEstimate>
 where
     I: IntoIterator<Item = &'a RoutingNoiseEstimate>,
@@ -1585,10 +1646,14 @@ where
     )
 }
 
-fn combine_guarantees(
+const fn combine_guarantees(
     left: RoutingNoiseGuarantee,
     right: RoutingNoiseGuarantee,
 ) -> RoutingNoiseGuarantee {
+    #[allow(
+        clippy::enum_glob_use,
+        reason = "the match reads as a table of guarantee combinations"
+    )]
     use RoutingNoiseGuarantee::*;
 
     match (left, right) {
@@ -1634,10 +1699,14 @@ fn checked_mul_u128(left: u128, right: u128) -> ZqnResult<u128> {
     })
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn duration_to_u64(duration: Duration) -> ZqnResult<u64> {
     let nanos = duration.as_nanos();
 
-    if nanos > u64::MAX as u128 {
+    if nanos > u128::from(u64::MAX) {
         return Err(ZqnError::new(
             ZqnErrorKind::Limits,
             ZqnErrorCode::SizeOverflow,
@@ -1664,7 +1733,7 @@ impl RoutingNoiseProvider for UnknownRoutingNoiseProvider {
         Ok(RoutingNoiseEstimate::unknown())
     }
 
-    fn provider_id(&self) -> &str {
+    fn provider_id(&self) -> &'static str {
         "zamani.zqn.unknown"
     }
 
@@ -1698,6 +1767,10 @@ pub struct RoutingNoiseScalarView {
 
 impl RoutingNoiseScalarView {
     /// Creates a scalar view from an estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `duration_to_u64` fails.
     pub fn from_estimate(estimate: &RoutingNoiseEstimate) -> ZqnResult<Self> {
         Ok(Self {
             error_ppb: estimate.error_probability().ppb(),

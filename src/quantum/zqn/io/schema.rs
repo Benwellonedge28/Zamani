@@ -359,8 +359,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::quantum::zqn::core::version::{
-    Compatibility, VersionError, VersionRequirement, ZqnCompatibilityVersion, ZqnSchemaVersion,
-    ZqnVersion, ZqnVersionMetadata, ZQN_VERSION_METADATA,
+    VersionError, VersionRequirement, ZqnCompatibilityVersion, ZqnSchemaVersion, ZqnVersion,
+    ZQN_VERSION_METADATA,
 };
 
 // =============================================================================
@@ -551,6 +551,10 @@ impl ZqnDocumentId {
     /// Creates a document identifier.
     ///
     /// Empty identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] in these cases: the document identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, SchemaError> {
         let value = value.into();
 
@@ -601,7 +605,7 @@ impl fmt::Display for ZqnDocumentId {
 ///
 /// The metadata object must remain semantically non-authoritative: it must not
 /// override schema/version fields in the envelope.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ZqnDocumentMetadata {
     /// Optional producer identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -662,6 +666,10 @@ impl ZqnDocumentMetadata {
     /// This validates only structural properties owned by this module.
     ///
     /// It does not inspect arbitrary extension payload semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] in these cases: A required metadata string was empty; or when `validate_metadata_keys` fails.
     pub fn validate(&self) -> Result<(), SchemaError> {
         if matches!(self.producer.as_deref(), Some("")) {
             return Err(SchemaError::EmptyMetadataField {
@@ -701,14 +709,14 @@ impl ZqnDocumentMetadata {
 ///
 /// `schema.rs` performs only structural checks. Domain-specific validation is
 /// performed by the relevant ZQN subsystem.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ZqnDocumentPayload(Value);
 
 impl ZqnDocumentPayload {
     /// Creates a payload from a structured Serde value.
     #[must_use]
-    pub fn new(value: Value) -> Self {
+    pub const fn new(value: Value) -> Self {
         Self(value)
     }
 
@@ -720,13 +728,13 @@ impl ZqnDocumentPayload {
 
     /// Creates an array payload.
     #[must_use]
-    pub fn array(values: Vec<Value>) -> Self {
+    pub const fn array(values: Vec<Value>) -> Self {
         Self(Value::Array(values))
     }
 
     /// Returns a reference to the underlying value.
     #[must_use]
-    pub fn as_value(&self) -> &Value {
+    pub const fn as_value(&self) -> &Value {
         &self.0
     }
 
@@ -735,7 +743,7 @@ impl ZqnDocumentPayload {
     /// Mutation is allowed because this type represents a construction-time
     /// payload. Validation must be performed before persistence.
     #[must_use]
-    pub fn as_value_mut(&mut self) -> &mut Value {
+    pub const fn as_value_mut(&mut self) -> &mut Value {
         &mut self.0
     }
 
@@ -790,7 +798,7 @@ impl From<Value> for ZqnDocumentPayload {
 /// 8. where the domain-specific payload is stored.
 ///
 /// The payload itself remains opaque to this layer.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ZqnDocument {
     /// Stable schema-family identifier.
     pub schema_id: String,
@@ -824,6 +832,10 @@ impl ZqnDocument {
     /// The caller supplies the document identity, kind, metadata and payload.
     ///
     /// Current implementation version metadata is inserted automatically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when `validate` fails.
     pub fn new(
         document_id: ZqnDocumentId,
         document_kind: ZqnDocumentKind,
@@ -878,19 +890,19 @@ impl ZqnDocument {
 
     /// Returns the document identifier.
     #[must_use]
-    pub fn document_id(&self) -> &ZqnDocumentId {
+    pub const fn document_id(&self) -> &ZqnDocumentId {
         &self.document_id
     }
 
     /// Returns the metadata.
     #[must_use]
-    pub fn metadata(&self) -> &ZqnDocumentMetadata {
+    pub const fn metadata(&self) -> &ZqnDocumentMetadata {
         &self.metadata
     }
 
     /// Returns the payload.
     #[must_use]
-    pub fn payload(&self) -> &ZqnDocumentPayload {
+    pub const fn payload(&self) -> &ZqnDocumentPayload {
         &self.payload
     }
 
@@ -898,7 +910,7 @@ impl ZqnDocument {
     ///
     /// Callers must revalidate the document before persistence after mutation.
     #[must_use]
-    pub fn metadata_mut(&mut self) -> &mut ZqnDocumentMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut ZqnDocumentMetadata {
         &mut self.metadata
     }
 
@@ -906,11 +918,15 @@ impl ZqnDocument {
     ///
     /// Callers must revalidate the document before persistence after mutation.
     #[must_use]
-    pub fn payload_mut(&mut self) -> &mut ZqnDocumentPayload {
+    pub const fn payload_mut(&mut self) -> &mut ZqnDocumentPayload {
         &mut self.payload
     }
 
     /// Validates this document against the current schema contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), SchemaError> {
         self.validate_against(SchemaExpectation::current())
     }
@@ -919,6 +935,10 @@ impl ZqnDocument {
     ///
     /// This is the preferred entry point for deserialization because the
     /// consumer may support a deliberately selected range of schemas.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when validation finds a violated invariant.
     pub fn validate_against(&self, expectation: SchemaExpectation) -> Result<(), SchemaError> {
         validate_document(self, expectation)
     }
@@ -987,6 +1007,10 @@ impl SchemaExpectation {
 /// - access hardware;
 /// - access the filesystem;
 /// - access the network.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: the schema identifier was empty; the document uses another schema family; the semantic version does not satisfy a consumer requirement; the document identifier was empty; or when `validate_schema_version`, `validate_compatibility`, `validate` or `validate_payload_shape` fails.
 pub fn validate_document(
     document: &ZqnDocument,
     expectation: SchemaExpectation,
@@ -1041,7 +1065,11 @@ pub fn validate_document(
 ///
 /// The compatibility layer remains authoritative for more sophisticated
 /// migration decisions.
-pub fn validate_schema_version(
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: the document schema version is not understood.
+pub const fn validate_schema_version(
     actual: ZqnSchemaVersion,
     supported: ZqnSchemaVersion,
 ) -> Result<(), SchemaError> {
@@ -1059,7 +1087,11 @@ pub fn validate_schema_version(
 ///
 /// A producer can be consumed when the consumer's compatibility contract is
 /// able to satisfy the producer's declared requirement.
-pub fn validate_compatibility(
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: the producer's compatibility contract is not supported.
+pub const fn validate_compatibility(
     producer: ZqnCompatibilityVersion,
     consumer: ZqnCompatibilityVersion,
 ) -> Result<(), SchemaError> {
@@ -1080,6 +1112,10 @@ pub fn validate_compatibility(
 /// Object payloads are required for known structured ZQN document kinds.
 /// `Extension` permits any JSON value because its semantics are intentionally
 /// delegated to an extension owner.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: A known document kind has a null payload; A known document kind requires an object payload.
 pub fn validate_payload_shape(
     kind: ZqnDocumentKind,
     payload: &ZqnDocumentPayload,
@@ -1112,6 +1148,10 @@ pub fn validate_payload_shape(
 /// It does NOT produce bytes.
 ///
 /// The returned object is a structured data model only.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: metadata could not be represented as a generic structured value; or when `validate` or `to_value` fails.
 pub fn document_to_value(document: &ZqnDocument) -> Result<Value, SchemaError> {
     document.validate()?;
 
@@ -1170,6 +1210,10 @@ pub fn document_to_value(document: &ZqnDocument) -> Result<Value, SchemaError> {
 ///
 /// Forward-compatible extension document kinds should use `extension` until a
 /// concrete enum variant is added under an explicit schema-version change.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: the document kind is unknown.
 pub fn parse_document_kind(value: &str) -> Result<ZqnDocumentKind, SchemaError> {
     match value {
         "noise_model" => Ok(ZqnDocumentKind::NoiseModel),
@@ -1206,12 +1250,20 @@ impl FromStr for ZqnDocumentKind {
 ///
 /// This façade exists so deserialization code can depend on the schema module
 /// without duplicating parsing policy.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: A version could not be parsed.
 pub fn parse_semantic_version(value: &str) -> Result<ZqnVersion, SchemaError> {
     value.parse::<ZqnVersion>().map_err(SchemaError::Version)
 }
 
 /// Parses a persisted schema version through the authoritative core version
 /// implementation.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: A version could not be parsed.
 pub fn parse_schema_version(value: &str) -> Result<ZqnSchemaVersion, SchemaError> {
     value
         .parse::<ZqnSchemaVersion>()
@@ -1220,6 +1272,10 @@ pub fn parse_schema_version(value: &str) -> Result<ZqnSchemaVersion, SchemaError
 
 /// Parses a compatibility version through the authoritative core version
 /// implementation.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: A version could not be parsed.
 pub fn parse_compatibility_version(value: &str) -> Result<ZqnCompatibilityVersion, SchemaError> {
     value
         .parse::<ZqnCompatibilityVersion>()

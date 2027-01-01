@@ -267,6 +267,10 @@ pub struct NoiseProbability(f64);
 
 impl NoiseProbability {
     /// Creates a probability after validating finiteness and bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(value: f64) -> ZqnResult<Self> {
         if !value.is_finite() {
             return Err(invalid_spec("noise probability must be finite"));
@@ -324,6 +328,10 @@ pub struct NoiseTolerance(f64);
 
 impl NoiseTolerance {
     /// Creates a validated tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(value: f64) -> ZqnResult<Self> {
         if !value.is_finite() || value < 0.0 {
             return Err(invalid_spec(
@@ -356,9 +364,10 @@ impl fmt::Display for NoiseTolerance {
 }
 
 /// Declares the required semantic fidelity of a noise specification.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum ApproximationPolicy {
     /// The requested semantics must be represented without approximation.
+    #[default]
     Exact,
 
     /// Approximation is allowed only when the declared tolerance is met.
@@ -397,12 +406,6 @@ impl std::hash::Hash for ApproximationPolicy {
             Self::Bounded { error_bound } => error_bound.hash(state),
             Self::Statistical { confidence } => confidence.hash(state),
         }
-    }
-}
-
-impl Default for ApproximationPolicy {
-    fn default() -> Self {
-        Self::Exact
     }
 }
 
@@ -445,19 +448,19 @@ pub enum NoiseScope {
     Selector(ResourceSelector),
 
     /// Applies to a composite resource.
-    Composite(Vec<NoiseScope>),
+    Composite(Vec<Self>),
 }
 
 impl NoiseScope {
     /// Creates a logical-qubit scope.
     #[must_use]
-    pub fn logical_qubit(qubit: QubitId) -> Self {
+    pub const fn logical_qubit(qubit: QubitId) -> Self {
         Self::LogicalQubit(qubit)
     }
 
     /// Creates a physical-qubit scope.
     #[must_use]
-    pub fn physical_qubit(qubit: PhysicalQubitId) -> Self {
+    pub const fn physical_qubit(qubit: PhysicalQubitId) -> Self {
         Self::PhysicalQubit(qubit)
     }
 
@@ -479,12 +482,12 @@ impl NoiseScope {
 
     /// Returns true when the scope contains no explicitly listed resources.
     #[must_use]
-    pub fn is_explicitly_empty(&self) -> bool {
-        matches!(
-            self,
-            Self::LogicalQubits(values) | Self::PhysicalQubits(values)
-                if values.is_empty()
-        )
+    pub const fn is_explicitly_empty(&self) -> bool {
+        match self {
+            Self::LogicalQubits(values) => values.is_empty(),
+            Self::PhysicalQubits(values) => values.is_empty(),
+            _ => false,
+        }
     }
 }
 
@@ -504,13 +507,13 @@ pub enum ResourceSelector {
     Domain(String),
 
     /// Select resources matching all supplied selectors.
-    All(Vec<ResourceSelector>),
+    All(Vec<Self>),
 
     /// Select resources matching any supplied selector.
-    Any(Vec<ResourceSelector>),
+    Any(Vec<Self>),
 
     /// Exclude resources matching the nested selector.
-    Not(Box<ResourceSelector>),
+    Not(Box<Self>),
 }
 
 // ============================================================================
@@ -563,7 +566,7 @@ pub enum OperationScope {
     MeasurementBased,
 
     /// Composite operation.
-    Composite(Vec<OperationScope>),
+    Composite(Vec<Self>),
 }
 
 // ============================================================================
@@ -600,7 +603,7 @@ pub enum TemporalScope {
 /// The unit is represented explicitly so the specification does not silently
 /// assume nanoseconds, microseconds, clock cycles, or another backend-specific
 /// unit.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TimeValue {
     /// Numeric magnitude.
     value: f64,
@@ -611,6 +614,10 @@ pub struct TimeValue {
 
 impl TimeValue {
     /// Creates a finite, non-negative time value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(value: f64, unit: TimeUnit) -> ZqnResult<Self> {
         if !value.is_finite() || value < 0.0 {
             return Err(invalid_spec("time value must be finite and non-negative"));
@@ -930,6 +937,10 @@ pub struct NoiseExtension {
 
 impl NoiseExtension {
     /// Creates an extension after validating its identity fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new<N, K, V, P>(namespace: N, kind: K, version: V, payload: P) -> ZqnResult<Self>
     where
         N: Into<String>,
@@ -1020,13 +1031,13 @@ pub enum NoiseCondition {
     ModelActive(NoiseModelId),
 
     /// All conditions must hold.
-    All(Vec<NoiseCondition>),
+    All(Vec<Self>),
 
     /// At least one condition must hold.
-    Any(Vec<NoiseCondition>),
+    Any(Vec<Self>),
 
     /// Nested condition must not hold.
-    Not(Box<NoiseCondition>),
+    Not(Box<Self>),
 }
 
 // ============================================================================
@@ -1101,6 +1112,10 @@ impl std::hash::Hash for NoiseRule {
 
 impl NoiseRule {
     /// Creates a rule with safe semantic defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new<N>(
         name: N,
         scope: NoiseScope,
@@ -1154,21 +1169,21 @@ impl NoiseRule {
 
     /// Sets the approximation policy.
     #[must_use]
-    pub fn with_approximation(mut self, approximation: ApproximationPolicy) -> Self {
+    pub const fn with_approximation(mut self, approximation: ApproximationPolicy) -> Self {
         self.approximation = approximation;
         self
     }
 
     /// Sets deterministic rule priority.
     #[must_use]
-    pub fn with_priority(mut self, priority: i64) -> Self {
+    pub const fn with_priority(mut self, priority: i64) -> Self {
         self.priority = priority;
         self
     }
 
     /// Controls whether this rule composes with other matching rules.
     #[must_use]
-    pub fn with_composability(mut self, composable: bool) -> Self {
+    pub const fn with_composability(mut self, composable: bool) -> Self {
         self.composable = composable;
         self
     }
@@ -1184,6 +1199,10 @@ impl NoiseRule {
     }
 
     /// Performs local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_mechanism`, `validate_correlation`, `validate_condition` or `validate_temporal` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.name.trim().is_empty() {
             return Err(invalid_spec("noise rule name cannot be empty"));
@@ -1235,6 +1254,10 @@ pub struct NoiseSpecificationMetadata {
 
 impl NoiseSpecificationMetadata {
     /// Validates metadata without imposing a naming convention.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         for (key, value) in &self.labels {
             if key.trim().is_empty() {
@@ -1338,6 +1361,10 @@ impl NoiseSpecification {
     }
 
     /// Creates a specification with a caller-provided schema version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the value is rejected.
     pub fn with_schema_version<V>(version: V) -> ZqnResult<Self>
     where
         V: Into<String>,
@@ -1358,7 +1385,7 @@ impl NoiseSpecification {
 
     /// Sets the model identity.
     #[must_use]
-    pub fn with_model_id(mut self, model_id: NoiseModelId) -> Self {
+    pub const fn with_model_id(mut self, model_id: NoiseModelId) -> Self {
         self.model_id = Some(model_id);
         self
     }
@@ -1372,7 +1399,7 @@ impl NoiseSpecification {
 
     /// Sets the global approximation policy.
     #[must_use]
-    pub fn with_approximation(mut self, approximation: ApproximationPolicy) -> Self {
+    pub const fn with_approximation(mut self, approximation: ApproximationPolicy) -> Self {
         self.approximation = approximation;
         self
     }
@@ -1385,6 +1412,10 @@ impl NoiseSpecification {
     }
 
     /// Adds one rule while preserving declaration order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn add_rule(&mut self, rule: NoiseRule) -> ZqnResult<()> {
         rule.validate()?;
         self.rules.push(rule);
@@ -1392,6 +1423,10 @@ impl NoiseSpecification {
     }
 
     /// Adds an extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the item cannot be added, for example because it is already present.
     pub fn add_extension(&mut self, extension: NoiseExtension) -> ZqnResult<()> {
         if self.extensions.iter().any(|existing| {
             existing.namespace == extension.namespace && existing.kind == extension.kind
@@ -1404,6 +1439,10 @@ impl NoiseSpecification {
     }
 
     /// Adds a semantic assumption.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the item cannot be added, for example because it is already present.
     pub fn add_assumption<A>(&mut self, assumption: A) -> ZqnResult<()>
     where
         A: Into<String>,
@@ -1424,18 +1463,22 @@ impl NoiseSpecification {
     ///
     /// This is an observation, not a semantic limit.
     #[must_use]
-    pub fn rule_count(&self) -> usize {
+    pub const fn rule_count(&self) -> usize {
         self.rules.len()
     }
 
     /// Returns true when no explicit rules are present.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rules.is_empty()
     }
 
     /// Performs complete structural validation that is possible without a
     /// target, calibration snapshot, or execution context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `validate_correlation` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.schema_version.trim().is_empty() {
             return Err(invalid_spec(
@@ -1656,6 +1699,10 @@ fn validate_correlation(correlation: &CorrelationSpec) -> ZqnResult<()> {
     }
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_condition(condition: &NoiseCondition) -> ZqnResult<()> {
     match condition {
         NoiseCondition::Always => Ok(()),
@@ -1758,6 +1805,10 @@ fn invalid_spec(message: &str) -> ZqnError {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1840,7 +1891,7 @@ mod tests {
 
     #[test]
     fn rule_can_be_composed_without_fixed_arity() {
-        let scope = NoiseScope::logical_qubits((0_u64..1024_u64).map(QubitId::new));
+        let scope = NoiseScope::logical_qubits((0_usize..1024).map(QubitId::new));
 
         let rule = NoiseRule::new(
             "large-domain",
@@ -1991,7 +2042,7 @@ mod tests {
     fn specification_can_represent_large_rule_sets() {
         let mut specification = NoiseSpecification::new();
 
-        for index in 0_u64..4096_u64 {
+        for index in 0usize..4096 {
             let rule = NoiseRule::new(
                 format!("rule-{index}"),
                 NoiseScope::LogicalQubit(QubitId::new(index)),

@@ -548,6 +548,10 @@ pub struct MemoryCapability(String);
 
 impl MemoryCapability {
     /// Creates a validated capability identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] in these cases: A required identifier was empty; A textual identifier exceeded the permitted integration-policy size; the request was internally inconsistent.
     pub fn new(value: impl Into<String>) -> MemoryIntegrationResult<Self> {
         let value = value.into();
 
@@ -573,6 +577,7 @@ impl MemoryCapability {
     }
 
     /// Returns the capability identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -612,6 +617,10 @@ pub enum MemoryResourceRef {
 
 impl MemoryResourceRef {
     /// Creates an opaque resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when `validate_identifier` fails.
     pub fn opaque(
         namespace: impl Into<String>,
         id: impl Into<String>,
@@ -626,11 +635,13 @@ impl MemoryResourceRef {
     }
 
     /// Returns whether the reference identifies a logical qubit.
+    #[must_use]
     pub const fn is_logical_qubit(&self) -> bool {
         matches!(self, Self::LogicalQubit(_))
     }
 
     /// Returns whether the reference identifies a physical qubit.
+    #[must_use]
     pub const fn is_physical_qubit(&self) -> bool {
         matches!(self, Self::PhysicalQubit(_))
     }
@@ -661,6 +672,14 @@ impl LogicalPhysicalMapping {
     ///
     /// The iterator may contain an arbitrary number of mappings. No semantic
     /// maximum is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when `insert` fails.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(items: I) -> MemoryIntegrationResult<Self>
     where
         I: IntoIterator<Item = (QubitId, PhysicalQubitId)>,
@@ -679,6 +698,10 @@ impl LogicalPhysicalMapping {
     /// Replacing an existing mapping for the same logical qubit is permitted
     /// because callers may be constructing a new snapshot. A physical qubit
     /// may not be assigned to another logical qubit in the same snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] in these cases: A logical qubit was mapped inconsistently; the request was internally inconsistent; A mapping contained two logical qubits referring to the same physical resource.
     pub fn insert(
         &mut self,
         logical: QubitId,
@@ -741,6 +764,10 @@ impl LogicalPhysicalMapping {
     }
 
     /// Validates the complete mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] in these cases: A logical qubit was mapped inconsistently; the request was internally inconsistent; A mapping contained two logical qubits referring to the same physical resource.
     pub fn validate(&self) -> MemoryIntegrationResult<()> {
         let mut physical_to_logical = BTreeMap::<PhysicalQubitId, QubitId>::new();
 
@@ -783,6 +810,10 @@ impl MemoryExecutionScope {
     /// Creates a scope from logical resources.
     ///
     /// The resource collection is caller-owned. No fixed arity is assumed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] in these cases: A logical qubit was mapped inconsistently.
     pub fn new<I>(logical_resources: I) -> MemoryIntegrationResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
@@ -806,6 +837,10 @@ impl MemoryExecutionScope {
     }
 
     /// Adds/sets the physical mapping for the scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when `validate` fails.
     pub fn with_mapping(
         mut self,
         mapping: LogicalPhysicalMapping,
@@ -816,6 +851,7 @@ impl MemoryExecutionScope {
     }
 
     /// Returns the logical resources.
+    #[must_use]
     pub fn logical_resources(&self) -> &[QubitId] {
         &self.logical_resources
     }
@@ -833,6 +869,14 @@ impl MemoryExecutionScope {
     }
 
     /// Validates the complete execution scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] in these cases: A logical qubit was mapped inconsistently; the request was internally inconsistent.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn validate(&self) -> MemoryIntegrationResult<()> {
         let mut seen = BTreeMap::<QubitId, ()>::new();
 
@@ -907,6 +951,10 @@ pub struct NoiseSemanticRef {
 
 impl NoiseSemanticRef {
     /// Creates a validated semantic reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when `validate_identifier` fails.
     pub fn new(
         namespace: impl Into<String>,
         id: impl Into<String>,
@@ -926,11 +974,13 @@ impl NoiseSemanticRef {
     }
 
     /// Returns the namespace.
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
 
     /// Returns the semantic identifier.
+    #[must_use]
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -993,6 +1043,10 @@ pub struct MemoryNoiseRequest {
 
 impl MemoryNoiseRequest {
     /// Creates a new request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] in these cases: A required operation identity was missing; or when `validate` fails.
     pub fn new(
         operation: Option<OperationIdentity>,
         scope: MemoryExecutionScope,
@@ -1017,6 +1071,10 @@ impl MemoryNoiseRequest {
     }
 
     /// Attaches an opaque calibration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when `validate_identifier` fails.
     pub fn with_calibration_id(
         mut self,
         calibration_id: impl Into<String>,
@@ -1048,11 +1106,16 @@ impl MemoryNoiseRequest {
     }
 
     /// Returns the optional calibration identity.
+    #[must_use]
     pub fn calibration_id(&self) -> Option<&str> {
         self.calibration_id.as_deref()
     }
 
     /// Performs complete request validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] in these cases: A required operation identity was missing; or when `validate` fails.
     pub fn validate(&self) -> MemoryIntegrationResult<()> {
         self.scope.validate()?;
 
@@ -1086,6 +1149,14 @@ impl MemoryCapabilities {
     }
 
     /// Creates a capability set from an iterator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when the input is invalid.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(items: I) -> MemoryIntegrationResult<Self>
     where
         I: IntoIterator<Item = MemoryCapability>,
@@ -1122,13 +1193,13 @@ impl MemoryCapabilities {
 
     /// Returns the number of capabilities.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.capabilities.len()
     }
 
     /// Returns whether no capabilities are declared.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.capabilities.is_empty()
     }
 }
@@ -1152,6 +1223,10 @@ pub struct MemoryInteractionResult {
 
 impl MemoryInteractionResult {
     /// Creates a result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when `validate_identifier` fails.
     pub fn new(
         result_id: impl Into<String>,
         state_modified: bool,
@@ -1168,6 +1243,7 @@ impl MemoryInteractionResult {
     }
 
     /// Returns the result identifier.
+    #[must_use]
     pub fn result_id(&self) -> &str {
         &self.result_id
     }
@@ -1197,6 +1273,10 @@ impl MemoryInteractionResult {
 pub trait MemoryNoiseAdapter {
     /// Validates the requested interaction against the provider's current
     /// capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when validation finds a violated invariant.
     fn validate_noise_request(&self, request: &MemoryNoiseRequest) -> MemoryIntegrationResult<()>;
 
     /// Applies an already-selected ZQN semantic interaction.
@@ -1205,6 +1285,10 @@ pub trait MemoryNoiseAdapter {
     ///
     /// This method must not reinterpret an unsupported channel as a different
     /// channel or silently approximate it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when the change cannot be applied.
     fn apply_noise(
         &mut self,
         request: &MemoryNoiseRequest,
@@ -1238,7 +1322,7 @@ pub struct MemoryResourceBinding {
 impl MemoryResourceBinding {
     /// Creates a binding for a canonical resource.
     #[must_use]
-    pub fn new(resource: MemoryResourceRef) -> Self {
+    pub const fn new(resource: MemoryResourceRef) -> Self {
         Self {
             resource,
             backend_id: None,
@@ -1246,6 +1330,10 @@ impl MemoryResourceBinding {
     }
 
     /// Attaches an opaque provider resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryIntegrationError`] when `validate_identifier` fails.
     pub fn with_backend_id(
         mut self,
         backend_id: impl Into<String>,
@@ -1264,6 +1352,7 @@ impl MemoryResourceBinding {
     }
 
     /// Returns the opaque provider identifier.
+    #[must_use]
     pub fn backend_id(&self) -> Option<&str> {
         self.backend_id.as_deref()
     }
@@ -1289,6 +1378,10 @@ impl MemoryResourceBindings {
     }
 
     /// Creates bindings from an iterator.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(items: I) -> Self
     where
         I: IntoIterator<Item = MemoryResourceBinding>,
@@ -1305,13 +1398,13 @@ impl MemoryResourceBindings {
 
     /// Returns the number of bindings.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bindings.len()
     }
 
     /// Returns whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bindings.is_empty()
     }
 
@@ -1377,7 +1470,7 @@ mod tests {
             Some(PhysicalQubitId::new(7))
         );
 
-        let values: Vec<(u64, u64)> = mapping
+        let values: Vec<(usize, usize)> = mapping
             .iter()
             .map(|(logical, physical)| (logical.index(), physical.index()))
             .collect();
@@ -1482,8 +1575,8 @@ mod tests {
         let mut capabilities = MemoryCapabilities::new();
 
         capabilities.insert(first.clone());
-        capabilities.insert(second.clone());
-        capabilities.insert(first.clone());
+        capabilities.insert(second);
+        capabilities.insert(first);
 
         let names: Vec<&str> = capabilities.iter().map(MemoryCapability::as_str).collect();
 
@@ -1525,7 +1618,7 @@ mod tests {
 
         // This test deliberately derives its size from the test input rather
         // than asserting a production maximum.
-        for index in 0_u64..256_u64 {
+        for index in 0usize..256 {
             mapping
                 .insert(QubitId::new(index), PhysicalQubitId::new(index))
                 .expect("generated mapping should be valid");

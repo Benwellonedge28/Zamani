@@ -457,9 +457,10 @@ pub type PulseNoiseResult<T> = Result<T, PulseNoiseError>;
 ///
 /// Approximation/lowering policy belongs to the target layer, but its result
 /// must remain explicitly represented.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum PulseNoiseAccuracy {
     /// Requested semantics must be represented exactly.
+    #[default]
     Exact,
 
     /// Approximation is allowed up to the supplied absolute tolerance.
@@ -488,6 +489,10 @@ pub enum PulseNoiseAccuracy {
 
 impl PulseNoiseAccuracy {
     /// Creates an approximate accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `validate_non_negative_finite` fails.
     pub fn approximate(tolerance: f64) -> PulseNoiseResult<Self> {
         validate_non_negative_finite(tolerance, "approximation tolerance")?;
 
@@ -495,6 +500,10 @@ impl PulseNoiseAccuracy {
     }
 
     /// Creates a bounded accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `validate_non_negative_finite` fails.
     pub fn bounded(error_bound: f64) -> PulseNoiseResult<Self> {
         validate_non_negative_finite(error_bound, "approximation error bound")?;
 
@@ -502,6 +511,10 @@ impl PulseNoiseAccuracy {
     }
 
     /// Creates a statistical accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] in these cases: A floating-point value was not finite; A statistical confidence was outside `(0, 1)`.
     pub fn statistical(confidence: f64) -> PulseNoiseResult<Self> {
         if !confidence.is_finite() {
             return Err(PulseNoiseError::NonFiniteValue {
@@ -517,6 +530,10 @@ impl PulseNoiseAccuracy {
     }
 
     /// Validates the accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] in these cases: A floating-point value was not finite; A statistical confidence was outside `(0, 1)`.
     pub fn validate(&self) -> PulseNoiseResult<()> {
         match self {
             Self::Exact | Self::Unsupported => Ok(()),
@@ -563,12 +580,6 @@ impl PulseNoiseAccuracy {
     }
 }
 
-impl Default for PulseNoiseAccuracy {
-    fn default() -> Self {
-        Self::Exact
-    }
-}
-
 // ============================================================================
 // Noise phase
 // ============================================================================
@@ -580,7 +591,7 @@ impl Default for PulseNoiseAccuracy {
 /// A single canonical pulse may lower into several hardware operations. The
 /// target lowering layer decides how the selected phase maps onto those
 /// operations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PulseNoisePhase {
     /// Noise associated with conditions immediately before the pulse.
     Before,
@@ -592,13 +603,8 @@ pub enum PulseNoisePhase {
     After,
 
     /// Noise associated with the complete semantic pulse operation.
+    #[default]
     WholeOperation,
-}
-
-impl Default for PulseNoisePhase {
-    fn default() -> Self {
-        Self::WholeOperation
-    }
 }
 
 impl PulseNoisePhase {
@@ -682,6 +688,10 @@ impl PulseNoiseTarget {
     ///
     /// Duplicate qubits are rejected because this type describes a resource
     /// scope rather than an ordered gate operand list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] in these cases: explicit target collection was empty; an explicit target appeared more than once.
     pub fn explicit<I>(qubits: I) -> PulseNoiseResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
@@ -746,6 +756,10 @@ impl PulseNoiseTarget {
     }
 
     /// Validates the target scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] in these cases: explicit target collection was empty; an explicit target appeared more than once.
     pub fn validate(&self) -> PulseNoiseResult<()> {
         match self {
             Self::Inherited | Self::Global => Ok(()),
@@ -869,6 +883,10 @@ impl PulseNoiseMetadata {
     /// Inserts a metadata value.
     ///
     /// Empty keys are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] in these cases: A metadata key was empty; A metadata value was empty.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1085,6 +1103,10 @@ impl PulseNoiseBinding {
     ///
     /// The canonical pulse must be supplied separately when the binding is
     /// validated or executed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `validate` fails.
     pub fn new(pulse_id: PulseId, source: PulseNoiseSource) -> PulseNoiseResult<Self> {
         let binding = Self {
             pulse_id,
@@ -1105,6 +1127,10 @@ impl PulseNoiseBinding {
     ///
     /// Only its identity is retained. The canonical Pulse remains the source
     /// of truth for pulse semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when the input is invalid.
     pub fn from_pulse(pulse: &Pulse, source: PulseNoiseSource) -> PulseNoiseResult<Self> {
         Self::new(pulse.id(), source)
     }
@@ -1117,6 +1143,10 @@ impl PulseNoiseBinding {
     }
 
     /// Sets the target scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `validate` fails.
     pub fn with_target(mut self, target: PulseNoiseTarget) -> PulseNoiseResult<Self> {
         target.validate()?;
         self.target = target;
@@ -1132,6 +1162,10 @@ impl PulseNoiseBinding {
     }
 
     /// Sets the accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `validate` fails.
     pub fn with_accuracy(mut self, accuracy: PulseNoiseAccuracy) -> PulseNoiseResult<Self> {
         accuracy.validate()?;
         self.accuracy = accuracy;
@@ -1140,6 +1174,10 @@ impl PulseNoiseBinding {
     }
 
     /// Inserts deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `insert` or `validate` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1150,7 +1188,7 @@ impl PulseNoiseBinding {
         Ok(self)
     }
 
-    /// Returns the canonical PulseId.
+    /// Returns the canonical `PulseId`.
     #[must_use]
     pub const fn pulse_id(&self) -> PulseId {
         self.pulse_id
@@ -1164,7 +1202,7 @@ impl PulseNoiseBinding {
 
     /// Returns the target scope.
     #[must_use]
-    pub fn target(&self) -> &PulseNoiseTarget {
+    pub const fn target(&self) -> &PulseNoiseTarget {
         &self.target
     }
 
@@ -1193,6 +1231,10 @@ impl PulseNoiseBinding {
     }
 
     /// Validates the local binding invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] in these cases: the binding violates a local structural invariant; or when `validate` fails.
     pub fn validate(&self) -> PulseNoiseResult<()> {
         self.target.validate()?;
         self.accuracy.validate()?;
@@ -1218,6 +1260,10 @@ impl PulseNoiseBinding {
     ///
     /// Pulse semantics such as duration, target, waveform, frame and kind are
     /// resolved from the canonical Pulse by the consuming integration layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] in these cases: A pulse ID supplied by a binding did not match the canonical Pulse.
     pub fn validate_against(&self, pulse: &Pulse) -> PulseNoiseResult<()> {
         if self.pulse_id != pulse.id() {
             return Err(PulseNoiseError::PulseIdMismatch {
@@ -1257,16 +1303,28 @@ impl PulseNoiseBinding {
 
 impl PulseNoiseBinding {
     /// Creates channel noise covering the whole canonical pulse operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when the input violates this function's preconditions.
     pub fn channel(pulse: &Pulse, channel: ChannelId) -> PulseNoiseResult<Self> {
         Self::from_pulse(pulse, PulseNoiseSource::channel(channel))
     }
 
     /// Creates model-driven noise covering the whole canonical pulse.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when the input violates this function's preconditions.
     pub fn model(pulse: &Pulse, model: NoiseModelId) -> PulseNoiseResult<Self> {
         Self::from_pulse(pulse, PulseNoiseSource::model(model))
     }
 
     /// Creates channel noise explicitly scoped to logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `explicit` or `channel` fails.
     pub fn channel_on_qubits<I>(
         pulse: &Pulse,
         channel: ChannelId,
@@ -1281,6 +1339,10 @@ impl PulseNoiseBinding {
     }
 
     /// Creates model-driven noise explicitly scoped to logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `explicit` or `model` fails.
     pub fn model_on_qubits<I>(
         pulse: &Pulse,
         model: NoiseModelId,
@@ -1313,6 +1375,10 @@ pub struct PulseNoiseView<'a> {
 
 impl<'a> PulseNoiseView<'a> {
     /// Creates a validated integration view.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseNoiseError`] when `validate_against` fails.
     pub fn new(pulse: &'a Pulse, binding: &'a PulseNoiseBinding) -> PulseNoiseResult<Self> {
         binding.validate_against(pulse)?;
 
@@ -1331,7 +1397,7 @@ impl<'a> PulseNoiseView<'a> {
         self.binding
     }
 
-    /// Returns the canonical PulseId.
+    /// Returns the canonical `PulseId`.
     #[must_use]
     pub const fn pulse_id(&self) -> PulseId {
         self.binding.pulse_id()
@@ -1363,6 +1429,10 @@ impl<'a> PulseNoiseView<'a> {
 
     /// Returns the noise target scope.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn target(&self) -> &PulseNoiseTarget {
         self.binding.target()
     }
@@ -1392,7 +1462,8 @@ fn validate_non_negative_finite(value: f64, field: &'static str) -> PulseNoiseRe
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::identity::{ChannelId, NoiseModelId, PulseId};
+    use crate::quantum::ir::identity::{ChannelId, PulseId};
+    use crate::quantum::zqn::core::ids::NoiseModelId;
 
     use crate::quantum::ir::pulse::{Pulse, PulseKind, PulseTarget};
 

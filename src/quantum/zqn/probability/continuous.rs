@@ -583,7 +583,7 @@ pub type ContinuousResult<T> = Result<T, ContinuousDistributionError>;
 /// Sampling is intentionally absent from this trait. The ZQN sampling layer
 /// owns deterministic RNG policy and may use this trait's CDF/inverse-CDF
 /// capabilities when appropriate.
-pub trait ContinuousDistribution: Clone + Send + Sync + 'static {
+pub trait ContinuousDistribution: Send + Sync + 'static {
     /// Probability-density function.
     ///
     /// # Errors
@@ -1404,7 +1404,11 @@ pub fn standard_normal_probability(x: f64) -> ContinuousResult<Probability> {
     cdf_probability("standard_normal_cdf", standard_normal_cdf(x)?)
 }
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1429,7 +1433,11 @@ mod tests {
     fn normal_standard_distribution_has_expected_values() {
         let distribution = standard_normal();
 
-        approximately_equal(distribution.pdf(0.0).unwrap(), 0.3989422804014327, 1.0e-12);
+        approximately_equal(
+            distribution.pdf(0.0).unwrap(),
+            0.398_942_280_401_432_7,
+            1.0e-12,
+        );
 
         approximately_equal(distribution.cdf(0.0).unwrap().value(), 0.5, 1.0e-7);
 
@@ -1441,16 +1449,16 @@ mod tests {
     fn normal_cdf_is_monotonic() {
         let distribution = standard_normal();
 
-        let a = distribution.cdf(-2.0).unwrap().value();
-        let b = distribution.cdf(-1.0).unwrap().value();
-        let c = distribution.cdf(0.0).unwrap().value();
-        let d = distribution.cdf(1.0).unwrap().value();
-        let e = distribution.cdf(2.0).unwrap().value();
+        let at_minus_two = distribution.cdf(-2.0).unwrap().value();
+        let at_minus_one = distribution.cdf(-1.0).unwrap().value();
+        let at_zero = distribution.cdf(0.0).unwrap().value();
+        let at_one = distribution.cdf(1.0).unwrap().value();
+        let at_two = distribution.cdf(2.0).unwrap().value();
 
-        assert!(a < b);
-        assert!(b < c);
-        assert!(c < d);
-        assert!(d < e);
+        assert!(at_minus_two < at_minus_one);
+        assert!(at_minus_one < at_zero);
+        assert!(at_zero < at_one);
+        assert!(at_one < at_two);
     }
 
     #[test]
@@ -1506,7 +1514,8 @@ mod tests {
         approximately_equal(distribution.mean(), (0.5_f64).exp(), 1.0e-14);
         approximately_equal(
             distribution.variance(),
-            (2.0_f64.exp() - 1.0) * 2.0_f64.exp(),
+            // (exp(sigma^2) - 1) * exp(2 mu + sigma^2) with mu = 0, sigma = 1.
+            1.0_f64.exp_m1() * 1.0_f64.exp(),
             1.0e-12,
         );
         approximately_equal(distribution.median(), 1.0, f64::EPSILON);

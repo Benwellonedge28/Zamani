@@ -299,9 +299,10 @@
 
 #![forbid(unsafe_code)]
 
+use crate::quantum::zqn::core::numeric::CheckedFloat;
 use std::collections::BTreeSet;
 
-use super::channel::{
+use crate::quantum::zqn::channel::channel::{
     validate_sequential_composition, validate_tensor_product, ChannelAccuracy, ChannelCapability,
     ChannelDescriptor, ChannelError, ChannelId, ChannelPhysicality, ChannelRepresentation,
     ChannelResourceRequirements, ChannelResult, ChannelSupport, QuantumChannel,
@@ -335,6 +336,10 @@ impl SequentialChannel {
     ///
     /// A single channel is valid and is useful for generic composition
     /// pipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate_sequential_chain`, `sequential_support` or `combine_accuracy` fails.
     pub fn new(id: ChannelId, channels: Vec<Box<dyn QuantumChannel>>) -> ChannelResult<Self> {
         if channels.is_empty() {
             return Err(ChannelError::EmptySupport);
@@ -485,6 +490,10 @@ pub struct TensorProductChannel {
 
 impl TensorProductChannel {
     /// Creates a validated independent tensor-product composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate_tensor_chain`, `tensor_support` or `combine_accuracy` fails.
     pub fn new(id: ChannelId, channels: Vec<Box<dyn QuantumChannel>>) -> ChannelResult<Self> {
         if channels.is_empty() {
             return Err(ChannelError::EmptySupport);
@@ -644,6 +653,10 @@ impl<'a> CompositionPlan<'a> {
     }
 
     /// Validates the semantic composition represented by this plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ChannelResult<()> {
         match self {
             Self::Sequential { channels } => validate_sequential_chain(channels),
@@ -671,6 +684,10 @@ pub enum CompositionKind {
 }
 
 /// Creates a sequential composition.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
 pub fn sequential(
     id: ChannelId,
     channels: Vec<Box<dyn QuantumChannel>>,
@@ -679,6 +696,10 @@ pub fn sequential(
 }
 
 /// Creates an independent tensor-product composition.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
 pub fn tensor_product(
     id: ChannelId,
     channels: Vec<Box<dyn QuantumChannel>>,
@@ -702,13 +723,17 @@ pub fn tensor_product(
 ///
 /// while keeping the public validation functions explicit and representation
 /// independent.
-fn borrowed_channels<'a>(channels: &'a [Box<dyn QuantumChannel>]) -> Vec<&'a dyn QuantumChannel> {
-    channels.iter().map(|channel| channel.as_ref()).collect()
+fn borrowed_channels(channels: &[Box<dyn QuantumChannel>]) -> Vec<&dyn QuantumChannel> {
+    channels.iter().map(std::convert::AsRef::as_ref).collect()
 }
 
 /// Validates a borrowed sequential composition.
 ///
 /// Channels are interpreted in application order.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate` or `validate_sequential_composition` fails.
 pub fn validate_sequential_chain(channels: &[&dyn QuantumChannel]) -> ChannelResult<()> {
     if channels.is_empty() {
         return Err(ChannelError::EmptySupport);
@@ -726,6 +751,10 @@ pub fn validate_sequential_chain(channels: &[&dyn QuantumChannel]) -> ChannelRes
 }
 
 /// Validates a borrowed independent tensor-product composition.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate` or `validate_tensor_product` fails.
 pub fn validate_tensor_chain(channels: &[&dyn QuantumChannel]) -> ChannelResult<()> {
     if channels.is_empty() {
         return Err(ChannelError::EmptySupport);
@@ -840,6 +869,10 @@ fn combine_physicality(channels: &[Box<dyn QuantumChannel>]) -> ChannelPhysicali
 /// statistical contract. A mixed statistical-confidence composition produces a
 /// conservative bounded contract only when another finite bound exists; otherwise
 /// the statistical confidence claim is discarded rather than invented.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn combine_accuracy(channels: &[Box<dyn QuantumChannel>]) -> ChannelResult<ChannelAccuracy> {
     let mut accumulated_bound = 0.0_f64;
     let mut has_bound = false;
@@ -906,8 +939,10 @@ fn combine_accuracy(channels: &[Box<dyn QuantumChannel>]) -> ChannelResult<Chann
         return ChannelAccuracy::bounded(accumulated_bound);
     }
 
-    if has_statistical && !statistical_confidence_mismatch && statistical_confidence.is_some() {
-        return ChannelAccuracy::statistical(statistical_confidence.expect("checked above"));
+    if let Some(confidence) =
+        statistical_confidence.filter(|_| has_statistical && !statistical_confidence_mismatch)
+    {
+        return ChannelAccuracy::statistical(confidence);
     }
 
     if has_statistical {
@@ -1034,6 +1069,7 @@ where
 mod tests {
     use super::*;
     use crate::quantum::ir::qubit::QubitId;
+    use crate::quantum::zqn::channel::channel::{ChannelSubsystem, ChannelSubsystemId};
 
     #[derive(Debug)]
     struct TestChannel {
@@ -1105,13 +1141,13 @@ mod tests {
         }
     }
 
-    fn qubit(id: u64) -> ChannelSubsystem {
-        super::super::channel::qubit_subsystem(QubitId::new(id))
+    fn qubit(id: usize) -> ChannelSubsystem {
+        ChannelSubsystem::new(ChannelSubsystemId::qubit(QubitId::new(id)), 2)
+            .expect("qubit must be valid")
     }
 
     fn qutrit(id: u128) -> ChannelSubsystem {
-        super::super::channel::subsystem(super::super::channel::ChannelSubsystemId::opaque(id), 3)
-            .expect("qutrit must be valid")
+        ChannelSubsystem::new(ChannelSubsystemId::opaque(id), 3).expect("qutrit must be valid")
     }
 
     #[test]
@@ -1145,14 +1181,8 @@ mod tests {
         assert_eq!(composed.len(), 2);
         assert_eq!(composed.support().input_arity(), 1);
         assert_eq!(composed.support().output_arity(), 1);
-        assert_eq!(
-            composed.input_qubits().collect::<Vec<_>>(),
-            vec![QubitId::new(0)]
-        );
-        assert_eq!(
-            composed.output_qubits().collect::<Vec<_>>(),
-            vec![QubitId::new(0)]
-        );
+        assert_eq!(composed.input_qubits(), vec![QubitId::new(0)]);
+        assert_eq!(composed.output_qubits(), vec![QubitId::new(0)]);
     }
 
     #[test]
@@ -1313,12 +1343,12 @@ mod tests {
         )
         .expect("composition should succeed");
 
-        assert_eq!(
-            composed.accuracy(),
-            ChannelAccuracy::Bounded {
-                error_bound: 3.0e-9,
-            }
-        );
+        // The bounds add (1e-9 + 2e-9), up to floating-point rounding.
+        let ChannelAccuracy::Bounded { error_bound } = composed.accuracy() else {
+            panic!("sequential bounded channels stay bounded");
+        };
+
+        assert!((error_bound - 3.0e-9).abs() < 1e-20);
     }
 
     #[test]
@@ -1352,7 +1382,7 @@ mod tests {
         assert_eq!(composed.support().input_arity(), 2);
         assert_eq!(composed.support().output_arity(), 2);
         assert_eq!(
-            composed.input_qubits().collect::<Vec<_>>(),
+            composed.input_qubits(),
             vec![QubitId::new(0), QubitId::new(1)]
         );
     }
@@ -1427,10 +1457,11 @@ mod tests {
 
         assert_eq!(
             composed.required_capabilities(),
+            // Capabilities are listed in their canonical (declaration) order.
             &[
                 ChannelCapability::CorrelatedNoise,
-                ChannelCapability::Stochastic,
                 ChannelCapability::TimeDependent,
+                ChannelCapability::Stochastic,
             ]
         );
     }
@@ -1671,14 +1702,8 @@ mod tests {
         )
         .expect("composition should succeed");
 
-        assert_eq!(
-            composed.input_qubits().collect::<Vec<_>>(),
-            vec![QubitId::new(7)]
-        );
+        assert_eq!(composed.input_qubits(), vec![QubitId::new(7)]);
 
-        assert_eq!(
-            composed.output_qubits().collect::<Vec<_>>(),
-            vec![QubitId::new(7)]
-        );
+        assert_eq!(composed.output_qubits(), vec![QubitId::new(7)]);
     }
 }

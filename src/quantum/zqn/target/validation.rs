@@ -334,13 +334,9 @@
 
 use std::fmt;
 
-use super::capabilities::{
-    Capability, CapabilityId, CapabilityMatch, CapabilityScope, SupportLevel, SupportRequirement,
-    TargetCapabilities, TargetCapabilityPolicy,
-};
-use super::requirements::{
-    ApproximationPolicy, RequirementScope, RequirementStrength, TargetRequirements,
-};
+use super::super::core::capabilities::{Capability, CapabilityScope};
+use super::capabilities::{TargetCapabilities, TargetCapabilityPolicy};
+use super::requirements::TargetRequirements;
 
 // =============================================================================
 // Validation severity
@@ -612,7 +608,7 @@ pub struct ValidationReport {
 impl ValidationReport {
     /// Creates an empty successful report.
     #[must_use]
-    pub fn valid() -> Self {
+    pub const fn valid() -> Self {
         Self {
             valid: true,
             diagnostics: Vec::new(),
@@ -667,7 +663,7 @@ impl ValidationReport {
 
     /// Returns the number of diagnostics.
     #[must_use]
-    pub fn diagnostic_count(&self) -> usize {
+    pub const fn diagnostic_count(&self) -> usize {
         self.diagnostics.len()
     }
 
@@ -684,7 +680,11 @@ impl ValidationReport {
     }
 
     /// Converts an invalid report into a structured validation error.
-    pub fn into_result(self) -> Result<Self, TargetValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetValidationError`] in these cases: the complete validation report contains one or more fatal diagnostics.
+    pub const fn into_result(self) -> Result<Self, TargetValidationError> {
         if self.valid {
             Ok(self)
         } else {
@@ -756,6 +756,10 @@ impl std::error::Error for TargetValidationError {}
 /// The function performs both structural and compatibility validation.
 ///
 /// It never performs lowering or execution.
+///
+/// # Errors
+///
+/// Returns a [`TargetValidationError`] when validation finds a violated invariant.
 pub fn validate_target(
     requirements: &TargetRequirements,
     capabilities: &TargetCapabilities,
@@ -797,7 +801,7 @@ pub fn validate_target_report(
 
     validate_capability_requirements(requirements, capabilities, policy, &mut diagnostics);
 
-    validate_resource_requirements(requirements, capabilities, &mut diagnostics);
+    validate_resource_requirements(requirements, &mut diagnostics);
 
     validate_modality_requirements(requirements, capabilities, &mut diagnostics);
 
@@ -890,12 +894,12 @@ fn validate_capabilities_structure(
 }
 
 fn validate_capability(capability: &Capability, diagnostics: &mut Vec<ValidationDiagnostic>) {
-    if !capability.support().is_valid() {
+    if capability.support().is_unsupported() {
         diagnostics.push(ValidationDiagnostic::new(
             ValidationCode::InvalidCapabilityValue,
-            ValidationSeverity::Error,
+            ValidationSeverity::Warning,
             format!(
-                "capability {} contains an invalid support declaration",
+                "capability {} is declared but marked unsupported",
                 capability.id()
             ),
         ));
@@ -904,11 +908,15 @@ fn validate_capability(capability: &Capability, diagnostics: &mut Vec<Validation
     validate_capability_scope(capability.scope(), diagnostics);
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_capability_scope(scope: &CapabilityScope, diagnostics: &mut Vec<ValidationDiagnostic>) {
     match scope {
         CapabilityScope::Global => {}
 
-        CapabilityScope::Qubit(_) => {}
+        CapabilityScope::LogicalQubit(_) => {}
 
         CapabilityScope::PhysicalQubit(_) => {}
 
@@ -921,7 +929,7 @@ fn validate_capability_scope(scope: &CapabilityScope, diagnostics: &mut Vec<Vali
                 ));
             }
 
-            if name.chars().any(|character| character.is_control()) {
+            if name.chars().any(char::is_control) {
                 diagnostics.push(ValidationDiagnostic::new(
                     ValidationCode::InvalidResourceDeclaration,
                     ValidationSeverity::Error,
@@ -943,7 +951,8 @@ fn validate_capability_requirements(
     diagnostics: &mut Vec<ValidationDiagnostic>,
 ) {
     for requirement in requirements.capabilities() {
-        let result = capabilities.evaluate_with_policy(requirement, policy.capability_policy);
+        let requirement = requirement.to_capability_requirement();
+        let result = capabilities.evaluate_with_policy(&requirement, policy.capability_policy);
 
         push_capability_result(result, diagnostics);
 
@@ -1031,53 +1040,18 @@ fn has_exact_scope_match(
 
 fn validate_resource_requirements(
     requirements: &TargetRequirements,
-    capabilities: &TargetCapabilities,
     diagnostics: &mut Vec<ValidationDiagnostic>,
 ) {
-    let resources = requirements.resources();
-
-    if let Err(error) = resources.validate() {
+    // Only the requirements' own consistency is checked here. Target capability
+    // profiles declare no capacities, so absent capacity information is never
+    // read as zero; runtime and hardware integration account for resources.
+    if let Err(error) = requirements.resources().validate() {
         diagnostics.push(ValidationDiagnostic::new(
             ValidationCode::InconsistentResources,
             ValidationSeverity::Error,
             error.to_string(),
         ));
-
-        return;
     }
-
-    // Resource quantities are intentionally validated only against explicit
-    // target-declared resource capabilities.
-    //
-    // Absence of a target resource declaration is NOT interpreted as zero.
-    // A capability profile may legitimately omit capacity information because
-    // capacity is supplied by another runtime/resource layer.
-    //
-    // Therefore this function only rejects explicit contradictions.
-    validate_explicit_resource_capabilities(resources, capabilities, diagnostics);
-}
-
-fn validate_explicit_resource_capabilities(
-    resources: &super::requirements::ResourceRequirements,
-    capabilities: &TargetCapabilities,
-    diagnostics: &mut Vec<ValidationDiagnostic>,
-) {
-    // Resource capacity is deliberately represented through capabilities
-    // rather than hard-coded constants.
-    //
-    // This loop provides a future-proof integration boundary without
-    // interpreting arbitrary capability names as capacity declarations.
-    //
-    // Concrete runtime resource accounting belongs to:
-    //
-    //     integration/runtime
-    //     integration/hardware
-    //     resource manager
-    //
-    // Consequently, no numeric machine-size assumptions are made here.
-    let _ = resources;
-    let _ = capabilities;
-    let _ = diagnostics;
 }
 
 // =============================================================================
@@ -1116,46 +1090,20 @@ fn validate_modality_requirements(
 /// A target capability must expose the modality through its semantic
 /// capability identifier or resource declaration.
 fn capability_supports_modality(capability: &Capability, modality: &str) -> bool {
-    match capability.id() {
-        CapabilityId::NoiseModel
-        | CapabilityId::NoiseChannel
-        | CapabilityId::NoiseRepresentation
-        | CapabilityId::NoiseApplication
-        | CapabilityId::NoiseLocation
-        | CapabilityId::NoiseCorrelation
-        | CapabilityId::NoiseTemporal
-        | CapabilityId::NoiseSpatial
-        | CapabilityId::NoiseCrosstalk
-        | CapabilityId::NoiseNonMarkovian
-        | CapabilityId::NoiseConditional
-        | CapabilityId::NoiseCalibration
-        | CapabilityId::NoiseCharacterization
-        | CapabilityId::NoiseSimulation
-        | CapabilityId::NoisePropagation
-        | CapabilityId::NoiseMeasurement
-        | CapabilityId::NoisePreparation
-        | CapabilityId::NoiseReset
-        | CapabilityId::NoiseIdle
-        | CapabilityId::NoisePulse
-        | CapabilityId::NoiseTransport
-        | CapabilityId::NoiseLeakage
-        | CapabilityId::NoiseErasure
-        | CapabilityId::NoiseLoss
-        | CapabilityId::NoiseReadout
-        | CapabilityId::NoiseDistributed => {
-            // Capability identifiers describe ZQN semantics, not physical
-            // modality names. Do not infer that a generic noise capability
-            // means support for a particular modality.
-            //
-            // The resource namespace is therefore the only safe place to
-            // accept an explicit modality declaration until the target
-            // capability schema provides a first-class modality field.
-            match capability.scope() {
-                CapabilityScope::Resource(resource) => resource == modality,
-                _ => false,
-            }
-        }
-    }
+    // Capability identifiers describe ZQN semantics, not physical modality
+    // names, so a generic noise capability never implies a modality. A
+    // target declares one explicitly, either as a `zqn.modality.<name>`
+    // capability or through its resource scope.
+    let declared_by_id = capability
+        .id()
+        .as_str()
+        .strip_prefix("zqn.modality.")
+        .is_some_and(|name| name == modality);
+
+    let declared_by_scope =
+        matches!(capability.scope(), CapabilityScope::Resource(resource) if resource == modality);
+
+    declared_by_id || declared_by_scope
 }
 
 // =============================================================================
@@ -1166,6 +1114,10 @@ fn capability_supports_modality(capability: &Capability, modality: &str) -> bool
 ///
 /// This should be used by lowering/runtime entry points unless the caller has
 /// an explicit reason to use a different policy.
+///
+/// # Errors
+///
+/// Returns a [`TargetValidationError`] when validation finds a violated invariant.
 pub fn validate_for_lowering(
     requirements: &TargetRequirements,
     capabilities: &TargetCapabilities,
@@ -1176,6 +1128,10 @@ pub fn validate_for_lowering(
 /// Performs native-only validation.
 ///
 /// No emulation or approximation is accepted.
+///
+/// # Errors
+///
+/// Returns a [`TargetValidationError`] when validation finds a violated invariant.
 pub fn validate_native_target(
     requirements: &TargetRequirements,
     capabilities: &TargetCapabilities,
@@ -1184,6 +1140,10 @@ pub fn validate_native_target(
 }
 
 /// Performs validation while allowing only explicitly declared approximation.
+///
+/// # Errors
+///
+/// Returns a [`TargetValidationError`] when validation finds a violated invariant.
 pub fn validate_with_explicit_approximation(
     requirements: &TargetRequirements,
     capabilities: &TargetCapabilities,
@@ -1205,6 +1165,10 @@ pub fn validate_with_explicit_approximation(
 /// same validation contract without duplicating validation logic.
 pub trait TargetValidation {
     /// Validates this target against a requirement set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetValidationError`] when validation finds a violated invariant.
     fn validate_against(
         &self,
         requirements: &TargetRequirements,
@@ -1322,11 +1286,11 @@ mod tests {
 
     #[test]
     fn no_semantic_machine_size_limit_is_encoded_here() {
-        // This test is intentionally documentation-level.
-        //
-        // There is no MAX_QUBITS, MAX_CAPABILITIES, or MAX_RESOURCES
-        // constant in this module. Resource limits are supplied by the
-        // resource/runtime layer.
-        assert!(true);
+        // Resource limits come from the resource/runtime layer.
+        let source = include_str!("validation.rs");
+
+        for name in ["QUBITS", "CAPABILITIES", "RESOURCES"] {
+            assert!(!source.contains(&format!("const MAX_{name}")));
+        }
     }
 }

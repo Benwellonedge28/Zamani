@@ -474,6 +474,7 @@ impl fmt::Display for ChannelRepresentationKind {
 /// representation and the channel semantics.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum RepresentationExactness {
     /// The representation is intended to encode the exact mathematical
     /// channel semantics.
@@ -490,13 +491,8 @@ pub enum RepresentationExactness {
     Statistical,
 
     /// The representation's exactness has not yet been established.
+    #[default]
     Unknown,
-}
-
-impl Default for RepresentationExactness {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl fmt::Display for RepresentationExactness {
@@ -584,6 +580,10 @@ impl fmt::Display for RepresentationOperation {
 /// A target/backend may have a different capability structure. Target
 /// compatibility is determined by `zqn::target`, not here.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RepresentationCapabilities {
     /// Whether the representation can express arbitrary input/output
     /// dimensions rather than requiring equal dimensions.
@@ -792,10 +792,11 @@ impl ChannelDimensions {
     ///
     /// Dimensions must be non-zero because a zero-dimensional Hilbert space
     /// does not represent a valid quantum subsystem.
-    pub const fn new(
-        input: RepresentationDimension,
-        output: RepresentationDimension,
-    ) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
+    pub fn new(input: RepresentationDimension, output: RepresentationDimension) -> ZqnResult<Self> {
         if input == 0 {
             return Err(ZqnError::new(
                 ZqnErrorKind::Channel,
@@ -825,7 +826,15 @@ impl ChannelDimensions {
     /// between the input and output Hilbert spaces.
     ///
     /// This uses checked arithmetic.
-    pub const fn operator_element_count(self) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn operator_element_count(self) -> ZqnResult<RepresentationElementCount> {
         match self.input.checked_mul(self.output) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -837,7 +846,15 @@ impl ChannelDimensions {
     }
 
     /// Returns the input operator-space dimension `d_in²`.
-    pub const fn input_operator_space_dimension(self) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn input_operator_space_dimension(self) -> ZqnResult<RepresentationElementCount> {
         match self.input.checked_mul(self.input) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -849,7 +866,15 @@ impl ChannelDimensions {
     }
 
     /// Returns the output operator-space dimension `d_out²`.
-    pub const fn output_operator_space_dimension(self) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn output_operator_space_dimension(self) -> ZqnResult<RepresentationElementCount> {
         match self.output.checked_mul(self.output) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -870,27 +895,29 @@ impl ChannelDimensions {
     /// ```
     ///
     /// The result is checked.
-    pub const fn superoperator_element_count(self) -> ZqnResult<RepresentationElementCount> {
-        let output = match self.output.checked_mul(self.output) {
-            Some(value) => value,
-            None => {
-                return Err(ZqnError::new(
-                    ZqnErrorKind::Representation,
-                    ZqnErrorCode::SizeOverflow,
-                    "output operator-space dimension overflowed",
-                ));
-            }
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn superoperator_element_count(self) -> ZqnResult<RepresentationElementCount> {
+        let Some(output) = self.output.checked_mul(self.output) else {
+            return Err(ZqnError::new(
+                ZqnErrorKind::Representation,
+                ZqnErrorCode::SizeOverflow,
+                "output operator-space dimension overflowed",
+            ));
         };
 
-        let input = match self.input.checked_mul(self.input) {
-            Some(value) => value,
-            None => {
-                return Err(ZqnError::new(
-                    ZqnErrorKind::Representation,
-                    ZqnErrorCode::SizeOverflow,
-                    "input operator-space dimension overflowed",
-                ));
-            }
+        let Some(input) = self.input.checked_mul(self.input) else {
+            return Err(ZqnError::new(
+                ZqnErrorKind::Representation,
+                ZqnErrorCode::SizeOverflow,
+                "input operator-space dimension overflowed",
+            ));
         };
 
         match output.checked_mul(input) {
@@ -918,16 +945,21 @@ impl ChannelDimensions {
     /// ```
     ///
     /// elements.
-    pub const fn choi_element_count(self) -> ZqnResult<RepresentationElementCount> {
-        let dimension = match self.input.checked_mul(self.output) {
-            Some(value) => value,
-            None => {
-                return Err(ZqnError::new(
-                    ZqnErrorKind::Representation,
-                    ZqnErrorCode::SizeOverflow,
-                    "Choi matrix dimension overflowed",
-                ));
-            }
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn choi_element_count(self) -> ZqnResult<RepresentationElementCount> {
+        let Some(dimension) = self.input.checked_mul(self.output) else {
+            return Err(ZqnError::new(
+                ZqnErrorKind::Representation,
+                ZqnErrorCode::SizeOverflow,
+                "Choi matrix dimension overflowed",
+            ));
         };
 
         match dimension.checked_mul(dimension) {
@@ -944,7 +976,15 @@ impl ChannelDimensions {
     /// pairing.
     ///
     /// This is useful for descriptors without requiring matrix allocation.
-    pub const fn product_dimension(self) -> ZqnResult<RepresentationDimension> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn product_dimension(self) -> ZqnResult<RepresentationDimension> {
         match self.input.checked_mul(self.output) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -976,6 +1016,10 @@ impl ChannelDimensions {
 ///
 /// An empty sequence is rejected because it does not describe a non-empty
 /// quantum subsystem.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn product_dimensions<I>(dimensions: I) -> ZqnResult<RepresentationDimension>
 where
     I: IntoIterator<Item = RepresentationDimension>,
@@ -1021,6 +1065,10 @@ where
 /// dimension `dimension`.
 ///
 /// This is checked and does not allocate.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn repeated_dimension_product(
     dimension: RepresentationDimension,
     count: RepresentationDimension,
@@ -1093,7 +1141,11 @@ impl OperatorCount {
     ///
     /// Zero is rejected because a channel representation containing no
     /// operators cannot represent an operator-sum channel.
-    pub const fn finite(count: RepresentationOperatorCount) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn finite(count: RepresentationOperatorCount) -> ZqnResult<Self> {
         if count == 0 {
             return Err(ZqnError::new(
                 ZqnErrorKind::Representation,
@@ -1149,23 +1201,33 @@ pub struct RepresentationShape {
 
 impl RepresentationShape {
     /// Creates a validated representation shape.
+    #[must_use]
     pub const fn new(channel: ChannelDimensions, operators: OperatorCount) -> Self {
         Self { channel, operators }
     }
 
     /// Returns the number of elements in one rectangular operator.
-    pub const fn operator_element_count(self) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn operator_element_count(self) -> ZqnResult<RepresentationElementCount> {
         self.channel.operator_element_count()
     }
 
     /// Returns the number of elements in all known operators.
     ///
     /// If the operator count is unknown, this method returns `None`.
-    pub const fn total_operator_elements(self) -> ZqnResult<Option<RepresentationElementCount>> {
-        let operator_elements = match self.channel.operator_element_count() {
-            Ok(value) => value,
-            Err(error) => return Err(error),
-        };
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `operator_element_count` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn total_operator_elements(self) -> ZqnResult<Option<RepresentationElementCount>> {
+        let operator_elements = self.channel.operator_element_count()?;
 
         match self.operators {
             OperatorCount::Finite(count) => match operator_elements.checked_mul(count) {
@@ -1219,23 +1281,23 @@ pub struct ChannelRepresentation {
 impl ChannelRepresentation {
     /// Creates a representation descriptor using the canonical capabilities
     /// associated with the representation kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn new(
         kind: ChannelRepresentationKind,
         shape: RepresentationShape,
         exactness: RepresentationExactness,
     ) -> ZqnResult<Self> {
-        let extension_id = if matches!(kind, ChannelRepresentationKind::Extension) {
-            None
-        } else {
-            None
-        };
-
+        // An extension needs a stable identifier, which only
+        // `Self::extension` takes, so `validate` refuses an extension here.
         let descriptor = Self {
             kind,
             shape,
             exactness,
             capabilities: RepresentationCapabilities::for_kind(kind),
-            extension_id,
+            extension_id: None,
         };
 
         descriptor.validate()?;
@@ -1244,6 +1306,10 @@ impl ChannelRepresentation {
     }
 
     /// Creates an extension representation with an explicit stable identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn extension(
         extension_id: String,
         shape: RepresentationShape,
@@ -1272,6 +1338,10 @@ impl ChannelRepresentation {
     }
 
     /// Validates the complete structural descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.shape.channel.input == 0 {
             return Err(ZqnError::new(
@@ -1361,22 +1431,38 @@ impl ChannelRepresentation {
     }
 
     /// Returns the total number of mathematical operator elements when known.
-    pub const fn total_operator_elements(&self) -> ZqnResult<Option<RepresentationElementCount>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn total_operator_elements(&self) -> ZqnResult<Option<RepresentationElementCount>> {
         self.shape.total_operator_elements()
     }
 
     /// Returns the number of elements in the corresponding Choi matrix.
-    pub const fn choi_element_count(&self) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn choi_element_count(&self) -> ZqnResult<RepresentationElementCount> {
         self.shape.channel.choi_element_count()
     }
 
     /// Returns the number of elements in a generic superoperator matrix.
-    pub const fn superoperator_element_count(&self) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn superoperator_element_count(&self) -> ZqnResult<RepresentationElementCount> {
         self.shape.channel.superoperator_element_count()
     }
 
     /// Returns whether the representation claims support for an operation.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn supports(&self, operation: RepresentationOperation) -> bool {
         match operation {
             RepresentationOperation::Composition => self.capabilities.supports_composition,
@@ -1511,6 +1597,10 @@ pub const fn check_operation_support(
 /// Creates a canonical Kraus representation descriptor.
 ///
 /// The actual Kraus operators are owned by `channel::kraus`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn kraus_descriptor(
     dimensions: ChannelDimensions,
     operators: OperatorCount,
@@ -1524,6 +1614,10 @@ pub fn kraus_descriptor(
 /// Creates a canonical Choi representation descriptor.
 ///
 /// The actual Choi data are owned by `channel::choi`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn choi_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
@@ -1534,6 +1628,10 @@ pub fn choi_descriptor(
 }
 
 /// Creates a canonical process-matrix representation descriptor.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn process_matrix_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
@@ -1546,6 +1644,10 @@ pub fn process_matrix_descriptor(
 /// Creates a canonical Pauli-transfer representation descriptor.
 ///
 /// The actual Pauli basis and matrix are owned by `channel::pauli`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn pauli_transfer_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
@@ -1556,6 +1658,10 @@ pub fn pauli_transfer_descriptor(
 }
 
 /// Creates a canonical stochastic representation descriptor.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn stochastic_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
@@ -1569,6 +1675,10 @@ pub fn stochastic_descriptor(
 ///
 /// The actual generator parameters/operators are owned by
 /// `channel::lindblad`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn lindblad_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
@@ -1593,6 +1703,10 @@ pub fn lindblad_descriptor(
 ///
 /// Callers should use this only at the actual allocation boundary and only
 /// after `ZqnLimits`/runtime admission has approved the request.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn dimension_to_usize(dimension: RepresentationDimension) -> ZqnResult<usize> {
     usize::try_from(dimension).map_err(|_| {
         ZqnError::new(
@@ -1607,6 +1721,10 @@ pub fn dimension_to_usize(dimension: RepresentationDimension) -> ZqnResult<usize
 ///
 /// This is an allocation-boundary operation and does not impose a ZQN
 /// architectural limit.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn element_count_to_usize(count: RepresentationElementCount) -> ZqnResult<usize> {
     usize::try_from(count).map_err(|_| {
         ZqnError::new(

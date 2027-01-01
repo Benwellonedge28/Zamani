@@ -919,7 +919,6 @@ pub mod channel;
 /// contracts.
 ///
 /// This module deliberately does not materialize matrices or tensors.
-#[cfg(feature = "full")]
 pub mod representation;
 
 // =============================================================================
@@ -927,26 +926,21 @@ pub mod representation;
 // =============================================================================
 
 /// Kraus/operator-sum channel representation.
-#[cfg(feature = "full")]
 pub mod kraus;
 
 /// Choi-Jamiołkowski channel representation.
 pub mod choi;
 
 /// General process-matrix representation.
-#[cfg(feature = "full")]
 pub mod process_matrix;
 
 /// Pauli-transfer / Pauli-Liouville channel representation.
-#[cfg(feature = "full")]
 pub mod pauli;
 
 /// Classical/stochastic channel representation.
-#[cfg(feature = "full")]
 pub mod stochastic;
 
 /// Lindblad/GKSL generator representation.
-#[cfg(feature = "full")]
 pub mod lindblad;
 
 // =============================================================================
@@ -957,14 +951,12 @@ pub mod lindblad;
 pub mod thermal;
 
 /// Amplitude-damping channel semantics.
-#[cfg(feature = "full")]
 pub mod amplitude;
 
 /// Phase-damping/dephasing channel semantics.
 pub mod phase;
 
 /// Depolarizing-channel semantics.
-#[cfg(feature = "full")]
 pub mod depolarizing;
 
 /// Generalized channel-family semantics.
@@ -976,7 +968,6 @@ pub mod generalized;
 
 /// Representation-independent channel composition and tensor-product
 /// composition semantics.
-#[cfg(feature = "full")]
 pub mod composition;
 
 // Re-exported where other modules expect to find them.

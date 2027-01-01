@@ -740,21 +740,18 @@
 ///
 /// This is the primary execution boundary. It coordinates work but does not
 /// own a concrete quantum-state representation.
-#[cfg(feature = "full")]
 pub mod engine;
 
 /// Reproducible stochastic sampling.
 ///
 /// Sampling consumes explicit execution/reproducibility information and does
 /// not own hidden global entropy.
-#[cfg(feature = "full")]
 pub mod sampler;
 
 /// Quantum-trajectory execution.
 ///
 /// Trajectory implementations remain independent of vendor APIs and concrete
 /// hardware providers.
-#[cfg(feature = "full")]
 pub mod trajectory;
 
 /// Generic Monte Carlo execution.
@@ -767,15 +764,12 @@ pub mod monte_carlo;
 ///
 /// This module is intentionally separate from RNG implementations and from
 /// simulation algorithms.
-#[cfg(feature = "full")]
 pub mod reproducibility;
 
 /// This module owns the execution contract for applying already-defined ZQN.
-#[cfg(feature = "full")]
 pub mod channel_engine;
 
 /// Production deterministic-execution boundary for ZQN.
-#[cfg(feature = "full")]
 pub mod deterministic;
 
 // =============================================================================

@@ -504,7 +504,7 @@ pub enum CharacterizationKind {
 impl CharacterizationKind {
     /// Returns the stable semantic name of the characterization kind.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Operation => "operation",
             Self::StatePreparation => "state_preparation",
@@ -526,6 +526,10 @@ impl CharacterizationKind {
     ///
     /// The extension name must be non-empty and may not contain control
     /// characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_text_identifier` fails.
     pub fn custom(value: impl Into<String>) -> ZqnResult<Self> {
         let value = value.into();
         validate_text_identifier("characterization kind", &value)?;
@@ -592,7 +596,7 @@ impl CharacterizationResource {
     ///
     /// Empty sets are rejected by `CharacterizationExperiment::validate`.
     #[must_use]
-    pub fn logical_qubits(qubits: Vec<QubitId>) -> Self {
+    pub const fn logical_qubits(qubits: Vec<QubitId>) -> Self {
         Self::LogicalQubits(qubits)
     }
 
@@ -600,7 +604,7 @@ impl CharacterizationResource {
     ///
     /// Empty sets are rejected by `CharacterizationExperiment::validate`.
     #[must_use]
-    pub fn physical_qubits(qubits: Vec<PhysicalQubitId>) -> Self {
+    pub const fn physical_qubits(qubits: Vec<PhysicalQubitId>) -> Self {
         Self::PhysicalQubits(qubits)
     }
 
@@ -611,6 +615,10 @@ impl CharacterizationResource {
     }
 
     /// Creates an extension-defined resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_text_identifier` fails.
     pub fn extension(value: impl Into<String>) -> ZqnResult<Self> {
         let value = value.into();
         validate_text_identifier("resource extension", &value)?;
@@ -640,7 +648,11 @@ impl CharacterizationResource {
     ///
     /// A circuit reference is also considered a concrete experiment resource.
     #[must_use]
-    pub fn is_non_empty(&self) -> bool {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn is_non_empty(&self) -> bool {
         match self {
             Self::LogicalQubit(_) => true,
             Self::PhysicalQubit(_) => true,
@@ -709,6 +721,10 @@ impl Default for AcquisitionPolicy {
 
 impl AcquisitionPolicy {
     /// Creates an exact fixed-shot policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn fixed_shots(shots: u64) -> ZqnResult<Self> {
         if shots == 0 {
             return Err(invalid_experiment(
@@ -721,6 +737,10 @@ impl AcquisitionPolicy {
     }
 
     /// Creates a repeated acquisition policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn repeated(repetitions: u64, shots_per_repetition: u64) -> ZqnResult<Self> {
         if repetitions == 0 {
             return Err(invalid_experiment(
@@ -743,12 +763,16 @@ impl AcquisitionPolicy {
     }
 
     /// Creates a convergence-driven policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn until_converged(
         confidence: f64,
         absolute_tolerance: f64,
         max_shots: Option<u64>,
     ) -> ZqnResult<Self> {
-        if !confidence.is_finite() || !(0.0 < confidence && confidence < 1.0) {
+        if !confidence.is_finite() || confidence <= 0.0 || confidence >= 1.0 {
             return Err(invalid_experiment(
                 "confidence must be finite and strictly between zero and one",
                 "acquisition.confidence",
@@ -786,6 +810,10 @@ impl AcquisitionPolicy {
     /// execution.
     ///
     /// Overflow is reported instead of wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn exact_total_shots(&self) -> ZqnResult<Option<u64>> {
         match self {
             Self::FixedShots(shots) => Ok(Some(*shots)),
@@ -886,6 +914,10 @@ impl CharacterizationMetadata {
     }
 
     /// Sets a human-readable name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the value is rejected.
     pub fn with_name(mut self, name: impl Into<String>) -> ZqnResult<Self> {
         let name = name.into();
 
@@ -908,6 +940,10 @@ impl CharacterizationMetadata {
     }
 
     /// Sets a human-readable description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the value is rejected.
     pub fn with_description(mut self, description: impl Into<String>) -> ZqnResult<Self> {
         let description = description.into();
 
@@ -923,6 +959,10 @@ impl CharacterizationMetadata {
     }
 
     /// Adds a stable descriptive label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_text_identifier` fails.
     pub fn with_label(mut self, label: impl Into<String>) -> ZqnResult<Self> {
         let label = label.into();
         validate_text_identifier("metadata label", &label)?;
@@ -1008,6 +1048,10 @@ impl CharacterizationExperiment {
     ///
     /// Validation is performed immediately so callers do not construct an
     /// invalid experiment and discover the problem much later during execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(
         characterization_id: CharacterizationId,
         experiment_id: ExperimentId,
@@ -1062,6 +1106,10 @@ impl CharacterizationExperiment {
     }
 
     /// Replaces the acquisition policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_acquisition_policy` fails.
     pub fn with_acquisition(mut self, acquisition: AcquisitionPolicy) -> ZqnResult<Self> {
         validate_acquisition_policy(&acquisition)?;
         self.acquisition = acquisition;
@@ -1128,7 +1176,7 @@ impl CharacterizationExperiment {
 
     /// Returns the characterization kind.
     #[must_use]
-    pub fn kind(&self) -> &CharacterizationKind {
+    pub const fn kind(&self) -> &CharacterizationKind {
         &self.kind
     }
 
@@ -1185,6 +1233,10 @@ impl CharacterizationExperiment {
     /// This method performs structural validation only. It deliberately does
     /// not perform target capability checks because target capability belongs
     /// to `zqn::target`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_resources`, `validate_acquisition_policy`, `validate_reproducibility_policy` or `validate_metadata` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         validate_resources(&self.resources)?;
         validate_acquisition_policy(&self.acquisition)?;
@@ -1210,6 +1262,10 @@ impl CharacterizationExperiment {
     /// determines one statically.
     ///
     /// `None` means that execution/convergence policy determines the count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn exact_requested_shots(&self) -> ZqnResult<Option<u64>> {
         self.acquisition.exact_total_shots()
     }
@@ -1217,7 +1273,7 @@ impl CharacterizationExperiment {
     /// Returns true if this experiment references at least one canonical
     /// circuit.
     #[must_use]
-    pub fn has_circuits(&self) -> bool {
+    pub const fn has_circuits(&self) -> bool {
         !self.circuits.is_empty()
     }
 
@@ -1225,7 +1281,7 @@ impl CharacterizationExperiment {
     ///
     /// This is descriptive and is not a machine-size limit.
     #[must_use]
-    pub fn resource_reference_count(&self) -> usize {
+    pub const fn resource_reference_count(&self) -> usize {
         self.resources.len()
     }
 
@@ -1233,7 +1289,7 @@ impl CharacterizationExperiment {
     ///
     /// This is descriptive and is not a machine-size limit.
     #[must_use]
-    pub fn circuit_reference_count(&self) -> usize {
+    pub const fn circuit_reference_count(&self) -> usize {
         self.circuits.len()
     }
 }
@@ -1242,6 +1298,10 @@ impl CharacterizationExperiment {
 // Validation helpers
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_resources(resources: &[CharacterizationResource]) -> ZqnResult<()> {
     if resources.is_empty() {
         return Err(invalid_experiment(
@@ -1368,7 +1428,7 @@ fn validate_acquisition_policy(policy: &AcquisitionPolicy) -> ZqnResult<()> {
             absolute_tolerance,
             max_shots,
         } => {
-            if !confidence.is_finite() || !(0.0 < *confidence && *confidence < 1.0) {
+            if !confidence.is_finite() || *confidence <= 0.0 || *confidence >= 1.0 {
                 return Err(invalid_experiment(
                     "confidence must be finite and strictly between zero and one",
                     "acquisition.confidence",
@@ -1396,7 +1456,11 @@ fn validate_acquisition_policy(policy: &AcquisitionPolicy) -> ZqnResult<()> {
     Ok(())
 }
 
-fn validate_reproducibility_policy(policy: &ReproducibilityPolicy) -> ZqnResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_reproducibility_policy(policy: &ReproducibilityPolicy) -> ZqnResult<()> {
     // All currently representable seeds are valid by construction.
     //
     // Keeping validation as an explicit function establishes a stable
@@ -1476,7 +1540,7 @@ fn invalid_experiment(message: &str, field: &str) -> ZqnError {
         ZqnErrorCode::InvalidCharacterizationExperiment,
         message,
     )
-    .with_context(field)
+    .with_context("field", field)
 }
 
 // =============================================================================
@@ -1507,7 +1571,7 @@ mod tests {
         PhysicalQubitId::new(value)
     }
 
-    fn circuit_id(value: usize) -> CircuitId {
+    fn circuit_id(value: u64) -> CircuitId {
         CircuitId::new(value)
     }
 
@@ -1609,7 +1673,7 @@ mod tests {
         )
         .expect("distinct logical qubits should be accepted");
 
-        assert_eq!(experiment.validate().is_ok(), true);
+        assert!(experiment.validate().is_ok());
     }
 
     #[test]
@@ -1627,7 +1691,7 @@ mod tests {
         )
         .expect("distinct physical qubits should be accepted");
 
-        assert_eq!(experiment.validate().is_ok(), true);
+        assert!(experiment.validate().is_ok());
     }
 
     #[test]

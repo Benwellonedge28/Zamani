@@ -678,6 +678,10 @@ pub enum TransportKind {
 
 impl TransportKind {
     /// Creates a custom transport kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when `validate_identifier` fails.
     pub fn custom(value: impl Into<String>) -> TransportResult<Self> {
         let value = validate_identifier(value.into(), "transport kind")?;
         Ok(Self::Custom(value))
@@ -685,7 +689,7 @@ impl TransportKind {
 
     /// Returns a stable semantic name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Move => "move",
             Self::Transfer => "transfer",
@@ -763,6 +767,10 @@ impl TransportResource {
     }
 
     /// Creates an opaque named transport resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when `validate_identifier` fails.
     pub fn named(namespace: impl Into<String>, id: impl Into<String>) -> TransportResult<Self> {
         let namespace = validate_identifier(namespace.into(), "resource namespace")?;
         let id = validate_identifier(id.into(), "resource id")?;
@@ -842,7 +850,14 @@ impl TransportSegment {
     /// Source and destination may be equal because identity transport can be
     /// meaningful for calibration/characterization or an explicitly modelled
     /// zero-distance operation.
-    pub fn new(source: TransportResource, destination: TransportResource) -> TransportResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when the arguments are invalid.
+    pub const fn new(
+        source: TransportResource,
+        destination: TransportResource,
+    ) -> TransportResult<Self> {
         Ok(Self {
             source,
             destination,
@@ -895,6 +910,10 @@ impl TransportPath {
     /// enclosing operation.
     ///
     /// When segments are supplied, they must form a connected ordered chain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when `validate_path_connectivity` fails.
     pub fn new(segments: impl Into<Vec<TransportSegment>>) -> TransportResult<Self> {
         let segments = segments.into();
 
@@ -999,6 +1018,10 @@ impl TransportOperation {
     /// - routing optimality.
     ///
     /// Those belong to their respective subsystems.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] in these cases: the transport operation violates a structural invariant; or when `validate_transport_kind` fails.
     pub fn new(
         operation_id: OperationId,
         kind: TransportKind,
@@ -1039,6 +1062,10 @@ impl TransportOperation {
 
     /// Creates a direct transport operation without intermediate path
     /// segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when the input violates this function's preconditions.
     pub fn direct(
         operation_id: OperationId,
         kind: TransportKind,
@@ -1166,6 +1193,10 @@ impl TransportOperation {
     ///
     /// This method is intentionally cheap: it validates semantic structure
     /// only and does not inspect hardware or resolve external registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] in these cases: the transport operation violates a structural invariant; or when `validate_transport_kind` fails.
     pub fn validate(&self) -> TransportResult<()> {
         validate_transport_kind(&self.kind)?;
 
@@ -1257,7 +1288,7 @@ impl TransportOperationBuilder {
 
     /// Sets the duration.
     #[must_use]
-    pub fn duration(mut self, duration: OperationDuration) -> Self {
+    pub const fn duration(mut self, duration: OperationDuration) -> Self {
         self.duration = Some(duration);
         self
     }
@@ -1277,6 +1308,10 @@ impl TransportOperationBuilder {
     }
 
     /// Builds and validates the transport operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] in these cases: A transport kind requires a resource relationship that was not supplied; A required source resource was not supplied; A required destination resource was not supplied; the operation has a semantically invalid duration.
     pub fn build(self) -> TransportResult<TransportOperation> {
         let kind = self.kind.ok_or(TransportError::InvalidTransportKind {
             reason: "transport kind was not supplied",
@@ -1434,7 +1469,7 @@ mod tests {
         let c = TransportResource::physical_qubit(PhysicalQubitId::new(2));
 
         let path = TransportPath::new(vec![
-            TransportSegment::new(a.clone(), b.clone()).expect("valid segment"),
+            TransportSegment::new(a, b.clone()).expect("valid segment"),
             TransportSegment::new(b, c.clone()).expect("valid segment"),
         ])
         .expect("connected path");
@@ -1519,7 +1554,7 @@ mod tests {
         let c = TransportResource::physical_qubit(PhysicalQubitId::new(2));
 
         let path = TransportPath::new(vec![
-            TransportSegment::new(a.clone(), b.clone()).expect("valid segment")
+            TransportSegment::new(a.clone(), b).expect("valid segment")
         ])
         .expect("valid path");
 

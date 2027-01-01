@@ -298,7 +298,7 @@ use std::fmt;
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::calibration::parameter::{
-    CalibrationParameter, CalibrationParameterStatus, CalibrationScope,
+    CalibrationParameter, CalibrationParameterStatus,
 };
 use crate::quantum::zqn::core::errors::ZqnResult;
 use crate::quantum::zqn::core::ids::{CalibrationId, NoiseParameterId};
@@ -374,12 +374,13 @@ impl fmt::Display for GateCalibrationRevision {
 // ============================================================================
 
 /// Lifecycle state of a gate calibration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum GateCalibrationStatus {
     /// Calibration is validated and usable.
     Valid,
 
     /// Calibration has been recorded but not fully validated.
+    #[default]
     Unvalidated,
 
     /// Calibration is no longer temporally current.
@@ -393,12 +394,6 @@ pub enum GateCalibrationStatus {
 
     /// Calibration has been replaced by a newer revision.
     Superseded,
-}
-
-impl Default for GateCalibrationStatus {
-    fn default() -> Self {
-        Self::Unvalidated
-    }
 }
 
 impl fmt::Display for GateCalibrationStatus {
@@ -436,6 +431,10 @@ pub struct GateOperationSelector {
 
 impl GateOperationSelector {
     /// Creates a selector for a semantic operation family.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn named(name: impl Into<String>) -> ZqnResult<Self> {
         let name = name.into();
 
@@ -454,6 +453,10 @@ impl GateOperationSelector {
     }
 
     /// Creates a selector for one canonical IR operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn operation(operation: OperationId, name: impl Into<String>) -> ZqnResult<Self> {
         let name = name.into();
 
@@ -484,6 +487,10 @@ impl GateOperationSelector {
     }
 
     /// Validates the selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.name.trim().is_empty() {
             return Err(
@@ -524,6 +531,10 @@ pub struct GateResourceRole {
 
 impl GateResourceRole {
     /// Creates a semantic resource role.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(role: impl Into<String>) -> ZqnResult<Self> {
         let role = role.into();
 
@@ -595,13 +606,14 @@ pub struct GateResourceBinding {
 
 impl GateResourceBinding {
     /// Creates a role/resource binding.
-    pub fn new(role: GateResourceRole, resource: GateResource) -> Self {
+    #[must_use]
+    pub const fn new(role: GateResourceRole, resource: GateResource) -> Self {
         Self { role, resource }
     }
 
     /// Returns the role.
     #[must_use]
-    pub fn role(&self) -> &GateResourceRole {
+    pub const fn role(&self) -> &GateResourceRole {
         &self.role
     }
 
@@ -624,6 +636,10 @@ pub struct GateParameterRole {
 
 impl GateParameterRole {
     /// Creates a semantic parameter role.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> ZqnResult<Self> {
         let name = name.into();
 
@@ -663,7 +679,7 @@ pub struct GateParameterBinding {
 impl GateParameterBinding {
     /// Creates a required parameter binding.
     #[must_use]
-    pub fn required(role: GateParameterRole, parameter: NoiseParameterId) -> Self {
+    pub const fn required(role: GateParameterRole, parameter: NoiseParameterId) -> Self {
         Self {
             role,
             parameter,
@@ -673,7 +689,7 @@ impl GateParameterBinding {
 
     /// Creates an optional parameter binding.
     #[must_use]
-    pub fn optional(role: GateParameterRole, parameter: NoiseParameterId) -> Self {
+    pub const fn optional(role: GateParameterRole, parameter: NoiseParameterId) -> Self {
         Self {
             role,
             parameter,
@@ -683,7 +699,7 @@ impl GateParameterBinding {
 
     /// Returns the semantic parameter role.
     #[must_use]
-    pub fn role(&self) -> &GateParameterRole {
+    pub const fn role(&self) -> &GateParameterRole {
         &self.role
     }
 
@@ -711,10 +727,10 @@ impl GateParameterBinding {
 /// Examples:
 ///
 /// - fidelity;
-/// - error_probability;
+/// - `error_probability`;
 /// - duration;
-/// - leakage_probability;
-/// - calibration_confidence.
+/// - `leakage_probability`;
+/// - `calibration_confidence`.
 ///
 /// The interpretation of the metric belongs to the consumer that owns that
 /// metric's semantics. This type only guarantees a finite value.
@@ -726,6 +742,10 @@ pub struct GateCalibrationMetric {
 
 impl GateCalibrationMetric {
     /// Creates a finite calibration metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>, value: f64) -> ZqnResult<Self> {
         let name = name.into();
 
@@ -794,6 +814,10 @@ pub struct GateCalibrationValidity {
 
 impl GateCalibrationValidity {
     /// Creates a validity interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(start: Option<i128>, end: Option<i128>) -> ZqnResult<Self> {
         if let (Some(start), Some(end)) = (start, end) {
             if start >= end {
@@ -879,6 +903,14 @@ impl GateCalibration {
     ///
     /// Validation is performed immediately so an invalid calibration cannot be
     /// created through this constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         id: CalibrationId,
         revision: GateCalibrationRevision,
@@ -921,7 +953,7 @@ impl GateCalibration {
 
     /// Returns the operation selector.
     #[must_use]
-    pub fn operation(&self) -> &GateOperationSelector {
+    pub const fn operation(&self) -> &GateOperationSelector {
         &self.operation
     }
 
@@ -957,13 +989,14 @@ impl GateCalibration {
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Returns a new calibration with a different lifecycle status.
     ///
     /// No existing calibration is mutated.
+    #[must_use]
     pub fn with_status(&self, status: GateCalibrationStatus) -> Self {
         let mut next = self.clone();
         next.status = status;
@@ -973,6 +1006,10 @@ impl GateCalibration {
     /// Returns a new calibration with one metadata entry.
     ///
     /// Metadata is non-semantic annotation. An empty key is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn with_metadata(
         &self,
         key: impl Into<String>,
@@ -1016,6 +1053,10 @@ impl GateCalibration {
     /// It intentionally does not validate whether a referenced parameter
     /// exists in a registry or whether a resource physically exists on a
     /// device. Those checks belong to snapshot/device/target validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate`, `validate_resources`, `validate_parameters` or `validate_metrics` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.operation.validate()?;
 
@@ -1209,6 +1250,7 @@ impl GateCalibrationBuilder {
     }
 
     /// Adds one quality metric.
+    #[must_use]
     pub fn metric(mut self, metric: GateCalibrationMetric) -> Self {
         self.metrics.push(metric);
         self
@@ -1216,19 +1258,23 @@ impl GateCalibrationBuilder {
 
     /// Sets the validity interval.
     #[must_use]
-    pub fn validity(mut self, validity: GateCalibrationValidity) -> Self {
+    pub const fn validity(mut self, validity: GateCalibrationValidity) -> Self {
         self.validity = validity;
         self
     }
 
     /// Sets the lifecycle status.
     #[must_use]
-    pub fn status(mut self, status: GateCalibrationStatus) -> Self {
+    pub const fn status(mut self, status: GateCalibrationStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> ZqnResult<Self> {
         let key = key.into();
 
@@ -1245,6 +1291,10 @@ impl GateCalibrationBuilder {
     }
 
     /// Builds and validates the calibration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the built value is invalid.
     pub fn build(self) -> ZqnResult<GateCalibration> {
         GateCalibration::new(
             self.id,
@@ -1270,6 +1320,10 @@ impl GateCalibrationBuilder {
 /// enclosing calibration snapshot/registry supplies this resolver.
 pub trait CalibrationParameterResolver {
     /// Resolves a parameter identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the reference cannot be resolved.
     fn resolve(&self, id: NoiseParameterId) -> ZqnResult<&CalibrationParameter>;
 }
 
@@ -1278,6 +1332,10 @@ pub trait CalibrationParameterResolver {
 ///
 /// This is intentionally separate from `GateCalibration::validate()` because
 /// reference existence is an enclosing snapshot/registry responsibility.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `resolve` fails.
 pub fn validate_parameter_references<R>(
     calibration: &GateCalibration,
     resolver: &R,

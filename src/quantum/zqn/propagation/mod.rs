@@ -992,14 +992,12 @@ pub mod sensitivity;
 pub mod uncertainty;
 
 /// src/quantum/zqn/propagation/accumulation.rs.
-#[cfg(feature = "full")]
 pub mod accumulation;
 
 /// src/quantum/zqn/propagation/bounds.rs.
 pub mod bounds;
 
 /// This module owns backend-independent fidelity and fidelity-derived.
-#[cfg(feature = "full")]
 pub mod fidelity;
 
 // -----------------------------------------------------------------------------

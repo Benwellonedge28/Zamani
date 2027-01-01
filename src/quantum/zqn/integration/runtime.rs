@@ -699,13 +699,13 @@ impl fmt::Display for RuntimeResource {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LogicalQubit(qubit) => {
-                write!(formatter, "logical-qubit({:?})", qubit)
+                write!(formatter, "logical-qubit({qubit:?})")
             }
             Self::PhysicalQubit(qubit) => {
-                write!(formatter, "physical-qubit({:?})", qubit)
+                write!(formatter, "physical-qubit({qubit:?})")
             }
             Self::Operation(operation) => {
-                write!(formatter, "operation({:?})", operation)
+                write!(formatter, "operation({operation:?})")
             }
         }
     }
@@ -719,7 +719,7 @@ impl fmt::Display for RuntimeResource {
 /// Every field is optional.
 ///
 /// `None` means that this policy layer does not impose that limit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RuntimeLimits {
     /// Maximum logical qubits participating in one request.
     pub max_logical_qubits: Option<u128>,
@@ -748,23 +748,12 @@ pub struct RuntimeLimits {
     pub max_identifier_bytes: Option<u128>,
 }
 
-impl Default for RuntimeLimits {
-    fn default() -> Self {
-        Self {
-            max_logical_qubits: None,
-            max_physical_qubits: None,
-            max_operations: None,
-            max_shots: None,
-            max_nodes: None,
-            max_memory_bytes: None,
-            max_work_units: None,
-            max_identifier_bytes: None,
-        }
-    }
-}
-
 impl RuntimeLimits {
     /// Validates the limit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> RuntimeResult<()> {
         let fields = [
             (self.max_logical_qubits, "max_logical_qubits"),
@@ -791,7 +780,11 @@ impl RuntimeLimits {
     }
 
     /// Validates one requested amount against a configured limit.
-    pub fn check(&self, resource: RuntimeResourceKind, requested: u128) -> RuntimeResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: A runtime resource policy was exceeded.
+    pub const fn check(&self, resource: RuntimeResourceKind, requested: u128) -> RuntimeResult<()> {
         let maximum = match resource {
             RuntimeResourceKind::LogicalQubits => self.max_logical_qubits,
             RuntimeResourceKind::PhysicalQubits => self.max_physical_qubits,
@@ -816,7 +809,11 @@ impl RuntimeLimits {
     }
 
     /// Validates a textual identifier according to this policy.
-    pub fn check_identifier(&self, field: &'static str, value: &str) -> RuntimeResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: A required identifier was empty; A string exceeded a caller-specified policy.
+    pub const fn check_identifier(&self, field: &'static str, value: &str) -> RuntimeResult<()> {
         if value.is_empty() {
             return Err(RuntimeIntegrationError::EmptyIdentifier { field });
         }
@@ -893,6 +890,10 @@ pub struct ExecutionIdentity {
 
 impl ExecutionIdentity {
     /// Validates semantic identity fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `check_identifier` fails.
     pub fn validate(&self, limits: &RuntimeLimits) -> RuntimeResult<()> {
         limits.check_identifier("program_id", &self.program_id)?;
         limits.check_identifier("target_id", &self.target_id)?;
@@ -960,7 +961,10 @@ impl ExecutionMode {
 }
 
 /// Runtime request precision contract.
-#[derive(Debug, Clone, Copy, PartialEq)]
+///
+/// Equality compares the numeric parameter bit for bit, which keeps it
+/// reflexive (validated contracts never hold NaN) so requests can be `Eq`.
+#[derive(Debug, Clone, Copy)]
 pub enum PrecisionContract {
     /// Exact execution is required.
     Exact,
@@ -984,8 +988,28 @@ pub enum PrecisionContract {
     },
 }
 
+impl PartialEq for PrecisionContract {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Exact, Self::Exact) => true,
+            (Self::Approximate { tolerance: left }, Self::Approximate { tolerance: right })
+            | (Self::Bounded { error_bound: left }, Self::Bounded { error_bound: right })
+            | (Self::Statistical { confidence: left }, Self::Statistical { confidence: right }) => {
+                left.to_bits() == right.to_bits()
+            }
+            _ => false,
+        }
+    }
+}
+
+impl Eq for PrecisionContract {}
+
 impl PrecisionContract {
     /// Validates the precision contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: A runtime context was invalid.
     pub fn validate(self) -> RuntimeResult<()> {
         match self {
             Self::Exact => Ok(()),
@@ -1030,6 +1054,10 @@ impl RuntimeResourceBinding {
     /// Creates a validated resource binding.
     ///
     /// Duplicate identities within the same identity domain are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `reject_duplicates` fails.
     pub fn new(
         logical_qubits: Vec<QubitId>,
         physical_qubits: Vec<PhysicalQubitId>,
@@ -1068,23 +1096,27 @@ impl RuntimeResourceBinding {
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> u128 {
+    pub const fn logical_qubit_count(&self) -> u128 {
         self.logical_qubits.len() as u128
     }
 
     /// Returns the number of physical qubits.
     #[must_use]
-    pub fn physical_qubit_count(&self) -> u128 {
+    pub const fn physical_qubit_count(&self) -> u128 {
         self.physical_qubits.len() as u128
     }
 
     /// Returns the number of operations.
     #[must_use]
-    pub fn operation_count(&self) -> u128 {
+    pub const fn operation_count(&self) -> u128 {
         self.operations.len() as u128
     }
 
     /// Validates this binding against runtime limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `check` fails.
     pub fn validate(&self, limits: &RuntimeLimits) -> RuntimeResult<()> {
         limits.check(
             RuntimeResourceKind::LogicalQubits,
@@ -1126,8 +1158,12 @@ pub struct RuntimeExecutionContext<'a> {
     pub cancellation: Option<&'a dyn CancellationToken>,
 }
 
-impl<'a> RuntimeExecutionContext<'a> {
+impl RuntimeExecutionContext<'_> {
     /// Validates the complete execution context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: A runtime context was invalid; or when `validate` fails.
     pub fn validate(&self) -> RuntimeResult<()> {
         self.limits.validate()?;
         self.identity.validate(&self.limits)?;
@@ -1156,11 +1192,14 @@ impl<'a> RuntimeExecutionContext<'a> {
     #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.cancellation
-            .map(CancellationToken::is_cancelled)
-            .unwrap_or(false)
+            .is_some_and(CancellationToken::is_cancelled)
     }
 
     /// Returns an error if execution has been cancelled.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: execution was cancelled.
     pub fn check_cancellation(&self) -> RuntimeResult<()> {
         if self.is_cancelled() {
             Err(RuntimeIntegrationError::Cancelled)
@@ -1237,6 +1276,10 @@ pub struct RuntimeExecutionRequest {
 
 impl RuntimeExecutionRequest {
     /// Validates the request against a runtime policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: A runtime context was invalid; or when `validate` or `check` fails.
     pub fn validate(&self, limits: &RuntimeLimits) -> RuntimeResult<()> {
         limits.validate()?;
         self.identity.validate(limits)?;
@@ -1292,16 +1335,15 @@ impl RuntimeLifecycle {
     /// Returns whether a transition is valid.
     #[must_use]
     pub const fn can_transition_to(self, next: Self) -> bool {
-        match (self, next) {
-            (Self::Created, Self::Validated) => true,
-            (Self::Created, Self::Cancelled) => true,
-            (Self::Validated, Self::Running) => true,
-            (Self::Validated, Self::Cancelled) => true,
-            (Self::Running, Self::Completed) => true,
-            (Self::Running, Self::Cancelled) => true,
-            (Self::Running, Self::Failed) => true,
-            _ => false,
-        }
+        matches!(
+            (self, next),
+            (Self::Created, Self::Validated | Self::Cancelled)
+                | (Self::Validated, Self::Running | Self::Cancelled)
+                | (
+                    Self::Running,
+                    Self::Completed | Self::Cancelled | Self::Failed
+                )
+        )
     }
 }
 
@@ -1330,7 +1372,11 @@ impl RuntimeLifecycleTracker {
     }
 
     /// Attempts a lifecycle transition.
-    pub fn transition(&mut self, next: RuntimeLifecycle) -> RuntimeResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: A lifecycle transition was invalid.
+    pub const fn transition(&mut self, next: RuntimeLifecycle) -> RuntimeResult<()> {
         if !self.state.can_transition_to(next) {
             return Err(RuntimeIntegrationError::InvalidStateTransition {
                 from: self.state,
@@ -1366,6 +1412,10 @@ pub struct RuntimeAccounting {
 
 impl RuntimeAccounting {
     /// Adds operation count using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: an arithmetic operation could not be represented.
     pub fn add_operations(&mut self, value: u128) -> RuntimeResult<()> {
         self.operations = self.operations.checked_add(value).ok_or(
             RuntimeIntegrationError::ArithmeticOverflow {
@@ -1377,6 +1427,10 @@ impl RuntimeAccounting {
     }
 
     /// Adds shot count using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: an arithmetic operation could not be represented.
     pub fn add_shots(&mut self, value: u128) -> RuntimeResult<()> {
         self.shots =
             self.shots
@@ -1389,6 +1443,10 @@ impl RuntimeAccounting {
     }
 
     /// Adds work units using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: an arithmetic operation could not be represented.
     pub fn add_work_units(&mut self, value: u128) -> RuntimeResult<()> {
         self.work_units = self.work_units.checked_add(value).ok_or(
             RuntimeIntegrationError::ArithmeticOverflow {
@@ -1400,6 +1458,10 @@ impl RuntimeAccounting {
     }
 
     /// Adds memory usage using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: an arithmetic operation could not be represented.
     pub fn add_memory_bytes(&mut self, value: u128) -> RuntimeResult<()> {
         self.memory_bytes = self.memory_bytes.checked_add(value).ok_or(
             RuntimeIntegrationError::ArithmeticOverflow {
@@ -1411,6 +1473,10 @@ impl RuntimeAccounting {
     }
 
     /// Adds node usage using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: an arithmetic operation could not be represented.
     pub fn add_nodes(&mut self, value: u128) -> RuntimeResult<()> {
         self.nodes =
             self.nodes
@@ -1423,6 +1489,10 @@ impl RuntimeAccounting {
     }
 
     /// Validates the accounting against runtime limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `check` fails.
     pub fn validate(&self, limits: &RuntimeLimits) -> RuntimeResult<()> {
         limits.check(RuntimeResourceKind::Operations, self.operations)?;
         limits.check(RuntimeResourceKind::Shots, self.shots)?;
@@ -1475,6 +1545,7 @@ pub struct RuntimeExecutionOutcome {
 
 impl RuntimeExecutionOutcome {
     /// Constructs a successful outcome.
+    #[must_use]
     pub fn completed(identity: ExecutionIdentity, accounting: RuntimeAccounting) -> Self {
         let execution_fingerprint = identity.fingerprint();
 
@@ -1489,6 +1560,7 @@ impl RuntimeExecutionOutcome {
     }
 
     /// Constructs a cancelled outcome.
+    #[must_use]
     pub fn cancelled(identity: ExecutionIdentity, accounting: RuntimeAccounting) -> Self {
         let execution_fingerprint = identity.fingerprint();
 
@@ -1503,6 +1575,7 @@ impl RuntimeExecutionOutcome {
     }
 
     /// Constructs a failed outcome.
+    #[must_use]
     pub fn failed(identity: ExecutionIdentity, accounting: RuntimeAccounting) -> Self {
         let execution_fingerprint = identity.fingerprint();
 
@@ -1519,6 +1592,10 @@ impl RuntimeExecutionOutcome {
     /// Adds an external result identity.
     ///
     /// Validation is performed by `set_result_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `check_identifier` fails.
     pub fn set_result_id(
         &mut self,
         result_id: String,
@@ -1530,6 +1607,10 @@ impl RuntimeExecutionOutcome {
     }
 
     /// Adds an observation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `check_identifier` fails.
     pub fn set_observation_id(
         &mut self,
         observation_id: String,
@@ -1546,6 +1627,10 @@ impl RuntimeExecutionOutcome {
 /// This describes what a runtime adapter can do without naming a vendor or
 /// concrete implementation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RuntimeCapabilities {
     /// Supports deterministic execution under an explicit seed.
     pub deterministic_execution: bool,
@@ -1602,6 +1687,10 @@ impl RuntimeCapabilities {
     }
 
     /// Validates a request against the declared capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] in these cases: an unsupported runtime capability was requested.
     pub fn validate_request(&self, request: &RuntimeExecutionRequest) -> RuntimeResult<()> {
         if !self.logical_resources && !request.resources.logical_qubits().is_empty() {
             return Err(RuntimeIntegrationError::Unsupported {
@@ -1680,6 +1769,10 @@ pub struct RuntimeDescriptor {
 
 impl RuntimeDescriptor {
     /// Validates descriptor identifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `check_identifier` fails.
     pub fn validate(&self, limits: &RuntimeLimits) -> RuntimeResult<()> {
         limits.check_identifier("runtime_id", &self.runtime_id)?;
         limits.check_identifier("runtime_version", &self.version)?;
@@ -1696,9 +1789,17 @@ impl RuntimeDescriptor {
 /// requiring this module to know the implementation details.
 pub trait RuntimeAdapter: Send + Sync {
     /// Returns stable runtime metadata and capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `validate`, `descriptor` or `validate_request` fails.
     fn descriptor(&self) -> RuntimeResult<RuntimeDescriptor>;
 
     /// Validates a request before execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `validate`, `descriptor` or `validate_request` fails.
     fn validate(
         &self,
         request: &RuntimeExecutionRequest,
@@ -1726,6 +1827,10 @@ pub trait RuntimeAdapter: Send + Sync {
     /// - preserve execution identity;
     /// - never introduce hidden semantic randomness;
     /// - report explicit failure instead of silently changing semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when the input violates this function's preconditions.
     fn execute(
         &self,
         request: &RuntimeExecutionRequest,
@@ -1755,6 +1860,10 @@ impl<'a, A: RuntimeAdapter + ?Sized> ZqnRuntime<'a, A> {
     }
 
     /// Validates an execution request without executing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when validation finds a violated invariant.
     pub fn validate(
         &self,
         request: &RuntimeExecutionRequest,
@@ -1764,6 +1873,10 @@ impl<'a, A: RuntimeAdapter + ?Sized> ZqnRuntime<'a, A> {
     }
 
     /// Executes an already validated runtime request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeIntegrationError`] when `validate` or `check_cancellation` fails.
     pub fn execute(
         &self,
         request: &RuntimeExecutionRequest,
@@ -1796,9 +1909,9 @@ struct StableHasher128 {
 }
 
 impl StableHasher128 {
-    const OFFSET: u128 = 0x6c62272e07bb014262b821756295c58d;
+    const OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
 
-    const PRIME: u128 = 0x0000000001000000000000000000013b;
+    const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
 
     #[must_use]
     const fn new() -> Self {
@@ -1808,7 +1921,7 @@ impl StableHasher128 {
     }
 
     fn write_u8(&mut self, value: u8) {
-        self.state ^= value as u128;
+        self.state ^= u128::from(value);
         self.state = self.state.wrapping_mul(Self::PRIME);
     }
 
